@@ -159,7 +159,7 @@ function rackBalls(numbers) {
     const ball = document.createElement('span');
     ball.className = 'rack-ball';
     ball.dataset.column = columnFor(n);
-    ball.style.setProperty('--i', i);
+    ball.style.setProperty('--i', i % 9);
     ball.textContent = n;
     return ball;
   });
@@ -210,8 +210,8 @@ function rebuild() {
 // Integrate a short acceleration, a steady roll and a longer braking phase.
 // Both reels use this same distance in whole and fractional ball positions.
 function rollingDistance(time) {
-  const runUp = 0.16;
-  const brakeAt = 0.38;
+  const runUp = 0.09;
+  const brakeAt = 0.67;
   const cruiseEnd = brakeAt - runUp / 2;
   const brakingDistance = (1 - brakeAt) / 2.5;
   const totalDistance = cruiseEnd + brakingDistance;
@@ -234,21 +234,24 @@ function drawNumber() {
   const winner = remaining.at(-1);
   const landing = rackWindow(numbers, winner);
   const rackCenter = Math.floor(landing.length / 2);
-  const midway = rackBalls(shuffled(numbers).slice(0, 5));
-  // Avoid two identical neighbours at the joins between shuffled stretches.
-  if (midway[0].textContent === rack.lastElementChild.textContent) {
-    [midway[0], midway[1]] = [midway[1], midway[0]];
+  const passingNumbers = [];
+  while (passingNumbers.length < 45) {
+    const batch = shuffled(numbers);
+    const previous = passingNumbers.at(-1) ?? Number(rack.lastElementChild.textContent);
+    if (batch[0] === previous) [batch[0], batch[1]] = [batch[1], batch[0]];
+    passingNumbers.push(...batch.slice(0, 45 - passingNumbers.length));
   }
-  if (midway.at(-1).textContent === landing[0].textContent) {
-    [midway[2], midway[4]] = [midway[4], midway[2]];
+  const last = passingNumbers.length - 1;
+  if (passingNumbers[last] === Number(landing[0].textContent)) {
+    passingNumbers[last] = numbers.find(n => n !== passingNumbers[last - 1] && n !== passingNumbers[last]);
   }
+  const midway = rackBalls(passingNumbers);
   rack.append(...midway, ...landing);
   const steps = midway.length + landing.length;
   const passing = Array.from(rack.children).slice(rackCenter + 1, rackCenter + steps + 1);
   const frames = passing.map(ball => drumValue(ball.textContent));
   drum.append(...frames);
-  const reduced = reducedMotion.matches;
-  const duration = reduced ? 720 : 3000;
+  const duration = 8000;
   machine.style.setProperty('--roll-time', duration + 'ms');
   machine.classList.remove('revealed');
   machine.classList.add('drawing');
@@ -279,12 +282,14 @@ function drawNumber() {
   positionReels(0);
   function roll(now) {
     const time = Math.min(1, Math.max(0, (now - start) / duration));
-    if (time === 1 || (!reduced && reducedMotion.matches)) {
+    if (time === 1) {
       land();
       return;
     }
-    // Reduced motion uses three stationary readings in place of travelling digits.
-    const position = reduced ? Math.floor(time * 3) * 4 : steps * rollingDistance(time);
+    // Hold each reading still for one second when reduced motion is preferred.
+    const position = reducedMotion.matches
+      ? Math.floor(time * 8) * Math.floor(steps / 8)
+      : steps * rollingDistance(time);
     positionReels(position);
     const slot = Math.round(position);
     if (slot !== lastSlot && slot < steps) {

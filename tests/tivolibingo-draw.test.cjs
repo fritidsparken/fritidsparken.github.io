@@ -111,7 +111,7 @@ test('both reels move through numbers before recording one shared result', () =>
   const values = drum.children.map(child => child.textContent);
   assert.ok(new Set(values).size > 3, 'several different numbers pass the main window');
   const passingBalls = rack.children.slice(5, -4).map(ball => ball.textContent);
-  assert.equal(passingBalls.length, 14);
+  assert.equal(passingBalls.length, 54);
   assert.deepEqual(values.slice(1), passingBalls, 'both reels show the same sequence through the pointer');
   const finalGlyph = drum.lastElementChild;
   const winner = Number(finalGlyph.textContent);
@@ -127,19 +127,20 @@ test('both reels move through numbers before recording one shared result', () =>
   const atCruise = drumPosition();
   advance(350);
   const cruiseTravel = drumPosition() - atCruise;
-  advance(1050);
+  advance(5700);
   const nearStop = drumPosition();
   advance(350);
   const brakingTravel = drumPosition() - nearStop;
   assert.ok(brakingTravel > 0 && brakingTravel < cruiseTravel, 'the drum slows while approaching the winner');
   assert.equal(Number(get('count-drawn').textContent), 0);
   assert.ok(get('recent').children.every(ball => ball.classList.contains('empty')));
-  advance(1200);
+  assert.equal(get('draw').disabled, true, 'still spinning after seven seconds');
+  advance(600);
   assert.equal(landed(get, 1), winner);
   assert.equal(drum.children[0], finalGlyph, 'the rolling winner stays in view at rest');
   get('draw').click();
   assert.equal(Number(drum.children[0].textContent), winner, 'new draw starts at the number already on screen');
-  advance(4500);
+  advance(8200);
   assert.notEqual(landed(get, 2), winner);
 });
 
@@ -149,7 +150,7 @@ test('starting a new round while the drum is spinning cancels the old result', (
   advance(500);
   get('restart').click();
   get('restart-confirm').click();
-  advance(4500);
+  advance(8200);
   assert.equal(Number(get('count-drawn').textContent), 0);
   assert.equal(get('number-drum').children[0].textContent, '?');
   assert.equal(get('draw').disabled, false);
@@ -162,10 +163,12 @@ test('reduced motion and the last number leave the round in a consistent state',
   const initialFrame = get('number-drum').style.transform;
   advance(160);
   assert.equal(get('number-drum').style.transform, initialFrame, 'reduced motion holds stationary readings');
-  advance(850);
+  advance(6900);
+  assert.equal(Number(get('count-drawn').textContent), 74);
+  advance(1000);
   assert.equal(landed(get, 75), 75);
   assert.equal(get('draw').disabled, true);
   get('draw').click();
-  advance(4500);
+  advance(8200);
   assert.equal(landed(get, 75), 75);
 });
