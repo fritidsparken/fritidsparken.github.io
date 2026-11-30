@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153f41">
+  <meta name="description" content="Spela Tivolibingo tillsammans på fritids. Dra nummer ur bollmaskinen, spela i två lag eller skriv ut bingobrickor till hela gruppen.">
+  <link rel="canonical" href="https://fritidsparken.se/games/bingo/">
+  <link rel="icon" href="assets/icon.webp" type="image/webp">
+  <link rel="preload" href="assets/montagu.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="settings.css">
+  <title>Tivolibingo – spela och skriv ut bingobrickor | Fritidsparken</title>
+</head>
+<body data-theme="fair">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7M8 12h12"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16.5 9l5 6m0-6-5 6"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><path d="M8.5 4H4v4.5M15.5 4H20v4.5m0 7V20h-4.5m-7 0H4v-4.5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 0 1 5 .7c0 1.9-2.5 2.2-2.5 4m0 3h.01"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h10m6 0h2"/><circle cx="10" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4a1 1 0 0 1-1-1v-5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v5a1 1 0 0 1-1 1h-3M7 14h10v7H7zM17 11h1"/></symbol>
+    <symbol id="i-tickets" viewBox="0 0 24 24"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM15 7.5v2m0 3v1m0 2v1"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 4v16m6-16v16M4 9h16M4 15h16"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.1"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 2.9 6.3 6.8.9-5 4.9 1.2 7-5.9-3.4-6 3.4 1.3-7-5-4.9 6.8-.9z"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 5v5h5M5 9a8 8 0 1 1-.3 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+    <symbol id="i-draw" viewBox="0 0 24 24"><path d="m8 4.7 11 6a1.4 1.4 0 0 1 0 2.6l-11 6a1.3 1.3 0 0 1-2-1.2V5.9a1.3 1.3 0 0 1 2-1.2z" fill="currentColor" stroke="none"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="nav-inner">
+      <a class="home-link" href="/?view=games" aria-label="Tillbaka till spelen på Fritidsparken"><span class="back-icon"><svg><use href="#i-back"/></svg></span>Fritidsparken</a>
+      <div class="toolbar">
+        <button class="top-tool" id="sound" type="button" aria-label="Ljud" aria-pressed="false" title="Ljud"><svg class="sound-on"><use href="#i-sound"/></svg><svg class="sound-off"><use href="#i-silent"/></svg><span>Ljud</span></button>
+        <button class="top-tool" id="fullscreen" type="button" aria-label="Helskärm" title="Helskärm"><svg><use href="#i-screen"/></svg><span>Helskärm</span></button>
+        <button class="top-tool" id="help" type="button" title="Spelregler" aria-label="Spelregler"><svg><use href="#i-help"/></svg><span>Spelregler</span></button>
+      </div>
+    </div>
+  </header>
+  <main class="game-page">
+    <header class="intro">
+      <div class="intro-copy"><h1>Tivoli<span>bingo</span><i aria-hidden="true">✦</i></h1><p>Dra en boll och leta efter numret på din bricka.</p></div>
+      <div class="page-actions">
+        <button id="settings" class="action" type="button"><svg><use href="#i-sliders"/></svg>Inställningar</button>
+        <button id="print" class="action print-action" type="button"><svg><use href="#i-print"/></svg>Skriv ut brickor</button>
+      </div>
+    </header>
+    <div class="play-layout">
+      <section class="cabinet" id="machine" aria-label="Bollmaskin">
+        <div class="stage" id="stage">
+          <div class="world" aria-hidden="true"></div>
+          <div class="pennants" aria-hidden="true"><i>B</i><i>I</i><i>N</i><i>G</i><i>O</i></div>
+          <div class="ball-area" aria-hidden="true">
+            <div class="halo"></div>
+            <i class="spark s1">✦</i><i class="spark s2">✦</i><i class="spark s3">✧</i>
+            <div class="main-ball"><div class="ball-face"><span id="current-letter">BINGO</span><strong id="current-number">?</strong><span class="ball-stars">★ ★ ★</span></div></div>
+          </div>
+          <div class="track" aria-hidden="true"><div class="belt-window"><div class="belt" id="ball-rack"></div></div><span class="track-pointer"></span></div>
+        </div>
+        <div class="console">
+          <div class="draw-wrap"><button id="draw" class="draw-button" type="button"><svg><use href="#i-draw"/></svg><span id="draw-label">Dra ett nummer</span></button></div>
+          <button id="bingo" class="bingo-button" type="button"><svg><use href="#i-star"/></svg>Bingo!</button>
+        </div>
+      </section>
+      <section class="teams-panel" aria-labelledby="team-heading">
+        <header class="board-header"><h2 id="team-heading">Lagbrickor</h2><p class="board-meta">Tryck på ett draget nummer för att markera det.</p></header>
+        <div id="teams" hidden aria-label="Lagens bingobrickor"></div>
+      </section>
+      <section class="board-panel" aria-labelledby="board-title">
+        <header class="board-header">
+          <div class="board-title-row"><h2 id="board-title">Nummertavla</h2><span class="range" id="range-label">1–75</span></div>
+          <div class="board-meta"><span id="count-drawn">0</span> av <span id="count-total">75</span> nummer dragna</div>
+        </header>
+        <div id="calls-grid" aria-label="Alla nummer"></div>
+        <div class="legend"><span><i class="latest-dot"></i>Senaste</span><span><i class="called-dot"></i>Dragna</span><span><i class="left-dot"></i><b id="count-left">75</b> kvar</span></div>
+      </section>
+    </div>
+    <section class="history" aria-labelledby="history-title">
+      <div class="history-title"><span class="history-icon" aria-hidden="true"><svg><use href="#i-tickets"/></svg></span><h2 id="history-title">Senaste bollarna</h2></div>
+      <div class="recent" id="recent" aria-label="Senaste nummer, nyast först"></div>
+      <button class="restart" id="restart" type="button"><svg><use href="#i-restart"/></svg>Ny omgång</button>
+    </section>
+    <div class="game-foot"><span><svg><use href="#i-user"/></svg><span id="mode-label">Enskilda spelare</span></span><span class="key-help"><kbd>␣</kbd> Dra med mellanslag</span></div>
+    <div id="status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  </main>
+  <dialog class="game-dialog" id="guide-dialog" aria-labelledby="guide-title">
+    <button class="close-dialog" data-close type="button" aria-label="Stäng"><svg><use href="#i-close"/></svg></button>
+    <span class="dialog-symbol"><svg><use href="#i-tickets"/></svg></span><h2 id="guide-title">Så spelar ni</h2>
+    <ol class="guide-steps"><li><strong>Dela ut brickorna.</strong> Välj ”Skriv ut brickor”, eller välj ”Två lag” i inställningarna för att spela på skärmen.</li><li><strong>Dra en boll.</strong> Läs numret högt. Den som har numret kryssar i det på sin bricka. Mittrutan på en 5×5-bricka är fri.</li><li><strong>Ropa bingo!</strong> En hel rad vågrätt, lodrätt eller diagonalt ger bingo. I lagläget kan ni också välja att fylla hela brickan.</li></ol>
+    <button class="modal-primary" data-close type="button">Till spelet</button>
+  </dialog>
+  <dialog class="game-dialog" id="restart-dialog" aria-labelledby="restart-title">
+    <span class="dialog-symbol"><svg><use href="#i-restart"/></svg></span><h2 id="restart-title">Börja en ny omgång?</h2><p>De dragna numren rensas och bollarna blandas på nytt.</p>
+    <label class="team-redeal" id="team-redeal" hidden><input type="checkbox" id="new-team-boards"><span>Skapa nya lagbrickor<small>Behåll de nuvarande om ni spelar med utskrivna lagbrickor.</small></span></label>
+    <div class="dialog-actions"><button class="modal-secondary" data-close type="button">Avbryt</button><button class="modal-primary" id="restart-confirm" type="button">Ny omgång</button></div>
+  </dialog>
+  <dialog class="game-dialog winner-dialog" id="bingo-dialog" aria-labelledby="bingo-heading">
+    <div class="winner-stars" aria-hidden="true">✦ ★ ✦</div><h2 id="bingo-heading">Bingo!</h2><p id="bingo-message">Någon har fått bingo! Kontrollera brickan mot nummertavlan.</p><button class="modal-primary" data-close type="button">Fortsätt spela</button>
+    <div id="confetti" aria-hidden="true"></div>
+  </dialog>
+  <script type="module" src="game.js"></script>
+</body>
+</html>

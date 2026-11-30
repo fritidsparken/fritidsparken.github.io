@@ -1,0 +1,467 @@
+import { DEFAULT_SETTINGS, generateCards, isValidSettings, openSettings } from './settings.js';
+
+const $ = id => document.getElementById(id);
+const letters = 'BINGO';
+const storageKey = 'fritidsparken.tivolibingo.v1';
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const getRange = ({ min, max }) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
+
+function shuffled(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function makeRound(settings, existingBoards) {
+  const boards = existingBoards ?? (settings.mode === 'teams' ? generateCards({ ...settings, count: 2 }) : []);
+  return { settings: { ...settings }, calls: [], boards, marks: boards.map(() => []), sound: true };
+}
+
+function validBoard(board, { size, min, max }) {
+  if (!Array.isArray(board) || board.length !== size * size) return false;
+  const numbers = board.filter(n => n !== null);
+  return numbers.length === size * size - (size === 5 ? 1 : 0)
+    && (size !== 5 || board[12] === null)
+    && new Set(numbers).size === numbers.length
+    && numbers.every(n => Number.isInteger(n) && n >= min && n <= max);
+}
+
+function loadRound() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey));
+    if (saved && isValidSettings(saved.settings)) {
+      const { min, max, mode } = saved.settings;
+      const callsValid = Array.isArray(saved.calls)
+        && saved.calls.every(n => Number.isInteger(n) && n >= min && n <= max)
+        && new Set(saved.calls).size === saved.calls.length;
+      const teamCount = mode === 'teams' ? 2 : 0;
+      const boardsValid = Array.isArray(saved.boards) && saved.boards.length === teamCount
+        && saved.boards.every(board => validBoard(board, saved.settings));
+      const marksValid = boardsValid && Array.isArray(saved.marks) && saved.marks.length === teamCount
+        && callsValid && saved.marks.every((marks, team) => Array.isArray(marks)
+          && new Set(marks).size === marks.length
+          && marks.every(n => saved.calls.includes(n) && saved.boards[team].includes(n)));
+      if (callsValid && boardsValid && marksValid && typeof saved.sound === 'boolean') return saved;
+    }
+  } catch { /* A private window can disable session storage. */ }
+  return makeRound(DEFAULT_SETTINGS);
+}
+
+let round = loadRound();
+let remaining = [];
+let drawing = false;
+let revealTimer;
+let confettiTimer;
+let audio;
+let expanded = false;
+
+function saveRound() {
+  try { sessionStorage.setItem(storageKey, JSON.stringify(round)); } catch { /* Play without storage. */ }
+}
+
+function columnFor(number) {
+  const { min, max } = round.settings;
+  return letters[Math.floor((number - min) * letters.length / (max - min + 1))];
+}
+
+function announce(message) {
+  $('status').textContent = message;
+}
+
+function drawLabel(text) {
+  const label = $('draw-label');
+  if (label) label.textContent = text;
+  else $('draw').textContent = text;
+}
+
+function refreshDrawButton() {
+  $('draw').disabled = drawing || !remaining.length;
+  for (const id of ['settings', 'print', 'bingo']) $(id).disabled = drawing;
+  drawLabel(drawing ? 'Blandar kulorna…' : remaining.length ? 'Dra ett nummer' : 'Alla nummer dragna');
+}
+
+function setToggle(button, active, label) {
+  button.setAttribute('aria-pressed', String(active));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+}
+
+function renderLatest() {
+  const calls = round.calls;
+  const latest = calls.at(-1);
+  $('current-number').textContent = latest ?? '?';
+  $('current-letter').textContent = 'BINGO';
+  const machine = $('machine');
+  if (latest === undefined) delete machine.dataset.column;
+  else machine.dataset.column = columnFor(latest);
+  machine.classList.toggle('revealed', latest !== undefined);
+  $('count-drawn').textContent = calls.length;
+  $('count-total').textContent = round.settings.max - round.settings.min + 1;
+  $('count-left').textContent = remaining.length;
+
+  const recent = [];
+  for (let i = 0; i < 5; i++) {
+    const n = calls[calls.length - i - 1];
+    const ball = document.createElement('span');
+    ball.className = 'recent-ball';
+    if (n === undefined) {
+      ball.classList.add('empty');
+      ball.setAttribute('aria-hidden', 'true');
+      ball.textContent = '–';
+    } else {
+      ball.dataset.column = columnFor(n);
+      ball.classList.toggle('is-latest', i === 0);
+      ball.textContent = n;
+    }
+    recent.push(ball);
+  }
+  $('recent').replaceChildren(...recent);
+  for (const cell of $('calls-grid').children) {
+    const n = Number(cell.dataset.number);
+    const called = calls.includes(n);
+    cell.classList.toggle('called', called);
+    cell.classList.toggle('latest', n === latest);
+    cell.setAttribute('aria-label', n === latest ? n + ', senast dragen' : called ? n + ', dragen' : String(n));
+  }
+  refreshDrawButton();
+}
+
+function prepareSound() {
+  if (!round.sound) return;
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (Audio && !audio) audio = new Audio();
+    if (audio?.state === 'suspended') audio.resume().catch(() => {});
+  } catch { /* Visual feedback is always available. */ }
+}
+
+function melody(notes, wave = 'sine') {
+  if (!round.sound || !audio || audio.state !== 'running') return;
+  for (const [frequency, at, duration, volume] of notes) {
+    const start = audio.currentTime + at;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = wave;
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration + .025);
+    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+  }
+}
+
+function rackBalls(numbers) {
+  return numbers.map((n, i) => {
+    const ball = document.createElement('span');
+    ball.className = 'rack-ball';
+    ball.dataset.column = columnFor(n);
+    ball.style.setProperty('--i', i);
+    ball.textContent = n;
+    return ball;
+  });
+}
+
+function rackWindow(numbers, selected) {
+  const choices = shuffled(numbers.filter(n => n !== selected));
+  const visible = choices.slice(0, selected === undefined ? 9 : 8);
+  if (selected !== undefined) visible.splice(4, 0, selected);
+  return rackBalls(visible);
+}
+
+function rebuild() {
+  clearTimeout(revealTimer);
+  drawing = false;
+  $('machine').classList.remove('drawing');
+  const numbers = getRange(round.settings);
+  remaining = shuffled(numbers.filter(n => !round.calls.includes(n)));
+  document.body.dataset.theme = round.settings.theme;
+  $('range-label').textContent = round.settings.min + '–' + round.settings.max;
+  $('mode-label').textContent = round.settings.mode === 'teams' ? 'Två lag' : 'Enskilda spelare';
+  setToggle($('sound'), round.sound, round.sound ? 'Stäng av ljudet' : 'Slå på ljudet');
+  const cells = numbers.map(n => {
+    const cell = document.createElement('span');
+    cell.className = 'number-cell';
+    cell.dataset.number = n;
+    cell.dataset.column = columnFor(n);
+    cell.textContent = n;
+    return cell;
+  });
+  $('calls-grid').replaceChildren(...cells);
+  $('ball-rack').replaceChildren(...rackWindow(numbers, round.calls.at(-1)));
+  renderTeams();
+  renderLatest();
+}
+
+function drawNumber() {
+  if (drawing || !remaining.length || document.querySelector('dialog[open]')) return;
+  drawing = true;
+  refreshDrawButton();
+  prepareSound();
+  const machine = $('machine');
+  machine.classList.remove('revealed');
+  const numbers = getRange(round.settings);
+  const rack = $('ball-rack');
+  const landing = rackWindow(numbers, remaining.at(-1));
+  const shortDraw = reducedMotion.matches;
+  if (!shortDraw) rack.append(...rackBalls(shuffled(numbers).slice(0, 5)), ...landing);
+  machine.classList.add('drawing');
+  melody([[196, 0, .11, .045], [262, .12, .1, .04], [330, .26, .12, .035]], 'triangle');
+  revealTimer = setTimeout(() => {
+    const n = remaining.pop();
+    round.calls.push(n);
+    drawing = false;
+    rack.replaceChildren(...landing);
+    machine.classList.remove('drawing');
+    renderLatest();
+    updateTeamCells();
+    saveRound();
+    melody([[523.25, 0, .16, .07], [783.99, .09, .29, .06]]);
+    announce('Nummer ' + n + '.' + (remaining.length ? '' : ' Alla nummer är dragna.'));
+  }, shortDraw ? 100 : 1100);
+}
+
+function winningLines(board, marks, size) {
+  const filled = i => board[i] === null || marks.includes(board[i]);
+  const span = Array.from({ length: size }, (_, i) => i);
+  const lines = [];
+  for (const k of span) {
+    lines.push(span.map(i => k * size + i), span.map(i => i * size + k));
+  }
+  lines.push(span.map(i => i * size + i), span.map(i => i * size + size - 1 - i));
+  return lines.filter(line => line.every(filled));
+}
+
+function teamWon(board, marks) {
+  if (round.settings.goal === 'full') return board.every(n => n === null || marks.includes(n));
+  return winningLines(board, marks, round.settings.size).length > 0;
+}
+
+function renderTeams() {
+  const teams = $('teams');
+  teams.hidden = round.settings.mode !== 'teams';
+  const cards = round.boards.map((board, team) => {
+    const card = document.createElement('section');
+    card.className = 'team-card';
+    card.dataset.team = team + 1;
+    const heading = document.createElement('h3');
+    heading.className = 'team-card-title';
+    heading.textContent = 'Lag ' + (team + 1);
+    const grid = document.createElement('div');
+    grid.className = 'team-grid';
+    grid.style.setProperty('--size', round.settings.size);
+    grid.setAttribute('aria-label', heading.textContent + 's bingobricka');
+    for (const n of board) {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'team-cell';
+      if (n === null) {
+        cell.textContent = '★';
+        cell.setAttribute('aria-label', 'Friruta, redan markerad');
+        cell.classList.add('free');
+      } else {
+        cell.textContent = n;
+        cell.dataset.number = n;
+      }
+      grid.append(cell);
+    }
+    const result = document.createElement('p');
+    result.className = 'team-result';
+    card.append(heading, grid, result);
+    return card;
+  });
+  teams.replaceChildren(...cards);
+  updateTeamCells();
+}
+
+function updateTeamCells() {
+  const teams = $('teams');
+  round.boards.forEach((board, team) => {
+    const card = teams.children[team];
+    const marks = round.marks[team];
+    const won = teamWon(board, marks);
+    for (const cell of card.querySelectorAll('.team-cell')) {
+      const free = !cell.hasAttribute('data-number');
+      const n = Number(cell.dataset.number);
+      const marked = free || marks.includes(n);
+      const available = !marked && round.calls.includes(n);
+      cell.disabled = !available;
+      cell.classList.toggle('available', available);
+      cell.classList.toggle('marked', marked);
+      cell.setAttribute('aria-pressed', String(marked));
+      if (!free) cell.setAttribute('aria-label', n + (marked ? ', markerat' : available ? ', markera' : ', väntar på dragning'));
+    }
+    card.classList.toggle('winner', won);
+    const goal = round.settings.goal === 'full' ? 'Full bricka' : 'En rad';
+    card.querySelector('.team-result').textContent = won ? 'Bingo! ' + goal : 'Mål: ' + goal;
+  });
+}
+
+$('teams').addEventListener('click', event => {
+  const cell = event.target.closest('.team-cell.available');
+  if (!cell || cell.disabled) return;
+  const team = Number(cell.closest('.team-card').dataset.team) - 1;
+  const n = Number(cell.dataset.number);
+  const marks = round.marks[team];
+  if (!round.boards[team].includes(n) || !round.calls.includes(n) || marks.includes(n)) return;
+  const previouslyWon = teamWon(round.boards[team], marks);
+  marks.push(n);
+  updateTeamCells();
+  saveRound();
+  prepareSound();
+  if (!previouslyWon && teamWon(round.boards[team], marks)) {
+    celebrate('Bingo för lag ' + (team + 1) + '!', round.settings.goal === 'full'
+      ? 'Hela brickan är markerad!' : 'Ni fick en hel rad!');
+  } else {
+    melody([[659.25, 0, .15, .035]]);
+    announce('Lag ' + (team + 1) + ' markerade ' + n + '.');
+  }
+});
+
+function applySettings(next) {
+  const changeRound = ['min', 'max', 'size', 'mode'].some(key => next[key] !== round.settings[key])
+    || (next.mode === 'teams' && next.goal !== round.settings.goal);
+  if (changeRound) {
+    const sound = round.sound;
+    round = makeRound(next);
+    round.sound = sound;
+    rebuild();
+    announce('En ny omgång är redo.');
+  } else {
+    round.settings = { ...next };
+    document.body.dataset.theme = next.theme;
+    updateTeamCells();
+  }
+  saveRound();
+}
+
+function showSettings(section) {
+  if (drawing) return;
+  openSettings(round.settings, {
+    section,
+    roundActive: round.calls.length > 0,
+    onSave: applySettings,
+    getTeamCards: () => round.boards
+  });
+}
+
+function showDialog(dialog) {
+  if (dialog && !dialog.open) dialog.showModal();
+}
+
+function closeDialog(dialog) {
+  if (dialog?.open) dialog.close();
+}
+
+function reset(newBoards = false) {
+  const { sound, settings, boards } = round;
+  round = makeRound(settings, newBoards ? undefined : boards);
+  round.sound = sound;
+  rebuild();
+  saveRound();
+  announce('Ny omgång. Dra det första numret.');
+}
+
+function celebrate(heading = 'Bingo!', message = 'Hurra! Kontrollera brickan mot de dragna numren.') {
+  const dialog = $('bingo-dialog');
+  if ($('bingo-heading')) $('bingo-heading').textContent = heading;
+  if ($('bingo-message')) $('bingo-message').textContent = message;
+  showDialog(dialog);
+  prepareSound();
+  melody([[523.25, 0, .2, .07], [659.25, .1, .2, .07], [783.99, .2, .27, .07], [1046.5, .36, .42, .055]]);
+  const host = $('confetti');
+  if (!host || reducedMotion.matches) return;
+  const colors = ['#ffc959', '#ff8474', '#55c6ba', '#f1e6ca', '#b9a4f5'];
+  const pieces = Array.from({ length: 36 }, (_, i) => {
+    const piece = document.createElement('i');
+    piece.className = 'confetti-piece';
+    piece.style.setProperty('--x', Math.random() * 100 + '%');
+    piece.style.setProperty('--delay', Math.round(Math.random() * 360) + 'ms');
+    piece.style.setProperty('--drift', Math.round(Math.random() * 170 - 85) + 'px');
+    piece.style.setProperty('--turn', Math.round(Math.random() * 560 - 280) + 'deg');
+    piece.style.setProperty('--color', colors[i % colors.length]);
+    return piece;
+  });
+  host.replaceChildren(...pieces);
+  clearTimeout(confettiTimer);
+  confettiTimer = setTimeout(() => host.replaceChildren(), 2700);
+}
+
+function updateFullscreen() {
+  const active = Boolean(document.fullscreenElement) || expanded;
+  document.body.classList.toggle('is-expanded', active);
+  setToggle($('fullscreen'), active, active ? 'Avsluta helskärm' : 'Visa i helskärm');
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (expanded) expanded = false;
+    else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    else expanded = true;
+  } catch { expanded = !expanded; }
+  updateFullscreen();
+}
+
+$('draw').addEventListener('click', drawNumber);
+$('settings').addEventListener('click', () => showSettings('settings'));
+$('print').addEventListener('click', () => showSettings('print'));
+$('sound').addEventListener('click', () => {
+  round.sound = !round.sound;
+  setToggle($('sound'), round.sound, round.sound ? 'Stäng av ljudet' : 'Slå på ljudet');
+  if (round.sound) {
+    prepareSound();
+    melody([[659.25, .02, .17, .05]]);
+  } else if (audio?.state === 'running') {
+    audio.suspend().catch(() => {});
+  }
+  saveRound();
+});
+$('bingo').addEventListener('click', () => {
+  if (!drawing) celebrate();
+});
+$('restart').addEventListener('click', () => {
+  const teamGame = round.settings.mode === 'teams';
+  $('team-redeal').hidden = !teamGame;
+  $('new-team-boards').checked = false;
+  if (drawing || round.calls.length || teamGame) showDialog($('restart-dialog'));
+  else reset();
+});
+$('restart-confirm').addEventListener('click', () => {
+  closeDialog($('restart-dialog'));
+  reset(round.settings.mode === 'teams' && $('new-team-boards').checked);
+  $('draw').focus();
+});
+$('help').addEventListener('click', () => showDialog($('guide-dialog')));
+$('fullscreen').addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', updateFullscreen);
+for (const id of ['guide-dialog', 'bingo-dialog', 'restart-dialog']) {
+  const dialog = $(id);
+  dialog.addEventListener('click', event => {
+    if (event.target.closest('[data-close]')) closeDialog(dialog);
+    else if (event.target === dialog) {
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeDialog(dialog);
+    }
+  });
+}
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      || document.querySelector('dialog[open]')) return;
+  if (event.code === 'Escape' && expanded) {
+    expanded = false;
+    updateFullscreen();
+  }
+  if (event.code !== 'Space' || event.target.closest('button, a, input, select, textarea, [contenteditable="true"]')) return;
+  event.preventDefault();
+  if (!event.repeat) drawNumber();
+});
+
+rebuild();
+saveRound();
+updateFullscreen();

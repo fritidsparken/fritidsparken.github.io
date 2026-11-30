@@ -1,0 +1,566 @@
+#bingo-settings,
+#bingo-settings * {
+  box-sizing: border-box
+}
+
+#bingo-settings {
+  --bs-ink: #193b37;
+  --bs-dark: #07554c;
+  --bs-sub: #526760;
+  --bs-line: #c9c9b9;
+  color-scheme: light;
+  width: min(750px, calc(100% - 2rem));
+  max-width: 100%;
+  max-height: min(90dvh, 850px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  color: var(--bs-ink);
+  background: #fff9e9;
+  border: 2px solid #294d41;
+  border-radius: 24px;
+  box-shadow: 0 26px 85px #06161366;
+  font: 650 16px/1.4 var(--sans, 'Trebuchet MS', system-ui, sans-serif);
+  text-align: left;
+  letter-spacing: normal;
+}
+
+#bingo-settings[open] {
+  display: flex;
+  flex-direction: column
+}
+
+#bingo-settings::backdrop {
+  background: #061f20bd;
+  backdrop-filter: blur(4px)
+}
+
+#bingo-settings [hidden] {
+  display: none !important
+}
+
+#bingo-settings .bs-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.65rem;
+  color: #fff9e9;
+  background: #174940
+}
+
+#bingo-settings .bs-head p {
+  margin: 0 0 .1rem;
+  color: #ffdc98;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .17em
+}
+
+#bingo-settings h2 {
+  margin: 0;
+  color: inherit;
+  font: 700 clamp(1.5rem, 4vw, 2.05rem)/1.14 var(--serif, Georgia, serif);
+  letter-spacing: -.045em
+}
+
+#bingo-settings button {
+  cursor: pointer;
+  font: inherit;
+  color: inherit
+}
+
+#bingo-settings .bs-close {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #b5c8b387;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff9e9;
+  font: 400 1.7rem/1 system-ui
+}
+
+#bingo-settings .bs-close:hover {
+  background: #ffffff16
+}
+
+#bingo-settings form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0
+}
+
+#bingo-settings .bs-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1.35rem 1.65rem
+}
+
+#bingo-settings .bs-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.75rem
+}
+
+#bingo-settings .bs-columns section {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent
+}
+
+#bingo-settings .bs-columns section+section {
+  border-left: 1px solid var(--bs-line);
+  padding-left: 1.75rem
+}
+
+#bingo-settings h3 {
+  margin: 0 0 1rem;
+  color: var(--bs-dark);
+  font: 800 1.2rem/1.2 var(--sans, system-ui, sans-serif);
+  letter-spacing: -.035em
+}
+
+#bingo-settings fieldset {
+  display: block;
+  min-width: 0;
+  margin: 0 0 1.15rem;
+  padding: 0;
+  border: 0
+}
+
+#bingo-settings fieldset:last-child {
+  margin-bottom: .1rem
+}
+
+#bingo-settings legend {
+  padding: 0;
+  margin: 0 0 .38rem;
+  color: var(--bs-ink);
+  font-size: .95rem;
+  font-weight: 750
+}
+
+#bingo-settings .bs-choices {
+  display: flex;
+  gap: .32rem
+}
+
+#bingo-settings .bs-choices label {
+  flex: 1;
+  position: relative;
+  margin: 0;
+  user-select: none
+}
+
+#bingo-settings .bs-choices input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  z-index: 1
+}
+
+#bingo-settings .bs-choices span {
+  min-height: 2.7rem;
+  padding: .45rem .28rem;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border: 1px solid var(--bs-line);
+  border-radius: 10px;
+  background: #fffdf5;
+  font-weight: 700;
+  color: #365449;
+  box-shadow: 0 2px 0 #23392a0a;
+}
+
+#bingo-settings .bs-choices input:checked+span {
+  color: white;
+  background: var(--bs-dark);
+  border-color: var(--bs-dark);
+  box-shadow: inset 0 -2px 0 #12372d
+}
+
+#bingo-settings .bs-choices input:hover+span {
+  border-color: var(--bs-dark)
+}
+
+#bingo-settings .bs-choices input:focus-visible+span,
+#bingo-settings :is(button, select, input[type=number]):focus-visible {
+  outline: 3px solid #e88035;
+  outline-offset: 2px
+}
+
+#bingo-settings .bs-range {
+  display: flex;
+  align-items: flex-end;
+  gap: .65rem
+}
+
+#bingo-settings .bs-range label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: .18rem;
+  color: var(--bs-sub);
+  font-size: .84rem;
+  font-weight: 650;
+  min-width: 0
+}
+
+#bingo-settings .bs-range>span {
+  align-self: flex-end;
+  padding-bottom: .65rem
+}
+
+#bingo-settings :is(input[type=number], select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.7rem;
+  padding: .43rem .62rem;
+  color: var(--bs-ink);
+  background-color: #fffdf5;
+  border: 1px solid var(--bs-line);
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35
+}
+
+#bingo-settings select {
+  cursor: pointer;
+  padding-right: 2.4rem;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%232a5347' stroke-width='2' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .7rem center
+}
+
+#bingo-settings :is(.bs-hint, .bs-pages) {
+  margin: .35rem 0 0;
+  color: var(--bs-sub);
+  font-size: .88rem;
+  line-height: 1.32
+}
+
+#bingo-settings .bs-pages {
+  margin: .3rem 0 0;
+  font-weight: 700
+}
+
+#bingo-settings .bs-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .55rem;
+  padding: 1rem 1.65rem;
+  border-top: 1px solid var(--bs-line);
+  background: #fbf2db
+}
+
+#bingo-settings .bs-actions button {
+  min-height: 2.75rem;
+  padding: .5rem .94rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-weight: 750;
+  line-height: 1.2
+}
+
+#bingo-settings .bs-back {
+  margin-right: auto;
+  background: transparent;
+  color: var(--bs-dark)
+}
+
+#bingo-settings .bs-back:hover {
+  text-decoration: underline
+}
+
+#bingo-settings .bs-print {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  background: #fffaf0;
+  color: var(--bs-ink);
+  border-color: #8caa93 !important
+}
+
+#bingo-settings .bs-print:hover {
+  background: #eff3db
+}
+
+#bingo-settings .bs-save {
+  color: white;
+  background: var(--bs-dark);
+  box-shadow: inset 0 -2px 0 #0a3f37
+}
+
+#bingo-settings .bs-save:hover {
+  background: #11695f
+}
+
+#bingo-settings .bs-actions button:disabled {
+  opacity: .45;
+  cursor: default
+}
+
+#bingo-settings :is(.bs-error, .bs-confirm) {
+  margin: 1rem 0 0;
+  padding: .75rem .9rem;
+  border: 1px solid #b3604e;
+  border-radius: 10px;
+  background: #ffeadc;
+  color: #6f2924
+}
+
+#bingo-settings .bs-confirm p {
+  margin: .2rem 0 0;
+  font-size: .94rem
+}
+
+@media (max-width:540px) {
+  #bingo-settings {
+    width: calc(100% - 1rem);
+    max-height: calc(100dvh - 1rem);
+    border-radius: 18px
+  }
+
+  #bingo-settings :is(.bs-head, .bs-scroll, .bs-actions) {
+    padding: .95rem 1rem
+  }
+
+  #bingo-settings .bs-columns {
+    grid-template-columns: 1fr;
+    gap: 1rem
+  }
+
+  #bingo-settings .bs-columns section+section {
+    padding: 1rem 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--bs-line)
+  }
+
+  #bingo-settings .bs-actions {
+    gap: .35rem;
+    flex-wrap: wrap
+  }
+
+  #bingo-settings .bs-actions button {
+    padding: .45rem .57rem;
+    font-size: .9rem
+  }
+}
+
+#bingo-print-root {
+  display: none
+}
+
+@page {
+  size: A4 portrait;
+  margin: 10mm
+}
+
+@media print {
+
+  html:has(>body.bingo-printing),
+  body.bingo-printing {
+    box-sizing: border-box !important;
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    color: #172e27 !important;
+    background: white !important
+  }
+
+  body.bingo-printing> :not(#bingo-print-root) {
+    display: none !important
+  }
+
+  body.bingo-printing::before,
+  body.bingo-printing::after {
+    display: none !important;
+    content: none !important
+  }
+
+  #bingo-settings::backdrop {
+    display: none !important
+  }
+
+  #bingo-print-root {
+    display: block !important;
+    position: static;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+    font: normal 12pt/1.12 Arial, sans-serif;
+    letter-spacing: normal;
+    color: #173b31;
+    background: white
+  }
+
+  #bingo-print-root,
+  #bingo-print-root * {
+    box-sizing: border-box
+  }
+
+  #bingo-print-root .bp-sheet {
+    display: grid;
+    width: 100%;
+    height: 264mm;
+    margin: 0;
+    padding: 0;
+    gap: 7mm;
+    background: white;
+    break-inside: avoid;
+    break-after: page;
+    page-break-after: always
+  }
+
+  #bingo-print-root .bp-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto
+  }
+
+  #bingo-print-root .bp-per-1 {
+    grid-template: 1fr/1fr;
+    --cellsize: 31mm;
+    --cardgap: 7mm;
+    --num: 38pt;
+    --heading: 32pt;
+    --pad: 8mm
+  }
+
+  #bingo-print-root .bp-per-2 {
+    grid-template: repeat(2, 1fr)/1fr;
+    --cellsize: 18mm;
+    --cardgap: 2.5mm;
+    --num: 25pt;
+    --heading: 20pt;
+    --pad: 3mm
+  }
+
+  #bingo-print-root .bp-per-4 {
+    grid-template: repeat(2, 1fr)/repeat(2, minmax(0, 1fr));
+    --cellsize: 15mm;
+    --cardgap: 2.5mm;
+    --num: 19pt;
+    --heading: 18pt;
+    --pad: 3mm
+  }
+
+  #bingo-print-root .bp-card {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cardgap);
+    padding: var(--pad);
+    border: .45mm solid #426459;
+    border-radius: 4mm;
+    background: white;
+    break-inside: avoid;
+    overflow: hidden
+  }
+
+  #bingo-print-root .bp-card :is(header, footer) {
+    position: static;
+    width: calc(5 * var(--cellsize));
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2mm;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: white;
+    color: #193e32
+  }
+
+  #bingo-print-root .bp-card header small {
+    display: block;
+    color: #38594f;
+    font: 700 8pt/1.1 Arial, sans-serif;
+    letter-spacing: .7pt
+  }
+
+  #bingo-print-root .bp-card header strong {
+    display: block;
+    font: 900 var(--heading)/1 Arial, sans-serif;
+    letter-spacing: -1pt
+  }
+
+  #bingo-print-root .bp-card header b {
+    padding: 1mm 2.5mm;
+    border: .3mm solid #57736a;
+    border-radius: 2mm;
+    font: 700 10pt/1.2 Arial, sans-serif
+  }
+
+  #bingo-print-root .bp-grid {
+    width: calc(5 * var(--cellsize));
+    height: calc(5 * var(--cellsize));
+    max-width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    border: .6mm solid #274a3d;
+    margin: 0
+  }
+
+  #bingo-print-root .bp-grid td {
+    height: calc(5 * var(--cellsize) / var(--grid-size));
+    text-align: center;
+    vertical-align: middle;
+    padding: 0;
+    border: .35mm solid #57756a;
+    font: 700 var(--num)/1 Arial, sans-serif;
+    color: #182f26;
+    font-variant-numeric: tabular-nums
+  }
+
+  #bingo-print-root .bp-grid .bp-free {
+    color: #284b3b;
+    font-size: calc(var(--num) * .72)
+  }
+
+  #bingo-print-root .bp-free small {
+    display: block;
+    font: 700 7pt/1.15 Arial, sans-serif;
+    letter-spacing: .6pt
+  }
+
+  #bingo-print-root .bp-card footer {
+    font: 600 9pt/1.2 Arial, sans-serif
+  }
+
+  #bingo-print-root .bp-card footer i {
+    flex: 1;
+    height: 3mm;
+    border-bottom: .25mm solid #6c7c73
+  }
+}
