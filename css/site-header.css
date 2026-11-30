@@ -74,3 +74,81 @@ body.std-design.christmas .fp-visitor-tools{order:5}
   body.std-design.christmas .std-topbar:has(> .fp-visitor-tools) > .std-christmas-slot { grid-column: 2; }
   body.std-design.christmas .fp-visitor-tools { grid-area: 2 / 3; justify-self: end; }
 }
+
+/* The Christmas landing opens on Julpyssel; Hem opens the ordinary home view. */
+@media (max-width: 700px) and (orientation: portrait) {
+  body.std-home > .std-header,
+  body.christmas > .std-header:has(.std-christmas-crafts[aria-current="page"]) {
+    .std-topbar {
+      display: flex;
+      flex-flow: row nowrap;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 54px;
+      padding: 5px clamp(4px, 1.6vw, 10px);
+      gap: clamp(2px, 0.8vw, 6px) !important;
+    }
+
+    .std-topbar > :is(.std-brand, .std-plugg) {
+      flex: 0 0 auto;
+      flex-direction: column;
+      justify-content: center !important;
+      min-height: 44px;
+      gap: 2px;
+      font-size: clamp(10px, 2.7vw, 14px);
+      line-height: 1.15;
+      letter-spacing: -.025em;
+    }
+
+    .std-topbar > :is(.std-brand, .std-plugg) img {
+      width: clamp(22px, 6vw, 30px);
+      height: auto;
+      aspect-ratio: 1;
+    }
+
+    .std-christmas-slot,
+    .std-controls {
+      flex: 0 0 auto;
+      min-width: 0;
+      margin: 0;
+    }
+
+    .std-christmas-crafts {
+      padding: 6px clamp(4px, 1.2vw, 9px);
+      font-size: clamp(11px, 3vw, 14px);
+    }
+
+    .std-controls #halloweenSound {
+      width: clamp(28px, 8vw, 40px);
+      min-width: 0;
+      flex: none;
+      padding: 0;
+    }
+
+    .fp-visitor-tools {
+      flex: 0 1 auto;
+      min-width: 0;
+      margin: 0;
+    }
+
+    .fp-visitor-time {
+      min-width: 0;
+      padding: 4px clamp(3px, 1vw, 7px);
+      text-align: center;
+    }
+
+    .fp-visitor-time > div { min-width: 0; }
+    .fp-visitor-time small {
+      letter-spacing: 0;
+      text-transform: none;
+      white-space: normal;
+      text-wrap: balance;
+    }
+    .fp-visitor-time strong {
+      font-size: clamp(10px, 2.8vw, 12px);
+      line-height: 1.15;
+      white-space: normal;
+      text-wrap: balance;
+    }
+  }
+}
