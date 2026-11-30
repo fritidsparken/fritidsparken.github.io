@@ -48,7 +48,7 @@ window.FP_patchSummerPainter = function patchSummerPainter(source) {
   );
   replaceOnce(
     ' if(isSpringTarget)dialog.classList.add("fp-paint-ghost");',
-    ' if(isSpringTarget||isSummerTarget||isAutumnTarget||isWinterTarget||isBakeryTarget)dialog.classList.add("fp-paint-ghost");\n if(["Fotbollsproffs","Fotbollslag","Pokémon","Superhjältar"].includes(mandalas.find(m=>m.title===TARGET&&[m.img,m.preview].some(path=>path&&new URL(path,location.href).href===new URL(IMAGE,location.href).href))?.type))dialog.classList.add("fp-paint-unified");',
+    ' if(isSpringTarget||isSummerTarget||isAutumnTarget||isWinterTarget||isBakeryTarget)dialog.classList.add("fp-paint-ghost");\n if(["Fotbollsproffs","Fotbollslag","Pokémon","Superhjältar","Spel"].includes(mandalas.find(m=>m.title===TARGET&&[m.img,m.preview].some(path=>path&&new URL(path,location.href).href===new URL(IMAGE,location.href).href))?.type))dialog.classList.add("fp-paint-unified");',
     "summer layout"
   );
   replaceOnce(' let carReferenceImage=null;',
@@ -235,7 +235,7 @@ window.FP_patchSummerPainter = function patchSummerPainter(source) {
  const pokemonReference=pokemonReferencePaths[imagePath];
  const isPokemonReferenceTarget=!!pokemonReference;
  const excludePokemonPaper=pokemonReference?.startsWith("./assets/pokemon-references-20261125-voltorb/");
- const isCatalogReferenceTarget=!!REFERENCE&&/[/](?:superhjaltar|fotbollsproffs|fotbollslag-20261022|squishy-20261021|smink|coloring-expansion-20261124)[/]/.test(imagePath);
+ const isCatalogReferenceTarget=!!REFERENCE&&/[/](?:superhjaltar|fotbollsproffs|fotbollslag-20261022|squishy-20261021|smink|spel|coloring-expansion-20261124)[/]/.test(imagePath);
  const pokemonTexture=isPokemonReferenceTarget?pokemonReference+"-texture.webp":"";
  if(isPokemonReferenceTarget)REFERENCE=pokemonReference+"-reference.webp";`,
     'Pokémon reference mappings');

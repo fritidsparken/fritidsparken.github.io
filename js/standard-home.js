@@ -103,7 +103,7 @@
   const activityCard = (title,label,src,action,kind='craft') => `<button type="button" class="std-activity-card" ${action}><img src="${esc(src)}" alt="${esc(title)}" loading="lazy" decoding="async"><span class="std-card-copy"><strong>${esc(title)}<span aria-hidden="true">›</span></strong><small class="std-label std-label-${kind}">${esc(label)}</small></span></button>`;
   const sectionHead = (title,cat,symbol) => `<div class="std-section-heading"><h2><span aria-hidden="true">${symbol}</span>${title}</h2><button type="button" data-standard-category="${cat}" ${cat==='Alla'?'data-standard-browse-all':''}>Visa alla <span aria-hidden="true">→</span></button></div>`;
   function coloringCard(m) {
-    const fullSizeReference = (m.type === "Fotbollsproffs" || m.type === "Superhjältar") && m.reference;
+    const fullSizeReference = (m.type === "Fotbollsproffs" || m.type === "Superhjältar" || m.type === "Spel") && m.reference;
     const expansionReference = m.img?.startsWith("./assets/coloring-expansion-20261124/") && m.reference;
     const reference = fullSizeReference || expansionReference || (m.type === 'Bilar' ? m.img.replace('-preview.webp','-reference.webp') : m.type === 'Bakverk' ? m.img.replace('bakverk-uploads-20261020/','bakverk-coloring-20261024/').replace('.webp','-reference.webp') : '');
     return `<article class="mandala-card std-color-card"${fullSizeReference ? ` data-paint-image="${esc(m.img)}"` : ""} data-color-reference="${esc(reference)}"><button class="std-color-open" type="button" aria-label="Färglägg ${esc(m.title)} online"><img src="${esc(m.preview||m.img)}" alt="${esc(m.title)}" loading="lazy" decoding="async"></button><div class="mandala-info"><span class="mandala-label">${esc(m.type)}</span><h3>${esc(m.title)}</h3><div class="mandala-links"><a href="${esc(m.pdf||m.img)}" target="_blank" rel="noopener">Skriv ut</a></div></div></article>`;
@@ -244,6 +244,7 @@
   // Standalone activity pages submit to the site's existing search and themes.
   const entry = new URLSearchParams(location.search);
   const requestedCategory=entry.get('category');
+  if (requestedCategory === 'Mandala' && entry.get('tema') === 'Spel') mandalaStyle = 'Spel';
   if(categories.some(([,cat])=>cat===requestedCategory)&&!['ranking','origami'].includes(requestedCategory)){navigate(requestedCategory,false);}
   if(entry.has('q')){
     searchInput.value=entry.get('q');search();
