@@ -1,3 +1,8 @@
+function rastActivitySlug(name) {
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 const activities=[
 ["🧂", "Skapa", "Saltmålning", "Skapa skimrande mönster när salt möter våt akvarellfärg.", "25–40 min", ["Material: tjockt papper, vattenfärg, penslar, vatten, lite bordssalt och en bricka.", "Måla stora fält med vattenfärg på pappret. Använd ganska mycket vatten så färgen fortfarande är våt.", "Strö ett tunt lager salt över några av de våta färgfälten och se hur mönstren växer fram.", "Låt bilden torka helt på brickan. Borsta sedan försiktigt bort saltet.", "Gör en havsbild, en vinterhimmel eller ett eget fantasimönster. Extra torktid kan behövas."]],
 ["🟦", "Skapa", "Tejpkonst", "Måla färgfält och dra bort tejpen för att avslöja ett eget mönster.", "25–40 min", ["Material: tjockt papper, maskeringstejp med svagt klister, vattenfärg, penslar och vatten.", "Prova först en liten tejpbit på pappret så den går att ta bort utan att riva sönder ytan.", "Fäst remsor av tejp kors och tvärs så att de delar upp pappret i olika fält.", "Måla fälten i dina favoritfärger och låt färgen torka.", "Dra långsamt bort tejpen nära papprets yta. Ge ditt färdiga konstverk ett namn."]],
