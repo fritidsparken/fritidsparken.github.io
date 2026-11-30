@@ -53,7 +53,7 @@ function loadRound() {
 let round = loadRound();
 let remaining = [];
 let drawing = false;
-let revealTimer;
+let drawFrame;
 let confettiTimer;
 let audio;
 let expanded = false;
@@ -92,8 +92,6 @@ function setToggle(button, active, label) {
 function renderLatest() {
   const calls = round.calls;
   const latest = calls.at(-1);
-  $('current-number').textContent = latest ?? '?';
-  $('current-letter').textContent = 'BINGO';
   const machine = $('machine');
   if (latest === undefined) delete machine.dataset.column;
   else machine.dataset.column = columnFor(latest);
@@ -174,8 +172,19 @@ function rackWindow(numbers, selected) {
   return rackBalls(visible);
 }
 
+function drumValue(value) {
+  const row = document.createElement('span');
+  row.className = 'drum-value';
+  row.textContent = value;
+  return row;
+}
+
 function rebuild() {
-  clearTimeout(revealTimer);
+  cancelAnimationFrame(drawFrame);
+  const drum = $('number-drum');
+  drum.replaceChildren(drumValue(round.calls.at(-1) ?? '?'));
+  drum.style.transform = '';
+  $('ball-rack').style.transform = '';
   drawing = false;
   $('machine').classList.remove('drawing');
   const numbers = getRange(round.settings);
@@ -198,32 +207,93 @@ function rebuild() {
   renderLatest();
 }
 
+// Integrate a short acceleration, a steady roll and a longer braking phase.
+// Both reels use this same distance in whole and fractional ball positions.
+function rollingDistance(time) {
+  const runUp = 0.16;
+  const brakeAt = 0.38;
+  const cruiseEnd = brakeAt - runUp / 2;
+  const brakingDistance = (1 - brakeAt) / 2.5;
+  const totalDistance = cruiseEnd + brakingDistance;
+  if (time < runUp) return time * time / (2 * runUp * totalDistance);
+  if (time < brakeAt) return (time - runUp / 2) / totalDistance;
+  const brakeTimeLeft = (1 - time) / (1 - brakeAt);
+  return 1 - brakingDistance * brakeTimeLeft ** 2.5 / totalDistance;
+}
+
 function drawNumber() {
   if (drawing || !remaining.length || document.querySelector('dialog[open]')) return;
   drawing = true;
   refreshDrawButton();
   prepareSound();
-  const machine = $('machine');
-  machine.classList.remove('revealed');
-  const numbers = getRange(round.settings);
+
   const rack = $('ball-rack');
-  const landing = rackWindow(numbers, remaining.at(-1));
-  const shortDraw = reducedMotion.matches;
-  if (!shortDraw) rack.append(...rackBalls(shuffled(numbers).slice(0, 5)), ...landing);
+  const drum = $('number-drum');
+  const machine = $('machine');
+  const numbers = getRange(round.settings);
+  const winner = remaining.at(-1);
+  const landing = rackWindow(numbers, winner);
+  const rackCenter = Math.floor(landing.length / 2);
+  const midway = rackBalls(shuffled(numbers).slice(0, 5));
+  // Avoid two identical neighbours at the joins between shuffled stretches.
+  if (midway[0].textContent === rack.lastElementChild.textContent) {
+    [midway[0], midway[1]] = [midway[1], midway[0]];
+  }
+  if (midway.at(-1).textContent === landing[0].textContent) {
+    [midway[2], midway[4]] = [midway[4], midway[2]];
+  }
+  rack.append(...midway, ...landing);
+  const steps = midway.length + landing.length;
+  const passing = Array.from(rack.children).slice(rackCenter + 1, rackCenter + steps + 1);
+  const frames = passing.map(ball => drumValue(ball.textContent));
+  drum.append(...frames);
+  const reduced = reducedMotion.matches;
+  const duration = reduced ? 720 : 3000;
+  machine.style.setProperty('--roll-time', duration + 'ms');
+  machine.classList.remove('revealed');
   machine.classList.add('drawing');
-  melody([[196, 0, .11, .045], [262, .12, .1, .04], [330, .26, .12, .035]], 'triangle');
-  revealTimer = setTimeout(() => {
-    const n = remaining.pop();
-    round.calls.push(n);
-    drawing = false;
+
+  function positionReels(position) {
+    drum.style.transform = 'translate3d(0, ' + (-100 * position) + '%, 0)';
+    rack.style.transform = 'translate3d(calc(var(--step) * ' + (steps / 2 - position) + '), 0, 0)';
+  }
+
+  function land() {
+    remaining.pop();
+    round.calls.push(winner);
     rack.replaceChildren(...landing);
+    drum.replaceChildren(frames.at(-1));
+    rack.style.transform = '';
+    drum.style.transform = '';
+    drawing = false;
     machine.classList.remove('drawing');
     renderLatest();
     updateTeamCells();
     saveRound();
-    melody([[523.25, 0, .16, .07], [783.99, .09, .29, .06]]);
-    announce('Nummer ' + n + '.' + (remaining.length ? '' : ' Alla nummer är dragna.'));
-  }, shortDraw ? 100 : 1100);
+    melody([[523.25, 0, .16, .055], [783.99, .09, .29, .05]]);
+    announce('Nummer ' + winner + '.' + (remaining.length ? '' : ' Alla nummer är dragna.'));
+  }
+
+  let lastSlot = 0;
+  const start = performance.now();
+  positionReels(0);
+  function roll(now) {
+    const time = Math.min(1, Math.max(0, (now - start) / duration));
+    if (time === 1 || (!reduced && reducedMotion.matches)) {
+      land();
+      return;
+    }
+    // Reduced motion uses three stationary readings in place of travelling digits.
+    const position = reduced ? Math.floor(time * 3) * 4 : steps * rollingDistance(time);
+    positionReels(position);
+    const slot = Math.round(position);
+    if (slot !== lastSlot && slot < steps) {
+      lastSlot = slot;
+      melody([[640 + (slot % 3) * 45, 0, .055, .023]], 'triangle');
+    }
+    drawFrame = requestAnimationFrame(roll);
+  }
+  drawFrame = requestAnimationFrame(roll);
 }
 
 function winningLines(board, marks, size) {

@@ -8,7 +8,7 @@
   <link rel="canonical" href="https://fritidsparken.se/games/bingo/">
   <link rel="icon" href="assets/icon.webp" type="image/webp">
   <link rel="preload" href="assets/montagu.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="game.css?v=nummertrumma-1">
   <link rel="stylesheet" href="settings.css">
   <title>Tivolibingo – spela och skriv ut bingobrickor | Fritidsparken</title>
 </head>
@@ -55,7 +55,13 @@
           <div class="ball-area" aria-hidden="true">
             <div class="halo"></div>
             <i class="spark s1">✦</i><i class="spark s2">✦</i><i class="spark s3">✧</i>
-            <div class="main-ball"><div class="ball-face"><span id="current-letter">BINGO</span><strong id="current-number">?</strong><span class="ball-stars">★ ★ ★</span></div></div>
+            <div class="main-ball">
+              <div class="ball-face">
+                <span id="current-letter">BINGO</span>
+                <strong id="current-number"><span id="number-drum"><span class="drum-value">?</span></span></strong>
+                <span class="ball-stars">★ ★ ★</span>
+              </div>
+            </div>
           </div>
           <div class="track" aria-hidden="true"><div class="belt-window"><div class="belt" id="ball-rack"></div></div><span class="track-pointer"></span></div>
         </div>
@@ -100,6 +106,6 @@
     <div class="winner-stars" aria-hidden="true">✦ ★ ✦</div><h2 id="bingo-heading">Bingo!</h2><p id="bingo-message">Någon har fått bingo! Kontrollera brickan mot nummertavlan.</p><button class="modal-primary" data-close type="button">Fortsätt spela</button>
     <div id="confetti" aria-hidden="true"></div>
   </dialog>
-  <script type="module" src="game.js"></script>
+  <script type="module" src="game.js?v=nummertrumma-1"></script>
 </body>
 </html>
