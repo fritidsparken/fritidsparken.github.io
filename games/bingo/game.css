@@ -325,7 +325,7 @@ body[data-theme=stars] .world {
   align-items: start;
   position: absolute;
   top: -1px;
-  left: 42%;
+  left: 50%;
   transform: translateX(-50%);
   filter: drop-shadow(0 3px 2px #0025268c);
   z-index: 2
@@ -368,155 +368,139 @@ body[data-theme=stars] .world {
   transform: rotate(-4deg)
 }
 
-.ball-area {
+/* A full-width window keeps upcoming and outgoing balls in sight. */
+.draw-window {
+  --ball-size: clamp(78px, 13vw, 185px);
   position: absolute;
-  left: 42%;
-  top: 48%;
-  transform: translate(-50%, -50%);
-  width: clamp(134px, 13vw, 200px);
-  aspect-ratio: 1
+  inset: clamp(39px, 4vw, 56px) 0 47px;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
 }
 
-.halo {
-  position: absolute;
-  inset: -18%;
-  border-radius: 50%;
-  border: 1px solid #f8d59b55;
-  box-shadow: 0 0 0 6px #ffe08b08, 0 0 40px 7px #ffcf6b18;
-  background: radial-gradient(#ebc06938, transparent 68%)
+@supports (width: 1cqh) {
+  .draw-window {
+    --ball-size: min(31cqw, 72cqh, 236px);
+  }
 }
 
-.halo:after,
-.halo:before {
-  content: "";
-  position: absolute;
-  border: 2px solid transparent;
-  border-top-color: #efc474;
-  border-radius: 50%;
-  inset: -5%;
-  transform: rotate(-31deg);
-  opacity: .77
-}
-
-.halo:after {
-  transform: rotate(146deg);
-  inset: 4%
-}
-
-.spark {
-  position: absolute;
-  z-index: 2;
-  color: #ffd884;
-  font: normal 27px/1 Georgia, serif;
-  text-shadow: 0 2px 3px #132b30
-}
-
-.s1 {
-  top: 1%;
-  left: -19%
-}
-
-.s2 {
-  bottom: 4%;
-  right: -20%;
-  font-size: 21px
-}
-
-.s3 {
-  bottom: 20%;
-  left: -25%;
-  font-size: 17px
-}
-
-.main-ball {
+.carousel-guide,
+#number-drum {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  transform: translateY(0);
-  border: 1px solid #ffbb79;
-  background: radial-gradient(ellipse at 27% 13%, #fff9 0%, #fff1 10%, transparent 29%), radial-gradient(circle at 34% 23%, #ffbd89 0%, var(--ball) 39%, var(--ball-mid) 65%, var(--ball-dark) 84%, #4c3029 100%);
-  box-shadow: inset 0 -6px 8px #4d291f55, inset 0 3px 2px #ffffdc8c, 4px 14px 15px #001a20a3
 }
 
-.ball-face {
-  position: relative;
-  container-type: inline-size;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  width: 74%;
-  height: 74%;
-  border-radius: 50%;
-  border: 2px solid #f9e6bc;
-  outline: 2px solid #75312366;
-  outline-offset: 3px;
-  box-shadow: inset -4px -6px 9px #d0ba86, 0 1px 3px #5736299c;
-  color: #283e39;
-  background: radial-gradient(at 34% 22%, #fffef0 8%, #fff2cf 62%, #e6d4a8)
+.carousel-guide {
+  background: radial-gradient(ellipse at 50% 52%, #142f2bc9, #102f2f4a 60%, transparent 81%);
 }
 
-/* The drum and each of its rows have exactly the height of the aperture.
-   One translateY(-100%) therefore advances one number at every screen size. */
-#current-number {
-  position: relative;
-  display: block;
-  flex: none;
-  width: 100%;
-  height: 1.02em;
-  overflow: hidden;
-  font: 700 68cqw/1 var(--serif);
-  letter-spacing: -.075em;
-  font-variation-settings: "opsz" 96;
-  font-variant-numeric: lining-nums tabular-nums;
-  -webkit-mask-image: linear-gradient(transparent, #000 15% 85%, transparent);
-  mask-image: linear-gradient(transparent, #000 15% 85%, transparent)
-}
-
-#number-drum,
-.drum-value {
-  display: block;
-  width: 100%;
-  height: 100%
-}
-
-.drum-value {
-  display: grid;
-  place-items: center;
-  padding-right: .06em
-}
-
-.ball-face::before,
-.ball-face::after {
+/* A reflected edge below the balls gives the track a physical surface. */
+.carousel-guide::after {
   content: "";
   position: absolute;
+  top: calc(50% + var(--ball-size) * .45);
+  left: 0;
+  right: 0;
+  height: 5px;
+  border-block: 1px solid #f6d39377;
+  background: linear-gradient(#f1cc82aa, #836334 41%, #4c442e 66%, #d5b173);
+  box-shadow: 0 3px 7px #062227a6;
+}
+
+#number-drum {
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.carousel-ball {
+  position: absolute;
+  left: 50%;
   top: 50%;
-  height: 2px;
-  width: 4%;
+  width: var(--ball-size);
+  height: var(--ball-size);
+  display: grid;
+  place-items: center;
+  border: 1px solid #fae1ad99;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 28% 14%, #fff8e6b8, transparent 23%),
+    radial-gradient(circle at 35% 26%, var(--chip, #f4ad7a), var(--ball) 44%, var(--ball-mid) 66%, var(--ball-dark) 84%, #322e26);
+  box-shadow:
+    inset 1px 2px 2px #ffefc991,
+    inset -2px -5px 5px #22292052,
+    0 6px 9px -3px #082524d6;
+  opacity: 0;
+}
+
+.drawing .carousel-ball {
+  will-change: transform, opacity;
+}
+
+.carousel-face {
+  position: relative;
+  width: 74%;
+  height: 74%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid #fff1ca;
+  border-radius: 50%;
+  color: #203e39;
+  background: radial-gradient(ellipse at 32% 19%, #ffffef, #fff1ca 66%, #d9c592);
+  outline: 1px solid #523c356e;
+  outline-offset: 2px;
+  box-shadow: inset -2px -3px 5px #b59d6c60, 0 2px 2px #302d2538;
+}
+
+.carousel-face small,
+.carousel-face i {
+  font: 1000 calc(var(--ball-size) * .062)/1.2 var(--sans);
+  letter-spacing: .11em;
+  color: #715330;
+}
+
+.carousel-face i {
+  font-size: calc(var(--ball-size) * .047);
+  letter-spacing: .07em;
+}
+
+.carousel-value {
+  font: 700 calc(var(--ball-size) * .425)/.98 var(--serif);
+  font-variation-settings: "opsz" 96;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -.075em;
+  padding-right: .075em;
+}
+
+.draw-window .selector {
+  position: absolute;
+  left: 50%;
+  width: clamp(15px, 3.8%, 24px);
+  height: 11px;
   border-radius: 2px;
-  background: #9e7b4099
+  background: linear-gradient(90deg, #b27d37, #fff1bc 44%, #e6b961 55%, #ac762d);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
-.ball-face::before { left: 2% }
-.ball-face::after { right: 2% }
-
-#current-letter,
-.ball-stars {
-  font: 1000 clamp(.52rem, .69vw, .7rem)/1.4 var(--sans);
-  letter-spacing: .18em
+.top-selector {
+  bottom: calc(50% + var(--ball-size) * .51);
+  transform: translateX(-50%);
 }
 
-.ball-stars {
-  font-size: clamp(.42rem, .52vw, .58rem);
-  letter-spacing: .15em;
-  color: #966535;
-  margin-top: 2px
+.bottom-selector {
+  top: calc(50% + var(--ball-size) * .51);
+  transform: translateX(-50%) rotate(180deg);
 }
 
-.revealed .halo {
-  animation: landing-glow .55s ease-out
+.revealed .carousel-ball.at-center .carousel-face {
+  animation: face-glint .7s ease-out;
+}
+
+@keyframes face-glint {
+  from { box-shadow: 0 0 0 2px #ffefb5ee, 0 0 14px #ffe3a18c; }
+  to { box-shadow: inset -2px -3px 5px #b59d6c60, 0 2px 2px #302d2538; }
 }
 
 [data-column=B] {
@@ -554,17 +538,8 @@ body[data-theme=stars] .world {
   --ball-dark: #735477
 }
 
-.drawing .main-ball {
-  animation: cradle var(--roll-time) ease-in-out both
-}
-
-.drawing .halo {
-  animation: halo-turn var(--roll-time) ease-out both
-}
-
-.drawing #number-drum,
 .drawing .belt {
-  will-change: transform
+  will-change: transform;
 }
 
 .track {
@@ -1137,22 +1112,6 @@ kbd {
   }
 }
 
-@keyframes cradle {
-  0%, 100% { transform: translateY(0) }
-  20% { transform: translateY(-3%) rotate(-2deg) }
-  65% { transform: translateY(-2%) rotate(1deg) }
-}
-
-@keyframes landing-glow {
-  from { box-shadow: 0 0 0 3px #ffde9255, 0 0 35px 8px #ffcd713d }
-  to { box-shadow: 0 0 0 6px #ffe08b08, 0 0 40px 7px #ffcf6b18 }
-}
-
-@keyframes halo-turn {
-  from { transform: rotate(0) }
-  to { transform: rotate(360deg) }
-}
-
 body.is-expanded .game-page,
 body.is-expanded .nav-inner {
   width: min(1540px, calc(100% - 36px))
@@ -1160,10 +1119,6 @@ body.is-expanded .nav-inner {
 
 body.is-expanded .number-cell {
   min-height: clamp(28px, 4vh, 50px)
-}
-
-body.is-expanded .ball-area {
-  width: clamp(146px, 15vw, 250px)
 }
 
 @media(min-width:1450px) {
@@ -1299,9 +1254,8 @@ body.is-expanded .ball-area {
     min-height: clamp(225px, 58vw, 300px)
   }
 
-  .ball-area {
-    width: clamp(116px, 31vw, 156px);
-    top: 47%
+  .draw-window {
+    inset-block: 39px 36px;
   }
 
   .pennants i {
@@ -1503,10 +1457,6 @@ body.is-expanded .ball-area {
 
   .legend {
     padding: 5px
-  }
-
-  .ball-area {
-    width: 103px
   }
 
   .console {

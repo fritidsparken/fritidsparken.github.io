@@ -58,6 +58,23 @@ let confettiTimer;
 let audio;
 let expanded = false;
 
+// Keep the draw on a real-time clock even when a device paints infrequently.
+// Time spent in a background tab is excluded from the five-second roll.
+let hiddenAt = document.hidden ? performance.now() : null;
+let hiddenTime = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenAt ??= performance.now();
+  } else if (hiddenAt !== null) {
+    hiddenTime += performance.now() - hiddenAt;
+    hiddenAt = null;
+  }
+});
+
+function visibleTime() {
+  return (hiddenAt ?? performance.now()) - hiddenTime;
+}
+
 function saveRound() {
   try { sessionStorage.setItem(storageKey, JSON.stringify(round)); } catch { /* Play without storage. */ }
 }
@@ -172,18 +189,53 @@ function rackWindow(numbers, selected) {
   return rackBalls(visible);
 }
 
-function drumValue(value) {
-  const row = document.createElement('span');
-  row.className = 'drum-value';
-  row.textContent = value;
-  return row;
+// Reuse seven whole balls. Each number stays on the same sphere until it
+// leaves the scene, including the winning ball as it rolls into the pointer.
+const carousel = Array.from({ length: 7 }, () => {
+  const ball = document.createElement('span');
+  ball.className = 'carousel-ball';
+  const face = document.createElement('span');
+  face.className = 'carousel-face';
+  const brand = document.createElement('small');
+  brand.textContent = 'BINGO';
+  const label = document.createElement('b');
+  label.className = 'carousel-value';
+  const stars = document.createElement('i');
+  stars.textContent = '★ ★ ★';
+  face.append(brand, label, stars);
+  ball.append(face);
+  $('number-drum').append(ball);
+  return { ball, label };
+});
+
+function showCarousel(sequence, position, reduced = false) {
+  const center = Math.round(position);
+  for (let offset = -3; offset <= 3; offset++) {
+    const index = center + offset;
+    const { ball, label } = carousel[index % carousel.length];
+    const value = sequence[index];
+    if (ball.dataset.number !== String(value)) {
+      label.textContent = String(value);
+      ball.dataset.number = String(value);
+      ball.dataset.column = value === '?' ? 'B' : columnFor(value);
+    }
+    // Reduce Motion keeps the slots still and softens the change of number.
+    const relative = reduced ? offset : index - position;
+    const depth = Math.min(Math.abs(relative), 3);
+    const scale = 1 - depth * .105;
+    const rotation = relative * 19;
+    const fade = reduced ? 1 - .2 * Math.abs(position - center) : 1;
+    ball.style.transform = 'translate(-50%, -50%) translate3d('
+      + (relative * 98).toFixed(2) + '%, ' + (depth * depth * 2.6).toFixed(2)
+      + '%, 0) rotate(' + rotation.toFixed(2) + 'deg) scale(' + scale.toFixed(4) + ')';
+    ball.style.opacity = String(fade * Math.max(0, 1 - depth * .18 - Math.max(0, depth - 2) * .46));
+    ball.style.zIndex = String(10 - Math.abs(offset));
+    ball.classList.toggle('at-center', offset === 0);
+  }
 }
 
 function rebuild() {
   cancelAnimationFrame(drawFrame);
-  const drum = $('number-drum');
-  drum.replaceChildren(drumValue(round.calls.at(-1) ?? '?'));
-  drum.style.transform = '';
   $('ball-rack').style.transform = '';
   drawing = false;
   $('machine').classList.remove('drawing');
@@ -202,7 +254,11 @@ function rebuild() {
     return cell;
   });
   $('calls-grid').replaceChildren(...cells);
-  $('ball-rack').replaceChildren(...rackWindow(numbers, round.calls.at(-1)));
+  const latest = round.calls.at(-1);
+  const resting = rackWindow(numbers, latest);
+  if (latest === undefined) resting[4].textContent = '?';
+  $('ball-rack').replaceChildren(...resting);
+  showCarousel(resting.map(ball => ball.textContent), 4);
   renderTeams();
   renderLatest();
 }
@@ -227,7 +283,6 @@ function drawNumber() {
   prepareSound();
 
   const rack = $('ball-rack');
-  const drum = $('number-drum');
   const machine = $('machine');
   const numbers = getRange(round.settings);
   const winner = remaining.at(-1);
@@ -248,17 +303,15 @@ function drawNumber() {
   const cruiseSteps = rackCenter + lap.length;
   const brakeSteps = extra.length + rackCenter + 1;
   const steps = cruiseSteps + brakeSteps;
-  const passing = Array.from(rack.children).slice(rackCenter + 1, rackCenter + steps + 1);
-  const frames = passing.map(ball => drumValue(ball.textContent));
-  drum.append(...frames);
-  const duration = 8000;
-  machine.style.setProperty('--roll-time', duration + 'ms');
+  const sequence = Array.from(rack.children, ball => ball.textContent);
+  const duration = 5000;
   machine.classList.remove('revealed');
   machine.classList.add('drawing');
 
   function positionReels(position) {
-    drum.style.transform = 'translate3d(0, ' + (-100 * position) + '%, 0)';
-    rack.style.transform = 'translate3d(calc(var(--step) * ' + (steps / 2 - position) + '), 0, 0)';
+    showCarousel(sequence, rackCenter + position, reducedMotion.matches);
+    const rackPosition = reducedMotion.matches ? Math.round(position) : position;
+    rack.style.transform = 'translate3d(calc(var(--step) * ' + (steps / 2 - rackPosition) + '), 0, 0)';
   }
 
   let previewCell;
@@ -267,9 +320,7 @@ function drawNumber() {
     remaining.pop();
     round.calls.push(winner);
     rack.replaceChildren(...landing);
-    drum.replaceChildren(frames.at(-1));
     rack.style.transform = '';
-    drum.style.transform = '';
     drawing = false;
     machine.classList.remove('drawing');
     renderLatest();
@@ -280,23 +331,25 @@ function drawNumber() {
   }
 
   let lastSlot = 0;
-  const start = performance.now();
+  let startedAt;
   positionReels(0);
-  function roll(now) {
-    const time = Math.min(1, Math.max(0, (now - start) / duration));
-    if (time === 1) {
+  function roll() {
+    const now = visibleTime();
+    startedAt ??= now;
+    const elapsed = now - startedAt;
+    if (elapsed >= duration) {
+      positionReels(steps);
       land();
       return;
     }
-    const distance = rollingDistance(time, cruiseSteps, brakeSteps);
-    const position = reducedMotion.matches ? Math.floor(distance) : distance;
+    const position = rollingDistance(elapsed / duration, cruiseSteps, brakeSteps);
     positionReels(position);
     const slot = Math.round(position);
     if (slot !== lastSlot) {
       lastSlot = slot;
       previewCell?.classList.remove('passing');
       if (!reducedMotion.matches && slot > 0) {
-        const number = Number(passing[slot - 1].textContent);
+        const number = Number(sequence[rackCenter + slot]);
         previewCell = $('calls-grid').children[number - round.settings.min];
         previewCell.classList.add('passing');
       }
