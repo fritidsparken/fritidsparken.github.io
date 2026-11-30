@@ -209,16 +209,15 @@ function rebuild() {
 
 // Integrate a short acceleration, a steady roll and a longer braking phase.
 // Both reels use this same distance in whole and fractional ball positions.
-function rollingDistance(time) {
+function rollingDistance(time, cruiseSteps, brakeSteps) {
   const runUp = 0.09;
-  const brakeAt = 0.67;
-  const cruiseEnd = brakeAt - runUp / 2;
-  const brakingDistance = (1 - brakeAt) / 2.5;
-  const totalDistance = cruiseEnd + brakingDistance;
-  if (time < runUp) return time * time / (2 * runUp * totalDistance);
-  if (time < brakeAt) return (time - runUp / 2) / totalDistance;
-  const brakeTimeLeft = (1 - time) / (1 - brakeAt);
-  return 1 - brakingDistance * brakeTimeLeft ** 2.5 / totalDistance;
+  // Linear acceleration, steady speed through the whole range, then ease to rest.
+  // Choose the speed so the final braking curve meets the cruise without a jolt.
+  const speed = (cruiseSteps + 2.5 * brakeSteps) / (1 - runUp / 2);
+  const brakeDuration = 2.5 * brakeSteps / speed;
+  if (time < runUp) return speed * time * time / (2 * runUp);
+  if (time < 1 - brakeDuration) return speed * (time - runUp / 2);
+  return cruiseSteps + brakeSteps * (1 - ((1 - time) / brakeDuration) ** 2.5);
 }
 
 function drawNumber() {
@@ -234,20 +233,21 @@ function drawNumber() {
   const winner = remaining.at(-1);
   const landing = rackWindow(numbers, winner);
   const rackCenter = Math.floor(landing.length / 2);
-  const passingNumbers = [];
-  while (passingNumbers.length < 45) {
-    const batch = shuffled(numbers);
-    const previous = passingNumbers.at(-1) ?? Number(rack.lastElementChild.textContent);
-    if (batch[0] === previous) [batch[0], batch[1]] = [batch[1], batch[0]];
-    passingNumbers.push(...batch.slice(0, 45 - passingNumbers.length));
+  const lap = shuffled(numbers);
+  if (lap[0] === Number(rack.lastElementChild.textContent)) {
+    [lap[0], lap[1]] = [lap[1], lap[0]];
   }
-  const last = passingNumbers.length - 1;
-  if (passingNumbers[last] === Number(landing[0].textContent)) {
-    passingNumbers[last] = numbers.find(n => n !== passingNumbers[last - 1] && n !== passingNumbers[last]);
+  const landingNumbers = landing.map(ball => Number(ball.textContent));
+  const extra = shuffled(numbers.filter(n => n !== lap.at(-1) && !landingNumbers.includes(n)))
+    .slice(0, Math.floor(numbers.length / 7));
+  if (!extra.length && lap.at(-1) === landingNumbers[0]) {
+    const last = lap.length - 1;
+    [lap[last], lap[last - 1]] = [lap[last - 1], lap[last]];
   }
-  const midway = rackBalls(passingNumbers);
-  rack.append(...midway, ...landing);
-  const steps = midway.length + landing.length;
+  rack.append(...rackBalls([...lap, ...extra]), ...landing);
+  const cruiseSteps = rackCenter + lap.length;
+  const brakeSteps = extra.length + rackCenter + 1;
+  const steps = cruiseSteps + brakeSteps;
   const passing = Array.from(rack.children).slice(rackCenter + 1, rackCenter + steps + 1);
   const frames = passing.map(ball => drumValue(ball.textContent));
   drum.append(...frames);
@@ -261,7 +261,9 @@ function drawNumber() {
     rack.style.transform = 'translate3d(calc(var(--step) * ' + (steps / 2 - position) + '), 0, 0)';
   }
 
+  let previewCell;
   function land() {
+    previewCell?.classList.remove('passing');
     remaining.pop();
     round.calls.push(winner);
     rack.replaceChildren(...landing);
@@ -286,14 +288,18 @@ function drawNumber() {
       land();
       return;
     }
-    // Hold each reading still for one second when reduced motion is preferred.
-    const position = reducedMotion.matches
-      ? Math.floor(time * 8) * Math.floor(steps / 8)
-      : steps * rollingDistance(time);
+    const distance = rollingDistance(time, cruiseSteps, brakeSteps);
+    const position = reducedMotion.matches ? Math.floor(distance) : distance;
     positionReels(position);
     const slot = Math.round(position);
-    if (slot !== lastSlot && slot < steps) {
+    if (slot !== lastSlot) {
       lastSlot = slot;
+      previewCell?.classList.remove('passing');
+      if (!reducedMotion.matches && slot > 0) {
+        const number = Number(passing[slot - 1].textContent);
+        previewCell = $('calls-grid').children[number - round.settings.min];
+        previewCell.classList.add('passing');
+      }
       melody([[640 + (slot % 3) * 45, 0, .055, .023]], 'triangle');
     }
     drawFrame = requestAnimationFrame(roll);

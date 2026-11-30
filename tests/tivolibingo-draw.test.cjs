@@ -42,7 +42,7 @@ class Element extends EventTarget {
   focus() {}
 }
 
-function mount({ reduce = false, calls = [] } = {}) {
+function mount({ reduce = false, calls = [], settings = settingsModule.DEFAULT_SETTINGS } = {}) {
   const elements = Object.fromEntries([...markup.matchAll(/\bid="([^"]+)"/g)].map(match => [match[1], new Element()]));
   const get = id => elements[id];
   const doc = new EventTarget();
@@ -52,11 +52,9 @@ function mount({ reduce = false, calls = [] } = {}) {
   doc.createElement = () => new Element();
   doc.querySelector = selector => selector === 'dialog[open]' && Object.values(elements).find(el => el.open);
   const storage = new Map();
-  if (calls.length) {
-    storage.set('fritidsparken.tivolibingo.v1', JSON.stringify({
-      settings: settingsModule.DEFAULT_SETTINGS, sound: false, boards: [], marks: [], calls
-    }));
-  }
+  storage.set('fritidsparken.tivolibingo.v1', JSON.stringify({
+    settings, sound: false, boards: [], marks: [], calls
+  }));
   const sessionStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
   let now = 0;
   let nextId = 0;
@@ -111,7 +109,8 @@ test('both reels move through numbers before recording one shared result', () =>
   const values = drum.children.map(child => child.textContent);
   assert.ok(new Set(values).size > 3, 'several different numbers pass the main window');
   const passingBalls = rack.children.slice(5, -4).map(ball => ball.textContent);
-  assert.equal(passingBalls.length, 54);
+  const allNumbers = Array.from({ length: 75 }, (_, i) => i + 1);
+  assert.deepEqual(passingBalls.slice(4, 79).map(Number).sort((a, b) => a - b), allNumbers);
   assert.deepEqual(values.slice(1), passingBalls, 'both reels show the same sequence through the pointer');
   const finalGlyph = drum.lastElementChild;
   const winner = Number(finalGlyph.textContent);
@@ -161,9 +160,9 @@ test('reduced motion and the last number leave the round in a consistent state',
   const { get, advance } = mount({ reduce: true, calls });
   get('draw').click();
   const initialFrame = get('number-drum').style.transform;
-  advance(160);
+  advance(32);
   assert.equal(get('number-drum').style.transform, initialFrame, 'reduced motion holds stationary readings');
-  advance(6900);
+  advance(7100);
   assert.equal(Number(get('count-drawn').textContent), 74);
   advance(1000);
   assert.equal(landed(get, 75), 75);
@@ -171,4 +170,22 @@ test('reduced motion and the last number leave the round in a consistent state',
   get('draw').click();
   advance(8200);
   assert.equal(landed(get, 75), 75);
+});
+
+test('the full configured interval passes before braking, including previously called numbers', () => {
+  for (const [min, max] of [[27, 35], [1, 90]]) {
+    const settings = { ...settingsModule.DEFAULT_SETTINGS, min, max, size: 3 };
+    const range = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+    const { get, advance } = mount({ settings, calls: [min] });
+    get('draw').click();
+    const rows = get('number-drum').children;
+    assert.deepEqual(rows.slice(5, 5 + range.length).map(row => Number(row.textContent)).sort((a, b) => a - b), range);
+    advance(4200);
+    const slot = Math.round(-Number(get('number-drum').style.transform.match(/([-\d.]+)%/)[1]) / 100);
+    const preview = get('calls-grid').children.filter(cell => cell.classList.contains('passing'));
+    assert.deepEqual(preview.map(cell => Number(cell.textContent)), [Number(rows[slot].textContent)]);
+    advance(4000);
+    assert.notEqual(landed(get, 2), min);
+    assert.ok(get('calls-grid').children.every(cell => !cell.classList.contains('passing')));
+  }
 });

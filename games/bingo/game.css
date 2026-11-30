@@ -800,6 +800,11 @@ h2,
   color: #fff9e3
 }
 
+.number-cell.passing {
+  outline: 2px solid #bc842e;
+  outline-offset: -2px;
+}
+
 .number-cell.latest {
   background: #f5bf65;
   border-color: #956e3e;
