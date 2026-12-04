@@ -845,6 +845,8 @@ body.std-design #catalog .grid.fun-grid {
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--gym-gap);
+  max-width: 62rem;
+  margin-inline: auto;
 }
 
 #catalog .gym-grid .gym-card {
@@ -853,15 +855,21 @@ body.std-design #catalog .grid.fun-grid {
   align-items: stretch;
 }
 
-#catalog .gym-card .gym-photo {
+#catalog .gym-card > .gym-icon {
   display: block;
-  width: 100%;
+  width: min(65%, 10.5rem);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 1.125rem auto 0;
+  border-radius: 1.25rem;
 }
 
-#catalog .gym-card .gym-photo img {
-  display: block;
-  width: 100%;
-  height: auto;
+#catalog .gym-card > .ctext {
+  text-align: center;
+}
+
+body.std-design #catalog .gym-card .ctext strong {
+  padding-right: 0;
 }
 
 @media (max-width: 900px) {
