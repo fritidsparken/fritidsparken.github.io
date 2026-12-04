@@ -120,6 +120,12 @@
     }
 
     button.addEventListener('click', openPrintDialog);
+    window.addEventListener('beforeprint', () => {
+      button.disabled = true;
+    }, { signal: controller.signal });
+    window.addEventListener('afterprint', () => {
+      if (dialog.open && dialog.classList.contains('is-ready')) dialog.close();
+    }, { signal: controller.signal });
     dialog.querySelector('[data-close-preview]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
       controller.abort();
