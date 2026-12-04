@@ -836,3 +836,48 @@ body.std-design #catalog .grid.fun-grid {
   body.std-design #catalog .fun-grid .fun-card > .ctext { padding-left: 1px; padding-right: 1px; }
   #catalog .fun-grid .fun-card .ctext small { display: none; }
 }
+
+/* Center each row of Fritidsgympa cards, including filtered results. */
+#catalog .gym-grid {
+  --gym-gap: 20px;
+  --gym-card-width: calc((100% - 2 * var(--gym-gap)) / 3);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gym-gap);
+}
+
+#catalog .gym-grid .gym-card {
+  flex: 0 0 var(--gym-card-width);
+  flex-direction: column;
+  align-items: stretch;
+}
+
+#catalog .gym-card .gym-photo {
+  display: block;
+  width: 100%;
+}
+
+#catalog .gym-card .gym-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 900px) {
+  #catalog .gym-grid {
+    --gym-card-width: calc((100% - var(--gym-gap)) / 2);
+  }
+}
+
+@media (max-width: 540px) {
+  #catalog .gym-grid {
+    --gym-card-width: 100%;
+  }
+}
+
+@media (max-width: 540px) and (max-height: 500px) and (orientation: landscape) {
+  #catalog .gym-grid {
+    --gym-card-width: calc((100% - var(--gym-gap)) / 2);
+  }
+}
