@@ -62,7 +62,7 @@ window.FP_patchSummerPainter = function patchSummerPainter(source) {
    for(const index of region.pixels){
      const x=index%W-region.minX,y=Math.floor(index/W)-region.minY,k=(y*width+x)*4,s=index*4;
      const r=summerReferencePixels[s],g=summerReferencePixels[s+1],b=summerReferencePixels[s+2];
-     const paper=Math.min(r,g,b)>245&&Math.max(r,g,b)-Math.min(r,g,b)<9;
+     const paper=!isChristmasReferenceTarget&&Math.min(r,g,b)>245&&Math.max(r,g,b)-Math.min(r,g,b)<9;
      pixels.data[k]=paper?255:r;
      pixels.data[k+1]=paper?255:g;
      pixels.data[k+2]=paper?255:b;
@@ -81,6 +81,61 @@ window.FP_patchSummerPainter = function patchSummerPainter(source) {
      }
      return false;
    }).map(region=>({type:"summerRegion",region}));
+ }
+ function christmasPaintingPlan(regions){
+   const total=W*H,owners=new Uint32Array(total),queue=new Uint32Array(total);
+   const ink=lctx.getImageData(0,0,W,H).data;
+   let tail=0;
+   for(const [index,region] of regions.entries()){
+     for(const pixel of region.pixels){
+       owners[pixel]=index+1;
+       queue[tail++]=pixel;
+     }
+   }
+
+   // Assign thin edges and details smaller than the flood-fill threshold to
+   // the nearest region. They appear in that region's animation step.
+   function visit(pixel,owner){
+     if(owners[pixel])return;
+     owners[pixel]=owner;
+     queue[tail++]=pixel;
+   }
+   for(let head=0;head<tail;head++){
+     const pixel=queue[head],x=pixel%W,owner=owners[pixel];
+     if(x>0)visit(pixel-1,owner);
+     if(x<W-1)visit(pixel+1,owner);
+     if(pixel>=W)visit(pixel-W,owner);
+     if(pixel<total-W)visit(pixel+W,owner);
+   }
+
+   const groups=new Map();
+   for(let pixel=0;pixel<total;pixel++){
+     const offset=pixel*4,visible=255-ink[offset+3];
+     if(!visible)continue;
+     // Keep the original ink above the paint. Compensate for its opacity
+     // so a reference edge never darkens a second time.
+     const r=Math.min(255,Math.round(summerReferencePixels[offset]*255/visible));
+     const g=Math.min(255,Math.round(summerReferencePixels[offset+1]*255/visible));
+     const b=Math.min(255,Math.round(summerReferencePixels[offset+2]*255/visible));
+     if(Math.min(r,g,b)>252)continue;
+     summerReferencePixels[offset]=r;
+     summerReferencePixels[offset+1]=g;
+     summerReferencePixels[offset+2]=b;
+     const owner=owners[pixel],x=pixel%W,y=(pixel-x)/W;
+     let group=groups.get(owner);
+     if(!group){
+       group={pixels:[],minX:x,minY:y,maxX:x,maxY:y};
+       groups.set(owner,group);
+     }
+     group.pixels.push(pixel);
+     group.minX=Math.min(group.minX,x);
+     group.maxX=Math.max(group.maxX,x);
+     group.maxY=y;
+   }
+
+   return Array.from(groups.values())
+     .sort((a,b)=>b.pixels.length-a.pixels.length)
+     .map(region=>({type:"summerRegion",region}));
  }
  function paintSpringRegion(step){`, "summer masked painting");
 
@@ -120,7 +175,7 @@ window.FP_patchSummerPainter = function patchSummerPainter(source) {
   );
   replaceOnce(
     'resolve,(isSpringTarget||isCarTarget)?Math.max(8,Math.min(150,18000/plan.length)):',
-    'resolve,(isSummerTarget||isAutumnTarget||isWinterTarget||isBakeryTarget)?Math.max(12,Math.min((isCatalogReferenceTarget||isMachineTarget)?425:150,18000/plan.length)):(isSpringTarget||isCarTarget)?Math.max(8,Math.min(150,18000/plan.length)):',
+    'resolve,(isSummerTarget||isAutumnTarget||isWinterTarget||isBakeryTarget)?Math.max(isChristmasReferenceTarget?4:12,Math.min((isChristmasReferenceTarget||isCatalogReferenceTarget||isMachineTarget)?425:150,18000/plan.length)):(isSpringTarget||isCarTarget)?Math.max(8,Math.min(150,18000/plan.length)):',
     "summer animation pace"
   );
   replaceOnce(
@@ -235,12 +290,13 @@ window.FP_patchSummerPainter = function patchSummerPainter(source) {
  const pokemonReference=pokemonReferencePaths[imagePath];
  const isPokemonReferenceTarget=!!pokemonReference;
  const excludePokemonPaper=pokemonReference?.startsWith("./assets/pokemon-references-20261125-voltorb/");
+ const isChristmasReferenceTarget=!!REFERENCE&&/[/](?:jul-20261021|coloring-expansion-20261124[/]jul)[/]/.test(imagePath);
  const isCatalogReferenceTarget=!!REFERENCE&&/[/](?:superhjaltar|fotbollsproffs|fotbollslag-20261022|squishy-20261021|smink|spel|coloring-expansion-20261124)[/]/.test(imagePath);
  const pokemonTexture=isPokemonReferenceTarget?pokemonReference+"-texture.webp":"";
  if(isPokemonReferenceTarget)REFERENCE=pokemonReference+"-reference.webp";`,
     'Pokémon reference mappings');
   source=source.replaceAll('isSummerTarget||isAutumnTarget||isWinterTarget||isBakeryTarget||isMachineTarget',
-    'isCatalogReferenceTarget||isPokemonReferenceTarget||isSummerTarget||isAutumnTarget||isWinterTarget||isBakeryTarget||isMachineTarget');
+    'isChristmasReferenceTarget||isCatalogReferenceTarget||isPokemonReferenceTarget||isSummerTarget||isAutumnTarget||isWinterTarget||isBakeryTarget||isMachineTarget');
   replaceOnce('if(isPokemonTarget){\n     const title=', 'if(isPokemonTarget&&!REFERENCE){\n     const title=', 'show supplied reference without generated suggestion');
   replaceOnce('ref.onerror=()=>reject(new Error("Referens saknas"));ref.src=REFERENCE;',
     'ref.onerror=()=>reject(new Error("Referens saknas"));ref.src=isPokemonReferenceTarget?pokemonTexture:REFERENCE;',
@@ -250,7 +306,7 @@ window.FP_patchSummerPainter = function patchSummerPainter(source) {
   replaceOnce('if((isGhost||!touchesEdge)&&tail>=', 'if((!touchesEdge||(isGhost&&!excludePaper))&&tail>=',
     'keep paper outside the Pokémon animation');
   replaceOnce('plan=summerPaintingPlan(await findAutoRegions(true));',
-    'plan=summerPaintingPlan(await findAutoRegions(true,excludePokemonPaper));\n       if(isPokemonReferenceTarget)plan.sort((a,b)=>b.region.area-a.region.area);',
+    'const regions=await findAutoRegions(true,excludePokemonPaper);\n       plan=isChristmasReferenceTarget?christmasPaintingPlan(regions):summerPaintingPlan(regions);\n       if(isPokemonReferenceTarget)plan.sort((a,b)=>b.region.area-a.region.area);',
     'large Pokémon areas before details');
   const referenceLayoutCSS = `
 .fp-pokemon-suggestion-title{margin:0 54px 8px 2px;color:#203b2a;font-size:clamp(19px,3vw,26px);line-height:1.15}
