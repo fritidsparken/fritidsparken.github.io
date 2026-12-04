@@ -54,3 +54,133 @@
 .fp-color-print-bar button {
   min-height: 44px;
 }
+
+@media screen {
+  .fp-color-print-preview {
+    width: min(94vw, 760px);
+    max-width: none;
+    max-height: 90dvh;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper, #faf9f3);
+    color: var(--ink, #213e34);
+  }
+
+  .fp-color-print-preview::backdrop {
+    background: #102b24b8;
+  }
+
+  .fp-color-print-controls {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 16px;
+    background: var(--paper, #faf9f3);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .fp-color-print-controls h2 {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 1.25rem;
+  }
+
+  .fp-color-print-controls p {
+    flex: 1 1 8rem;
+    margin: 0;
+  }
+
+  .fp-color-print-controls button {
+    min-height: 44px;
+    margin: 0;
+  }
+
+  .fp-color-print-sheet {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 210 / 297;
+    margin: 12px;
+    padding: 4.8%;
+    background: white;
+    box-shadow: 0 1px 5px #102b2433;
+  }
+}
+
+.fp-color-print-sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+@page fp-coloring {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html:has(.fp-color-print-preview.is-ready[open]),
+  body:has(> .fp-color-print-preview.is-ready[open]) {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: white;
+  }
+
+  body:has(> .fp-color-print-preview.is-ready[open]) > :not(.fp-color-print-preview) {
+    display: none !important;
+  }
+
+  body:has(> .fp-color-print-preview.is-ready[open]) {
+    page: fp-coloring;
+  }
+
+  .fp-color-print-preview.is-ready[open] {
+    display: block;
+    box-sizing: border-box;
+    position: static;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: white;
+  }
+
+  .fp-color-print-preview.is-ready[open] .fp-color-print-pages,
+  .fp-color-print-preview.is-ready[open] .fp-color-print-pages * {
+    visibility: visible !important;
+  }
+
+  .fp-color-print-preview::backdrop,
+  .fp-color-print-controls,
+  .fp-color-print-preview:not(.is-ready) {
+    display: none !important;
+  }
+
+  .fp-color-print-pages,
+  .fp-color-print-sheet {
+    height: 100%;
+  }
+
+  .fp-color-print-sheet {
+    box-sizing: border-box;
+    padding: 10mm;
+    break-inside: avoid;
+  }
+
+  .fp-color-print-sheet + .fp-color-print-sheet {
+    break-before: page;
+  }
+}

@@ -7,7 +7,6 @@
   };
   const originalLabels = new WeakMap();
   let loader;
-  let printDocument;
 
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, char => ({
@@ -87,94 +86,101 @@
     return loader;
   }
 
-  async function fetchOriginal(source) {
-    const response = await fetch(source);
+  async function fetchOriginal(source, signal) {
+    const response = await fetch(source, { signal });
     if (!response.ok) throw new Error(`Could not load ${source}`);
     return response.blob();
   }
 
-  function createPrintDocument(title) {
-    const frame = document.createElement('iframe');
-    frame.title = title;
-    frame.tabIndex = -1;
-    frame.setAttribute('aria-hidden', 'true');
-    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:718px;height:1040px;border:0';
-    document.body.append(frame);
+  function createPrintDocument(gallery) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'fp-color-print-preview';
+    dialog.setAttribute('aria-labelledby', 'fp-color-print-title');
+    dialog.innerHTML = `
+      <div class="fp-color-print-controls">
+        <h2 id="fp-color-print-title">Förhandsgranska ${gallery.title}</h2>
+        <p role="status">Förbereder utskriften …</p>
+        <button type="button" class="secondary" data-close-preview autofocus>Stäng</button>
+        <button type="button" class="primary" data-print-now disabled>Skriv ut</button>
+      </div>
+      <div class="fp-color-print-pages"></div>`;
 
-    const doc = frame.contentDocument;
-    doc.open();
-    doc.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><style>
-      @page { size: A4 portrait; margin: 0; }
-      html, body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-      }
-      .print-sheet {
-        box-sizing: border-box;
-        display: block;
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        padding: 10mm;
-        break-inside: avoid;
-        page-break-inside: avoid;
-      }
-      /* Percentages follow the actual printable page area, including the user's
-         paper and margin settings. A fixed height can spill onto a blank sheet. */
-      /* Start a new sheet only between motifs; never create a trailing blank page. */
-      .print-sheet + .print-sheet {
-        break-before: page;
-        page-break-before: always;
-      }
-      .print-sheet img {
-        display: block;
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-      }
-    </style></head><body></body></html>`);
-    doc.close();
-    doc.title = title;
+    const status = dialog.querySelector('[role="status"]');
+    const button = dialog.querySelector('[data-print-now]');
+    const pages = dialog.querySelector('.fp-color-print-pages');
+    const controller = new AbortController();
     const urls = [];
+    function openPrintDialog() {
+      try {
+        window.print();
+      } catch (error) {
+        console.error('Could not open the print dialog', error);
+        status.textContent = 'Kunde inte öppna utskriften. Försök igen.';
+      }
+    }
+
+    button.addEventListener('click', openPrintDialog);
+    dialog.querySelector('[data-close-preview]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+      controller.abort();
+      dialog.remove();
+      for (const url of urls.splice(0)) URL.revokeObjectURL(url);
+    }, { once: true });
+
+    document.body.append(dialog);
+    dialog.showModal();
     return {
-      doc, urls,
-      dispose() {
-        frame.remove();
-        for (const url of urls) URL.revokeObjectURL(url);
+      pages, urls, signal: controller.signal,
+      showError(message) {
+        pages.replaceChildren();
+        status.textContent = message;
+      },
+      finish() {
+        if (!dialog.open) return;
+        const count = pages.childElementCount;
+        status.textContent = count === 1 ? '1 sida' : `${count} sidor`;
+        dialog.classList.add('is-ready');
+        button.disabled = false;
+        openPrintDialog();
       }
     };
   }
 
-  async function appendImage(print, pages, blob) {
-    const image = print.doc.createElement('img');
-    const url = URL.createObjectURL(blob);
-    print.urls.push(url);
-    image.src = url;
-    await image.decode();
+  async function appendImage(print, pages, source, title) {
+    print.signal.throwIfAborted();
+    const image = document.createElement('img');
+    const cancel = () => image.removeAttribute('src');
+    print.signal.addEventListener('abort', cancel, { once: true });
+    image.src = source;
+    try {
+      await image.decode();
+    } finally {
+      print.signal.removeEventListener('abort', cancel);
+    }
 
-    const sheet = print.doc.createElement('section');
-    sheet.className = 'print-sheet';
+    const sheet = document.createElement('div');
+    sheet.className = 'fp-color-print-sheet';
+    image.alt = title;
     sheet.append(image);
     pages.append(sheet);
   }
 
-  async function appendPdf(print, pages, blob) {
+  async function appendPdf(print, pages, blob, title) {
     const { getDocument } = await loadPdfRenderer();
+    print.signal.throwIfAborted();
     const task = getDocument({
       data: await blob.arrayBuffer(),
-      ownerDocument: print.doc,
       isEvalSupported: false,
       useSystemFonts: true
     });
     try {
       const pdf = await task.promise;
       for (let number = 1; number <= pdf.numPages; number++) {
+        print.signal.throwIfAborted();
         const page = await pdf.getPage(number);
         const base = page.getViewport({ scale: 1 });
         const viewport = page.getViewport({ scale: 1800 / Math.max(base.width, base.height) });
-        const canvas = print.doc.createElement('canvas');
+        const canvas = document.createElement('canvas');
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
         try {
@@ -186,7 +192,9 @@
           }).promise;
           const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
           if (!image) throw new Error('Could not prepare PDF page');
-          await appendImage(print, pages, image);
+          const url = URL.createObjectURL(image);
+          print.urls.push(url);
+          await appendImage(print, pages, url, title);
         } finally {
           canvas.width = canvas.height = 0;
           page.cleanup();
@@ -198,23 +206,32 @@
   }
 
   async function appendMotif(print, motif) {
+    const path = new URL(motif.source, location.href).pathname;
+    const pages = document.createDocumentFragment();
+    if (!/\.pdf$/i.test(path) && motif.source === motif.preview) {
+      await appendImage(print, pages, motif.source, motif.title);
+      print.pages.append(pages);
+      return;
+    }
+
     const firstUrl = print.urls.length;
-    let pages = print.doc.createDocumentFragment();
     try {
-      const original = await fetchOriginal(motif.source);
-      const path = new URL(motif.source, location.href).pathname;
+      const original = await fetchOriginal(motif.source, print.signal);
       if (original.type === 'application/pdf' || /\.pdf$/i.test(path)) {
-        await appendPdf(print, pages, original);
+        await appendPdf(print, pages, original, motif.title);
       } else {
-        await appendImage(print, pages, original);
+        const url = URL.createObjectURL(original);
+        print.urls.push(url);
+        await appendImage(print, pages, url, motif.title);
       }
     } catch (error) {
       for (const url of print.urls.splice(firstUrl)) URL.revokeObjectURL(url);
+      print.signal.throwIfAborted();
       if (motif.source === motif.preview) throw error;
-      pages = print.doc.createDocumentFragment();
-      await appendImage(print, pages, await fetchOriginal(motif.preview));
+      pages.replaceChildren();
+      await appendImage(print, pages, motif.preview, motif.title);
     }
-    print.doc.body.append(pages);
+    print.pages.append(pages);
   }
 
   async function printSelection(gallery) {
@@ -223,28 +240,22 @@
     gallery.busy = true;
     gallery.notice = '';
     syncControls();
+    let print;
     let current;
     try {
-      printDocument?.dispose();
-      printDocument = createPrintDocument(`Fritidsparken – ${gallery.title}`);
+      print = createPrintDocument(gallery);
       for (const motif of motifs) {
         current = motif;
-        await appendMotif(printDocument, motif);
+        await appendMotif(print, motif);
       }
-      // Let the browser finish the image/layout task before entering print mode.
-      await new Promise(resolve => setTimeout(resolve, 0));
-      // All pages and images are ready before showing the native dialog.
-      current = undefined;
-      const view = printDocument.doc.defaultView;
-      view.focus();
-      view.print();
+      print.finish();
     } catch (error) {
+      if (print?.signal.aborted) return;
       console.error('Could not print selected pages', error);
-      printDocument?.dispose();
-      printDocument = undefined;
       gallery.notice = current
         ? `Kunde inte läsa ”${current.title}”. Avmarkera bilden eller försök igen.`
         : 'Kunde inte öppna utskriften. Försök igen.';
+      print?.showError(gallery.notice);
     } finally {
       gallery.busy = false;
       syncControls();
