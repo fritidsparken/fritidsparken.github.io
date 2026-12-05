@@ -60,7 +60,7 @@ function setup(id){
  canvas.dataset.rendered='1';
  canvas.listeners['draw-guide-ready'][0]();
  const lesson=()=>holder.querySelector('.draw-lesson'),cards=()=>holder.querySelectorAll('.draw-lesson-board'),next=()=>holder.querySelector('.draw-lesson-wait')?.querySelector('button');
- function finish(){let guard=0;while(frames.size){assert.ok(guard++<1000,'animation terminates');clock+=3000;const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(clock))}}
+ function finish(){let guard=0;while(frames.size){assert.ok(guard++<1000,'animation terminates');clock+=16;const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(clock))}}
  return {document,holder,modal,observers,frames,lesson,cards,next,finish};
 }
 for(const id of ids){
@@ -88,3 +88,43 @@ for(const id of ids){
  const close=setup(id);close.modal.remove();close.observers.forEach(o=>!o.stopped&&o.fn());assert.equal(close.frames.size,0,id+' close cancels animation');
 }
 assert.equal(ids.length,63);console.log('PASS: all 63 dialogs open; 63 motifs × 5 steps, pause gates, replay, double-click protection, and close cleanup.');
+
+// A small break in chalk must not send the pen to a different line mid-stroke.
+{
+ const width=372,height=498;
+ const panel=new Uint8ClampedArray(width*height*4);
+ for(let i=0;i<panel.length;i+=4) panel.set([14,47,30,255],i);
+ const horizontal=(y,from,to)=>{
+  for(let dy=0;dy<4;dy++)for(let x=from;x<to;x++)panel.set([228,221,192,255],((y+dy)*width+x)*4);
+ };
+ horizontal(90,45,144);horizontal(90,146,295);
+ horizontal(300,85,215);
+
+ let pixels;
+ const document={createElement:()=>({
+  getContext:()=>({
+   drawImage(){},
+   getImageData:()=>({data:panel,width,height}),
+   createImageData:()=>({data:new Uint8ClampedArray(panel.length),width,height}),
+   putImageData:image=>{pixels=image.data}
+  })
+ })};
+ const animation={};
+ vm.runInNewContext(fs.readFileSync('js/drawing-reference-animation.js','utf8'),{window:animation,document});
+ const lesson=animation.prepareDrawingReference({},0);
+ const colorAt=(x,y)=>pixels[(y*width+x)*4];
+ lesson.paint(.28);
+ assert.equal(colorAt(150,91),228,'the pen continues across a chalk gap on the same line');
+ assert.equal(colorAt(150,301),14,'the second line waits until the first is done');
+ let previous=null,lifted=false,sawSecond=false;
+ for(let time=.28*lesson.duration;time<lesson.duration;time+=16){
+  const pen=lesson.paint(time/lesson.duration);
+  if(!pen) lifted=true;
+  if(pen&&previous) assert.ok(Math.hypot(pen.x-previous.x,pen.y-previous.y)<7,'a visible pen cannot jump across the panel');
+  if(pen&&pen.y>250){assert.ok(lifted,'the pen lifts between independent lines');sawSecond=true;}
+  previous=pen;
+ }
+ assert.ok(sawSecond);
+ assert.equal(lesson.paint(1),null);
+ assert.deepEqual(pixels,panel,'the completed animation is the unmodified reference panel');
+}

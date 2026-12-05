@@ -364,11 +364,11 @@ body:has(.draw-modalback){overflow:hidden}
     card.append(reference.canvas,svg);
    }
 
-   status.textContent='Steg '+(index+1)+' av 5 – följ pennan.';
-   let item=0,elapsed=0,last=0;
+   status.textContent='Steg '+(index+1)+' av 5 – följ ritningen.';
+   let item=0,elapsed=0,last=null;
    function tick(now){
     if(disposed||!section.isConnected)return;
-    const dt=last?now-last:0;last=now;
+    const dt=last===null?0:Math.min(50,now-last);last=now;
     if(!document.hidden)elapsed+=dt;
     if(penguin){
      const a=reference.active[item],progress=Math.min(1,elapsed/a.duration);
@@ -378,18 +378,18 @@ body:has(.draw-modalback){overflow:hidden}
      }else{
       a.p.style.strokeDashoffset=a.length*(1-progress);
       const pt=a.p.getPointAtLength(a.length*progress);
-      pen.setAttribute('visibility','visible');
+      pen.setAttribute('visibility',progress<1?'visible':'hidden');
       pen.setAttribute('cx',pt.x);
       pen.setAttribute('cy',pt.y);
      }
-     if(progress===1){item++;elapsed=0}
+     if(elapsed>=a.duration+115){item++;elapsed=0}
      if(item<reference.active.length){frame=requestAnimationFrame(tick);return}
      reference.finish();
     }else{
      const progress=Math.min(1,elapsed/reference.duration);
      const pt=reference.paint(progress);
+     pen.setAttribute('visibility',pt?'visible':'hidden');
      if(pt){
-      pen.setAttribute('visibility','visible');
       pen.setAttribute('cx',pt.x);
       pen.setAttribute('cy',pt.y);
      }
