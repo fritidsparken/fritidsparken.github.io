@@ -845,8 +845,6 @@ body.std-design #catalog .grid.fun-grid {
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--gym-gap);
-  max-width: 62rem;
-  margin-inline: auto;
 }
 
 #catalog .gym-grid .gym-card {
@@ -870,6 +868,12 @@ body.std-design #catalog .grid.fun-grid {
 
 body.std-design #catalog .gym-card .ctext strong {
   padding-right: 0;
+}
+
+@media (min-width: 1120px) {
+  #catalog .gym-grid {
+    --gym-card-width: calc((100% - 3 * var(--gym-gap)) / 4);
+  }
 }
 
 @media (max-width: 900px) {
