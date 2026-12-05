@@ -269,17 +269,20 @@ const file=images[name];
 return file?'<img src="./assets/'+file+'" alt="Fotografi av resultatet för '+name+'">':'';
 }
 function renderActivityCard(activity) {
-  const [emoji, , title, description] = activity;
-  const preview = createPreview(title);
-  const artwork = preview ? '<span class="create-preview">' + preview + '</span>' :
-    '<span class="emoji">' + emoji + '</span>';
+  const [emoji, section, title, description] = activity;
+  const isRast = section === "Rast";
+  const preview = isRast ? "" : createPreview(title);
+  const artwork = isRast
+    ? '<img class="rast-icon" src="' + rastActivityIcon(title) + '" width="320" height="320" alt="" loading="lazy" decoding="async">'
+    : preview ? '<span class="create-preview">' + preview + '</span>' : '<span class="emoji">' + emoji + '</span>';
+  const cardClass = isRast ? ' rast-card' : preview ? ' create-card' : '';
   const href = rastActivityPath(activity) || "#";
-  return '<a class="card' + (preview ? ' create-card' : '') + '" href="' + href + '" data-title="' + title + '">' +
+  return '<a class="card' + cardClass + '" href="' + href + '" data-title="' + title + '">' +
     artwork + '<span class="ctext"><strong>' + title + '</strong><small>' + description +
     '</small></span><span class="arrow">›</span></a>';
 }
 
-function draw(){document.documentElement.classList.toggle("snow-leopard-open",category==="Roliga verktyg"&&["snoleopard","skillnader"].includes(funTool));window.FPGameHub?.stop();if(category==="Spel"){if(window.FPGameHub)window.FPGameHub.render();return}if(category==="Halloweenpyssel"){$("#catalog").innerHTML=halloweenGallery($("#search").value.toLocaleLowerCase("sv"));return}if(category==="Julpyssel"){$("#catalog").innerHTML=christmasGallery($("#search").value.toLocaleLowerCase("sv"));return}if(category==="Roliga verktyg"){renderFun();return}if(pearlPage){$("#catalog").innerHTML=pearlGallery($("#search").value.toLocaleLowerCase("sv"));return}let q=$("#search").value.toLocaleLowerCase("sv");if(category==="Klippdockor"){$("#catalog").innerHTML=dollGallery(q);return}if(category==="Fritidsgympa"){$("#catalog").innerHTML=gymGallery(q);return}if(category==="Rita steg-för-steg"){$("#catalog").innerHTML=drawingGallery(q);return}if(category==="Mandala"){$("#catalog").innerHTML=mandalaGallery(q);return}let list=activities.filter(a=>(category==="Alla"||a[1]===category)&&a.join(" ").toLocaleLowerCase("sv").includes(q));let groups=category==="Alla"?cats.slice(1).filter(g=>g!=="Mandala"&&g!=="Klippdockor"):[category];let html="";groups.forEach(g=>{let subgroups=[g];subgroups.forEach(sub=>{let entries=list.filter(a=>a[1]===g&&(a[6]==="Klippdockor"?"Pyssel":(a[6]||g))===sub);if(entries.length){let icon={Skapa:"🎨",Pyssel:"✂️",Mandala:"🌀",Spel:"🎮",Rast:"🛝",Ute:"🌿",Bygga:"🧱",Klurigt:"🧠",Lugnt:"☁️",Tillsammans:"🤝"}[sub]||"✂️";html+='<section class="group"><h3>'+icon+" "+sub+'</h3><div class="grid">'+entries.map(renderActivityCard).join("")+"</div></section>"}})});$("#catalog").innerHTML=html||'<div class="empty">Hittade inget – prova ett annat ord 🌱</div>'}
+function draw(){document.documentElement.classList.toggle("snow-leopard-open",category==="Roliga verktyg"&&["snoleopard","skillnader"].includes(funTool));window.FPGameHub?.stop();if(category==="Spel"){if(window.FPGameHub)window.FPGameHub.render();return}if(category==="Halloweenpyssel"){$("#catalog").innerHTML=halloweenGallery($("#search").value.toLocaleLowerCase("sv"));return}if(category==="Julpyssel"){$("#catalog").innerHTML=christmasGallery($("#search").value.toLocaleLowerCase("sv"));return}if(category==="Roliga verktyg"){renderFun();return}if(pearlPage){$("#catalog").innerHTML=pearlGallery($("#search").value.toLocaleLowerCase("sv"));return}let q=$("#search").value.toLocaleLowerCase("sv");if(category==="Klippdockor"){$("#catalog").innerHTML=dollGallery(q);return}if(category==="Fritidsgympa"){$("#catalog").innerHTML=gymGallery(q);return}if(category==="Rita steg-för-steg"){$("#catalog").innerHTML=drawingGallery(q);return}if(category==="Mandala"){$("#catalog").innerHTML=mandalaGallery(q);return}let list=activities.filter(a=>(category==="Alla"||a[1]===category)&&a.join(" ").toLocaleLowerCase("sv").includes(q));let groups=category==="Alla"?cats.slice(1).filter(g=>g!=="Mandala"&&g!=="Klippdockor"):[category];let html="";groups.forEach(g=>{let subgroups=[g];subgroups.forEach(sub=>{let entries=list.filter(a=>a[1]===g&&(a[6]==="Klippdockor"?"Pyssel":(a[6]||g))===sub);if(entries.length){let icon={Skapa:"🎨",Pyssel:"✂️",Mandala:"🌀",Spel:"🎮",Rast:"🛝",Ute:"🌿",Bygga:"🧱",Klurigt:"🧠",Lugnt:"☁️",Tillsammans:"🤝"}[sub]||"✂️";html+='<section class="group"><h3>'+icon+" "+sub+'</h3><div class="grid'+(sub==="Rast"?' rast-grid':'')+'">'+entries.map(renderActivityCard).join("")+"</div></section>"}})});$("#catalog").innerHTML=html||'<div class="empty">Hittade inget – prova ett annat ord 🌱</div>'}
 function drawNow(){window.FPGameHub?.stop();if(category==="Rita steg-för-steg"){$("#catalog").innerHTML=drawingGallery($("#search").value.toLocaleLowerCase("sv"));return}draw()}function open(a){selected=a;
 const rastLink = $("#rastActivityLink");
 const rastPath = rastActivityPath(a);

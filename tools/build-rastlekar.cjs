@@ -12,6 +12,7 @@ const games = runInNewContext(`${source}\nactivities.filter(activity => activity
   duration: activity[4],
   steps: activity[5],
   cover: activity[7] || rastActivitySlug(activity[2]) + '.svg',
+  icon: rastActivityIcon(activity[2]),
   slug: rastActivitySlug(activity[2])
 }));`);
 
@@ -43,7 +44,7 @@ function writePage(url, title, description, content, image) {
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${canonical}">
 ${image ? `  <meta property="og:image" content="${origin}${escapeHtml(image)}">\n` : ''}  <link rel="icon" href="/assets/fritidsparken-logo.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="/rastlekar/rastlekar.css">
+  <link rel="stylesheet" href="/rastlekar/rastlekar.css${url === categoryPath ? '?v=rastlekar-ikoner-20261205' : ''}">
 </head>
 <body>
   <header class="site-header">
@@ -63,7 +64,7 @@ writePage(categoryPath, categoryTitle, categoryDescription, `    <h1>Rastlekar</
     <p class="intro">${categoryDescription}</p>
     <ul class="game-list" role="list">
 ${games.map((game, index) => `      <li><a href="${urls[index]}">
-        <img src="/assets/rast/${escapeHtml(game.cover)}" alt="" loading="lazy" decoding="async">
+        <img src="${escapeHtml(game.icon)}" width="320" height="320" alt="" loading="lazy" decoding="async">
         <span><strong>${escapeHtml(game.name)}</strong><small>${escapeHtml(game.duration)}</small></span>
       </a></li>`).join('\n')}
     </ul>`);
