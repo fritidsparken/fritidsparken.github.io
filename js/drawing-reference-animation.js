@@ -2,8 +2,8 @@
 // coordinate space. Each line is laid down once and kept for later stages.
 (() => {
  const width = 372, height = 498, stride = 388;
- const phases = ['Stora former','Mindre former','Detaljer','Skuggning','Färgläggning'];
- const lineWidths = [3.4,2.7,2.2];
+ const phases = ['Stora former','Mindre former','Detaljer','Sista detaljerna','Färgläggning'];
+ const lineWidths = [3.4,2.7,2.35,1.95];
  const lessons = new WeakMap();
 
  function createBoard() {
@@ -105,52 +105,220 @@
   mask.lineJoin = 'round';
   mask.stroke();
   mask.beginPath();
-  for (const path of stages[2]) tracePath(mask,path);
+  for (const band of stages.slice(2)) for (const path of band) tracePath(mask,path);
   mask.lineWidth = 4;
   mask.lineCap = 'round';
   mask.stroke();
 
   const finished = createBoard();
-  const color = finished.getContext('2d',{willReadFrequently:true});
+  const color = finished.getContext('2d');
   color.drawImage(source,0,0);
   color.globalCompositeOperation = 'destination-in';
   color.drawImage(matte,0,0);
 
-  const shaded = createBoard();
-  const shade = shaded.getContext('2d');
-  const tone = color.getImageData(0,0,width,height);
-  for (let i = 0; i < tone.data.length; i += 4) {
-   const light = (tone.data[i]*.24+tone.data[i+1]*.67+tone.data[i+2]*.09)/255;
-   tone.data[i] = 28+light*210;
-   tone.data[i+1] = 48+light*174;
-   tone.data[i+2] = 38+light*148;
-  }
-  shade.putImageData(tone,0,0);
-  return {finished,shaded};
+  return finished;
  }
 
  function inkThrough(ctx,stages,index) {
-  for (let band = 0; band <= Math.min(index,2); band++) {
+  for (let band = 0; band <= index; band++) {
    for (const path of stages[band]) stroke(ctx,path,band);
   }
  }
 
- function paintShading(ctx,lesson,amount) {
-  ctx.save();
-  ctx.globalAlpha = amount;
-  ctx.drawImage(lesson.shaded,0,0);
-  if (amount < 1) {
-   ctx.globalAlpha = 1-amount;
-   inkThrough(ctx,lesson.stages,2);
-  }
-  ctx.restore();
- }
-
  function paintExample(ctx,lesson,index) {
   paintBoard(ctx,index);
-  if (index < 3) inkThrough(ctx,lesson.stages,index);
-  else if (index === 3) paintShading(ctx,lesson,1);
+  if (index < 4) inkThrough(ctx,lesson.stages,index);
   else ctx.drawImage(lesson.finished,0,0);
+ }
+
+ function colorLabels(data,size) {
+  const samples = [];
+  for (let p = 0; p < size; p++) {
+   const i = p*4;
+   if (data[i+3] >= 100) samples.push({p,r:data[i],g:data[i+1],b:data[i+2]});
+  }
+  const labels = new Int8Array(size).fill(-1);
+  if (!samples.length) return labels;
+  const palette = [samples[Math.floor(samples.length/2)]];
+  function distance(a,b) { return 2*(a.r-b.r)**2+3*(a.g-b.g)**2+2*(a.b-b.b)**2; }
+  while (palette.length < 8) {
+   let farthest, separation = 240;
+   for (const sample of samples) {
+    let nearest = Infinity;
+    for (const center of palette) nearest = Math.min(nearest,distance(sample,center));
+    if (nearest > separation) { farthest = sample; separation = nearest; }
+   }
+   if (!farthest) break;
+   palette.push(farthest);
+  }
+  for (let pass = 0; pass < 6; pass++) {
+   const totals = palette.map(() => ({r:0,g:0,b:0,count:0}));
+   for (const sample of samples) {
+    let label = 0, nearest = Infinity;
+    for (let i = 0; i < palette.length; i++) {
+     const gap = distance(sample,palette[i]);
+     if (gap < nearest) { label = i; nearest = gap; }
+    }
+    labels[sample.p] = label;
+    const sum = totals[label];
+    sum.r += sample.r; sum.g += sample.g; sum.b += sample.b; sum.count++;
+   }
+   totals.forEach(({r,g,b,count},i) => {
+    if (count) palette[i] = {r:r/count,g:g/count,b:b/count};
+   });
+  }
+  return labels;
+ }
+
+ function visitNeighbors(p,columns,size,visit) {
+  if (p%columns) visit(p-1);
+  if (p%columns < columns-1) visit(p+1);
+  if (p >= columns) visit(p-columns);
+  if (p+columns < size) visit(p+columns);
+ }
+
+ function colorAreas(illustration) {
+  const grid = document.createElement('canvas');
+  const columns = grid.width = Math.ceil(width/4);
+  const rows = grid.height = Math.ceil(height/4);
+  const size = columns*rows;
+  const ctx = grid.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(illustration,0,0,columns,rows);
+  const swatches = ctx.getImageData(0,0,columns,rows).data;
+  const labels = colorLabels(swatches,size);
+  const seen = new Uint8Array(size);
+  const regions = [];
+  for (let p = 0; p < size; p++) {
+   if (labels[p] < 0 || seen[p]) continue;
+   seen[p] = 1;
+   const region = [p];
+   for (const cell of region) visitNeighbors(cell,columns,size,next => {
+    if (!seen[next] && labels[next] === labels[p]) {
+     seen[next] = 1;
+     region.push(next);
+    }
+   });
+   regions.push(region);
+  }
+  regions.sort((a,b) => b.length-a.length);
+  const major = regions.filter(region => region.length >= 16).slice(0,11);
+  if (!major.length) major.push(regions[0] ?? [0]);
+  if (major.length === 1 && major[0].length > 100) {
+   // A nearly uniform surface is still colored in several adjacent passes.
+   const ordered = [...major[0]].sort((a,b) => a-b);
+   const section = Math.ceil(ordered.length/3);
+   major.splice(0,1,ordered.slice(0,section),ordered.slice(section,section*2),ordered.slice(section*2));
+  }
+  const owners = new Int8Array(size).fill(-1);
+  const queue = [];
+  major.forEach((region,i) => {
+   for (const p of region) { owners[p] = i; queue.push(p); }
+  });
+  // Give highlights, antialiased edges and tiny marks to the nearest field.
+  for (const p of queue) visitNeighbors(p,columns,size,next => {
+   if (owners[next] < 0) { owners[next] = owners[p]; queue.push(next); }
+  });
+  const tones = major.map(region => {
+   let red = 0, green = 0, blue = 0;
+   for (const p of region) {
+    red += swatches[p*4]; green += swatches[p*4+1]; blue += swatches[p*4+2];
+   }
+   return [red/region.length,green/region.length,blue/region.length];
+  });
+  return {owners,columns,rows,tones};
+ }
+
+ // At a field boundary, choose between the neighboring regions using the
+ // original color at full resolution so curved edges do not follow the grid.
+ function colorOwner(areas,final,p,x,y) {
+  const {owners,columns,rows,tones} = areas;
+  const gx = Math.max(0,Math.min(columns-1,(x+.5)*columns/width-.5));
+  const gy = Math.max(0,Math.min(rows-1,(y+.5)*rows/height-.5));
+  const left = Math.floor(gx), top = Math.floor(gy);
+  const right = Math.min(columns-1,left+1), bottom = Math.min(rows-1,top+1);
+  let best = owners[top*columns+left];
+  if (best === owners[top*columns+right] && best === owners[bottom*columns+left] && best === owners[bottom*columns+right]) return best;
+  let score = Infinity;
+  for (let row = top; row <= bottom; row++)for (let col = left; col <= right; col++) {
+   const label = owners[row*columns+col];
+   const [r,g,b] = tones[label];
+   const colorGap = (final[p*4]-r)**2+(final[p*4+1]-g)**2+(final[p*4+2]-b)**2;
+   const cost = ((row-gy)**2+(col-gx)**2)*1250+colorGap;
+   if (cost < score) { score = cost; best = label; }
+  }
+  return best;
+ }
+
+ function prepareColoring(reference,lesson,base) {
+  paintBoard(base,4);
+  inkThrough(base,lesson.stages,3);
+  const frame = base.getImageData(0,0,width,height);
+  const original = frame.data.slice();
+  const tile = createBoard();
+  const target = tile.getContext('2d',{willReadFrequently:true});
+  target.drawImage(reference,4*stride,0,width,height,0,0,width,height);
+  const final = target.getImageData(0,0,width,height).data;
+  const output = new Uint32Array(frame.data.buffer);
+  const finished = new Uint32Array(final.buffer);
+  const areas = colorAreas(lesson.finished);
+  const pixels = areas.tones.map(() => []);
+  for (let y = 0; y < height; y++) {
+   for (let x = 0; x < width; x++) {
+    const p = y*width+x;
+    if (output[p] !== finished[p]) pixels[colorOwner(areas,final,p,x,y)].push(p);
+   }
+  }
+  let time = 0;
+  const passes = pixels.filter(group => group.length).map(group => {
+   let left = width, top = height, right = 0, bottom = 0;
+   for (const p of group) {
+    const x = p%width, y = Math.floor(p/width);
+    left = Math.min(left,x); right = Math.max(right,x);
+    top = Math.min(top,y); bottom = Math.max(bottom,y);
+   }
+   const wide = right-left > (bottom-top)*1.12;
+   const strips = [];
+   for (const p of group) {
+    const x = p%width-left, y = Math.floor(p/width)-top;
+    const strip = Math.floor(wide ? x+y*.18 : y+x*.18);
+    (strips[strip] ??= []).push(p);
+   }
+   const start = time;
+   const end = start+Math.min(1150,400+Math.sqrt(group.length)*5);
+   time = end+115;
+   return {strips:strips.filter(Boolean),start,end};
+  });
+  const duration = Math.max(450,time);
+  let pass = 0, strip = 0;
+  function copy(pixels) { for (const p of pixels) output[p] = finished[p]; }
+  return {
+   duration,
+   paint(ctx,progress) {
+    const elapsed = progress*duration;
+    while (pass < passes.length && elapsed >= passes[pass].end) {
+     const {strips} = passes[pass++];
+     for (; strip < strips.length; strip++) copy(strips[strip]);
+     strip = 0;
+    }
+    const active = passes[pass];
+    if (active && elapsed >= active.start) {
+     const {strips,start,end} = active;
+     const edgeWidth = Math.min(7,strips.length);
+     const edge = (strips.length-1+edgeWidth)*(elapsed-start)/(end-start);
+     for (; strip < strips.length && strip <= edge-edgeWidth; strip++) copy(strips[strip]);
+     for (let i = strip; i < strips.length && i <= edge; i++) {
+      const mix = (edge-i)/edgeWidth;
+      for (const p of strips[i]) {
+       for (let channel = 0; channel < 4; channel++) {
+        const at = p*4+channel;
+        frame.data[at] = original[at]+(final[at]-original[at])*mix;
+       }
+      }
+     }
+    }
+    ctx.putImageData(frame,0,0);
+   }
+  };
  }
 
  window.renderCleanDrawingGuide = (canvas,finishedPicture) => {
@@ -159,7 +327,7 @@
   const [shapes,groups] = data;
   const outline = shapes.map(decodePath);
   const stages = groups.map(group => group.map(path => typeof path === 'number' ? outline[path] : decodePath(path)));
-  const lesson = {stages,...buildIllustration(finishedPicture,outline,stages)};
+  const lesson = {stages,finished:buildIllustration(finishedPicture,outline,stages)};
   const examples = canvas.dataset.drawingView === 'finished' ? [4] : [0,1,2,3,4];
   const tile = createBoard();
   const ctx = tile.getContext('2d');
@@ -182,7 +350,7 @@
   const committed = fixed.getContext('2d');
   const strokePlan = [];
   let duration = 0;
-  if (index < 3) {
+  if (index < 4) {
    paintBoard(committed,index);
    inkThrough(committed,lesson.stages,index-1);
    for (const path of lesson.stages[index]) {
@@ -190,13 +358,9 @@
     strokePlan.push({start:duration,end,path});
     duration = end+135;
    }
-  } else {
-   duration = index === 3 ? 1500 : 1400;
-   if (index === 4) {
-    paintBoard(committed,index);
-    paintShading(committed,lesson,1);
-   }
   }
+  const coloring = index === 4 ? prepareColoring(reference,lesson,committed) : null;
+  if (coloring) duration = coloring.duration;
   if (index === 0) ctx.drawImage(fixed,0,0);
   else ctx.drawImage(reference,(index-1)*stride,0,width,height,0,0,width,height);
   let current = 0;
@@ -211,18 +375,8 @@
      ctx.drawImage(reference,index*stride,0,width,height,0,0,width,height);
      return null;
     }
-    if (index === 3) {
-     paintBoard(ctx,index);
-     paintShading(ctx,lesson,progress);
-     return null;
-    }
-    if (index === 4) {
-     ctx.clearRect(0,0,width,height);
-     ctx.drawImage(fixed,0,0);
-     ctx.save();
-     ctx.globalAlpha = progress;
-     ctx.drawImage(reference,index*stride,0,width,height,0,0,width,height);
-     ctx.restore();
+    if (coloring) {
+     coloring.paint(ctx,progress);
      return null;
     }
     const elapsed = progress*duration;

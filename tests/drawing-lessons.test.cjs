@@ -24,7 +24,7 @@ for(const id of ids){
 vm.runInNewContext(fs.readFileSync('js/drawing-line-plans.js','utf8'),{window});
 assert.deepEqual(Object.keys(window.drawingLinePlans).sort(),[...ids].sort(),'every motif has a clean contour plan');
 for(const [id,[outline,groups]] of Object.entries(window.drawingLinePlans)){
- assert.ok(outline.length&&groups.length===3&&groups.every(group=>group.length),id+' has three complete line stages');
+ assert.ok(outline.length&&groups.length===4&&groups.every(group=>group.length),id+' has four complete line stages');
  const paths=groups.flat().map(entry=>typeof entry==='number'?outline[entry]:entry);
  assert.ok(paths.every(path=>typeof path==='string'&&Buffer.from(path,'base64').length>=4),id+' has valid paths');
  assert.equal(new Set(paths).size,paths.length,id+' does not draw the same path twice');
@@ -87,7 +87,20 @@ function canvas(){
   clearRect(){this.draws=[]},drawImage(source,...args){(this.draws??=[]).push({source,args})},
   createRadialGradient(){return {addColorStop(){}}},
   roundRect(){},arc(){},fill(){},fillText(){},save(){},restore(){},
-  getImageData(){return {data:new Uint8ClampedArray(4)}},putImageData(){}
+  getImageData(x,y,width,height){
+   const data=new Uint8ClampedArray(width*height*4);
+   const grid=width===93;
+   const final=this.draws?.at(-1)?.args[0]===4*388;
+   if(grid||final){
+    for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+     if(row<height*.15||row>height*.7)continue;
+     if(col>=width*.1&&col<width*.44)data.set([209,51,54,255],(row*width+col)*4);
+     if(col>=width*.61&&col<width*.8)data.set([75,136,224,255],(row*width+col)*4);
+    }
+   }
+   return {data};
+  },
+  putImageData(frame){this.colored=frame.data.slice()}
  };
  return {dataset:{},getContext:()=>context,closest:()=>true};
 }
@@ -95,8 +108,9 @@ const encode=(start,steps)=>Buffer.from([...start,...steps]).toString('base64');
 const shape=encode([0,24,90],[0xc8,0xc8,0x8c,0x8c,0x48,0x48,0x84,0x84]);
 const secondary=encode([0,80,170],[0xc8,0xc8,0xc8,0xc8]);
 const detail=encode([0,90,200],[0xc8,0xcc]);
+const fineDetail=encode([0,120,204],[0x8c,0x8b,0xcb]);
 const secondShape=encode([0,140,110],[0xc8,0x8c,0x48,0x84]);
-const program={drawingLinePlans:{fixture:[[shape],[[0,secondShape],[secondary],[detail]]]}};
+const program={drawingLinePlans:{fixture:[[shape],[[0,secondShape],[secondary],[detail],[fineDetail]]]}};
 vm.runInNewContext(fs.readFileSync('js/drawing-reference-animation.js','utf8'),{
  window:program,document:{createElement:canvas},atob
 });
@@ -116,7 +130,7 @@ for(const [mode,expected] of [['finished',372],['steps',1924]]){
  intro.paint(170/intro.duration);
  assert.equal(intro.paint(245/intro.duration),null,'the tip lifts before a separate line starts');
  assert.ok(intro.paint(320/intro.duration).x>=140,'the later motion starts on the second shape');
- const labels=['Stora former','Mindre former','Detaljer','Skuggning','Färgläggning'];
+ const labels=['Stora former','Mindre former','Detaljer','Sista detaljerna','Färgläggning'];
  for(let index=0;index<5;index++){
   const playing=program.prepareDrawingReference(sprite,index);
   assert.equal(playing.phase,labels[index]);
@@ -124,7 +138,18 @@ for(const [mode,expected] of [['finished',372],['steps',1924]]){
    assert.deepEqual(playing.canvas.getContext().draws.at(-1).args,[(index-1)*388,0,372,498,0,0,372,498]);
    assert.equal(playing.paint(0),null);
   }
-  if(index>=3)assert.equal(playing.paint(.5),null,'shading and color stay on the finished shape');
+  if(index===3){
+   const tip=playing.paint(40/playing.duration);
+   assert.ok(tip&&tip.x>=120&&tip.y>204,'step four draws its own previously undrawn detail');
+  }
+  if(index===4){
+   const colorAt=(x,y)=>playing.canvas.getContext().colored[(y*372+x)*4+3];
+   assert.equal(playing.paint(.48),null);
+   assert.equal(colorAt(70,143),255,'the first section is already being colored');
+   assert.equal(colorAt(250,143),0,'the second area waits for its own coloring pass');
+   playing.paint(.96);
+   assert.equal(colorAt(250,143),255,'the second area fills later');
+  }
   assert.equal(playing.paint(1),null);
   assert.equal(playing.canvas.getContext().draws.at(-1).source,sprite);
   assert.deepEqual(playing.canvas.getContext().draws.at(-1).args,[index*388,0,372,498,0,0,372,498]);
