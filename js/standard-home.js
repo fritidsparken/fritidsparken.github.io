@@ -118,7 +118,7 @@
     const popular = [
       activityCard('Toarullefigurer','Pyssel',photo('Toarullefigurer'),'data-standard-activity="Toarullefigurer"'),
       activityCard('Pärlmönster','Pyssel',photo('Pärlmönster'),'data-standard-pearl'),
-      activityCard('How to Draw','Färglägga','./assets/standard/drawing-step-cover.jpg?v=rena-konturer-20261206','data-standard-category="Rita steg-för-steg"','color'),
+      activityCard('How to Draw','Färglägga','./assets/standard/drawing-step-cover.jpg?v=rena-konturer-20261206-2','data-standard-category="Rita steg-för-steg"','color'),
       activityCard('Hinderbana','Fritidsgympa','./assets/'+obstacle.image,'data-standard-gym="'+esc(obstacle.name)+'"','move'),
       activityCard('Minifigurscen','Pyssel',photo('Minifigurscen'),'data-standard-activity="Minifigurscen"','build')
     ].join('');
