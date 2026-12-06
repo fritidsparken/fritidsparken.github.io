@@ -104,7 +104,162 @@
   return lines;
  }
 
- function penRoutes(lines) {
+ function shapeBounds(points) {
+  let left = columns, top = rows, right = 0, bottom = 0;
+  for (const p of points) {
+   const x = p%columns, y = Math.floor(p/columns);
+   left = Math.min(left,x); right = Math.max(right,x);
+   top = Math.min(top,y); bottom = Math.max(bottom,y);
+  }
+  const width = right-left, height = bottom-top;
+  return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2,span:Math.hypot(width,height)};
+ }
+
+ // A closed form is one stroke even when a construction line crosses it.
+ // Walk the faces of the chalk graph to find these loops before pairing the
+ // remaining edges into open strokes.
+ function closedContours(graph,paths,construction) {
+  const guideEdges = new Set();
+  const guidePoints = new Uint8Array(size);
+  function edgeBetween(p,q) { return graph[p].find(edge => edge.to === q); }
+  function crossesContour(path,i) {
+   const p = path[i];
+   const axis = vector(path[0],path.at(-1));
+   const sides = graph[p].filter(edge => edge.to !== path[i-1] && edge.to !== path[i+1])
+    .map(edge => vector(p,edge.to)).filter(side => Math.abs(dot(axis,side)) < .8);
+   return sides.some((side,a) => sides.slice(a+1).some(other => dot(side,other) < -.5));
+  }
+  for (const path of paths) {
+   if (path.length < 24 || stepDistance(path[0],path.at(-1)) < (path.length-1)*.94) continue;
+   let first = -1, last = -1;
+   path.forEach((p,i) => {
+    if (graph[p].length < 3) return;
+    if (first < 0) first = i;
+    last = i;
+   });
+   if (last-first < 9) continue;
+   if (first < 3 && last > path.length-4 && !(crossesContour(path,first) && crossesContour(path,last))) continue;
+   for (let i = 1; i < path.length; i++) {
+    const p = path[i-1], q = path[i];
+    guideEdges.add(edgeBetween(p,q));
+    guideEdges.add(edgeBetween(q,p));
+    guidePoints[p] = guidePoints[q] = 1;
+   }
+  }
+  if (construction) {
+   // A hand-drawn guide can be split into several graph paths by a rough
+   // crossing. Check horizontal chords directly on the first construction card.
+   for (let y = 8; y < rows-8; y++) {
+    let start = -1, last = -1;
+    function crossesAt(x,dy) {
+     for (let offset = -5; offset <= 5; offset++) {
+      if (graph[(y+dy)*columns+x+offset]) return true;
+     }
+     return false;
+    }
+    function finishChord() {
+     if (last-start < 36 || ![-4,4].every(dy => crossesAt(start,dy) && crossesAt(last,dy))) return;
+     for (let by = y-1; by <= y+1; by++) {
+      for (let x = start; x <= last; x++) {
+       const p = by*columns+x;
+       for (const edge of graph[p] ?? []) {
+        const q = edge.to, qx = q%columns;
+        if (qx === x || qx < start || qx > last || Math.abs(Math.floor(q/columns)-y) > 1) continue;
+        guideEdges.add(edge);
+        guideEdges.add(edgeBetween(q,p));
+        guidePoints[p] = guidePoints[q] = 1;
+       }
+      }
+     }
+    }
+    for (let x = 5; x < columns-5; x++) {
+     const p = y*columns+x;
+     if (!graph[p-columns] && !graph[p] && !graph[p+columns]) continue;
+     if (last < 0 || x-last > 3) { finishChord(); start = x; }
+     last = x;
+    }
+    finishChord();
+   }
+  }
+  const visited = new Set();
+  const candidates = [];
+  function addLoop(points,divider = []) {
+   if (points.length < 22) return;
+   let area = 0, length = 0;
+   for (let i = 1; i < points.length; i++) {
+    const a = points[i-1], b = points[i];
+    area += a%columns*Math.floor(b/columns)-b%columns*Math.floor(a/columns);
+    length += stepDistance(a,b);
+   }
+   area = Math.abs(area)/2;
+   const compactness = area*4*Math.PI/(length*length);
+   if (area >= 26 && compactness >= .17) candidates.push({points,divider,score:area*compactness**2.5});
+  }
+  graph.forEach((edges,start) => edges.forEach(first => {
+   if (guideEdges.has(first) || visited.has(first)) return;
+   const boundary = [start];
+   const at = new Map([[start,0]]);
+   let p = start, edge = first;
+   while (!visited.has(edge)) {
+    visited.add(edge);
+    const q = edge.to;
+    const next = graph[q].filter(link => !guideEdges.has(link));
+    edge = next[(next.findIndex(link => link.to === p)+1)%next.length];
+    p = q;
+    if (at.has(p)) {
+     const i = at.get(p);
+     addLoop([...boundary.slice(i),p]);
+     for (const removed of boundary.splice(i+1)) at.delete(removed);
+    } else {
+     at.set(p,boundary.length);
+     boundary.push(p);
+    }
+   }
+  }));
+
+  // When a guide ends right on an outline and was not recognized at the
+  // junction, two faces can share the same straight divider. Recover the
+  // uninterrupted outer contour from their two complementary sides.
+  function edgeId(a,b) { return Math.min(a,b)*size+Math.max(a,b); }
+  function outsideArc(points,shared) {
+   const n = points.length-1;
+   const common = points.slice(0,n).map((p,i) => shared.has(edgeId(p,points[i+1])));
+   const starts = common.flatMap((on,i) => !on && common[(i+n-1)%n] ? [i] : []);
+   if (starts.length !== 1) return null;
+   const arc = [points[starts[0]]];
+   for (let i = starts[0]; !common[i]; i = (i+1)%n) arc.push(points[i+1]);
+   return arc;
+  }
+  const faces = candidates.map(({points}) => ({points,edges:new Set(points.slice(1).map((p,i) => edgeId(points[i],p)))}));
+  for (let i = 0; i < faces.length; i++) {
+   for (let j = i+1; j < faces.length; j++) {
+    const a = faces[i], b = faces[j];
+    const shared = new Set([...a.edges].filter(edge => b.edges.has(edge)));
+    if (shared.size < 18 || shared.size > Math.min(a.edges.size,b.edges.size)*.56) continue;
+    const left = outsideArc(a.points,shared), right = outsideArc(b.points,shared);
+    if (!left || !right || stepDistance(left[0],left.at(-1)) < shared.size*.88) continue;
+    if (left.at(-1) !== right[0]) right.reverse();
+    if (left.at(-1) !== right[0] || left[0] !== right.at(-1)) continue;
+    const divider = a.points.slice(0,-1).filter((p,i) => shared.has(edgeId(p,a.points[i+1])));
+    addLoop([...left,...right.slice(1)],divider);
+   }
+  }
+  const contours = [];
+  candidates.sort((a,b) => b.score-a.score);
+  for (const {points,divider} of candidates) {
+   const edges = points.slice(1).map((q,i) => edgeBetween(points[i],q));
+   if (edges.some(edge => edge.used)) continue;
+   edges.forEach((edge,i) => {
+    edge.used = true;
+    edgeBetween(edge.to,points[i]).used = true;
+   });
+   for (const p of divider) guidePoints[p] = 1;
+   contours.push(points);
+  }
+  return {contours,guidePoints};
+ }
+
+ function penRoutes(lines,preferContours = false,construction = false) {
   const graph = [];
   for (let p = 0; p < size; p++) {
    if (!lines[p]) continue;
@@ -147,8 +302,7 @@
    }
   });
 
-  const paths = [];
-  graph.forEach((edges,p) => { if (!edges.length) paths.push([p]); });
+  let paths = [];
   function trace(start, edge) {
    let p = start;
    const points = [p];
@@ -164,13 +318,22 @@
    paths.push(points);
   }
 
-  graph.forEach((edges,p) => edges.forEach(edge => {
-   if (!edge.paired && !edge.used) trace(p,edge);
-  }));
-  graph.forEach((edges,p) => edges.forEach(edge => {
-   if (!edge.used) trace(p,edge);
-  }));
-  return paths;
+  function traceUnfinished() {
+   graph.forEach((edges,p) => {
+    if (!edges.length) paths.push([p]);
+    for (const edge of edges) {
+     if ((!edge.paired || edge.paired.used) && !edge.used) trace(p,edge);
+    }
+   });
+   graph.forEach((edges,p) => edges.forEach(edge => { if (!edge.used) trace(p,edge); }));
+  }
+  traceUnfinished();
+  if (!preferContours) return {paths,guidePoints:null};
+  graph.forEach(edges => edges.forEach(edge => { edge.used = false; }));
+  const {contours,guidePoints} = closedContours(graph,paths,construction);
+  paths = contours;
+  traceUnfinished();
+  return {paths,guidePoints};
  }
 
  function vector(a,b) {
@@ -198,7 +361,7 @@
 
  // Chalk can break at a crossing or leave a small gap. Join only nearby ends
  // that point into the same mark, then draw that repaired line in one pass.
- function joinPaths(paths) {
+ function joinPaths({paths,guidePoints}) {
   const candidates = paths.filter(points => points.length >= 4);
   const ends = candidates.flatMap((points,i) => {
    if (points[0] === points.at(-1)) return [];
@@ -250,8 +413,42 @@
   return combined.map(points => {
    const distance = [0];
    for (let i = 1; i < points.length; i++) distance.push(distance.at(-1)+stepDistance(points[i-1],points[i]));
-   return {points,distance,length:distance.at(-1)};
+   const closed = points.length > 10 && points[0] === points.at(-1);
+   const guide = !closed && !!guidePoints && points.filter(p => guidePoints[p]).length >= points.length*.85;
+   return {points,distance,length:distance.at(-1),closed,guide,bounds:shapeBounds(points)};
   }).sort((a,b) => b.length-a.length);
+ }
+
+ // Rough chalk can produce two centerlines for the same contour. Give the
+ // grit around the main line to that line's brush instead of tracing it again.
+ function distinctContours(routes) {
+  const directions = new Map();
+  const result = [];
+  const ordered = [...routes].sort((a,b) => Number(b.closed)-Number(a.closed) || b.length-a.length);
+  for (const route of ordered) {
+   const {points} = route;
+   const tangents = points.map((p,i) => vector(points[Math.max(0,i-2)],points[Math.min(points.length-1,i+2)]));
+   let overlap = 0, gap = 0, longestGap = 0;
+   for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const x = p%columns;
+    let alongside = false;
+    for (let dy = -2; dy <= 2 && !alongside; dy++) {
+     for (let dx = -2; dx <= 2 && !alongside; dx++) {
+      if (x+dx < 0 || x+dx >= columns) continue;
+      const direction = directions.get(p+dy*columns+dx);
+      alongside = !!direction && Math.abs(dot(direction,tangents[i])) > .8;
+     }
+    }
+    if (alongside) overlap++;
+    gap = alongside ? 0 : gap+1;
+    longestGap = Math.max(longestGap,gap);
+   }
+   if (overlap >= points.length*.88 && longestGap <= 4 && !route.guide) continue;
+   points.forEach((p,i) => directions.set(p,tangents[i]));
+   result.push(route);
+  }
+  return result;
  }
 
  function regions(mask, family) {
@@ -326,40 +523,88 @@
   return pixels;
  }
 
- function traceChanges(routes,mask,change,anchors,assigned,{erase = false, oldOnly, additions} = {}) {
+ function traceChanges(routes,mask,change,anchors,assigned,{erase = false, oldOnly} = {}) {
   const pixels = strokePixels(routes,mask,change,assigned,oldOnly);
   const strokes = [];
   routes.forEach((route,r) => {
-   const {points,distance} = route;
-   let first = -1, last = -1;
-   function addStroke() {
-    if (first < 0) return;
-    const blocks = pixels[r].slice(first,last+1);
-    const length = distance[last]-distance[first];
-    if (length < 3 && blocks.flat().filter(p => anchors[p]).length < 3) return;
-    for (const sample of blocks) for (const p of sample) assigned[p] = 1;
-    const isAddition = !!additions && blocks.some(sample => sample.some(p => additions[p]));
-    strokes.push({
-     points:points.slice(first,last+1),
-     distance:distance.slice(first,last+1).map(d => d-distance[first]),
-     blocks,
-     erase,
-     length,
-     isAddition,
-     duration:Math.max(125,length*8.5)
-    });
-   }
-   for (let i = 0; i < points.length; i++) {
-    if (!pixels[r][i].some(p => anchors[p])) continue;
-    if (first < 0 || distance[i]-distance[last] > 32) {
-     addStroke();
-     first = i;
-    }
-    last = i;
-   }
-   addStroke();
+   const {points,distance,closed,guide,bounds} = route;
+   const activeSamples = pixels[r].map(sample => sample.filter(p => anchors[p]).length);
+   if (activeSamples.reduce((sum,n) => sum+n,0) < 3) return;
+   // Keep the entire loop or open contour together. Trim only the unchanged
+   // ends of a line from an earlier card, never interrupt it in the middle.
+   const first = closed ? 0 : activeSamples.findIndex(n => n > 0);
+   const last = closed ? points.length-1 : activeSamples.findLastIndex(n => n > 0);
+   const length = distance[last]-distance[first];
+   if (erase && length < 7) return;
+   const blocks = pixels[r].slice(first,last+1);
+   for (const sample of blocks) for (const p of sample) assigned[p] = 1;
+   strokes.push({
+    points:points.slice(first,last+1),
+    distance:distance.slice(first,last+1).map(d => d-distance[first]),
+    blocks,erase,length,closed,guide,bounds,
+    duration:Math.max(length < 7 ? 100 : 145,length*7.6)
+   });
   });
-  return strokes.sort((a,b) => Number(b.isAddition)-Number(a.isAddition) || b.length-a.length);
+  return strokes;
+ }
+
+ function orderStrokes(strokes,span) {
+  const stages = [[],[],[]];
+  for (const stroke of strokes) {
+   const size = stroke.bounds.span;
+   const band = stroke.guide ? 1 : size >= span*.30 ? 0 : size >= span*.13 ? 1 : 2;
+   stroke.stage = band;
+   stages[band].push(stroke);
+  }
+  stages[0].sort((a,b) => (b.bounds.span*(b.closed ? 1.28 : 1))-(a.bounds.span*(a.closed ? 1.28 : 1)));
+  stages[1].sort((a,b) => Number(a.guide)-Number(b.guide) || Number(b.closed)-Number(a.closed) || b.bounds.span-a.bounds.span);
+  // Finish all the details in one spot before moving to a different area.
+  stages[2].sort((a,b) => Math.floor(a.bounds.y/18)-Math.floor(b.bounds.y/18) || a.bounds.x-b.bounds.x);
+  const ordered = [];
+  function finishesForm(form,stroke) {
+   if (form.closed || stroke.closed || stroke.guide) return false;
+   const {left,top,right,bottom,span} = form.bounds;
+   const margin = Math.max(12,span*.16);
+   const inForm = stroke.points.filter(p => {
+    const x = p%columns, y = Math.floor(p/columns);
+    return x >= left-margin && x <= right+margin && y >= top-margin && y <= bottom+margin;
+   });
+   if (inForm.length < stroke.points.length*.85) return false;
+   return [stroke.points[0],stroke.points.at(-1)].some(end => form.points.some(p => stepDistance(end,p) <= 7));
+  }
+  // Some forms really have several strokes or a break in their raster lines.
+  // Finish their neighboring arcs while still on that part of the drawing.
+  while (stages[0].length) {
+   const form = stages[0].shift();
+   ordered.push(form);
+   for (const pool of [stages[0],stages[1]]) {
+    for (let i = 0; i < pool.length;) {
+     if (!finishesForm(form,pool[i])) { i++; continue; }
+     const [rest] = pool.splice(i,1);
+     rest.stage = 0;
+     ordered.push(rest);
+    }
+   }
+  }
+  for (const stage of stages.slice(1)) {
+   let previous;
+   while (stage.length) {
+    let index = 0;
+    if (previous?.stage === 2) {
+     let closest = 15;
+     for (let i = 0; i < stage.length; i++) {
+      const {x,y} = stage[i].bounds;
+      const gap = Math.hypot(x-previous.bounds.x,y-previous.bounds.y);
+      if (gap >= closest) continue;
+      closest = gap;
+      index = i;
+     }
+    }
+    [previous] = stage.splice(index,1);
+    ordered.push(previous);
+   }
+  }
+  return ordered;
  }
 
  function panelOffset(previous,target) {
@@ -401,20 +646,16 @@
     const x = p%columns-dx, y = Math.floor(p/columns)-dy;
     return x >= 0 && x < columns && y >= 0 && y < rows && nearbyOld[y*columns+x];
    });
-   // Only carry over a run that follows an actual earlier line. A new line
-   // touching or crossing the old drawing must still be traced on its own.
-   // Short gaps in the earlier chalk grain still belong to the same line.
-   for (let i = 1; i < present.length-1; i++) {
-    if (!present[i] && present[i-1] && present[i+1]) present[i] = true;
+   // Carry forward whole shapes. Matching short stretches creates a broken
+   // outline before the pen has even started to draw the new part.
+   if (present.filter(Boolean).length < points.length*.84) continue;
+   let gap = 0, longestGap = 0;
+   for (const match of present) {
+    gap = match ? 0 : gap+1;
+    longestGap = Math.max(longestGap,gap);
    }
-   let first = 0;
-   while (first < points.length) {
-    if (!present[first]) { first++; continue; }
-    let end = first+1;
-    while (end < points.length && present[end]) end++;
-    if (end-first >= 13) for (let i = first; i < end; i++) shared[points[i]] = 1;
-    first = end;
-   }
+   if (longestGap > 12) continue;
+   for (const p of points) shared[p] = 1;
   }
   const newShared = expand(shared,2);
   const oldShared = expand(shared,4);
@@ -488,10 +729,18 @@
 
  function positionAt(stroke,traveled,sample) {
   const points = stroke.points;
-  const a = points[sample], b = points[Math.min(sample+1,points.length-1)];
-  const part = a === b ? 0 : (traveled-stroke.distance[sample])/(stroke.distance[sample+1]-stroke.distance[sample]);
-  const x = a%columns+(b%columns-a%columns)*part;
-  const y = Math.floor(a/columns)+(Math.floor(b/columns)-Math.floor(a/columns))*part;
+  function smooth(i) {
+   const before = points[Math.max(0,i-1)], at = points[i], after = points[Math.min(i+1,points.length-1)];
+   return {
+    x:(before%columns+at%columns*4+after%columns)/6,
+    y:(Math.floor(before/columns)+Math.floor(at/columns)*4+Math.floor(after/columns))/6
+   };
+  }
+  const next = Math.min(sample+1,points.length-1);
+  const a = smooth(sample), b = smooth(next);
+  const part = next === sample ? 0 : (traveled-stroke.distance[sample])/(stroke.distance[next]-stroke.distance[sample]);
+  const x = a.x+(b.x-a.x)*part;
+  const y = a.y+(b.y-a.y)*part;
   return {x:(x+.5)*scale,y:(y+.5)*scale,erase:stroke.erase};
  }
 
@@ -542,14 +791,13 @@
   const lineMask = fillMask ? mask.map((value,p) => value && !fillMask[p]) : mask;
   const outlines = fillMask ? ink.map((value,p) => value && !fillMask[p]) : ink;
   const targetLines = colored ? null : centerlines(closeChalkGaps(outlines));
-  const routes = targetLines ? joinPaths(penRoutes(targetLines)) : [];
+  const routes = targetLines ? distinctContours(joinPaths(penRoutes(targetLines,true,index === 0))) : [];
   const oldLines = previousInk && !colored ? centerlines(closeChalkGaps(previousInk)) : null;
   const shared = oldLines ? reusedLinePixels(oldLines,targetLines,routes,lineMask,change,assigned) : [];
-  const nearOld = previousInk && expand(previousInk,5);
   const oldOnly = oldMask && oldMask.map((value,p) => value && !drawMask[p]);
   const lineEdits = outlines.map((value,p) => value && change[p] >= visibleChange);
-  const additions = nearOld && lineEdits.map((value,p) => value && !nearOld[p]);
-  const strokes = traceChanges(routes,lineMask,change,lineEdits,assigned,{oldOnly,additions});
+  const mainBounds = routes.length ? shapeBounds(routes.flatMap(route => route.points)) : {span:0};
+  const strokes = orderStrokes(traceChanges(routes,lineMask,change,lineEdits,assigned,{oldOnly}),mainBounds.span);
   // Lift old guides that have no replacement under the pencil strokes.
   const gone = oldOnly && previousInk.map((value,p) => value && oldOnly[p] && change[p] >= visibleChange);
   const erasures = gone && oldLines ? traceChanges(joinPaths(penRoutes(oldLines)),oldOnly,change,gone,assigned,{erase:true}) : [];
@@ -557,8 +805,10 @@
   const colorRegions = colored ? regions(mask,family).filter(region => region.length >= 14 &&
    region.some(p => change[p] >= visibleChange)).slice(0,20) : null;
   const fills = fillMask ? fillChanges(fillMask,colorRegions ?? cores,change,assigned) : [];
+  for (const erase of erasures) erase.stage = 3;
+  for (const fill of fills) fill.stage = colored ? 5 : 4;
   const segments = [...strokes,...erasures,...fills];
-  if (shared.length) segments.unshift({pixels:shared,duration:260});
+  if (shared.length) segments.unshift({pixels:shared,duration:260,stage:-1});
   const refinements = [];
   for (let p = 0; p < size; p++) if (change[p] && !assigned[p]) refinements.push(p);
 
@@ -575,10 +825,13 @@
 
   let time = 0;
   // A stroke finishes and the tip lifts before any work on the next mark.
-  for (const segment of segments) {
+  for (let i = 0; i < segments.length; i++) {
+   const segment = segments[i];
    segment.start = time;
    segment.end = time+segment.duration;
-   time = segment.end+(segment.points ? 85 : 35);
+   const next = segments[i+1];
+   const phaseBreak = next && next.stage !== segment.stage;
+   time = segment.end+(phaseBreak ? 330 : segment.points && segment.stage < 2 ? 110 : 75);
   }
   const finishAt = time;
   const finishDuration = refinements.length ? 280 : 0;
@@ -586,9 +839,13 @@
   let current = 0, sample = 0;
   let showBadge = !!previous && badgeRight > 0 && badgeBottom > 0;
   ctx.putImageData(frame,0,0);
+  const phaseNames = ['Stora former','Mindre former','Detaljer','Sudda hjälplinjer','Skuggning','Färgläggning'];
   return {
    canvas,
    duration,
+   get phase() {
+    return phaseNames[segments[current]?.stage] ?? '';
+   },
    paint(progress) {
     if (progress >= 1) {
      ctx.putImageData(source,0,0);

@@ -165,6 +165,7 @@ body:has(.draw-modalback){overflow:hidden}
 .draw-modal.animated-drawing .draw-lesson-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:.8316%;align-items:start}
 
 .draw-lesson-card{position:relative;min-width:0;margin:0;display:flex;flex-direction:column;align-items:center}
+.draw-lesson-stage{width:100%;margin-top:5px;text-align:center;font-size:clamp(10px,1.35vw,13px);line-height:1.15;font-weight:650;color:#fff4e2;overflow-wrap:anywhere}
 .draw-modal.animated-drawing .draw-lesson-board,.draw-modal.animated-drawing .draw-lesson-wait{box-sizing:border-box;width:100%;height:auto;aspect-ratio:372/498;border:2px solid #416b4e;border-radius:12px;background:radial-gradient(ellipse at top,#164b34,#082c1d);margin:0 auto;}
 .draw-lesson-board{display:block}
 .draw-lesson-pen{position:absolute;inset:0;width:100%;aspect-ratio:372/498;pointer-events:none}
@@ -212,16 +213,23 @@ body:has(.draw-modalback){overflow:hidden}
    const svg=element('svg',{viewBox:'0 0 372 498',class:'draw-lesson-pen','aria-hidden':'true'});
    const pen=element('circle',{r:3,fill:'#ffbf63',stroke:'#34251a','stroke-width':1,visibility:'hidden'});
    svg.append(pen);
-   card.append(reference.canvas,svg);
+   const caption=document.createElement('figcaption');
+   caption.className='draw-lesson-stage';
+   card.append(reference.canvas,svg,caption);
 
    status.textContent='Steg '+(index+1)+' av 5 – följ ritningen.';
    let elapsed=0,last=null;
    function tick(now){
     if(disposed||!section.isConnected)return;
-    const dt=last===null?0:Math.min(32,now-last);last=now;
+    const dt=last===null?0:Math.min(48,now-last);last=now;
     if(!document.hidden)elapsed+=dt;
     const progress=Math.min(1,elapsed/reference.duration);
     const tip=reference.paint(progress);
+    const phase=reference.phase;
+    if(phase&&caption.textContent!==phase){
+     caption.textContent=phase;
+     status.textContent='Steg '+(index+1)+' av 5 · '+phase;
+    }
     pen.setAttribute('visibility',tip?'visible':'hidden');
     if(tip){
      pen.setAttribute('cx',tip.x);
@@ -230,6 +238,7 @@ body:has(.draw-modalback){overflow:hidden}
     }
     if(progress<1){frame=requestAnimationFrame(tick);return}
     svg.remove();
+    caption.remove();
     playing=false;completed=Math.max(completed,index);
     const repeat=document.createElement('button');repeat.type='button';repeat.className='draw-lesson-replay';repeat.textContent='Visa igen';repeat.addEventListener('click',()=>play(index,card,true));card.append(repeat);
     section.querySelectorAll('.draw-lesson-replay').forEach(b=>b.disabled=false);

@@ -164,4 +164,32 @@ assert.equal(ids.length,63);console.log('PASS: all 63 dialogs open; 63 motifs ×
  assert.equal(erasedChalk,130*4,'the old guide is removed along the eraser path');
  next.paint(1);
  assert.deepEqual(pixels,panels[1]);
+
+ // A large oval must close as one form. Its crossing guide and small details
+ // belong to later passes, even though the guide touches both sides of the oval.
+ panels[0]=new Uint8ClampedArray(panel.length);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const oval=Math.abs(Math.hypot((x-140)/1.15,y-125)-57)<2;
+  const guide=Math.abs(y-125)<2&&x>=74&&x<=206;
+  const detail=Math.hypot(x-172,y-111)<4;
+  panels[0].set(oval||guide||detail?[228,221,192,255]:[14,47,30,255],(y*width+x)*4);
+ }
+ const phased=animation.prepareDrawingReference({},0);
+ const phases=[];
+ for(let time=8;time<phased.duration;time+=16){
+  phased.paint(time/phased.duration);
+  const phase=phased.phase;
+  if(!phase||phases.at(-1)===phase)continue;
+  phases.push(phase);
+  if(phase==='Mindre former'){
+   for(const [x,y] of [[74,125],[206,125],[140,68],[140,182]]){
+    assert.equal(colorAt(x,y),228,'the outline is complete before starting the guide');
+   }
+   assert.equal(colorAt(140,125),14,'the guide has not been drawn across an unfinished oval');
+   assert.equal(colorAt(172,111),14,'the small detail waits for its stage');
+  }
+ }
+ assert.deepEqual(phases,['Stora former','Mindre former','Detaljer']);
+ phased.paint(1);
+ assert.deepEqual(pixels,panels[0]);
 }
