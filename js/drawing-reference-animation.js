@@ -1,8 +1,9 @@
-// Route the chalk lines in the exact reference panel. The paths only control
-// when each pixel is displayed; the art itself always comes from that panel.
+// Trace the chalk in the reference panel. A mark can only be revealed by
+// the same stroke that moves the tip across it.
 (() => {
  const scale = 2;
  const columns = 186, rows = 249, size = columns * rows;
+ const visibleChange = 34;
  const offsets = [-columns, 1-columns, 1, 1+columns, columns, columns-1, -1, -1-columns];
  const cardinal = [-columns, 1, columns, -1];
 
@@ -19,8 +20,7 @@
   if (r > g*1.18 && r > b*1.17) return g > b*1.35 ? 1 : 2;
   if (b > r*1.12 && b > g*1.07) return 3;
   if (g > r*1.12 && g > b*1.12) return 4;
-  const brightness = (r+g+b)/3;
-  return brightness < 97 ? 5 : brightness < 170 ? 6 : 7;
+  return r+g+b > 500 ? 6 : 5;
  }
 
  function analyzePanel(image, colored = false) {
@@ -54,7 +54,7 @@
     ink.fill(0, y*columns, y*columns+badgeRight+3);
    }
   }
-  return {ink, family};
+  return {ink,family,badgeRight,badgeBottom};
  }
 
  function expand(mask, distance = 1) {
@@ -148,6 +148,7 @@
   });
 
   const paths = [];
+  graph.forEach((edges,p) => { if (!edges.length) paths.push([p]); });
   function trace(start, edge) {
    let p = start;
    const points = [p];
@@ -211,7 +212,7 @@
   for (let i = 0; i < ends.length; i++) {
    for (let j = i+1; j < ends.length; j++) {
     const a=ends[i], b=ends[j], distance=stepDistance(a.p,b.p);
-    if (a.i === b.i || distance > 5 || dot(a.direction,b.direction) > -.35) continue;
+    if (a.i === b.i || distance > 3 || dot(a.direction,b.direction) > -.35) continue;
     const forward = vector(a.p,b.p);
     const aligned = distance ? Math.min(dot(a.direction,forward),-dot(b.direction,forward)) : 1;
     if (aligned >= .48) joins.push({a,b,score:aligned-distance*.09});
@@ -225,7 +226,7 @@
   }
   const visited = new Uint8Array(candidates.length);
   const endpoint = new Map(ends.map(end => [end.i*2+end.side,end]));
-  const combined = [];
+  const combined = paths.filter(points => points.length < 4);
   function collect(start) {
    let end = start;
    const points = [];
@@ -293,115 +294,218 @@
   return owner;
  }
 
- function denseChalk(ink) {
-  const sample = new Uint8Array(size);
-  for (let y = 8; y < rows-8; y++) {
-   for (let x = 8; x < columns-8; x++) {
-    let count = 0;
-    for (let dy = -3; dy <= 3; dy++) {
-     for (let dx = -3; dx <= 3; dx++) count += ink[(y+dy)*columns+x+dx];
+ // Assign each pixel to the nearest point within a chalk tip's reach. Distance
+ // is measured across the board rather than through touching marks.
+ function strokePixels(routes,mask,change,assigned,oldOnly) {
+  const radius = 4;
+  const cleanupRadius = oldOnly ? 8 : radius;
+  const ownership = new Int32Array(size).fill(-1);
+  const closest = new Uint8Array(size).fill(255);
+  const samples = [];
+  routes.forEach((route,r) => route.points.forEach((p,i) => {
+   const sample = samples.push({r,i})-1;
+   const x = p%columns, y = Math.floor(p/columns);
+   for (let dy = -cleanupRadius; dy <= cleanupRadius; dy++) {
+    for (let dx = -cleanupRadius; dx <= cleanupRadius; dx++) {
+     const distance = dx*dx+dy*dy;
+     if (distance > cleanupRadius*cleanupRadius || x+dx < 0 || x+dx >= columns) continue;
+     const q = (y+dy)*columns+x+dx;
+     if (!mask[q] || assigned[q] || !change[q] || distance >= closest[q]) continue;
+     if (distance > radius*radius && !oldOnly?.[q]) continue;
+     closest[q] = distance;
+     ownership[q] = sample;
     }
-    if (count >= 34) sample[y*columns+x] = 1;
    }
+  }));
+  const pixels = routes.map(route => Array.from({length:route.points.length}, () => []));
+  for (let p = 0; p < size; p++) {
+   if (ownership[p] === -1) continue;
+   const {r,i} = samples[ownership[p]];
+   pixels[r][i].push(p);
   }
-  return regions(expand(sample,2)).filter(region => region.length >= 70);
+  return pixels;
  }
 
- function carriedOver(route, previous) {
-  if (!previous) return false;
-  let overlap = 0, gap = 0;
-  for (const p of route.points) {
-   if (previous[p]) { overlap++; gap = 0; }
-   else if (++gap >= 13) return false;
-  }
-  return overlap >= route.points.length*.86;
- }
-
- function makePlan(ink, previous, family, index) {
-  const colored = index === 4;
-  const broad = colored ? regions(ink,family).filter(region => region.length >= 42) :
-   index === 3 ? denseChalk(ink) : [];
-  const withinFill = new Uint8Array(size);
-  for (const region of broad) for (const p of region) withinFill[p] = 1;
-
-  const thinInk = closeChalkGaps(ink);
-  if (!colored) for (const p of thinInk.keys()) if (withinFill[p]) thinInk[p] = 0;
-  const routes = colored ? [] : joinPaths(penRoutes(centerlines(thinInk)));
-  let main = routes.filter(route => route.length >= 7);
-  if (!main.length && routes.length) main = [routes[0]];
-  const prior = previous && !colored ? expand(previous,3) : null;
-  const retained = main.map(route => carriedOver(route,prior));
-
-  const timing = new Float64Array(size).fill(-1);
-  const segments = [];
-  let time = 0;
-  function show(p, delay) {
-   if (timing[p] < 0 || delay < timing[p]) timing[p] = delay;
-  }
-  function stroke(route, keep) {
-   const duration = Math.max(220, route.length*9);
-   if (!keep) segments.push({start:time,end:time+duration,route});
-   for (let i = 0; i < route.points.length; i++) {
-    show(route.points[i], keep ? 0 : Math.max(1,time+duration*route.distance[i]/route.length));
+ function traceChanges(routes,mask,change,anchors,assigned,{erase = false, oldOnly, additions} = {}) {
+  const pixels = strokePixels(routes,mask,change,assigned,oldOnly);
+  const strokes = [];
+  routes.forEach((route,r) => {
+   const {points,distance} = route;
+   let first = -1, last = -1;
+   function addStroke() {
+    if (first < 0) return;
+    const blocks = pixels[r].slice(first,last+1);
+    const length = distance[last]-distance[first];
+    if (length < 3 && blocks.flat().filter(p => anchors[p]).length < 3) return;
+    for (const sample of blocks) for (const p of sample) assigned[p] = 1;
+    const isAddition = !!additions && blocks.some(sample => sample.some(p => additions[p]));
+    strokes.push({
+     points:points.slice(first,last+1),
+     distance:distance.slice(first,last+1).map(d => d-distance[first]),
+     blocks,
+     erase,
+     length,
+     isAddition,
+     duration:Math.max(125,length*8.5)
+    });
    }
-   if (!keep) time += duration+115;
-  }
-  // Existing construction lines are in place, and the large new contours go first.
-  main.forEach((route,i) => { if (retained[i]) stroke(route,true); });
-  main.forEach((route,i) => { if (!retained[i]) stroke(route,false); });
-
-  const coverage = previous ? ink.map((value,p) => value || previous[p]) : ink;
-  const mask = expand(coverage,2);
-  const connected = regions(mask);
-  const intentionalDetails = connected.filter(region => {
-   let inkCount = 0;
-   for (const p of region) {
-    if (timing[p] >= 0 || withinFill[p]) return false;
-    if (!prior?.[p]) inkCount += ink[p];
+   for (let i = 0; i < points.length; i++) {
+    if (!pixels[r][i].some(p => anchors[p])) continue;
+    if (first < 0 || distance[i]-distance[last] > 32) {
+     addStroke();
+     first = i;
+    }
+    last = i;
    }
-   return inkCount >= 4;
+   addStroke();
   });
-
-  // Dense hatching and the final color coat advance as a single area at a time.
-  // Never start a separate animation for the flecks of chalk around a stroke.
-  for (const region of [...broad, ...intentionalDetails]) {
-   const duration = Math.max(180, Math.min(1150, Math.sqrt(region.length)*16));
-   for (let i = 0; i < region.length; i++) show(region[i], time+duration*(i+1)/region.length);
-   time += duration+85;
-  }
-  return {timing,segments,time,mask};
+  return strokes.sort((a,b) => Number(b.isAddition)-Number(a.isAddition) || b.length-a.length);
  }
 
- function penPoint(segment, elapsed) {
-  const {points,distance,length} = segment.route;
-  const traveled = length*(elapsed-segment.start)/(segment.end-segment.start);
-  let lo = 0, hi = distance.length-1;
-  while (hi-lo > 1) {
-   const mid = Math.floor((lo+hi)/2);
-   if (distance[mid] > traveled) hi = mid;
-   else lo = mid;
+ function panelOffset(previous,target) {
+  const points = [];
+  for (let p = 0; p < size; p++) if (previous[p]) points.push(p);
+  const near = expand(target);
+  function score(dx,dy) {
+   let hits = 0;
+   for (let i = 0; i < points.length; i += 3) {
+    const p = points[i];
+    const x = p%columns+dx, y = Math.floor(p/columns)+dy;
+    if (x < 0 || x >= columns || y < 0 || y >= rows) continue;
+    const q = y*columns+x;
+    hits += target[q] ? 2 : near[q];
+   }
+   return hits;
   }
-  const part = (traveled-distance[lo])/(distance[hi]-distance[lo]);
-  const a = points[lo], b = points[hi];
+  let dx = 0, dy = 0;
+  let best = score(0,0)+points.length*.035;
+  for (let y = -10; y <= 10; y++) {
+   for (let x = -12; x <= 12; x++) {
+    const match = score(x,y);
+    if (match <= best) continue;
+    best = match;
+    dx = x;
+    dy = y;
+   }
+  }
+  return {dx,dy};
+ }
+
+ function reusedLinePixels(oldLines,targetLines,routes,outlineMask,change,assigned) {
+  const {dx,dy} = panelOffset(oldLines,targetLines);
+  const nearbyOld = expand(oldLines,2);
+  const shared = new Uint8Array(size);
+  for (const {points,length} of routes) {
+   if (length < 16) continue;
+   const present = points.map(p => {
+    const x = p%columns-dx, y = Math.floor(p/columns)-dy;
+    return x >= 0 && x < columns && y >= 0 && y < rows && nearbyOld[y*columns+x];
+   });
+   // Only carry over a run that follows an actual earlier line. A new line
+   // touching or crossing the old drawing must still be traced on its own.
+   // Short gaps in the earlier chalk grain still belong to the same line.
+   for (let i = 1; i < present.length-1; i++) {
+    if (!present[i] && present[i-1] && present[i+1]) present[i] = true;
+   }
+   let first = 0;
+   while (first < points.length) {
+    if (!present[first]) { first++; continue; }
+    let end = first+1;
+    while (end < points.length && present[end]) end++;
+    if (end-first >= 13) for (let i = first; i < end; i++) shared[points[i]] = 1;
+    first = end;
+   }
+  }
+  const newShared = expand(shared,2);
+  const oldShared = expand(shared,4);
+  const pixels = [];
+  for (let p = 0; p < size; p++) {
+   if (!outlineMask[p] || !change[p]) continue;
+   const x = p%columns+dx, y = Math.floor(p/columns)+dy;
+   const replacesOld = x >= 0 && x < columns && y >= 0 && y < rows && oldShared[y*columns+x];
+   if (!newShared[p] && !replacesOld) continue;
+   assigned[p] = 1;
+   pixels.push(p);
+  }
+  return pixels;
+ }
+
+ function shadingCores(ink) {
+  const dense = new Uint8Array(size);
+  for (let y = 5; y < rows-5; y++) {
+   for (let x = 5; x < columns-5; x++) {
+    let nearby = 0;
+    for (let dy = -3; dy <= 3; dy++) {
+     for (let dx = -3; dx <= 3; dx++) nearby += ink[(y+dy)*columns+x+dx];
+    }
+    if (nearby >= 36) dense[y*columns+x] = 1;
+   }
+  }
+  return regions(dense).filter(region => region.length >= 24);
+ }
+
+ function fillChanges(mask,groups,change,assigned) {
+  if (!groups.length) return [];
+  const labels = new Int16Array(size).fill(-1);
+  const seeds = [];
+  groups.forEach((region,i) => {
+   for (const p of region) {
+    labels[p] = i;
+    seeds.push(p);
+   }
+  });
+  const owner = nearestPixels(mask,seeds);
+  const fills = groups.map(() => []);
+  for (let p = 0; p < size; p++) {
+   if (!mask[p] || assigned[p] || !change[p] || owner[p] < 0) continue;
+   const label = labels[owner[p]];
+   fills[label].push(p);
+   assigned[p] = 1;
+  }
+  return fills.filter(pixels => pixels.length).map(pixels => ({
+   pixels,duration:Math.min(480,165+Math.sqrt(pixels.length)*9)
+  }));
+ }
+
+ function markChanges(before,after,width,mask) {
+  const change = new Uint8Array(size);
+  const stride = width*4;
+  for (let p = 0; p < size; p++) {
+   if (!mask[p]) continue;
+   const start = (Math.floor(p/columns)*width+p%columns)*scale*4;
+   let peak = 0;
+   for (let y = 0; y < scale; y++) {
+    const row = start+y*stride;
+    for (let channel = 0; channel < scale*4; channel++) {
+     const at = row+channel;
+     peak = Math.max(peak,Math.abs(before[at]-after[at]));
+    }
+   }
+   change[p] = peak;
+  }
+  return change;
+ }
+
+ function positionAt(stroke,traveled,sample) {
+  const points = stroke.points;
+  const a = points[sample], b = points[Math.min(sample+1,points.length-1)];
+  const part = a === b ? 0 : (traveled-stroke.distance[sample])/(stroke.distance[sample+1]-stroke.distance[sample]);
   const x = a%columns+(b%columns-a%columns)*part;
   const y = Math.floor(a/columns)+(Math.floor(b/columns)-Math.floor(a/columns))*part;
-  return {x:(x+.5)*scale,y:(y+.5)*scale};
+  return {x:(x+.5)*scale,y:(y+.5)*scale,erase:stroke.erase};
  }
 
  window.prepareDrawingReference = (reference,index) => {
   const source = readPanel(reference,index);
   const previous = index ? readPanel(reference,index-1) : null;
   const colored = index === 4;
-  const {ink,family} = analyzePanel(source,colored);
-  const previousInk = previous && analyzePanel(previous).ink;
-  const {timing,segments,time,mask} = makePlan(ink,previousInk,family,index);
-  const seeds = [], paper = [];
-  for (let p = 0; p < size; p++) {
-   if (timing[p] >= 0) seeds.push(p);
-   if (!previous && !mask[p]) paper.push(p);
-  }
-  const owner = nearestPixels(mask,seeds);
-  const background = previous ? null : nearestPixels(mask,paper,cardinal);
+  const {ink,family,badgeRight,badgeBottom} = analyzePanel(source,colored);
+  const previousPanel = previous && analyzePanel(previous);
+  const previousInk = previousPanel?.ink;
+  const drawMask = expand(ink,2);
+  const oldMask = previousInk && expand(previousInk,2);
+  const mask = oldMask ? drawMask.map((value,p) => value || oldMask[p]) : drawMask;
+
   const canvas = document.createElement('canvas');
   canvas.width = source.width;
   canvas.height = source.height;
@@ -411,30 +515,76 @@
   const output = new Uint32Array(frame.data.buffer);
   output.set(previous ? new Uint32Array(previous.data.buffer) : original);
 
-  function copyBlock(p, from, image) {
-   const to = (Math.floor(p/columns)*source.width+p%columns)*scale;
-   const start = (Math.floor(from/columns)*source.width+from%columns)*scale;
+  function blockStart(p) {
+   return (Math.floor(p/columns)*source.width+p%columns)*scale;
+  }
+  function copyBlock(p, from) {
+   const to = blockStart(p);
+   const start = blockStart(from);
    for (let y = 0; y < scale; y++) {
-    for (let x = 0; x < scale; x++) output[to+y*source.width+x] = image[start+y*source.width+x];
+    for (let x = 0; x < scale; x++) output[to+y*source.width+x] = original[start+y*source.width+x];
+   }
+  }
+  if (!previous) {
+   const paper = [];
+   for (let p = 0; p < size; p++) if (!mask[p]) paper.push(p);
+   const background = nearestPixels(mask,paper,cardinal);
+   for (let p = 0; p < size; p++) if (mask[p]) copyBlock(p,background[p]);
+  }
+  const base = frame.data.slice();
+  const change = markChanges(base,source.data,source.width,mask);
+  const assigned = new Uint8Array(size);
+  const cores = index === 3 ? shadingCores(ink).slice(0,20) : null;
+  const dense = cores ? new Uint8Array(size) : null;
+  if (cores) for (const core of cores) for (const p of core) dense[p] = 1;
+  const shading = dense && expand(dense,3);
+  const fillMask = colored ? mask : shading && mask.map((value,p) => value && shading[p]);
+  const lineMask = fillMask ? mask.map((value,p) => value && !fillMask[p]) : mask;
+  const outlines = fillMask ? ink.map((value,p) => value && !fillMask[p]) : ink;
+  const targetLines = colored ? null : centerlines(closeChalkGaps(outlines));
+  const routes = targetLines ? joinPaths(penRoutes(targetLines)) : [];
+  const oldLines = previousInk && !colored ? centerlines(closeChalkGaps(previousInk)) : null;
+  const shared = oldLines ? reusedLinePixels(oldLines,targetLines,routes,lineMask,change,assigned) : [];
+  const nearOld = previousInk && expand(previousInk,5);
+  const oldOnly = oldMask && oldMask.map((value,p) => value && !drawMask[p]);
+  const lineEdits = outlines.map((value,p) => value && change[p] >= visibleChange);
+  const additions = nearOld && lineEdits.map((value,p) => value && !nearOld[p]);
+  const strokes = traceChanges(routes,lineMask,change,lineEdits,assigned,{oldOnly,additions});
+  // Lift old guides that have no replacement under the pencil strokes.
+  const gone = oldOnly && previousInk.map((value,p) => value && oldOnly[p] && change[p] >= visibleChange);
+  const erasures = gone && oldLines ? traceChanges(joinPaths(penRoutes(oldLines)),oldOnly,change,gone,assigned,{erase:true}) : [];
+  // Each dense chalk core or contiguous color area fills as a distinct shape.
+  const colorRegions = colored ? regions(mask,family).filter(region => region.length >= 14 &&
+   region.some(p => change[p] >= visibleChange)).slice(0,20) : null;
+  const fills = fillMask ? fillChanges(fillMask,colorRegions ?? cores,change,assigned) : [];
+  const segments = [...strokes,...erasures,...fills];
+  if (shared.length) segments.unshift({pixels:shared,duration:260});
+  const refinements = [];
+  for (let p = 0; p < size; p++) if (change[p] && !assigned[p]) refinements.push(p);
+
+  function blend(p,mix) {
+   const start = blockStart(p)*4;
+   for (let y = 0; y < scale; y++) {
+    const row = start+y*source.width*4;
+    for (let channel = 0; channel < scale*4; channel++) {
+     const at = row+channel;
+     frame.data[at] = base[at]+(source.data[at]-base[at])*mix;
+    }
    }
   }
 
-  const updates = [];
-  for (let p = 0; p < size; p++) {
-   if (!mask[p] || owner[p] < 0) continue;
-   const delay = timing[owner[p]];
-   if (!delay) continue;
-   if (background) copyBlock(p,background[p],original);
-   updates.push({p,delay});
+  let time = 0;
+  // A stroke finishes and the tip lifts before any work on the next mark.
+  for (const segment of segments) {
+   segment.start = time;
+   segment.end = time+segment.duration;
+   time = segment.end+(segment.points ? 85 : 35);
   }
-  updates.sort((a,b) => a.delay-b.delay);
-  const drawingDuration = Math.max(900,time);
-  // Successive reference panels sometimes refine their original construction
-  // lines. Blend those remaining differences after the new marks are in place.
-  const transitionDuration = previous ? 320 : 0;
-  const transition = previous ? ctx.createImageData(source.width,source.height) : null;
-  const duration = drawingDuration+transitionDuration;
-  let next = 0, active = 0;
+  const finishAt = time;
+  const finishDuration = refinements.length ? 280 : 0;
+  const duration = Math.max(450,finishAt+finishDuration);
+  let current = 0, sample = 0;
+  let showBadge = !!previous && badgeRight > 0 && badgeBottom > 0;
   ctx.putImageData(frame,0,0);
   return {
    canvas,
@@ -444,24 +594,54 @@
      ctx.putImageData(source,0,0);
      return null;
     }
+    if (progress <= 0) return null;
     const elapsed = progress*duration;
-    const displayed = next;
-    while (next < updates.length && updates[next].delay <= elapsed) {
-     const {p} = updates[next++];
-     copyBlock(p,p,original);
-    }
-    if (transition && elapsed > drawingDuration) {
-     const mix = (elapsed-drawingDuration)/transitionDuration;
-     for (let i = 0; i < frame.data.length; i++) {
-      transition.data[i] = frame.data[i]+(source.data[i]-frame.data[i])*mix;
+    let dirty = false;
+    let tip = null;
+    if (showBadge) {
+     const right = Math.max(badgeRight,previousPanel.badgeRight)+2;
+     const bottom = Math.max(badgeBottom,previousPanel.badgeBottom)+2;
+     for (let y = 0; y <= bottom; y++) {
+      for (let x = 0; x <= right; x++) copyBlock(y*columns+x,y*columns+x);
      }
-     ctx.putImageData(transition,0,0);
-     return null;
+     showBadge = false;
+     dirty = true;
     }
-    if (next !== displayed) ctx.putImageData(frame,0,0);
-    while (active < segments.length && elapsed > segments[active].end) active++;
-    const segment = segments[active];
-    return segment && elapsed >= segment.start ? penPoint(segment,elapsed) : null;
+    while (current < segments.length && elapsed >= segments[current].end) {
+     const complete = segments[current++];
+     if (complete.blocks) {
+      if (sample < complete.blocks.length) tip = positionAt(complete,complete.length,complete.points.length-1);
+      for (; sample < complete.blocks.length; sample++) {
+       for (const p of complete.blocks[sample]) copyBlock(p,p);
+      }
+     } else {
+      for (const p of complete.pixels) copyBlock(p,p);
+     }
+     sample = 0;
+     dirty = true;
+    }
+    const segment = segments[current];
+    if (segment && elapsed >= segment.start) {
+     const progress = (elapsed-segment.start)/segment.duration;
+     if (segment.points) {
+      const traveled = segment.length*progress;
+      while (sample < segment.points.length && segment.distance[sample] <= traveled) {
+       for (const p of segment.blocks[sample++]) copyBlock(p,p);
+       dirty = true;
+      }
+      tip = positionAt(segment,traveled,Math.max(0,sample-1));
+     } else {
+      // A real fill changes a single connected area in place.
+      for (const p of segment.pixels) blend(p,progress);
+      dirty = true;
+     }
+    } else if (refinements.length && elapsed > finishAt) {
+     const mix = Math.min(1,(elapsed-finishAt)/finishDuration);
+     for (const p of refinements) blend(p,mix);
+     dirty = true;
+    }
+    if (dirty) ctx.putImageData(frame,0,0);
+    return tip;
    }
   };
  };

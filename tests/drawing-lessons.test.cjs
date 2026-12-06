@@ -6,7 +6,6 @@ const script=source.slice(source.indexOf('(()=>{'));
 const site=fs.readFileSync('js/site.js','utf8');
 const newSource=fs.readFileSync('js/drawing-new-100.js','utf8');
 const window={};vm.runInNewContext(newSource,{window});vm.runInNewContext(fs.readFileSync('js/drawing-reference-30.js','utf8'),{window});
-window.drawingGuidePanelImage=(_,index)=>'reference-panel-'+index;
 window.prepareDrawingReference=(source,index)=>({
  canvas:documentForReference.createElement('canvas'),
  duration:1800,
@@ -66,26 +65,10 @@ function setup(id){
 for(const id of ids){
  const t=setup(id);assert.ok(t.lesson(),id+' mounted');assert.equal(t.cards().length,1);assert.equal(t.next(),undefined);
  for(let i=0;i<5;i++){
-  if(id==='pingvin')assert.ok(t.cards()[i].querySelector('mask'),'the penguin starts each step with an animated reveal');
-  if(id==='pingvin'&&i>0){
-   const [base,next,transition]=t.cards()[i].querySelectorAll('image');
-   assert.equal(base.getAttribute('href'),'reference-panel-'+(i-1),'the new step starts with the entire previous drawing');
-   assert.equal(base.getAttribute('clip-path'),null);
-   assert.ok(next.getAttribute('mask'));
-   assert.equal(transition.getAttribute('opacity'),'0');
-  }
   t.finish();
-  if(id!=='pingvin'){
-   assert.equal(t.cards()[i].tagName,'canvas',id+' uses the reference pixel renderer');
-   assert.equal(t.cards()[i].dataset.panel,i,id+' uses the matching original panel');
-   assert.equal(t.cards()[i].dataset.complete,'1',id+' finishes the reference');
-  }
-  if(id==='pingvin'){
-   const images=t.cards()[i].querySelectorAll('image');
-   assert.equal(images.length,1,'the penguin ends with one image');
-   assert.equal(images[0].getAttribute('href'),'reference-panel-'+i,'the penguin uses the matching original panel');
-   assert.equal(images[0].getAttribute('mask'),null,'the entire reference panel is visible at the end');
-  }
+  assert.equal(t.cards()[i].tagName,'canvas',id+' uses the reference pixel renderer');
+  assert.equal(t.cards()[i].dataset.panel,i,id+' uses the matching original panel');
+  assert.equal(t.cards()[i].dataset.complete,'1',id+' finishes the reference');
   assert.equal(t.cards().length,i+1,id+' remains paused');assert.equal(t.frames.size,0);
   const repeats=t.holder.querySelectorAll('.draw-lesson-replay');assert.equal(repeats.length,i+1);
   repeats[i].click();assert.equal(t.holder.querySelector('.draw-lesson-wait')?.hidden,i<4?true:undefined);t.finish();assert.equal(t.cards().length,i+1,id+' replay adds no steps');
@@ -157,4 +140,28 @@ assert.equal(ids.length,63);console.log('PASS: all 63 dialogs open; 63 motifs ×
   continued.paint(1);
   assert.deepEqual(pixels,panels[index],`step ${index+1} finishes at its own reference`);
  }
+
+ // Two close lines and a guide that disappears must each have their own pass.
+ panels[1]=panel.slice();
+ for(let y=300;y<304;y++)for(let x=85;x<215;x++)panels[1].set([14,47,30,255],(y*width+x)*4);
+ horizontal(panels[1],145,55,285);
+ horizontal(panels[1],159,55,235);
+ const next=animation.prepareDrawingReference({},1);
+ let newChalk=0,erasedChalk=0;
+ for(let time=8;time<next.duration;time+=16){
+  const before=pixels;
+  const tip=next.paint(time/next.duration);
+  for(let y=145;y<=303;y++)for(let x=55;x<285;x++){
+   const at=(y*width+x)*4;
+   if(before[at]===pixels[at])continue;
+   assert.ok(tip,'a visible change in either mark has a tool on the board');
+   assert.ok(Math.hypot(x-tip.x,y-tip.y)<13,'each changed pixel belongs to the mark at the tip');
+   if(pixels[at]===228){assert.equal(tip.erase,false);newChalk++;}
+   if(pixels[at]===14){assert.equal(tip.erase,true);erasedChalk++;}
+  }
+ }
+ assert.equal(newChalk,(230+180)*4,'both near-parallel lines are traced in full');
+ assert.equal(erasedChalk,130*4,'the old guide is removed along the eraser path');
+ next.paint(1);
+ assert.deepEqual(pixels,panels[1]);
 }

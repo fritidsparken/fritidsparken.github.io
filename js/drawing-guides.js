@@ -105,11 +105,6 @@ function paint(canvas){
  };
  img.src="assets/drawing-guides/"+file+"?v=20261018-unified";
 }
-window.drawingGuidePanelImage=function(canvas,index){
- const panel=document.createElement("canvas");panel.width=PW;panel.height=PH;
- panel.getContext("2d").drawImage(canvas,LEFT+index*(PW+GAP),0,PW,PH,0,0,PW,PH);
- return panel.toDataURL();
-};
 window.drawingGuideSprite=function(a){
  return '<canvas class="draw-guide-sprite" data-drawing-guide="'+a.id+'" data-drawing-name="'+a.name+'" width="'+W+'" height="'+PH+'" role="img" aria-label="Fem ritsteg för '+a.name+'"></canvas>';
 };
@@ -133,118 +128,11 @@ mount(document);
 // Paced drawing lessons: dedicated geometry and instructions for every motif.
 (()=>{
  const NS='http://www.w3.org/2000/svg';
-  // Pen routes follow the marks in the original five Penguin panels.
-  // Each route is in the same 372 × 498 coordinate space as a gallery panel.
-  const penguinSteps=[
-   {
-    draw:[
-     'M81 163C88 106 134 63 185 62C242 58 282 96 288 150C298 200 260 238 204 241C148 247 74 229 81 163Z',
-     'M133 229C109 253 91 301 94 344C95 389 121 421 183 427C237 429 273 391 277 342C282 294 269 256 240 231',
-     'M129 235C101 253 55 302 45 358C41 373 35 396 49 405C62 411 86 376 96 356',
-     'M245 237C276 258 318 307 325 360C332 383 335 407 321 405C306 401 285 376 276 354',
-     'M140 400L138 443',
-     'M231 400L232 443',
-     'M82 454C90 436 121 431 139 435C155 437 171 445 173 459C169 474 80 483 82 454Z',
-     'M200 453C211 430 246 432 263 435C277 440 289 449 292 461C281 479 195 481 200 453Z',
-     'M186 54L185 455',
-     'M76 162L292 160'
-    ]
-   },
-   {
-    draw:[
-     'M118 239C81 218 90 148 114 124C138 101 165 106 188 127C208 106 232 103 253 115C287 136 291 207 254 240',
-     'M163 210Q188 179 213 210Q188 248 163 210Z',
-     'M163 210Q188 217 213 210',
-     'M113 400Q128 434 153 445',
-     'M259 400Q246 432 224 445',
-     'M118 436C94 439 68 452 77 464C83 471 93 470 101 468C101 480 113 481 134 475C145 483 176 471 172 459C165 443 136 434 118 436Z',
-     'M128 449Q112 452 100 470',
-     'M144 452Q131 462 133 475',
-     'M255 435C280 435 301 454 296 465C292 472 279 469 270 467C272 480 253 480 239 474C226 483 196 471 201 459C210 445 241 435 255 435Z',
-     'M243 450Q258 451 271 469',
-     'M231 454Q243 463 240 475'
-    ]
-   },
-   {
-    draw:[
-     'M170 66Q151 39 165 35L177 55Q179 34 207 22Q191 44 189 55Q201 37 221 40L201 63',
-     'M74 174Q75 189 59 197L70 197L63 216L74 208L74 228L83 220',
-     'M301 174Q302 187 312 197L302 196L308 215L299 210L298 228L289 220',
-     'M85 225Q75 204 86 186C83 155 97 117 124 114C154 111 172 148 168 187',
-     'M203 188C198 148 220 112 245 113C271 111 288 153 285 186Q298 204 287 224',
-     'M136 258C149 247 213 244 233 261C264 289 275 353 256 395C240 433 215 454 186 450C153 451 127 434 114 398C98 360 103 295 136 258Z',
-     'M115 134Q129 121 141 128Q128 128 115 134Z',
-     'M230 128Q242 119 256 132Q243 127 230 128Z',
-     'M112 170C118 143 151 142 155 171C160 207 116 206 111 182Q109 176 112 170Z',
-     'M123 169C128 153 148 150 153 173C154 197 134 205 125 188Q120 181 123 169Z',
-     'M143 164a6 6 0 1 0 0 12a6 6 0 1 0 0-12Z',
-     'M219 175C219 146 249 143 260 166C275 204 219 215 219 175Z',
-     'M220 175C223 153 247 152 252 172C258 194 234 205 224 190Q219 185 220 175Z',
-     'M230 162a6 6 0 1 0 0 12a6 6 0 1 0 0-12Z',
-     'M153 205Q186 164 219 204Q185 264 153 205Z',
-     'M154 205Q173 204 186 216Q203 206 219 204'
-    ]
-   },
-   {
-    color:[
-     // Pale face, eyes and open beak.
-     'M84 181C78 150 93 108 123 106C158 98 180 139 179 178L197 180C200 137 221 100 251 105C279 105 294 143 292 180C322 220 290 250 239 259C200 271 122 267 92 242Q68 222 84 181Z',
-     // Pale belly.
-     'M128 247Q183 234 244 247C279 298 281 384 245 428C215 470 158 469 128 432C94 395 91 309 128 247Z'
-    ]
-   },
-   {
-    color:[
-     // Dark plumage on the head, body and flippers.
-     'M55 192C67 170 63 115 108 78Q131 55 157 51L157 17L234 14L235 53C280 65 315 111 320 187L328 225Q309 251 268 252Q262 223 289 193C283 156 276 104 244 106C212 104 201 139 197 184L172 184C171 140 151 104 122 106C93 110 83 155 83 188L96 232L71 232Z',
-     'M103 238L137 247C113 308 100 391 146 442L102 446L86 373C67 392 52 423 23 414C9 378 54 281 103 238Z',
-     'M239 247L277 237C318 274 369 374 356 415C333 425 306 391 290 370L274 446L231 446C273 385 262 302 239 247Z',
-     // Cream face and belly, orange beak and feet.
-     'M80 175C79 139 97 104 130 104C164 101 179 140 178 182L153 190L149 217L185 240L222 218L225 192L198 184C199 141 220 102 250 103C279 104 300 141 299 178C323 215 303 253 252 260C215 272 140 274 99 250Q62 223 80 175Z',
-     'M127 246Q187 235 248 246C280 294 288 387 245 435C218 461 151 465 124 435C90 394 93 302 127 246Z',
-     'M155 193Q187 166 224 193L232 212Q193 259 154 218Z',
-     'M65 449Q111 422 159 437Q178 441 181 473Q136 499 66 478Z',
-     'M195 451Q244 421 296 440Q309 449 313 473Q264 497 196 481Z'
-    ]
-   }
-  ];
- function element(name,attrs={}){const e=document.createElementNS(NS,name);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e}
-  function renderPenguinStep(svg,index,panelImage){
-   const step=penguinSteps[index];
-   const maskId='draw-penguin-mask-'+index;
-   const mask=element('mask',{id:maskId,maskUnits:'userSpaceOnUse',x:0,y:0,width:372,height:498});
-   if(!index)mask.append(
-    element('rect',{x:0,y:0,width:372,height:498,rx:17,fill:'none',stroke:'white','stroke-width':12}),
-    element('circle',{cx:40,cy:41,r:44,fill:'white'})
-   );
-   svg.append(mask);
-
-   const previous=index?element('image',{href:panelImage(index-1),width:372,height:498}):null;
-   if(previous)svg.append(previous);
-   const picture=element('image',{href:panelImage(index),width:372,height:498,mask:'url(#'+maskId+')'});
-   svg.append(picture);
-
-   const route=d=>element('path',{d,fill:'none',stroke:'white','stroke-opacity':0,'stroke-width':18,'stroke-linecap':'round','stroke-linejoin':'round'});
-   const active=(step.draw??[]).map(d=>{
-    const p=route(d);mask.append(p);
-    return {p};
-   });
-   for(const d of step.color??[]){
-    const p=element('path',{d,fill:'white','fill-opacity':0});mask.append(p);
-    active.push({p,attribute:'fill-opacity',duration:600});
-   }
-   const transition=previous?element('image',{href:panelImage(index),width:372,height:498,opacity:0}):null;
-   if(transition){
-    svg.append(transition);
-    active.push({p:transition,attribute:'opacity',duration:320,pause:0});
-   }
-   return {active,finish(){
-    picture.removeAttribute('mask');
-    mask.remove();
-    previous?.remove();
-    transition?.remove();
-   }};
-  }
+ function element(name,attrs={}){
+  const node=document.createElementNS(NS,name);
+  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+  return node;
+ }
  function mountLesson(canvas){
   const id=canvas.dataset.drawingGuide;
   const holder=canvas.closest('.draw-modal-guides');
@@ -307,8 +195,6 @@ body:has(.draw-modalback){overflow:hidden}
   // The site's dialog backdrop delegates close clicks: keep lesson clicks inside it.
   section.addEventListener('click',e=>e.stopPropagation());holder.append(section);
   const grid=section.querySelector('.draw-lesson-grid'),status=section.querySelector('.draw-lesson-status');
-   const panelImages=[];
-   const panelImage=index=>panelImages[index]??=window.drawingGuidePanelImage(canvas,index);
   let frame=0,playing=false,completed=-1,disposed=false;
   const cleanup=new MutationObserver(()=>{if(!section.isConnected){disposed=true;cancelAnimationFrame(frame);cleanup.disconnect();}});
   cleanup.observe(document.body,{childList:true,subtree:true});
@@ -319,63 +205,32 @@ body:has(.draw-modalback){overflow:hidden}
    const next=grid.querySelector('.draw-lesson-wait');if(next)next.hidden=true;
    card.innerHTML='';
    const label=name+', ritsteg '+(index+1);
-   const svg=element('svg',{viewBox:'0 0 372 498',class:'draw-lesson-board draw-lesson-reference',role:'img','aria-label':label});
-   const penguin=id==='pingvin';
-   if(penguin)card.append(svg);
-   const reference=penguin?renderPenguinStep(svg,index,panelImage):window.prepareDrawingReference(canvas,index);
-   const pen=element('circle',{r:4,fill:'#ffbf63',stroke:'#fff','stroke-width':1,visibility:'hidden'});
+   const reference=window.prepareDrawingReference(canvas,index);
+   reference.canvas.className='draw-lesson-board draw-lesson-reference';
+   reference.canvas.setAttribute('role','img');
+   reference.canvas.setAttribute('aria-label',label);
+   const svg=element('svg',{viewBox:'0 0 372 498',class:'draw-lesson-pen','aria-hidden':'true'});
+   const pen=element('circle',{r:3,fill:'#ffbf63',stroke:'#34251a','stroke-width':1,visibility:'hidden'});
    svg.append(pen);
-   if(penguin){
-    reference.active.forEach(a=>{
-     if(a.attribute)return;
-     a.length=a.p.getTotalLength();
-     a.p.style.strokeDasharray=a.length;
-     a.p.style.strokeDashoffset=a.length;
-     a.duration=Math.max(400,Math.min(2000,a.length*5));
-    });
-   }else{
-    reference.canvas.className='draw-lesson-board draw-lesson-reference';
-    reference.canvas.setAttribute('role','img');
-    reference.canvas.setAttribute('aria-label',label);
-    svg.setAttribute('class','draw-lesson-pen');
-    svg.setAttribute('aria-hidden','true');
-    card.append(reference.canvas,svg);
-   }
+   card.append(reference.canvas,svg);
 
    status.textContent='Steg '+(index+1)+' av 5 – följ ritningen.';
-   let item=0,elapsed=0,last=null;
+   let elapsed=0,last=null;
    function tick(now){
     if(disposed||!section.isConnected)return;
-    const dt=last===null?0:Math.min(50,now-last);last=now;
+    const dt=last===null?0:Math.min(32,now-last);last=now;
     if(!document.hidden)elapsed+=dt;
-    if(penguin){
-     const a=reference.active[item],progress=Math.min(1,elapsed/a.duration);
-     if(a.attribute){
-      a.p.setAttribute(a.attribute,progress);
-      pen.setAttribute('visibility','hidden');
-     }else{
-      a.p.setAttribute('stroke-opacity',progress>0?1:0);
-      a.p.style.strokeDashoffset=a.length*(1-progress);
-      const pt=a.p.getPointAtLength(a.length*progress);
-      pen.setAttribute('visibility',progress<1?'visible':'hidden');
-      pen.setAttribute('cx',pt.x);
-      pen.setAttribute('cy',pt.y);
-     }
-     if(elapsed>=a.duration+(a.pause??115)){item++;elapsed=0}
-     if(item<reference.active.length){frame=requestAnimationFrame(tick);return}
-     reference.finish();
-    }else{
-     const progress=Math.min(1,elapsed/reference.duration);
-     const pt=reference.paint(progress);
-     pen.setAttribute('visibility',pt?'visible':'hidden');
-     if(pt){
-      pen.setAttribute('cx',pt.x);
-      pen.setAttribute('cy',pt.y);
-     }
-     if(progress<1){frame=requestAnimationFrame(tick);return}
-     svg.remove();
+    const progress=Math.min(1,elapsed/reference.duration);
+    const tip=reference.paint(progress);
+    pen.setAttribute('visibility',tip?'visible':'hidden');
+    if(tip){
+     pen.setAttribute('cx',tip.x);
+     pen.setAttribute('cy',tip.y);
+     pen.setAttribute('fill',tip.erase?'#e1f1dc':'#ffbf63');
     }
-    pen.remove();playing=false;completed=Math.max(completed,index);
+    if(progress<1){frame=requestAnimationFrame(tick);return}
+    svg.remove();
+    playing=false;completed=Math.max(completed,index);
     const repeat=document.createElement('button');repeat.type='button';repeat.className='draw-lesson-replay';repeat.textContent='Visa igen';repeat.addEventListener('click',()=>play(index,card,true));card.append(repeat);
     section.querySelectorAll('.draw-lesson-replay').forEach(b=>b.disabled=false);
     if(next)next.hidden=false;
