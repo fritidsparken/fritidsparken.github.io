@@ -1,5 +1,5 @@
 // Behavioral contract for all lessons, using a deterministic animation clock.
-// The reference pixel renderer is exercised separately with the source artwork.
+// Preview, finished canvases, and animation all use the same clean paths.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync('js/drawing-guides.js','utf8').split('// Paced drawing lessons:')[1];
 const script=source.slice(source.indexOf('(()=>{'));
@@ -12,23 +12,22 @@ window.prepareDrawingReference=(source,index)=>({
  paint(progress){this.canvas.dataset.panel=index;if(progress===1)this.canvas.dataset.complete='1';return {x:20,y:20}}
 });
 let documentForReference;
-const registry=site.slice(site.indexOf('const drawingAnimals='),site.indexOf('function drawingStepCount'));
+const registry=site.slice(site.indexOf('const drawingAnimals='),site.indexOf('function drawingGuideSprite'));
 const ids=vm.runInNewContext(registry+'drawingAnimals.map(a=>a.id)',{window});
-const gallery=site.slice(site.indexOf('function drawingGallery('),site.indexOf('function pearlSvg('));
+const gallery=site.slice(site.indexOf('function drawingGuideSprite('),site.indexOf('function pearlSvg('));
 // Exercise the actual dialog builder; this caught the missing a.steps.concat crash.
 for(const id of ids){
- const html=vm.runInNewContext(registry+gallery+'activeDrawing='+JSON.stringify(id)+';drawingGallery("")', {window,drawingGuideSprite:a=>'<canvas data-drawing-guide="'+a.id+'"></canvas>'});
+ const html=vm.runInNewContext(registry+gallery+'activeDrawing='+JSON.stringify(id)+';drawingGallery("")', {window});
  assert.ok(html.includes('role="dialog"'),id+' opens a dialog');
  assert.ok(!html.includes('undefined'),id+' has complete instructions');
 }
-assert.equal(new Set(Object.values(window.newDrawingLessons).map(l=>JSON.stringify(l.groups))).size,30,'all new motifs have distinct artwork');
-assert.equal(window.referenceDrawingCount,30,'all 30 use authored reference strokes');
-for(const [id,lesson] of Object.entries(window.newDrawingLessons)){
- assert.ok(lesson.groups[0].length<=15,id+' starts with a small set of complete construction lines');
- for(const group of lesson.groups)for(const [d] of group){
-  assert.equal((d.match(/[Mm]/g)||[]).length,1,id+' never jumps between disconnected fragments within a stroke');
-  assert.ok(!/NaN|undefined/.test(d),id+' has valid coordinates');
- }
+vm.runInNewContext(fs.readFileSync('js/drawing-line-plans.js','utf8'),{window});
+assert.deepEqual(Object.keys(window.drawingLinePlans).sort(),[...ids].sort(),'every motif has a clean contour plan');
+for(const [id,[outline,groups]] of Object.entries(window.drawingLinePlans)){
+ assert.ok(outline.length&&groups.length===3&&groups.every(group=>group.length),id+' has three complete line stages');
+ const paths=groups.flat().map(entry=>typeof entry==='number'?outline[entry]:entry);
+ assert.ok(paths.every(path=>typeof path==='string'&&Buffer.from(path,'base64').length>=4),id+' has valid paths');
+ assert.equal(new Set(paths).size,paths.length,id+' does not draw the same path twice');
 }
 function setup(id){
  const observers=[],frames=new Map();let seq=0,clock=100;
@@ -66,7 +65,7 @@ for(const id of ids){
  const t=setup(id);assert.ok(t.lesson(),id+' mounted');assert.equal(t.cards().length,1);assert.equal(t.next(),undefined);
  for(let i=0;i<5;i++){
   t.finish();
-  assert.equal(t.cards()[i].tagName,'canvas',id+' uses the reference pixel renderer');
+  assert.equal(t.cards()[i].tagName,'canvas',id+' uses the shared drawing canvas');
   assert.equal(t.cards()[i].dataset.panel,i,id+' uses the matching original panel');
   assert.equal(t.cards()[i].dataset.complete,'1',id+' finishes the reference');
   assert.equal(t.cards().length,i+1,id+' remains paused');assert.equal(t.frames.size,0);
@@ -79,117 +78,56 @@ for(const id of ids){
 }
 assert.equal(ids.length,63);console.log('PASS: all 63 dialogs open; 63 motifs × 5 steps, pause gates, replay, double-click protection, and close cleanup.');
 
-// A small break in chalk must not send the pen to a different line mid-stroke.
-{
- const width=372,height=498;
- const panel=new Uint8ClampedArray(width*height*4);
- for(let i=0;i<panel.length;i+=4) panel.set([14,47,30,255],i);
- const horizontal=(target,y,from,to)=>{
-  for(let dy=0;dy<4;dy++)for(let x=from;x<to;x++)target.set([228,221,192,255],((y+dy)*width+x)*4);
+// The same finished drawing is used on the guide sprite, playback, and thumbnail.
+function canvas(){
+ const context={
+  beginPath(){this.path=[]},
+  moveTo(x,y){this.path.push({x,y})},lineTo(x,y){this.path.push({x,y})},
+  stroke(){this.lastStroke=this.path.slice()},closePath(){},
+  clearRect(){this.draws=[]},drawImage(source,...args){(this.draws??=[]).push({source,args})},
+  createRadialGradient(){return {addColorStop(){}}},
+  roundRect(){},arc(){},fill(){},fillText(){},save(){},restore(){},
+  getImageData(){return {data:new Uint8ClampedArray(4)}},putImageData(){}
  };
- horizontal(panel,90,45,144);horizontal(panel,90,146,295);
- horizontal(panel,300,85,215);
- const panels=[panel];
- for(let index=1;index<5;index++){
-  const next=panels[index-1].slice();
-  horizontal(next,120+index*30,45,295);
-  // The actual references sometimes adjust existing lines between steps.
-  horizontal(next,300+index*2,85,215);
-  panels.push(next);
- }
-
- let pixels;
- const document={createElement:()=>{
-  let input=panel;
-  return {getContext:()=>({
-   drawImage(_,x){input=panels[x/388]},
-   getImageData:()=>({data:input,width,height}),
-   createImageData:()=>({data:new Uint8ClampedArray(panel.length),width,height}),
-   putImageData:image=>{pixels=image.data.slice()}
-  })};
- }};
- const animation={};
- vm.runInNewContext(fs.readFileSync('js/drawing-reference-animation.js','utf8'),{window:animation,document});
- const lesson=animation.prepareDrawingReference({},0);
- const colorAt=(x,y)=>pixels[(y*width+x)*4];
- lesson.paint(.28);
- assert.equal(colorAt(150,91),228,'the pen continues across a chalk gap on the same line');
- assert.equal(colorAt(150,301),14,'the second line waits until the first is done');
- let previous=null,lifted=false,sawSecond=false;
- for(let time=.28*lesson.duration;time<lesson.duration;time+=16){
-  const pen=lesson.paint(time/lesson.duration);
-  if(!pen) lifted=true;
-  if(pen&&previous) assert.ok(Math.hypot(pen.x-previous.x,pen.y-previous.y)<7,'a visible pen cannot jump across the panel');
-  if(pen&&pen.y>250){assert.ok(lifted,'the pen lifts between independent lines');sawSecond=true;}
-  previous=pen;
- }
- assert.ok(sawSecond);
- assert.equal(lesson.paint(1),null);
- assert.deepEqual(pixels,panel,'the completed animation is the unmodified reference panel');
- for(let index=1;index<5;index++){
-  const continued=animation.prepareDrawingReference({},index);
-  assert.deepEqual(pixels,panels[index-1],`step ${index+1} is initialized with the preceding panel`);
-  continued.paint(0);
-  assert.deepEqual(pixels,panels[index-1],`step ${index+1} starts exactly where step ${index} finished`);
-  continued.paint(.5);
-  assert.equal(colorAt(150,91),228,'an already drawn line stays visible');
-  if(index===1){
-   assert.equal(colorAt(80,151),228,'the next line is already being drawn');
-   assert.equal(colorAt(285,151),14,'the far end of the next line is still waiting for the pen');
-  }
-  continued.paint(1);
-  assert.deepEqual(pixels,panels[index],`step ${index+1} finishes at its own reference`);
- }
-
- // Two close lines and a guide that disappears must each have their own pass.
- panels[1]=panel.slice();
- for(let y=300;y<304;y++)for(let x=85;x<215;x++)panels[1].set([14,47,30,255],(y*width+x)*4);
- horizontal(panels[1],145,55,285);
- horizontal(panels[1],159,55,235);
- const next=animation.prepareDrawingReference({},1);
- let newChalk=0,erasedChalk=0;
- for(let time=8;time<next.duration;time+=16){
-  const before=pixels;
-  const tip=next.paint(time/next.duration);
-  for(let y=145;y<=303;y++)for(let x=55;x<285;x++){
-   const at=(y*width+x)*4;
-   if(before[at]===pixels[at])continue;
-   assert.ok(tip,'a visible change in either mark has a tool on the board');
-   assert.ok(Math.hypot(x-tip.x,y-tip.y)<13,'each changed pixel belongs to the mark at the tip');
-   if(pixels[at]===228){assert.equal(tip.erase,false);newChalk++;}
-   if(pixels[at]===14){assert.equal(tip.erase,true);erasedChalk++;}
-  }
- }
- assert.equal(newChalk,(230+180)*4,'both near-parallel lines are traced in full');
- assert.equal(erasedChalk,130*4,'the old guide is removed along the eraser path');
- next.paint(1);
- assert.deepEqual(pixels,panels[1]);
-
- // A large oval must close as one form. Its crossing guide and small details
- // belong to later passes, even though the guide touches both sides of the oval.
- panels[0]=new Uint8ClampedArray(panel.length);
- for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-  const oval=Math.abs(Math.hypot((x-140)/1.15,y-125)-57)<2;
-  const guide=Math.abs(y-125)<2&&x>=74&&x<=206;
-  const detail=Math.hypot(x-172,y-111)<4;
-  panels[0].set(oval||guide||detail?[228,221,192,255]:[14,47,30,255],(y*width+x)*4);
- }
- const phased=animation.prepareDrawingReference({},0);
- const phases=[];
- for(let time=8;time<phased.duration;time+=16){
-  phased.paint(time/phased.duration);
-  const phase=phased.phase;
-  if(!phase||phases.at(-1)===phase)continue;
-  phases.push(phase);
-  if(phase==='Mindre former'){
-   for(const [x,y] of [[74,125],[206,125],[140,68],[140,182]]){
-    assert.equal(colorAt(x,y),228,'the outline is complete before starting the guide');
-   }
-   assert.equal(colorAt(140,125),14,'the guide has not been drawn across an unfinished oval');
-   assert.equal(colorAt(172,111),14,'the small detail waits for its stage');
-  }
- }
- assert.deepEqual(phases,['Stora former','Mindre former','Detaljer']);
- phased.paint(1);
- assert.deepEqual(pixels,panels[0]);
+ return {dataset:{},getContext:()=>context,closest:()=>true};
 }
+const encode=(start,steps)=>Buffer.from([...start,...steps]).toString('base64');
+const shape=encode([0,24,90],[0xc8,0xc8,0x8c,0x8c,0x48,0x48,0x84,0x84]);
+const secondary=encode([0,80,170],[0xc8,0xc8,0xc8,0xc8]);
+const detail=encode([0,90,200],[0xc8,0xcc]);
+const secondShape=encode([0,140,110],[0xc8,0x8c,0x48,0x84]);
+const program={drawingLinePlans:{fixture:[[shape],[[0,secondShape],[secondary],[detail]]]}};
+vm.runInNewContext(fs.readFileSync('js/drawing-reference-animation.js','utf8'),{
+ window:program,document:{createElement:canvas},atob
+});
+const sourcePicture=canvas();
+for(const [mode,expected] of [['finished',372],['steps',1924]]){
+ const sprite=canvas();
+ sprite.dataset={drawingGuide:'fixture',drawingView:mode};
+ assert.equal(program.renderCleanDrawingGuide(sprite,sourcePicture),true);
+ assert.equal(sprite.width,expected);
+ const exampleCount=mode==='steps'?5:1;
+ assert.equal(sprite.getContext().draws.length,exampleCount);
+ if(mode!=='steps')continue;
+ const intro=program.prepareDrawingReference(sprite,0);
+ const tip=intro.paint(40/intro.duration);
+ assert.ok(tip);
+ assert.deepEqual({...tip},intro.canvas.getContext().lastStroke.at(-1),'the tip is the current stroke endpoint');
+ intro.paint(170/intro.duration);
+ assert.equal(intro.paint(245/intro.duration),null,'the tip lifts before a separate line starts');
+ assert.ok(intro.paint(320/intro.duration).x>=140,'the later motion starts on the second shape');
+ const labels=['Stora former','Mindre former','Detaljer','Skuggning','Färgläggning'];
+ for(let index=0;index<5;index++){
+  const playing=program.prepareDrawingReference(sprite,index);
+  assert.equal(playing.phase,labels[index]);
+  if(index){
+   assert.deepEqual(playing.canvas.getContext().draws.at(-1).args,[(index-1)*388,0,372,498,0,0,372,498]);
+   assert.equal(playing.paint(0),null);
+  }
+  if(index>=3)assert.equal(playing.paint(.5),null,'shading and color stay on the finished shape');
+  assert.equal(playing.paint(1),null);
+  assert.equal(playing.canvas.getContext().draws.at(-1).source,sprite);
+  assert.deepEqual(playing.canvas.getContext().draws.at(-1).args,[index*388,0,372,498,0,0,372,498]);
+ }
+}
+console.log('PASS: clean plans have no repeated paths; playback follows its own stroke, lifts between marks and matches each preview.');

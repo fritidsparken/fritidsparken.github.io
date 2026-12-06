@@ -31,7 +31,7 @@ const rect=(x,y,w,h,r=4)=>`M${x+r} ${y}H${x+w-r}Q${x+w} ${y} ${x+w} ${y+r}V${y+h
 const poly=points=>'M'+points.map(p=>p.join(' ')).join('L')+'Z';
 const star=(x,y,r,inner=r*.45,n=5)=>poly(Array.from({length:n*2},(_,i)=>{const a=-Math.PI/2+i*Math.PI/n;return [+(x+Math.cos(a)*(i%2?inner:r)).toFixed(2),+(y+Math.sin(a)*(i%2?inner:r)).toFixed(2)]}));
 function makeLesson(name){
- const g=[[],[],[],[]];let t=['Markera motivets stora grundform med lätta blyertsstreck.','Forma den tydliga ytterkonturen.','Rita motivets viktigaste detaljer.','Sudda hjälplinjerna och avsluta de små detaljerna.','Färglägg med mjuka pennstreck. Låt små ljusa ytor vara kvar.'];
+ const g=[[],[],[],[]];let t=['Rita motivets stora kontur.','Forma den tydliga ytterkonturen.','Rita motivets viktigaste detaljer.','Lägg till mjuk skuggning.','Färglägg med mjuka pennstreck. Låt små ljusa ytor vara kvar.'];
  const p=(i,d,c=null)=>g[i].push([d,c]);
  const e=(i,x,y,rx,ry,c)=>p(i,ellipse(x,y,rx,ry),c);
  const r=(i,x,y,w,h,c,rad=4)=>p(i,rect(x,y,w,h,rad),c);
@@ -266,13 +266,13 @@ for(const [category,type,items] of categories)for(const [name,emoji] of items){
   lesson.texts[0]='Börja med lätta grundformer för huvud och kropp. Följ proportionerna i första rutan.';
   if(!['Hamster','Igelkott','Ekorre'].includes(name))lesson.texts[1]='Forma djurets huvud, kropp och de delar som gör det igenkännbart.';
   lesson.texts[2]='Placera ögon och ansikte. Rita sedan kroppens mindre detaljer.';
-  lesson.texts[3]='Sudda hjälplinjerna. Avsluta med ögonens ljusprickar och de sista små linjerna.';
+  lesson.texts[3]='Lägg till mjuk skuggning och låt ögonens ljusprickar vara ljusa.';
  }else if(type==='food'){
   lesson.texts[0]='Rita grundformen för '+name.toLocaleLowerCase('sv')+' med lätt hand.';
   lesson.texts[1]='Forma matens ytterkant och de stora delarna. Följ de ljusa linjerna.';
   lesson.texts[2]='Rita fyllning, dekoration eller ansikte som i bilden.';
  }else if(type==='vehicle'){
-  lesson.texts[0]='Markera fordonets längd och höjd med de enkla hjälplinjerna.';
+  lesson.texts[0]='Rita fordonets ytterkontur.';
   lesson.texts[1]='Rita fordonets kontur och de stora delarna.';
   lesson.texts[2]='Lägg till hjulnav, fönster eller andra detaljer som visas i bilden.';
  }else if(type==='sea'){
@@ -290,20 +290,5 @@ window.drawingPigment=(color)=>{
  const v=parseInt(color.replace('#',''),16),rgb=[v>>16,(v>>8)&255,v&255];
  const mix=(to,amount)=>'#'+rgb.map(n=>Math.round(n+(to-n)*amount).toString(16).padStart(2,'0')).join('');
  return [mix(255,.2),color,mix(0,.15)];
-};
-window.paintNewDrawingSprite=canvas=>{
- const lesson=lessons[canvas.dataset.drawingGuide];if(!lesson||canvas.dataset.rendered)return false;
- canvas.dataset.loading='1';
- const img=new Image();img.onload=()=>{
- canvas.width=1924;canvas.height=498;const ctx=canvas.getContext('2d');
- for(let i=0;i<5;i++)ctx.drawImage(img,(34+i*388)*img.width/1993,150*img.height/789,372*img.width/1993,515*img.height/789,i*388,0,372,498);
- canvas.dataset.rendered='1';delete canvas.dataset.loading;
- canvas.dispatchEvent(new Event('draw-guide-ready'));
- };img.onerror=()=>{
-  canvas.dataset.failed='1';delete canvas.dataset.loading;
-  canvas.dispatchEvent(new Event('draw-guide-ready'));
- };img.src=lesson.sheet;
- return true;
-
 };
 })();

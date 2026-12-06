@@ -68,7 +68,7 @@
           if (slug === 'parlmonster') link.dataset.standardPearl = '';
           else link.dataset.standardCategory = Object.keys(categories).find(key => categories[key] === slug);
         } else link.href = '/games/' + slug + '/';
-        const asset = game?.image || ({ansiktsloppan:'tool_ansiktsloppa.svg','rita-steg-for-steg':'standard/drawing-step-cover.jpg'})[slug];
+        const asset = game?.image || ({ansiktsloppan:'tool_ansiktsloppa.svg','rita-steg-for-steg':'standard/drawing-step-cover.jpg?v=rena-konturer-20261206'})[slug];
         const icon = document.createElement('span');
         icon.className = 'ranking-icon';
         icon.setAttribute('aria-hidden', 'true');
