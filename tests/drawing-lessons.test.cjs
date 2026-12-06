@@ -67,6 +67,13 @@ for(const id of ids){
  const t=setup(id);assert.ok(t.lesson(),id+' mounted');assert.equal(t.cards().length,1);assert.equal(t.next(),undefined);
  for(let i=0;i<5;i++){
   if(id==='pingvin')assert.ok(t.cards()[i].querySelector('mask'),'the penguin starts each step with an animated reveal');
+  if(id==='pingvin'&&i>0){
+   const [base,next,transition]=t.cards()[i].querySelectorAll('image');
+   assert.equal(base.getAttribute('href'),'reference-panel-'+(i-1),'the new step starts with the entire previous drawing');
+   assert.equal(base.getAttribute('clip-path'),null);
+   assert.ok(next.getAttribute('mask'));
+   assert.equal(transition.getAttribute('opacity'),'0');
+  }
   t.finish();
   if(id!=='pingvin'){
    assert.equal(t.cards()[i].tagName,'canvas',id+' uses the reference pixel renderer');
@@ -94,21 +101,30 @@ assert.equal(ids.length,63);console.log('PASS: all 63 dialogs open; 63 motifs ×
  const width=372,height=498;
  const panel=new Uint8ClampedArray(width*height*4);
  for(let i=0;i<panel.length;i+=4) panel.set([14,47,30,255],i);
- const horizontal=(y,from,to)=>{
-  for(let dy=0;dy<4;dy++)for(let x=from;x<to;x++)panel.set([228,221,192,255],((y+dy)*width+x)*4);
+ const horizontal=(target,y,from,to)=>{
+  for(let dy=0;dy<4;dy++)for(let x=from;x<to;x++)target.set([228,221,192,255],((y+dy)*width+x)*4);
  };
- horizontal(90,45,144);horizontal(90,146,295);
- horizontal(300,85,215);
+ horizontal(panel,90,45,144);horizontal(panel,90,146,295);
+ horizontal(panel,300,85,215);
+ const panels=[panel];
+ for(let index=1;index<5;index++){
+  const next=panels[index-1].slice();
+  horizontal(next,120+index*30,45,295);
+  // The actual references sometimes adjust existing lines between steps.
+  horizontal(next,300+index*2,85,215);
+  panels.push(next);
+ }
 
  let pixels;
- const document={createElement:()=>({
-  getContext:()=>({
-   drawImage(){},
-   getImageData:()=>({data:panel,width,height}),
+ const document={createElement:()=>{
+  let input=panel;
+  return {getContext:()=>({
+   drawImage(_,x){input=panels[x/388]},
+   getImageData:()=>({data:input,width,height}),
    createImageData:()=>({data:new Uint8ClampedArray(panel.length),width,height}),
-   putImageData:image=>{pixels=image.data}
-  })
- })};
+   putImageData:image=>{pixels=image.data.slice()}
+  })};
+ }};
  const animation={};
  vm.runInNewContext(fs.readFileSync('js/drawing-reference-animation.js','utf8'),{window:animation,document});
  const lesson=animation.prepareDrawingReference({},0);
@@ -127,4 +143,18 @@ assert.equal(ids.length,63);console.log('PASS: all 63 dialogs open; 63 motifs ×
  assert.ok(sawSecond);
  assert.equal(lesson.paint(1),null);
  assert.deepEqual(pixels,panel,'the completed animation is the unmodified reference panel');
+ for(let index=1;index<5;index++){
+  const continued=animation.prepareDrawingReference({},index);
+  assert.deepEqual(pixels,panels[index-1],`step ${index+1} is initialized with the preceding panel`);
+  continued.paint(0);
+  assert.deepEqual(pixels,panels[index-1],`step ${index+1} starts exactly where step ${index} finished`);
+  continued.paint(.5);
+  assert.equal(colorAt(150,91),228,'an already drawn line stays visible');
+  if(index===1){
+   assert.equal(colorAt(80,151),228,'the next line is already being drawn');
+   assert.equal(colorAt(285,151),14,'the far end of the next line is still waiting for the pen');
+  }
+  continued.paint(1);
+  assert.deepEqual(pixels,panels[index],`step ${index+1} finishes at its own reference`);
+ }
 }

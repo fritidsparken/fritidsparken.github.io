@@ -330,13 +330,7 @@
   let main = routes.filter(route => route.length >= 7);
   if (!main.length && routes.length) main = [routes[0]];
   const prior = previous && !colored ? expand(previous,3) : null;
-  const retained = main.map(route => route.length >= 25 && carriedOver(route,prior));
-  // When a reference redraws the proportions, a sprinkling of old-looking
-  // fragments is less helpful than drawing the new lines from their start.
-  const length = main.reduce((sum,route) => sum+route.length,0);
-  const known = main.reduce((sum,route,i) => sum+(retained[i] ? route.length : 0),0);
-  if (index < 3 && known < length*.44) retained.fill(false);
-  if (main.length && retained.every(Boolean) && !broad.length) retained[0] = false;
+  const retained = main.map(route => carriedOver(route,prior));
 
   const timing = new Float64Array(size).fill(-1);
   const segments = [];
@@ -348,7 +342,7 @@
    const duration = Math.max(220, route.length*9);
    if (!keep) segments.push({start:time,end:time+duration,route});
    for (let i = 0; i < route.points.length; i++) {
-    show(route.points[i], keep ? 0 : time+duration*route.distance[i]/route.length);
+    show(route.points[i], keep ? 0 : Math.max(1,time+duration*route.distance[i]/route.length));
    }
    if (!keep) time += duration+115;
   }
@@ -356,14 +350,14 @@
   main.forEach((route,i) => { if (retained[i]) stroke(route,true); });
   main.forEach((route,i) => { if (!retained[i]) stroke(route,false); });
 
-  const coverage = index >= 3 && previous ? ink.map((value,p) => value || previous[p]) : ink;
+  const coverage = previous ? ink.map((value,p) => value || previous[p]) : ink;
   const mask = expand(coverage,2);
   const connected = regions(mask);
   const intentionalDetails = connected.filter(region => {
    let inkCount = 0;
    for (const p of region) {
     if (timing[p] >= 0 || withinFill[p]) return false;
-    inkCount += ink[p];
+    if (!prior?.[p]) inkCount += ink[p];
    }
    return inkCount >= 4;
   });
@@ -404,19 +398,18 @@
   const seeds = [], paper = [];
   for (let p = 0; p < size; p++) {
    if (timing[p] >= 0) seeds.push(p);
-   if (!mask[p]) paper.push(p);
+   if (!previous && !mask[p]) paper.push(p);
   }
   const owner = nearestPixels(mask,seeds);
-  const background = index >= 3 ? null : nearestPixels(mask,paper,cardinal);
+  const background = previous ? null : nearestPixels(mask,paper,cardinal);
   const canvas = document.createElement('canvas');
   canvas.width = source.width;
   canvas.height = source.height;
   const ctx = canvas.getContext('2d');
   const frame = ctx.createImageData(source.width,source.height);
   const original = new Uint32Array(source.data.buffer);
-  const prior = index >= 3 ? new Uint32Array(previous.data.buffer) : null;
   const output = new Uint32Array(frame.data.buffer);
-  output.set(original);
+  output.set(previous ? new Uint32Array(previous.data.buffer) : original);
 
   function copyBlock(p, from, image) {
    const to = (Math.floor(p/columns)*source.width+p%columns)*scale;
@@ -431,12 +424,16 @@
    if (!mask[p] || owner[p] < 0) continue;
    const delay = timing[owner[p]];
    if (!delay) continue;
-   if (prior) copyBlock(p,p,prior);
-   else copyBlock(p,background[p],original);
+   if (background) copyBlock(p,background[p],original);
    updates.push({p,delay});
   }
   updates.sort((a,b) => a.delay-b.delay);
-  const duration = Math.max(900,time);
+  const drawingDuration = Math.max(900,time);
+  // Successive reference panels sometimes refine their original construction
+  // lines. Blend those remaining differences after the new marks are in place.
+  const transitionDuration = previous ? 320 : 0;
+  const transition = previous ? ctx.createImageData(source.width,source.height) : null;
+  const duration = drawingDuration+transitionDuration;
   let next = 0, active = 0;
   ctx.putImageData(frame,0,0);
   return {
@@ -452,6 +449,14 @@
     while (next < updates.length && updates[next].delay <= elapsed) {
      const {p} = updates[next++];
      copyBlock(p,p,original);
+    }
+    if (transition && elapsed > drawingDuration) {
+     const mix = (elapsed-drawingDuration)/transitionDuration;
+     for (let i = 0; i < frame.data.length; i++) {
+      transition.data[i] = frame.data[i]+(source.data[i]-frame.data[i])*mix;
+     }
+     ctx.putImageData(transition,0,0);
+     return null;
     }
     if (next !== displayed) ctx.putImageData(frame,0,0);
     while (active < segments.length && elapsed > segments[active].end) active++;
