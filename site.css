@@ -434,14 +434,6 @@ body.christmas .primary{background:#a32922;color:white}body.christmas .footer{co
 .craft-photo{aspect-ratio:4/3;background-size:400% 500%;background-color:#201713}
 .halloween-craft-title{min-height:88px;background:var(--paper);color:var(--ink)}
 .halloween-craft-title strong{color:var(--ink);overflow-wrap:break-word}
-.modal.craft-detail{width:min(980px,100%);max-height:92vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,.9fr);gap:14px 24px;align-items:start}
-.modal.craft-detail>.close{z-index:2}
-.modal.craft-detail>.big,.modal.craft-detail>.eyebrow,.modal.craft-detail>h2,.modal.craft-detail>#mdesc,.modal.craft-detail>#mtime,.modal.craft-detail>#progress,.modal.craft-detail>.actions{grid-column:1/-1}
-.modal.craft-detail>.big{font-size:40px}
-.modal.craft-detail>#mPreview{grid-column:1;grid-row:5 / span 3;align-self:stretch;margin:0;padding:12px}
-.modal.craft-detail>.steps{grid-column:2;grid-row:5 / span 3;margin:0;color:var(--ink);line-height:1.5}
-.modal.craft-detail .modal-craft-photo{display:block;width:100%;aspect-ratio:4/3;margin:0 auto;background-size:400% 500%;border-radius:12px}
-.modal.craft-detail .steps li{padding-bottom:12px}
 .modal-preview img{max-height:420px;aspect-ratio:auto;object-fit:contain;background:#fff}
 .create-preview img{object-fit:contain;object-position:center;image-rendering:auto}
 .draw-svg[aria-label^="Räv"] .guide{fill:#ffddb2;fill-opacity:.72;stroke:#e98632}.draw-svg[aria-label^="Lejon"] .guide{fill:#fff0bd;fill-opacity:.8;stroke:#c98532}
@@ -449,21 +441,10 @@ body.halloween .seasonal-craft-cta{position:relative;isolation:isolate;animation
 body.halloween .seasonal-craft-cta::after{content:"";position:absolute;inset:-13px -23px;border-radius:28px;background:radial-gradient(ellipse,#ff6a13aa 0%,#ff8a353b 42%,transparent 74%);filter:blur(13px);z-index:-1;pointer-events:none;animation:halloweenGlow 1.7s ease-in-out infinite}
 @keyframes halloweenGlow{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1.08)}}
 @keyframes halloweenTextGlow{0%,100%{text-shadow:0 0 5px #ff7618,0 0 10px #ff761866}50%{text-shadow:0 0 10px #ff7618,0 0 19px #ff7618}}
-.draw-modal{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.85fr);gap:12px 22px;align-items:start}.draw-modal .draw-modal-title{grid-column:1/-1}.draw-modal .draw-sequence{grid-column:1;grid-row:2;max-width:none}.draw-modal .draw-instructions{grid-column:2;grid-row:2;align-self:start}.draw-modal .draw-tip-inline{grid-column:1/-1}@media(max-width:680px){.draw-modal .draw-instructions,.draw-modal .draw-sequence{grid-column:1;grid-row:auto}.draw-modal .draw-tip-inline{grid-column:1}.modal.craft-detail{grid-template-columns:1fr;gap:10px}.modal.craft-detail>#mPreview,.modal.craft-detail>.steps{grid-column:1;grid-row:auto}.modal.craft-detail>#mPreview{margin-top:4px}}
+.draw-modal{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.85fr);gap:12px 22px;align-items:start}.draw-modal .draw-modal-title{grid-column:1/-1}.draw-modal .draw-sequence{grid-column:1;grid-row:2;max-width:none}.draw-modal .draw-instructions{grid-column:2;grid-row:2;align-self:start}.draw-modal .draw-tip-inline{grid-column:1/-1}@media(max-width:680px){.draw-modal .draw-instructions,.draw-modal .draw-sequence{grid-column:1;grid-row:auto}.draw-modal .draw-tip-inline{grid-column:1}}
 
 
 
-.modal.craft-detail{grid-template-columns:minmax(0,1fr) minmax(270px,.9fr);grid-template-areas:"big big" "eyebrow eyebrow" "title title" "desc desc" "preview steps" "time time" "progress progress" "actions actions";grid-template-rows:auto auto auto auto minmax(220px,1fr) auto auto auto}
-.modal.craft-detail>.big{grid-area:big;grid-column:auto;font-size:42px;line-height:1;margin:0}
-.modal.craft-detail>.eyebrow{grid-area:eyebrow;grid-column:auto}
-.modal.craft-detail>h2{grid-area:title;grid-column:auto;margin:0}
-.modal.craft-detail>#mdesc{grid-area:desc;grid-column:auto;margin:0}
-.modal.craft-detail>#mPreview{grid-area:preview;grid-column:auto;grid-row:auto;min-width:0}
-.modal.craft-detail>.steps{grid-area:steps;grid-column:auto;grid-row:auto;min-width:0;align-self:stretch}
-.modal.craft-detail>#mtime{grid-area:time;grid-column:auto}
-.modal.craft-detail>#progress{grid-area:progress;grid-column:auto}
-.modal.craft-detail>.actions{grid-area:actions;grid-column:auto;margin-top:4px}
-@media(max-width:680px){.modal.craft-detail{grid-template-columns:minmax(0,1fr);grid-template-areas:"big" "eyebrow" "title" "desc" "preview" "steps" "time" "progress" "actions";grid-template-rows:auto}.modal.craft-detail>#mPreview,.modal.craft-detail>.steps{grid-column:auto;grid-row:auto}}
 
 
 
@@ -478,7 +459,6 @@ body.halloween .seasonal-craft-cta::after{content:"";position:absolute;inset:-13
 .halloween-craft-title strong{display:block!important;max-width:100%;font-size:.8rem!important;line-height:1.25!important;text-align:center!important;white-space:normal!important;word-break:normal!important;overflow-wrap:normal!important;hyphens:none!important}
 .halloween-craft-title small{display:block!important;margin:2px 0 0!important;padding:0!important;font-size:.68rem;line-height:1.2}
 .halloween-craft-open:hover .craft-photo{filter:none!important;transform:none!important}
-.modal.craft-detail .craft-detail-content .modal-craft-photo{display:block;width:100%;height:auto;max-height:560px;aspect-ratio:1/1;object-fit:contain;object-position:center;background:none;background-size:auto;margin:0;border-radius:12px}
 @media(max-width:1100px){.halloween-craft-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:9.35px!important}}
 @media(max-width:850px){.halloween-craft-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8.5px!important}}
 @media(max-width:560px){.halloween-craft-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7.65px!important}.halloween-craft-title{padding:5.95px 5.1px 7.65px!important}.halloween-craft-title strong{font-size:.73rem!important}.halloween-craft-title>span{font-size:1rem!important}}
@@ -613,49 +593,130 @@ body:has(.draw-page){background:var(--bg);color:var(--ink)}
 
 
 
-.modal.craft-detail{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(270px,.9fr)!important;grid-template-areas:"big big" "eyebrow eyebrow" "title title" "desc desc" "preview steps" "time time" "progress progress" "actions actions"!important;grid-template-rows:auto auto auto auto minmax(220px,1fr) auto auto auto!important;gap:12px 22px!important;align-items:start}
-.modal.craft-detail>.big{grid-area:big!important;grid-column:auto!important;grid-row:auto!important;font-size:42px!important;line-height:1!important;margin:0!important}
-.modal.craft-detail>.eyebrow{grid-area:eyebrow!important;grid-column:auto!important;grid-row:auto!important}
-.modal.craft-detail>h2{grid-area:title!important;grid-column:auto!important;grid-row:auto!important;margin:0!important}
-.modal.craft-detail>#mdesc{grid-area:desc!important;grid-column:auto!important;grid-row:auto!important;margin:0!important}
-.modal.craft-detail>#mPreview{grid-area:preview!important;grid-column:auto!important;grid-row:auto!important;min-width:0}
-.modal.craft-detail>.steps{grid-area:steps!important;grid-column:auto!important;grid-row:auto!important;min-width:0;align-self:stretch}
-.modal.craft-detail>#mtime{grid-area:time!important;grid-column:auto!important;grid-row:auto!important}
-.modal.craft-detail>#progress{grid-area:progress!important;grid-column:auto!important;grid-row:auto!important}
-.modal.craft-detail>.actions{grid-area:actions!important;grid-column:auto!important;grid-row:auto!important;margin-top:4px}
-@media(max-width:680px){.modal.craft-detail{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"big" "eyebrow" "title" "desc" "preview" "steps" "time" "progress" "actions"!important;grid-template-rows:auto!important}.modal.craft-detail>#mPreview,.modal.craft-detail>.steps{grid-column:auto!important;grid-row:auto!important}}
 
 
 
-.modal.craft-detail{display:block!important;grid-template-columns:unset!important;grid-template-areas:unset!important;grid-template-rows:unset!important;max-height:92vh;overflow:auto;width:min(980px,100%)}
-.modal.craft-detail>*{grid-area:auto!important;grid-column:auto!important;grid-row:auto!important}
-.modal.craft-detail>.close{position:absolute!important;right:15px!important;top:14px!important}
-.craft-detail-content{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(270px,.9fr);gap:18px;align-items:start;margin:14px 0}
-.modal.craft-detail .craft-detail-content #mPreview{margin:0;min-width:0}
-.modal.craft-detail .craft-detail-content .steps{margin:0;min-width:0;color:var(--ink);line-height:1.5}
-.modal.craft-detail .craft-detail-content .modal-craft-photo{display:block;width:100%;aspect-ratio:4/3;background-size:400% 500%;margin:0;border-radius:12px}
-.modal.craft-detail>.big{display:inline-block;vertical-align:middle;font-size:40px;line-height:1}
-.modal.craft-detail>h2{margin:4px 0}
-.modal.craft-detail>#mdesc{margin:4px 0 10px}
-.modal.craft-detail>#mtime{display:inline-block;margin:3px 0}
-.modal.craft-detail>.actions{display:flex;margin-top:9px}
-@media(max-width:680px){.craft-detail-content{grid-template-columns:minmax(0,1fr)}}
 
 #modalback .modal.craft-scroll {
+  display: grid;
+  grid-template:
+    "icon category category" auto
+    "icon title title" auto
+    "description description description" auto
+    "preview preview steps" minmax(0, 1fr)
+    "time time progress" auto
+    "actions actions actions" auto
+    / 42px minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 6px 14px;
   max-height: calc(100vh - 40px);
   max-height: calc(100dvh - 40px);
+  padding: clamp(12px, 3dvh, 24px);
+  overflow: clip;
+}
+
+.modal.craft-scroll > :is(.big, .eyebrow, h2, #mdesc, #mtime, #progress, .actions) {
+  margin: 0;
+}
+.modal.craft-scroll > .big {
+  grid-area: icon;
+  align-self: center;
+  font-size: 34px;
+  line-height: 1;
+}
+.modal.craft-scroll > .eyebrow { grid-area: category; }
+.modal.craft-scroll > h2 {
+  grid-area: title;
+  padding-right: 42px;
+}
+.modal.craft-scroll > #mdesc { grid-area: description; }
+.modal.craft-scroll > #mtime {
+  grid-area: time;
+  justify-self: start;
+}
+.modal.craft-scroll > #progress {
+  grid-area: progress;
+  align-self: center;
+}
+.modal.craft-scroll > .actions { grid-area: actions; }
+
+#modalback .modal.craft-scroll > #mPreview:not(.hide) {
+  grid-area: preview;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+#modalback .modal.craft-scroll > #mPreview img {
+  flex: 0 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: min(42dvh, 360px);
+  object-fit: contain;
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+.modal.craft-scroll > .steps {
+  grid-area: steps;
+  min-height: 0;
+  margin: 0;
+  padding: 9px 12px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
+.modal.craft-scroll > #mPreview.hide + .steps {
+  grid-column: 1 / -1;
+}
 
-@media (min-width: 761px) {
-  .modal.craft-scroll:not(.craft-detail) {
-    grid-template-rows: auto auto auto auto auto auto;
-    align-content: start;
+@media (max-width: 560px) and (orientation: portrait) {
+  #modalback .modal.craft-scroll {
+    grid-template:
+      "icon category category" auto
+      "icon title title" auto
+      "description description description" auto
+      "preview preview preview" auto
+      "steps steps steps" minmax(0, 1fr)
+      "time time progress" auto
+      "actions actions actions" auto
+      / 34px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 5px 9px;
   }
+  #modalback .modal.craft-scroll > #mPreview img {
+    max-height: min(24dvh, 200px);
+  }
+}
 
-  .modal.craft-scroll .steps {
-    overflow: visible;
+@media (max-height: 430px) and (orientation: landscape) {
+  #modalback:has(> .craft-scroll) { padding: 10px; }
+  #modalback .modal.craft-scroll {
+    max-height: calc(100dvh - 20px);
+    padding: 10px 12px;
+    row-gap: 4px;
+  }
+  .modal.craft-scroll > h2 {
+    font-size: 22px;
+    line-height: 1.15;
+  }
+  .modal.craft-scroll > :is(#mdesc, #progress, .steps) {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .modal.craft-scroll > #mPreview strong {
+    margin-bottom: 4px;
+    font-size: 12px;
+  }
+  .modal.craft-scroll > #mtime {
+    padding: 4px 9px;
+    font-size: 13px;
+  }
+  .modal.craft-scroll .actions > button {
+    padding: 7px 10px;
+    font-size: 14px;
   }
 }
 
