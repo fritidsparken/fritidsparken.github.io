@@ -641,6 +641,24 @@ body:has(.draw-page){background:var(--bg);color:var(--ink)}
 .modal.craft-detail>.actions{display:flex;margin-top:9px}
 @media(max-width:680px){.craft-detail-content{grid-template-columns:minmax(0,1fr)}}
 
+#modalback .modal.craft-scroll {
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+@media (min-width: 761px) {
+  .modal.craft-scroll:not(.craft-detail) {
+    grid-template-rows: auto auto auto auto auto auto;
+    align-content: start;
+  }
+
+  .modal.craft-scroll .steps {
+    overflow: visible;
+  }
+}
+
 
 
 #theme{display:inline-grid!important;visibility:visible!important;opacity:1!important;position:relative;z-index:4;flex:0 0 auto}
