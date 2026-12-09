@@ -202,3 +202,16 @@ body.dark .fp-visitor-time, [data-theme=dark] .fp-visitor-time {
   }
   body.std-design:not(.christmas) .fp-visitor-tools { grid-area: 2 / 2; }
 }
+
+@media (max-width: 365px) and (orientation: portrait) {
+  body.std-design.christmas > .std-header .std-topbar:has(.fp-site-like) {
+    gap: 2px !important;
+    padding-inline: 4px;
+  }
+
+  body.std-design.christmas > .std-header .std-topbar:has(.fp-site-like) > .std-plugg {
+    font-size: 0;
+  }
+
+  body.std-design.christmas .fp-visitor-time small { font-size: 8px; }
+}
