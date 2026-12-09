@@ -10,7 +10,7 @@ create table fp_site_private.site_likes (
 alter table fp_site_private.site_likes enable row level security;
 revoke all on fp_site_private.site_likes from public, anon, authenticated;
 
--- The random browser token authorizes changes to its own vote.
+-- The random browser token authorizes a vote from that browser.
 -- Store only the hash and return only the shared total and the caller's state.
 create function fp_site_private.site_like(p_browser_id uuid, p_liked boolean)
 returns jsonb
@@ -21,7 +21,7 @@ as $$
 declare
   browser_key bytea := pg_catalog.sha256(pg_catalog.convert_to(p_browser_id::text, 'UTF8'));
 begin
-  if p_liked is not null and browser_key is null then
+  if p_liked is true and browser_key is null then
     raise exception 'A browser token is required' using errcode = '22023';
   end if;
 
@@ -29,8 +29,6 @@ begin
     insert into fp_site_private.site_likes (browser_hash)
     values (browser_key)
     on conflict (browser_hash) do nothing;
-  elsif p_liked is false then
-    delete from fp_site_private.site_likes where browser_hash = browser_key;
   end if;
 
   return (

@@ -66,7 +66,7 @@ function mountSiteLike(search) {
   button.setAttribute('aria-label', 'Gilla Fritidsparken');
   button.setAttribute('aria-describedby', 'fpSiteLikeStatus');
   button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 1 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8Z"/></svg><span class="fp-site-like-count"></span><span id="fpSiteLikeStatus" class="fp-site-like-status" role="status"></span>';
-  button.addEventListener('click', toggleSiteLike);
+  button.addEventListener('click', addSiteLike);
   search.before(button);
   renderSiteLike();
 }
@@ -76,12 +76,13 @@ function renderSiteLike() {
   if (!button) return;
 
   const count = siteLike.total === null ? '–' : likeNumber.format(siteLike.total);
-  const countLabel = siteLike.total === null ? 'Räknaren laddas' : `${count} gillningar`;
+  const countLabel = siteLike.total === null ? 'Räknaren laddas' : `${count} ${siteLike.total === 1 ? 'gillning' : 'gillningar'}`;
   const status = likeError ? 'Kunde inte spara gillningen. Försök igen.' : countLabel;
   button.setAttribute('aria-pressed', String(siteLike.liked));
-  button.setAttribute('aria-disabled', String(savingLike));
+  button.setAttribute('aria-disabled', String(savingLike || siteLike.liked));
+  button.setAttribute('aria-busy', String(savingLike));
   button.toggleAttribute('data-error', likeError);
-  button.title = likeError ? status : siteLike.liked ? 'Ta bort din gillning' : 'Gilla Fritidsparken';
+  button.title = likeError ? status : siteLike.liked ? 'Du har gillat Fritidsparken' : 'Gilla Fritidsparken';
   const counter = button.querySelector('.fp-site-like-count');
   const message = button.querySelector('.fp-site-like-status');
   if (counter.textContent !== count) counter.textContent = count;
@@ -107,14 +108,15 @@ async function refreshSiteLike() {
     const state = await requestSiteLike({ p_browser_id: savedLikeId() });
     if (read !== likeRead) return;
     siteLike = state;
+    if (state.liked) likeError = false;
     renderSiteLike();
   } catch {
     // Keep the last confirmed count if the connection is unavailable.
   }
 }
 
-async function toggleSiteLike() {
-  if (savingLike) return;
+async function addSiteLike() {
+  if (savingLike || siteLike.liked) return;
   savingLike = true;
   likeRead++;
   likeError = false;
@@ -125,8 +127,7 @@ async function toggleSiteLike() {
       browserId = crypto.randomUUID();
       localStorage.setItem(likeStorageKey, browserId);
     }
-    if (siteLike.total === null) siteLike = await requestSiteLike({ p_browser_id: browserId });
-    siteLike = await requestSiteLike({ p_browser_id: browserId, p_liked: !siteLike.liked });
+    siteLike = await requestSiteLike({ p_browser_id: browserId, p_liked: true });
   } catch {
     likeError = true;
   } finally {

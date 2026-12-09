@@ -73,9 +73,10 @@ body.dark .fp-visitor-time, [data-theme=dark] .fp-visitor-time {
   touch-action: manipulation;
 }
 
-.fp-site-like:hover { background: #ffffff30; }
+.fp-site-like[aria-disabled="false"]:hover { background: #ffffff30; }
 .fp-site-like:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.fp-site-like[aria-disabled="true"] { cursor: progress; }
+.fp-site-like[aria-disabled="true"] { cursor: default; }
+.fp-site-like[aria-busy="true"] { cursor: progress; }
 .fp-site-like svg { width: 20px; height: 20px; }
 .fp-site-like[aria-pressed="true"] svg { fill: #ff8299; stroke: #ff8299; }
 .fp-site-like-count { white-space: nowrap; }
