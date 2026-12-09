@@ -1,18 +1,21 @@
-/* Shared active visitor time. Public client key; database tables stay private. */
+/* Shared active visitor time and site likes. */
 (()=>{'use strict';
 const url='https://bglrvlswqsuahqyytvny.supabase.co/rest/v1/rpc/',key='sb_publishable_6IU6ykRQuyEQ6KuVUFd6pg_RCE-83Gw';
 let total=null,session=crypto.randomUUID(),timer=null,busy=false;try{const k='fp-time-session-'+Math.floor(Date.now()/86400000);session=localStorage.getItem(k)||session;localStorage.setItem(k,session);}catch{}const channel='fp-time-leader';
 function mount() {
   const search = document.querySelector('.fp-visitor-tools .std-header-search');
-  if (!search || document.getElementById('fpVisitorTime')) return;
+  if (!search) return;
 
-  const el = document.createElement('div');
-  el.id = 'fpVisitorTime';
-  el.className = 'fp-visitor-time';
-  el.title = 'Ungefärlig sammanlagd tid i synliga flikar, från att mätningen aktiverades.';
-  el.innerHTML = '<span aria-hidden="true">◷</span><div><small>Tid tillsammans</small><strong></strong></div>';
-  search.before(el);
-  render();
+  if (!document.getElementById('fpVisitorTime')) {
+    const el = document.createElement('div');
+    el.id = 'fpVisitorTime';
+    el.className = 'fp-visitor-time';
+    el.title = 'Ungefärlig sammanlagd tid i synliga flikar, från att mätningen aktiverades.';
+    el.innerHTML = '<span aria-hidden="true">◷</span><div><small>Tid tillsammans</small><strong></strong></div>';
+    search.before(el);
+    render();
+  }
+  mountSiteLike(search);
 }
 
 function render() {
@@ -28,9 +31,115 @@ function render() {
   }
   if (el.textContent !== value) el.textContent = value;
 }
-async function rpc(name,body={}){const r=await fetch(url+name,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Counter unavailable');const n=await r.json();if(typeof n!=='number'||!Number.isFinite(n)||n<0)throw Error('Invalid total');total=n;render();}
+async function requestCounter(name, body = {}) {
+  const response = await fetch(url + name, {
+    method: 'POST',
+    headers: { apikey: key, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw Error('Counter unavailable');
+  return response.json();
+}
+
+async function rpc(name, body) {
+  const seconds = await requestCounter(name, body);
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) throw Error('Invalid total');
+  total = seconds;
+  render();
+}
+
+const likeStorageKey = 'fp-site-like-browser';
+const likeNumber = new Intl.NumberFormat('sv-SE');
+let siteLike = { total: null, liked: false };
+let likeRead = 0;
+let savingLike = false;
+let likeError = false;
+
+function mountSiteLike(search) {
+  if (document.getElementById('fpSiteLike')) return;
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'fpSiteLike';
+  button.className = 'fp-site-like';
+  button.setAttribute('aria-label', 'Gilla Fritidsparken');
+  button.setAttribute('aria-describedby', 'fpSiteLikeStatus');
+  button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 1 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8Z"/></svg><span class="fp-site-like-count"></span><span id="fpSiteLikeStatus" class="fp-site-like-status" role="status"></span>';
+  button.addEventListener('click', toggleSiteLike);
+  search.before(button);
+  renderSiteLike();
+}
+
+function renderSiteLike() {
+  const button = document.getElementById('fpSiteLike');
+  if (!button) return;
+
+  const count = siteLike.total === null ? '–' : likeNumber.format(siteLike.total);
+  const countLabel = siteLike.total === null ? 'Räknaren laddas' : `${count} gillningar`;
+  const status = likeError ? 'Kunde inte spara gillningen. Försök igen.' : countLabel;
+  button.setAttribute('aria-pressed', String(siteLike.liked));
+  button.setAttribute('aria-disabled', String(savingLike));
+  button.toggleAttribute('data-error', likeError);
+  button.title = likeError ? status : siteLike.liked ? 'Ta bort din gillning' : 'Gilla Fritidsparken';
+  const counter = button.querySelector('.fp-site-like-count');
+  const message = button.querySelector('.fp-site-like-status');
+  if (counter.textContent !== count) counter.textContent = count;
+  if (message.textContent !== status) message.textContent = status;
+}
+
+function savedLikeId() {
+  try { return localStorage.getItem(likeStorageKey); } catch { return null; }
+}
+
+async function requestSiteLike(body) {
+  const state = await requestCounter('fp_site_like', body);
+  if (!Number.isSafeInteger(state?.total) || state.total < 0 || typeof state.liked !== 'boolean') {
+    throw Error('Invalid like counter');
+  }
+  return state;
+}
+
+async function refreshSiteLike() {
+  if (savingLike || document.hidden) return;
+  const read = ++likeRead;
+  try {
+    const state = await requestSiteLike({ p_browser_id: savedLikeId() });
+    if (read !== likeRead) return;
+    siteLike = state;
+    renderSiteLike();
+  } catch {
+    // Keep the last confirmed count if the connection is unavailable.
+  }
+}
+
+async function toggleSiteLike() {
+  if (savingLike) return;
+  savingLike = true;
+  likeRead++;
+  likeError = false;
+  renderSiteLike();
+  try {
+    let browserId = savedLikeId();
+    if (!browserId) {
+      browserId = crypto.randomUUID();
+      localStorage.setItem(likeStorageKey, browserId);
+    }
+    if (siteLike.total === null) siteLike = await requestSiteLike({ p_browser_id: browserId });
+    siteLike = await requestSiteLike({ p_browser_id: browserId, p_liked: !siteLike.liked });
+  } catch {
+    likeError = true;
+  } finally {
+    savingLike = false;
+    renderSiteLike();
+  }
+}
+
 async function tick(){if(document.hidden||busy)return;busy=true;try{if(navigator.locks){await navigator.locks.request(channel,{ifAvailable:true},async lock=>{if(lock)await rpc('fp_tick',{p_session:session});});}else await rpc('fp_tick',{p_session:session});}catch{const el=document.getElementById('fpVisitorTime');if(el)el.title='Tidsmätaren är inte tillgänglig just nu.';}finally{busy=false;}}
 function start(){clearInterval(timer);if(!document.hidden){tick();timer=setInterval(tick,30000);}}
 document.addEventListener('visibilitychange',start);addEventListener('pageshow',start);addEventListener('pagehide',()=>clearInterval(timer));
 new MutationObserver(mount).observe(document.body,{childList:true,subtree:true});mount();rpc('fp_read_time').catch(()=>{});start();
+document.addEventListener('visibilitychange', refreshSiteLike);
+addEventListener('pageshow', event => { if (event.persisted) refreshSiteLike(); });
+refreshSiteLike();
 })();
