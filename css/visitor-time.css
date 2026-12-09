@@ -204,12 +204,12 @@ body.dark .fp-visitor-time, [data-theme=dark] .fp-visitor-time {
 }
 
 @media (max-width: 365px) and (orientation: portrait) {
-  body.std-design.christmas > .std-header .std-topbar:has(.fp-site-like) {
+  body.std-design.christmas > .std-header > .std-topbar:has(> .fp-visitor-tools .fp-site-like) {
     gap: 2px !important;
     padding-inline: 4px;
   }
 
-  body.std-design.christmas > .std-header .std-topbar:has(.fp-site-like) > .std-plugg {
+  body.std-design.christmas > .std-header > .std-topbar:has(> .fp-visitor-tools .fp-site-like) > .std-plugg {
     font-size: 0;
   }
 
