@@ -113,9 +113,14 @@ function tower(x,z,w,d,H,style){
  }
  if(H>139){
   let height=8+rnd()*11;
-  B.slab(x,H,z,w*.69,height,d*.69,edge,4,b*.73,edge,.49);
+  for(let n=0;n<3;n++){
+   const k=[.69,.55,.44][n],y=H+n*height/3;
+   B.slab(x,y,z,w*k,height/3,d*k,edge,4,b*k);
+   B.slab(x,y+height/3-.31,z,w*k+.09,.23,d*k+.09,light,6,b*k);
+   addBuilding(x,z,w*k,d*k,y,y+height/3,b*k)
+  }
   B.slab(x,H+height,z,.55,height,.55,edge);B.slab(x,H+height*2,z,.86,1.45,.86,0xff4257,6);
-  addBuilding(x,z,w*.44,d*.44,H,H+height,b*.45)
+
  }else if(rnd()>.58){
   let X=x-3,Z=z-2;
   for(let u of [-2,2])for(let v of [-2,2])F.slab(X+u,H,Z+v,.38,4,.38,0x353048);

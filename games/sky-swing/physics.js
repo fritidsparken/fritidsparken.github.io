@@ -44,7 +44,14 @@ function launch(dir,pull){
   }
  }
  h.delay=.115;
- if(!a){if(pull)notice('Sikta mot en högre fasad');return}
+ if(!a){
+  if(pull)notice('Sikta mot en högre fasad');
+  else if(h.ground){
+   // Run off a high roof. The held control retries only against visible walls.
+   h.v.copy(dir).multiplyScalar(15);h.v.y=8;h.ground=h.sit=false;sfx('jump')
+  }
+  return
+ }
  if(h.ground||h.wall){
   h.v.y=12;h.v.addScaledVector(dir,Math.max(0,14-h.v.dot(dir)));h.ground=false;h.wall=null;h.sit=false
  }

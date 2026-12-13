@@ -112,7 +112,7 @@ function panel(key){
   if(mis&&key==='win')content+='<p>Avklarade utmaningar <span>'+settings.wins.length+' / 6</span></p>';
   if(key==='win'&&(race&&s.i<9||mis&&s.i<5))content+=button('next','Nästa '+(race?'bana':'utmaning'));
   content+=row('Spela igen','restart')+row('Huvudmeny','home');break}
- case 'races':t='Checkpoint Race';content='<div class="info">Följ ringarna i ordning. Tiden startar när du rör dig. Sikta på den gula ringen. Håll Svinga utan att styra för banhjälp.</div>'+courses.map(([n],i)=>row((i+1)+'. '+n,'race'+i,r['race'+i]?fmt(r['race'+i]):i<3?'Lätt':i<7?'Medel':'Svår')).join('');break;
+ case 'races':t='Checkpoint Race';content='<div class="info">Följ ringarna i ordning. Tiden startar när du rör dig. Sikta på den gula ringen. Håll svingknappen utan att styra för banhjälp.</div>'+courses.map(([n],i)=>row((i+1)+'. '+n,'race'+i,r['race'+i]?fmt(r['race'+i]):i<3?'Lätt':i<7?'Medel':'Svår')).join('');break;
  case 'missions':t='Utmaningar';content=missions.map(([n],i)=>row(n,'task'+i,settings.wins.includes(i)?'Klar ✓':'›')).join('');break;
  case 'tricks':t='Trick Mode';content='<div class="info">Du har 60 sekunder. Släpp tråden och tryck på '+(touch?'Trick':'Q')+' i luften. Kedja ihop volter och skruvar inom tre sekunder för upp till åtta gånger poängen. Landa mjukt för bonus!</div>'+button('trickplay','Starta');break;
  case 'suits':t='Välj dräkt';content=suits.map(([name,a,b],i)=>{
@@ -284,6 +284,11 @@ function paint(dt,menu){
   let [x,y,ok]=project(goal,W,H),dist=Math.round(h.p.distanceTo(goal));
   if(!ok){x=goal.clone().sub(h.p).dot(right(cameraYaw))>0?W:0;y=cy}
   let ax=clamp(x,50,W-50),ay=clamp(y-39,110,H-(touch?164:52));
+  // Keep the hero, hands and rope readable even with the goal straight ahead.
+  if(Math.abs(ax-cx)<W*.09+32&&Math.abs(ay-cy)<H*.22){
+   ax=clamp(cx+(ax<cx?-1:1)*Math.max(92,W*.155),48,W-48);
+   ay=clamp(ay,112,Math.max(116,H-(touch?188:64)))
+  }
   c.save();c.translate(ax,ay);c.fillStyle='#ffcb31';c.strokeStyle='#130e2b';c.lineWidth=3;
   c.rotate(Math.atan2(y-ay,x-ax));c.beginPath();c.moveTo(29,0);c.lineTo(13,-9);c.lineTo(13,9);c.closePath();c.stroke();c.fill();c.restore();
   c.fillStyle='#12102a';c.fillRect(ax-32,ay-14,64,26);c.fillStyle='#ffda54';c.font='18px Barlow';c.textAlign='center';c.fillText(dist+' m',ax,ay+5)
@@ -298,7 +303,7 @@ function paint(dt,menu){
   c.fillStyle='#ffca21';c.beginPath();c.arc(d.x,d.z,5,0,7);c.fill()
  }
  c.rotate(-cameraYaw);c.fillStyle='#53fff2';c.beginPath();c.moveTo(0,-10);c.lineTo(7,7);c.lineTo(0,4);c.lineTo(-7,7);c.fill();c.restore();
- if(time>toastUntil)$('#toast').textContent='';
+ if(time>toastUntil&&$('#toast').textContent)$('#toast').textContent='';
  const numbers='<b>'+km+'</b> km/h &nbsp; '+Math.max(0,Math.round(h.p.y))+' m &nbsp; '+s.score+' p'+(s.combo?' <em>×'+s.combo+'</em>':'');
  if($('#stats').dataset.last!==numbers){$('#stats').innerHTML=numbers;$('#stats').dataset.last=numbers}
  let status='';
@@ -306,7 +311,7 @@ function paint(dt,menu){
  if(s.type==='mission')status=['Nå högsta taket',s.index+' / 5 klot',s.fast+' / 160 km/h',s.tricks.size+' / 3 trick',Math.floor(s.air)+' m / 300 m · '+s.swings+' / 3 svingar',s.index+' / 6 · '+Math.ceil(90-s.t)+' s'][s.i];
  if(s.type==='tricks')status='Trick Mode　'+Math.ceil(60-s.t)+' s';
  if($('#goal').textContent!==status)$('#goal').textContent=status;
- const hint=s.t<6?(touch?'Håll Svinga och svep för att styra':'Håll vänster musknapp för att svinga  ·  WASD styr  ·  Esc pausar'):h.wall?'Håll framåt för att klättra':h.ground&&s.type==='free'?'Hoppa eller håll '+(touch?'Svinga':'vänster musknapp'):'';
+ const hint=s.t<6?(s.goals.length&&settings.assist&&!(s.type==='mission'&&!s.i)?(touch?'Håll Svinga för banhjälp':'Håll vänster musknapp för banhjälp'):touch?'Håll Svinga och svep för att styra':'Håll vänster musknapp för att svinga  ·  WASD styr  ·  Esc pausar'):h.wall?'Håll framåt för att klättra':h.ground&&s.type==='free'?'Hoppa eller håll '+(touch?'Svinga':'vänster musknapp'):'';
  if($('#hint').textContent!==hint)$('#hint').textContent=hint
 }
 function loop(ms){
