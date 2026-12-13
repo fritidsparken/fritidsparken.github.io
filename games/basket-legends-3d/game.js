@@ -67,16 +67,16 @@ function frameCamera(){
  let portrait=camera.aspect<.93;
  let t=state==='shot'?elapsed:0;
  if(state==='menu'){
- let a=low?0:sin(clock*.21);
+ let a=low?0:sin(clock*.265);
  camera.fov=portrait?62:42;
- camera.position.set(portrait?-.56:-.95+.13*a,portrait?1.41:1.5+(low?0:.056*sin(clock*.32)),portrait?6.74:6.42+.135*a);
- camera.lookAt(portrait?-.20:mix(-.58,-.8,clamp((camera.aspect-1)*.92)),portrait?.95:1.72,4.37)
+ camera.position.set(portrait?-.56:-.95+.32*a,portrait?1.41:1.5+(low?0:.09*sin(clock*.32)),portrait?6.74:6.42+.18*a);
+ camera.lookAt(portrait?-.20:mix(-.58,-.8,clamp((camera.aspect-1)*.92))+.106*a,portrait?.95:1.72,4.37)
  }else{
  let angle=Math.atan2(player.position.x,player.position.z);
  let swing=low?.63:ramp(.37,1.25,t)*(1-ramp(1.75,2.45,t));
  let back=portrait?4.12:3.88;
- let side=1-1.42*ramp(PI*.30,PI*.49,angle);
- let v=V((portrait?.91:1.94)*side,1.36+swing*.205,back+.055*swing).applyAxisAngle(rotationY,angle);
+ let side=1;
+ let v=V((portrait?.91:1.94)*side*(1-.056*swing),1.36+swing*.28,back-.126*swing).applyAxisAngle(rotationY,angle);
  camera.position.copy(player.position).add(v);
  let aim=V((portrait?-.26:-.43)*side,1.57+swing*.56,-2.61).applyAxisAngle(rotationY,angle).add(player.position);
  camera.fov=(portrait?55:48.5)+5.6*swing;camera.lookAt(aim)
@@ -107,7 +107,7 @@ function showMenu(){
  updateScoreboard(0,0);document.body.classList.remove('play');menuInfo();handBall.visible=true;handBall.material=balls[0];handBall.rotation.set(0,0,0)
 }
 function selectArena(){
- dialog('Välj arena','<div class="grid">'+locations.map(([name,town],i)=>'<button data-court="'+i+'" aria-pressed="'+(i===arena)+'"><img alt="" src="arena'+i+'.webp"><span>'+name+'</span><small>'+town+'</small></button>').join('')+'</div>','arenas');
+ dialog('Välj arena','<div class="grid">'+locations.map(([name,town],i)=>'<button data-court="'+i+'" aria-pressed="'+(i===arena)+'"><img alt="" src="arena'+i+'.webp?v=skyline2"><span>'+name+'</span><small>'+town+'</small></button>').join('')+'</div>','arenas');
  for(let b of $('dialog').querySelectorAll('[data-court]'))b.onclick=()=>{
  let n=+b.dataset.court;
  if(n!==arena){loadWorld(n);save('arena',n);ambience();adjust()}

@@ -5,7 +5,7 @@ function courtTexture(id){
  const [, ,base,trim,city]=locations[id], inside=id<4;
  return paint(2048,4096,(c,w,h)=>{
  c.translate(1024,512);c.scale(120,120);
- c.fillStyle=inside?'#dca864':['#6e746f','#77acae','#617082','#cf8876'][id-4];c.fillRect(-10,-5,20,36);
+ c.fillStyle=inside?'#dca864':['#6e746f','#77acae','#414c6e','#cf8876'][id-4];c.fillRect(-10,-5,20,36);
  if(inside){
  function wood(x,y,len,depth){
  c.fillStyle='rgba('+(rand()<.5?'255,233,174':'97,41,20')+','+(.06+rand()*.23)+')';c.fillRect(x,y,len,depth);
@@ -57,6 +57,19 @@ function court(p,id){
  outgoingLight=mix(outgoingLight,refl,.12+.29*f*f);
  #include <opaque_fragment>`)
  };
+ if(id===6)m.onBeforeCompile=s=>{
+ // A broad specular lobe follows the sunset across rough concrete.
+ s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+ vec3 ray=inverseTransformDirection(normalize(-vViewPosition),viewMatrix);
+ vec3 dir=normalize(vec3(ray.x,.0001,ray.z));
+ float scatter=texture2D(normalMap,vNormalMapUv).x;
+ float sunset=pow(max(0.,dot(dir,normalize(vec3(.218,0.,-.963)))),32.);
+ float blue=pow(max(0.,dot(dir,normalize(vec3(-.72,0.,-.68)))),12.);
+ float graze=pow(max(0.,1.+ray.y),3.);
+ vec3 city=vec3(.042,.057,.206)+vec3(1.,.207,.067)*sunset+vec3(.065,.127,.48)*blue;
+ outgoingLight+=city*graze*(.21+.53*scatter);
+ #include <opaque_fragment>`)
+ };
  let ground=plane(p,m,0,0,12.8,2048/120,4096/120);ground.rotation.x=-PI/2;ground.receiveShadow=true;
 }
 function reflect(){
@@ -67,7 +80,14 @@ const white=flat(0xfffcf4),steel=mat(0x54637a,{roughness:.37,metalness:.36}),dar
 const post=group(S),hoopH=3.048;
 function makeHoop(root){
  const glass=mat(0xbde7ff,{roughness:.16,transparent:true,opacity:.145,side:T.DoubleSide,depthWrite:false});
+ contact(root,2.4,3.8,.89).position.z=-2.76;
  box(root,dark,0,.39,-2.76,.94,.78,1.8);
+ for(let side of [-1,1]){
+ box(root,steel,side*.457,.17,-2.76,.034,.057,1.83);
+ box(root,steel,side*.458,.748,-2.76,.04,.034,1.84);
+ box(root,steel,side*.46,.46,-1.89,.036,.58,.04);
+ box(root,orange,side*.323,.63,-1.851,.18,.027,.02)
+ }
  box(root,dark,0,1.06,-2.25,.48,1.64,.52);
  const badge=flat(0xffffff,{map:paint(256,768,(c,w,h)=>{
  c.fillStyle='#19283c';c.fillRect(0,0,w,h);c.fillStyle='#fc682f';

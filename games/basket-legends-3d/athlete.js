@@ -13,26 +13,58 @@ function loft(parent,m,sections,fold=0,n=40){
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
  return make(parent,g,m)
 }
-const weave=noiseNormal(512,48), pores=noiseNormal(256,26);
-const skin=mat(0x975338,{normalMap:pores,roughness:.65}),lip=mat(0x6a362d),black=mat(0x171318),hair=mat(0x1c1513,{normalMap:leather}),cream=mat(0xfaf4e9,{normalMap:weave}),navy=mat(0x101c32,{normalMap:weave}),coral=mat(0xff5426),gold=mat(0xe4b374,{roughness:.26,metalness:.41});
+const weave=noiseNormal(512,36), pores=noiseNormal(256,23);
+const skin=mat(0x975338,{normalMap:pores,roughness:.48}),lip=mat(0x6a362d),black=mat(0x171318),hair=mat(0x1c1513,{normalMap:leather}),cream=mat(0xfaf4e9,{normalMap:weave}),navy=mat(0x101c32,{normalMap:weave}),coral=mat(0xff5426),gold=mat(0xe4b374,{roughness:.26,metalness:.41});
 function textile(short=false){
  let map=paint(1024,1024,(c,w,h)=>{
- c.fillStyle='#192847';c.fillRect(0,0,w,h);
+ c.fillStyle='#233359';c.fillRect(0,0,w,h);
  for(let i=0;i<w;i+=3){c.fillStyle='rgba(0,0,9,'+(.055+.05*cos(i*.0834)+.05*sin(i*.157))+')';c.fillRect(i,0,3,h)}
  for(let i=0;i<32;i++){c.fillStyle='#91b6ff22';c.fillRect(i*32,0,1.3,h)}
+ // Mesh knit, side piping and stitched edges.
+ for(let y=0;y<1024;y+=6){
+ c.fillStyle='#02061b60';
+ for(let x=(y%12);x<1024;x+=12)c.fillRect(x,y,3,3)
+ }
  for(let x of short?[512]:[256,768]){
+ c.fillStyle='#070f21';c.fillRect(x-44,0,88,h);
  c.fillStyle='#fb5224';c.fillRect(x-35,0,70,h);c.fillStyle='#ffe2ad';c.fillRect(x-24,0,6,h);c.fillRect(x+18,0,6,h)
  }
  if(short){c.fillStyle='#ff5a2a';c.fillRect(0,928,w,66);c.fillStyle='#fff5de';c.fillRect(0,912,w,10);c.fillRect(0,968,w,9);return}
  for(let x of [0,512,1024]){
  c.textAlign='center';c.fillStyle='#fffcf0';c.font='bold 67px Barlow';c.fillText(x===512?'LEGENDS':'PARKEN',x,314,317);
  c.font='bold 422px Barlow';c.lineWidth=18;c.strokeStyle='#ff572c';c.strokeText('23',x,708,292);c.lineWidth=11;c.strokeStyle='#131b2b';c.strokeText('23',x,708,292);c.fillText('23',x,708,292);
+ for(let y=335;y<720;y+=6){
+ c.fillStyle='#17233d26';
+ for(let j=x-146+(y%12);j<x+146;j+=12)c.fillRect(j,y,3,3)
+ }
  c.fillStyle='#e36032';c.fillRect(x-13,158,26,52);c.fillStyle='#fff';c.fillRect(x,158,13,52)
  }
  });
  return mat(0xffffff,{map,normalMap:weave,roughness:.86,side:T.DoubleSide})
 }
+// Two grazing highlights model warm bounce from the court and cool arena lights.
+// The weights follow the view angle and the deformed normal, including fabric folds.
+const edgeCool={value:new T.Color()},edgeWarm={value:new T.Color()};
+function setRimColor(id){
+ edgeCool.value.set(id===6?0x49a8ff:id===7?0xc395ff:0x98ceff).multiplyScalar(id===6?.87:.42);
+ edgeWarm.value.set(id===6?0xff6142:id>=4?0xffb769:0xffe6bd).multiplyScalar(id===6?1.26:.58)
+}
+function shapeLight(m){
+ m.onBeforeCompile=shader=>{
+ Object.assign(shader.uniforms,{edgeCool,edgeWarm});
+ shader.fragmentShader='uniform vec3 edgeCool,edgeWarm;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  vec3 direction=normalize(vViewPosition);
+  float grazing=1.-clamp(dot(normal,direction),0.,1.);
+  float fresnel=grazing*grazing;
+  vec3 lightEdge=mix(edgeCool,edgeWarm,smoothstep(-.47,.54,normal.x));
+  float skyward=smoothstep(-.69,.55,normal.y);
+  outgoingLight+=lightEdge*(fresnel*(.32+.67*skyward)+grazing*.069*skyward);
+  #include <opaque_fragment>`)
+ };
+ return m
+}
 const kit=textile(),pants=textile(true);
+for(let m of [kit,pants,skin,navy,cream,coral,gold,steel,dark,...balls])shapeLight(m);
 function head(parent){
  const g=group(parent,0,.681,-.018);
  loft(g,skin,[[-.073,.028,.049,-.058],[-.057,.06,.073,-.03],[-.024,.082,.093,-.012],[.035,.093,.109,-.004],[.084,.092,.11,.001],[.127,.084,.093,.009],[.16,.06,.06,.008],[.177,.015,.025]]);
@@ -113,21 +145,30 @@ function hand(p,s){
  egg(g,skin,-.068*s,.037,-.023,.012,.014,.012);batch(g);return g
 }
 const player=group(S),spine=group(player),hip=group(player);
-const torso=loft(spine,kit,[[-.086,.185,.149],[.005,.179,.14],[.052,.178,.14],[.091,.164,.125],[.136,.16,.12],[.18,.165,.117],[.22,.172,.12],[.27,.184,.128],[.326,.202,.135],[.375,.211,.14],[.419,.215,.132],[.466,.209,.118],[.513,.202,.105],[.547,.171,.089],[.564,.084,.077],[.566,.076,.073]],.041,72);
+const torso=loft(spine,kit,[[-.041,.203,.169],[.005,.199,.161],[.052,.178,.14],[.091,.164,.125],[.136,.16,.12],[.18,.165,.117],[.22,.172,.12],[.27,.184,.128],[.326,.202,.135],[.375,.211,.14],[.419,.215,.132],[.466,.209,.118],[.513,.202,.105],[.547,.171,.089],[.564,.084,.077],[.566,.076,.073]],.041,72);
 loft(spine,skin,[[.496,.153,.083],[.557,.085,.075],[.588,.068,.069],[.69,.062,.072,-.011]]);
 loft(spine,coral,[[.55,.127,.088],[.562,.1,.082],[.57,.087,.078]]);
 loft(spine,cream,[[.559,.112,.087],[.564,.105,.083]]);
-loft(hip,navy,[[-.145,.147,.129],[-.091,.178,.146],[-.03,.168,.132],[.019,.159,.119]],.036);
+loft(hip,navy,[[-.162,.159,.137],[-.091,.194,.154],[-.03,.19,.148],[.019,.177,.14]],.036);
+// Edge binding follows the shoulder openings rather than a straight stripe.
+for(let side of [-1,1]){
+ const seam=[V(.185,.326,.033),V(.162,.419,.09),V(.15,.487,.078),V(.144,.54,.054),V(.154,.554,0),V(.151,.536,-.052),V(.16,.42,-.09),V(.185,.326,-.033)];
+ for(let pt of seam)pt.x*=side;
+ line(spine,coral,seam,.009);
+ line(spine,cream,seam.map(v=>v.clone().add(V(-.011*side,0,.002))),.004)
+}
+loft(hip,navy,[[-.063,.192,.155],[-.012,.195,.155],[.018,.183,.143]],.026);
+
 const skull=head(spine),legs=[],arms=[];
 for(let s of [-1,1]){
- let foot=boot(player,s),thigh=group(player),shadow=contact(player,.59,.65);
+ let foot=boot(player,s),thigh=group(player),shadow=contact(player,.67,.79);
  let shorts=loft(thigh,pants,[[-.405,.126,.133],[-.383,.129,.135],[-.36,.129,.134],[-.318,.124,.136],[-.261,.119,.133],[-.198,.115,.134],[-.127,.111,.135],[-.06,.104,.141],[.019,.089,.125]],.055);
  shorts.rotation.y=s*PI/2;
  let leg=limb(player,skin,[[.47,.09],[.75,.081],[.91,.068],[1,.062,1.17],[1.13,.061],[1.29,.069,1.14],[1.42,.066,1.06],[1.58,.052],[1.82,.037],[2,.036]]);
  let sock=limb(player,cream,[[1.5,.063],[1.54,.063],[1.67,.05],[1.82,.042],[2.03,.041]]);
  let stripe=limb(player,navy,[[1.547,.063],[1.58,.061],[1.61,.059]]);
  legs.push({foot,thigh,shadow,leg,sock,stripe,s});
- let arm=limb(player,skin,[[-.16,.025],[-.1,.061],[0,.082],[.15,.084],[.28,.074],[.48,.068,1.07],[.66,.061],[.88,.047],[1,.045],[1.12,.052],[1.25,.056],[1.41,.051],[1.63,.042],[1.87,.033],[2.04,.031]]);
+ let arm=limb(player,skin,[[-.22,.012],[-.18,.042],[-.12,.066],[-.06,.08],[0,.087],[.11,.088],[.19,.084],[.27,.079],[.37,.071],[.48,.069,1.09],[.56,.066,1.13],[.66,.061,1.09],[.88,.047],[1,.045],[1.12,.052],[1.25,.056],[1.41,.051],[1.63,.042],[1.87,.033],[2.04,.031]]);
  let band=limb(player,s===1?cream:navy,s===1?[[1.67,.044],[1.71,.045],[1.88,.038],[1.91,.036]]:[[.4,.076],[.61,.068],[.88,.05],[1,.048],[1.24,.061],[1.39,.057],[1.67,.046],[1.89,.038]]);
  arms.push({s,arm,band,palm:hand(player,s)})
 }
@@ -137,7 +178,8 @@ function pose(clock,load,raise,reach,jump,follow,down,stride,run,dribble,reactio
  let breath=.012*sin(clock*2.8),lift=.035*sin(PI*stride)**2*run;
  let y=1.054+breath-.198*load+jump+lift+.027*raise-.087*run;
  let lean=.091+.29*load-.091*raise+.17*run,offset=.032+.112*load;
- spine.position.set(-reach*.154,y,offset);spine.rotation.set(-lean,.23*reach+.07*sin(stride*PI)*run,.23*reach);
+ spine.position.set(-reach*.154,y,offset);spine.rotation.set(-lean,.23*reach+.07*sin(stride*PI)*run+.041*sin(clock*1.76)*(1-raise)+.116*raise,.23*reach+.019*cos(clock*2.28)*(1-raise)-.035*raise);
+ torso.scale.set(1+.005*sin(clock*2.8),1,1+.016*sin(clock*2.8));
  hip.position.set(-reach*.095,y,offset);
  skull.rotation.x=lean+.146+.07*raise+.18*reaction-.25*reach;
  skull.rotation.y=reach*.68+.055*sin(clock);

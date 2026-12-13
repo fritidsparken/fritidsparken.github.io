@@ -132,28 +132,186 @@ function facade(type,night=false){
  });
  return type?mat(0xffffff,{map}):flat(0xffffff,{map})
 }
+// The same sky model is used for distant haze on glass and stone.
+const duskGLSL=`
+vec3 dusk(vec3 ray) {
+ float y=max(0.,ray.y);
+ float glow=max(0.,1.-length(ray-vec3(.218,.155,-.963))*.85);
+ vec3 c=mix(vec3(.96,.41,.42),vec3(.35,.29,.62),smoothstep(.0,.32,y));
+ c=mix(c,vec3(.055,.105,.36),smoothstep(.18,.58,y));
+ return c+vec3(.24,.24,.055)*glow*glow*exp(-abs(y-.1)*8.);
+}
+`;
+function twilight(p){
+ const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,toneMapped:false,uniforms:{field:{value:skyNoise}},
+ vertexShader:'varying vec3 ray; void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec3 ray;uniform sampler2D field;
+ ${duskGLSL}
+ void main(){
+ vec3 d=normalize(ray);float h=max(d.y,0.);
+ vec2 uv=d.xz/(h+.024)*vec2(.007,.032);
+ uv.y+=.21*uv.x;
+ float sum=0.,amp=.55;
+ for(int k=0;k<6;k++){
+  sum+=texture2D(field,uv).r*amp;
+  uv=uv*2.08+vec2(.05,.13);amp*=.5;
+ }
+ float spread=length(d-normalize(vec3(.218,.155,-.963)));
+ vec3 c=dusk(d);
+ vec3 vapor=mix(vec3(.96,.31,.39),vec3(.17,.145,.42),smoothstep(.06,.41,h));
+ vapor+=vec3(.35,.13,.075)*smoothstep(.46,.69,sum)*exp(-h*2.);
+ c=mix(c,vapor,smoothstep(.43,.64,sum)*smoothstep(.04,.22,h)*.86);
+ c+=vec3(.38,.31,.16)*exp(-spread*6.)+vec3(1.,.88,.5)*exp(-spread*28.);
+ c+=vec3(.7,.68,.85)*(1.-smoothstep(.027,.029,spread));
+ c+=(texture2D(field,gl_FragCoord.xy/256.).r-.5)*.013;
+ gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(2.2)),1.);
+ #include <colorspace_fragment>
+ }`});
+ make(p,new T.SphereGeometry(160,48,32),m);
+ S.fog=new T.FogExp2(0x7062a2,.013);
+ return V(.218,.155,-.963).normalize()
+}
+// Each tower is built from stepped masses. Object-space window grids keep the storey
+// heights and bays independent of each section's aspect ratio, even on setbacks.
+function towerMaterial(){
+ return new T.ShaderMaterial({toneMapped:false,
+ vertexShader:`
+ varying vec3 world,norm; varying vec2 dims;
+ void main(){
+ mat4 object=modelMatrix;
+ #ifdef USE_INSTANCING
+ object=modelMatrix*instanceMatrix;
+ #endif
+ vec4 q=object*vec4(position,1.);
+ norm=normalize(mat3(object)*normal);
+ world=q.xyz;
+ dims=floor(vec2(length(object[0].xyz),length(object[2].xyz))*50.)+.5;
+ gl_Position=projectionMatrix*viewMatrix*q;
+ }`,
+ fragmentShader:`
+ varying vec3 world,norm;varying vec2 dims;
+ ${duskGLSL}
+ float noise2(vec2 p){
+ vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
+ v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);
+ }
+ void main(){
+ vec3 eye=world-cameraPosition;
+ float dist=length(eye);
+ vec3 d=eye/dist;
+ float seed=noise2(floor(dims));
+ vec2 scale=vec2(.48+seed*.28,1.05+seed*.25);
+ vec2 p=vec2(dot(world.xz,vec2(norm.z,-norm.x)),world.y)/scale;
+ vec2 cell=floor(p),u=fract(p);
+ float row=noise2(vec2(cell.y,seed)), room=noise2(cell+floor(seed*97.));
+ float suite=noise2(floor(cell/vec2(4.,1.))+seed);
+ float col=noise2(vec2(cell.x,seed));
+ vec2 edge=min(u,1.-u);
+ float stone=step(.51,seed);
+ float side=dot(norm.xz,vec2(.97,.24));
+ float rim=max(side,0.);
+ vec3 skyCol=dusk(d);
+ vec3 reflected=mix(vec3(.11,.15,.32),vec3(.46,.32,.54),smoothstep(-.19,.47,d.y+col*.055));
+ reflected+=vec3(.19,.035,.01)*rim;
+ vec3 wall=mix(vec3(.10,.145,.27),vec3(.37,.25,.33),seed)*(.74+col*.23+row*.16);
+ wall+=vec3(.43,.15,.073)*rim;
+ vec3 glass=reflected*(.37+suite*.39+room*.16);
+ float lit=step(.77,.52*room+.45*suite+.20*row);
+ vec3 lamp=mix(vec3(.99,.50,.23),vec3(1.,.80,.55),suite);
+ lamp=mix(lamp,vec3(.41,.8,1.),step(.68,row));
+ float shade=step(.68,room)*step(u.y,.2+.65*suite);
+ glass+=lamp*lit*(.16+.42*room+.34*step(.61,u.y))*(1.-shade*.69);
+ glass+=vec3(.09,.045,.009)*step(.89,u.y)*lit;
+ glass*=.68+.32*smoothstep(.04,.44,edge.x);
+ glass=mix(glass,glass*.45,step(.91,suite)*step(.77,fract(u.y*4.)));
+ glass*=.65+.35*step(.068,abs(u.x-.5)+.013*stone);
+ glass*=.46+.54*step(.09,u.y);
+ vec3 c=mix(wall,glass,smoothstep(.028,.062,edge.x-.12*stone)*smoothstep(.07,.12,edge.y-.075*stone));
+ c+=vec3(.17,.125,.11)*step(u.x,.039)*(.35+rim);
+ c*=.64+.36*step(.044,u.y);
+ c*=.60+.40*smoothstep(-7.,9.,world.y);
+ c+=vec3(.012,.036,.089)*exp(-.10*max(0.,world.y));
+ c+=vec3(.094,.034,.019)*smoothstep(.0,.32,d.y)*side;
+ float neon=step(.91,seed)*step(.92,u.y)*step(.94,fract(cell.y*.2+.18));
+ c+=neon*vec3(.07,.49,.8);
+ if(abs(norm.y)>.9)c=vec3(.13,.13,.235);
+ float haze=1.-exp(-.012*max(0.,dist-13.));
+ c=mix(c,mix(vec3(.31,.38,.72),skyCol,.30),haze);
+ c+=vec3(1.,.37,.14)*exp(-7.*length(d-vec3(.218,.155,-.963)))*.49;
+ gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(2.2)),1.);
+ #include <colorspace_fragment>
+ }`})
+}
 function skyline(p){
- let towers=Array.from({length:6},()=>facade(0,true)), light=flat(0xffbd88);
- for(let j=0;j<3;j++)for(let i=0;i<36;i++){
- let a=i*PI/18+j*.083,r=27+rand()*9+j*20,w=rand()*4+4,h=rand()*11+9+j*4;
- if(abs(sin(a))<.17&&cos(a)>0)h=13+j*2;let g=group(p,r*sin(a),-15,7-r*cos(a));g.rotation.y=a;
- let m=towers[Math.floor(rand()*6)];
- if(j===1&&i===33){
- h=33;w=7;
- for(let k=0;k<4;k++){
- box(g,m,0,h+k*2,0,w-k*1.57,2.6,w-k*1.57);
- box(g,light,0,h+k*2+1.34,0,w-k*1.57,.14,w-k*1.57)}
- box(g,light,0,h+9,0,.16,5,.16)
+ const m=towerMaterial(),cap=flat(0x242240),light=flat(0xffbf94),red=flat(0xff3056),blue=flat(0x57deff);
+ function tower(x,z,w,h,style){
+ const g=group(p,x,0,z),d=w*(.7+rand()*.45);
+ g.rotation.y=-.34;
+ box(g,m,0,(h-20)*.5,0,w,h+20,d);
+ box(g,cap,0,h,0,w+.12,.18,d+.12);
+ box(g,cap,w*.1,h+.48,0,w*.51,1.14,d*.64);
+ if(style===1||style===2){
+ const color=style===1?light:blue;
+ for(let j=0;j<4;j++){
+ let a=w*(.84-j*.17),b=d*(.84-j*.17);
+ box(g,m,0,h+1.1,0,a,2.24,b);
+ box(g,color,0,h+2.2,0,a+.05,.092,b+.05);h+=2.21
  }
- box(g,m,0,h*.5,0,w,h,w*.85);
- box(g,iron,0,h+.5,0,w*.56,1.11,w*.53);
- if(i%4===0){box(g,iron,0,h+1.6,0,.08,3.6,.08);egg(g,flat(0xff4930),0,h+3.4,0,.12,.12,.12)}
+ box(g,cap,0,h+1.77,0,.24,3.54,.24);
+ box(g,color,0,h+4.1,0,.087,4.2,.087);
+ egg(g,red,0,h+6.25,0,.091,.091,.091);
+ halo(g,0,h+6.25,0,1.9,0xff2648,.64)
+ }else if(style===3){
+ for(let q of [-1,1]){
+ box(g,blue,q*w*.495,h*.5,d*.501,.087,h,.092);
+ box(g,blue,q*w*.495,h*.5,-d*.501,.087,h,.092)
  }
+ box(g,blue,0,h+.103,0,w,.09,d)
+ }else if(style===4){
+ for(let i=0;i<5;i++){
+ let n=w*.021;
+ box(g,cap,(i-2)*w*.19,(h-8)*.5,d*.504,n,h+8,n);
+ box(g,light,(i-2)*w*.19,h-1.6,d*.516,n*.46,3.2,n*.52)
+ }
+ }else{
+ for(let q of [-1,1])box(g,cap,-w*.22,h+.45,d*.31*q,w*.23,.87,d*.28);
+ if(rand()>.46){
+ box(g,cap,0,h+1.9,0,.052,3.96,.052);egg(g,red,0,h+3.89,0,.087,.087,.087)
+ }
+ }
+ }
+ for(let j=0;j<5;j++){
+ const count=21+12*j;
+ for(let i=0;i<count;i++){
+ const a=(i+.28*rand()+j*.44)*PI*2/count,r=27+18*j+rand()*5;
+ const x=sin(a)*r,z=5-cos(a)*r;
+ const gap=cos(a)>0&&abs(sin(a)-.15)<.23;
+ let h=rand()*(8+j*4)-2+j*3.2;
+ if(gap)h*=.32;
+ if(j<2&&cos(a)>.63)h*=.49;
+ tower(x,z,4.8+rand()*3.5,h,j>=2&&i%13===0&&!gap?2:0)
+ }}
+ tower(-14,-29,7,10,1);tower(-7.8,-23,4.9,7.7,4);
+ tower(18,-29,6,17,3);tower(23,-26,5,12,4);
+ tower(6,-53,6,6,4);tower(27,3,7,13,1);tower(-29,7,9,10,3);
+ tower(39,30,7,14,4);tower(-39,30,7,12,1);
  for(let s of [-1,1]){
- let g=group(p,s*12,0,-7);
- for(let j of [-1,1])for(let k of [-1,1])box(g,iron,j*.83,1.76,k*.83,.14,3.6,.14);
- make(g,new T.CylinderGeometry(1.37,1.36,2.51,24),0x6a483d,0,4.5,0);
- make(g,new T.ConeGeometry(1.58,.95,24),iron,0,6.19,0);
+ let g=group(p,s*13,0,-9);
+ for(let j of [-1,1])for(let k of [-1,1]){
+ box(g,iron,j*.83,1.76,k*.83,.14,3.6,.14);
+ rod(g,iron,V(j*.83,.1,k*.83),V(-j*.83,3.43,k*.83),.034)
+ }
+ const cedar=mat(0xffffff,{map:paint(256,128,c=>{
+ for(let x=0;x<256;x+=4){
+ c.fillStyle=['#835847','#643f39','#855143','#715043'][Math.floor(rand()*4)];
+ c.fillRect(x,0,4,128);c.fillStyle='#10092677';c.fillRect(x,0,1,128)
+ }
+ })});
+ make(g,new T.CylinderGeometry(1.37,1.36,2.51,64),cedar,0,4.5,0);
+ for(let i of [-1,1])box(g,iron,.51*s+.19*i,3.54,1.35,.04,5.15,.04);
+ for(let j=0;j<20;j++)box(g,iron,.51*s,1.12+.25*j,1.35,.41,.035,.038);
+ box(g,iron,0,3.22,0,2.44,.14,2.45);
+ make(g,new T.ConeGeometry(1.58,.95,32),iron,0,6.19,0);
  for(let i=0;i<4;i++)make(g,new T.TorusGeometry(1.39,.026,6,32),iron,0,3.55+i*.62,0).rotation.x=PI/2
  }
 }
@@ -237,6 +395,12 @@ function fences(p,id){
  const map=paint(64,64,c=>{c.strokeStyle='#1a202b';c.lineWidth=3;c.beginPath();c.moveTo(0,0);c.lineTo(64,64);c.moveTo(0,64);c.lineTo(64,0);c.stroke()});
  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(18,19);
  const wire=flat(0xffffff,{map,alphaTest:.28,side:T.DoubleSide});
+ if(id===6){
+  wire.transparent=true;wire.depthWrite=false;wire.opacity=.54;wire.alphaTest=.07;
+  map.repeat.set(14,12)
+ }
+ const edgeLight=flat(0x7dcdff),hotLight=flat(0xff6755);
+ const concrete=mat(0x394659,{normalMap:grain,roughness:.65});
  for(let j=0;j<4;j++){
  let g=group(p,0,0,12.75);g.rotation.y=j*PI/2;g.translateZ(j%2?-12.5:-18.25);
  let h=id===4?3.5:id===6?2.35:1.04,w=j%2?36:24;
@@ -245,7 +409,17 @@ function fences(p,id){
  if(id===4||id===6)plane(g,wire,x+1.5,h/2,0,3,h)
  }
  for(let y of [.26,h])box(g,iron,0,y,0,w,.055,.055);
- if(id===6)box(g,0x384353,0,.37,0,w,.75,.49)
+ if(id===6){
+ box(g,concrete,0,.28,0,w,.56,.49);
+ box(g,iron,0,.57,0,w,.054,.57);
+ for(let i=0;i<w/3;i++){
+  const x=-w/2+i*3;
+  box(g,iron,x,.28,.245,.054,.55,.09);
+  box(g,iron,x+1.5,.47,.256,2.68,.083,.045);
+  box(g,j<2?edgeLight:hotLight,x+1.5,.47,.283,2.61,.026,.024);
+  box(g,iron,x,.695,0,.13,.22,.13)
+ }
+ }
  }
 }
 const sideMap=new T.TextureLoader().load('sideline.webp');sideMap.colorSpace=T.SRGBColorSpace;
@@ -281,7 +455,7 @@ function loadWorld(id){
  o.material.dispose()
  });S.remove(venue);key.shadow.dispose()
  }
- arena=id;scoreDisplay=null;seed=87+id;mirrorTick=0;
+ setRimColor(id);arena=id;scoreDisplay=null;seed=87+id;mirrorTick=0;
  const [, ,base,trim,city]=locations[id];
  const p=venue=group(S),model=group(p);refreshVenue=true;
  const inside=id<4;
@@ -290,7 +464,7 @@ function loadWorld(id){
  let sun=V(5,11,4);
  if(inside)indoor(model,id,base,trim,city);
  else{
- sun=sky(p,id);sun.multiplyScalar(12);sun.y=max(4.5,sun.y);
+ sun=id===6?twilight(p):sky(p,id);sun.multiplyScalar(12);sun.y=max(4.5,sun.y);
  if(id===6)skyline(model);
  else if(id===4)harlem(model);else beach(model,id===7);
  box(model,id===6?0x535268:0x837d73,0,-.13,12.75,25,.24,36.5);
@@ -310,11 +484,11 @@ function loadWorld(id){
  }
  batch(model);
  for(let o of model.children)if(o.isInstancedMesh&&o.count<100&&id>=4)o.castShadow=true;
- hemi=new T.HemisphereLight(inside?0xd4deff:id===6?0xb7bdff:0xe9f1ff,inside?0xe9ad84:0xffb38b,inside?1.41:id===6?1.29:1.79);p.add(hemi);
- key=new T.DirectionalLight(inside?0xfff8ec:id>=6?0xffae72:0xffe1b5,inside?2.21:3.26);key.position.copy(sun);key.castShadow=true;
+ hemi=new T.HemisphereLight(inside?0xd4deff:id===6?0x909dff:0xe9f1ff,inside?0xe9ad84:0xffb38b,inside?1.41:id===6?1.06:1.79);p.add(hemi);
+ key=new T.DirectionalLight(inside?0xfff8ec:id===6?0xff885c:id>=6?0xffae72:0xffe1b5,inside?2.21:3.26);key.position.copy(sun);key.castShadow=true;
  Object.assign(key.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:.1,far:41});
  key.shadow.mapSize.set(1024,1024);key.shadow.normalBias=.015;key.shadow.bias=-.00022;key.shadow.radius=2;
  p.add(key);
- rimLight=new T.DirectionalLight(inside?0xb6dfff:0xabcaff,inside?2.1:id===6?1.34:.81);rimLight.position.set(-5,5,inside?-6:6);p.add(rimLight);
+ rimLight=new T.DirectionalLight(inside?0xb6dfff:id===6?0x769fff:0xabcaff,inside?2.1:id===6?1.65:.81);rimLight.position.set(-5,5,inside?-6:6);p.add(rimLight);
  renderer.toneMappingExposure=id===6?.95:1.04
 }
