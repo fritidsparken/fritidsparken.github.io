@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="sv"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Sky Swing – City Legends | Fritidsparken</title>
+<meta name="description" content="Svinga dig genom staden med Kite. Tävla på tio banor, gör lufttrick och lås upp nya dräkter i Sky Swing på Fritidsparken.">
+<meta name="theme-color" content="#100e29">
+<meta property="og:image" content="https://fritidsparken.se/games/sky-swing/cover.webp">
+<link rel="canonical" href="https://fritidsparken.se/games/sky-swing/">
+<link rel="icon" href="icon.webp">
+<link rel="preload" href="kite.bin" as="fetch" crossorigin>
+<link rel="preload" href="sky.webp" as="image">
+<link rel="stylesheet" href="style.css">
+<script defer src="../../js/vendor/three.min.js"></script>
+<script defer src="render.js"></script>
+<script defer src="hero.js"></script>
+<script defer src="city.js"></script>
+<script defer src="physics.js"></script>
+<script defer src="audio.js"></script>
+<script defer src="game.js"></script>
+<script defer src="../../js/activity-ranking.js?v=sky-swing-1"></script>
+<script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
+</head><body>
+<canvas id="world"></canvas><canvas id="ink"></canvas>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="sym-full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="sym-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6m3-10q6 7 0 14"/></symbol>
+<symbol id="sym-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="sym-pause" viewBox="0 0 24 24"><path stroke-width="5" d="M7 5v14m10-14v14"/></symbol>
+<symbol id="sym-cup" viewBox="0 0 24 24"><path d="M6 3h12v5q0 7-6 7T6 8zM6 5H2q0 6 4 6m12-6h4q0 6-4 6m-6 4v6m-5 0h10"/></symbol>
+<symbol id="sym-suit" viewBox="0 0 24 24"><path d="M8 3Q12 8 16 3l6 4-3 5-2-1v10H7V11l-2 1-3-5zM8 9l4 4 4-4"/></symbol>
+<symbol id="sym-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+<symbol id="sym-race" viewBox="0 0 24 24"><path d="M4 22V3q4-3 8 0t9 0v11q-5 3-9 0t-8 0M12 3v11M4 8q4-3 8 0t9 0"/></symbol>
+<symbol id="sym-trick" viewBox="0 0 24 24"><path d="M15 2 4 14h7l-2 8 11-13h-7z"/></symbol>
+<symbol id="sym-star" viewBox="0 0 24 24"><path d="m12 2 3 7 7 .5-5.3 5 1.5 7-6.2-3.6-6.2 3.6 1.5-7-5.3-5L9 9z"/></symbol>
+<symbol id="sym-play" viewBox="0 0 24 24"><path d="M5 3v18l15-9z" fill="currentColor"/></symbol>
+</svg>
+<div id="home" hidden>
+<a class="back" href="/?view=games">‹ &nbsp; Fritidsparken</a>
+<main>
+<h1><span>SKY</span> <b>SWING</b><em>CITY LEGENDS</em></h1>
+<button class="go" data-act="free"><svg><use href="#sym-play"/></svg>Spela <small>Fri utforskning</small></button>
+<div class="modes">
+<button data-act="races"><svg><use href="#sym-race"/></svg>Checkpoint Race</button>
+<button data-act="missions"><svg><use href="#sym-star"/></svg>Utmaningar</button>
+<button data-act="tricks"><svg><use href="#sym-trick"/></svg>Trick Mode</button>
+</div>
+<div class="pair"><button data-act="suits"><svg><use href="#sym-suit"/></svg>Välj dräkt</button><button data-act="sky"><svg><use href="#sym-sun"/></svg>Välj miljö</button></div>
+</main>
+<footer><button data-act="records">Rekord</button><button data-act="controls">Kontroller</button><button data-act="settings">Inställningar</button></footer>
+</div>
+<nav hidden><button data-act="sound" aria-label="Ljud"></button><button data-act="full" aria-label="Helskärm"><svg><use href="#sym-full"/></svg></button><button data-act="pause" aria-label="Pausa" hidden><svg><use href="#sym-pause"/></svg></button></nav>
+<section id="hud" hidden>
+<div id="stats"></div><div id="goal"></div><div id="toast" role="status"></div><div id="hint"></div>
+<div id="touch">
+<div id="pad"><i></i></div>
+<button data-key="pull">Dra</button><button data-key="shift">Dyk</button>
+<button data-key="trick">Trick</button><button data-key="jump">Hopp</button>
+<button data-key="swing">Svinga</button>
+</div></section>
+<div id="overlay" hidden><article role="dialog" aria-modal="true"></article></div>
+<div id="load"><div>SKY <b>SWING</b></div><span>Bygger staden …</span><a href="/?view=games">Till Fritidsparken</a></div>
+<script>addEventListener('error',function(){let el=document.querySelector('#load span');if(el)el.textContent='Kunde inte starta. Kontrollera WebGL och ladda om sidan.'},true)</script>
+</body></html>
