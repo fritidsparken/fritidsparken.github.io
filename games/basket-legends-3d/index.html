@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Basket Legends 3D – Straffkast och trepoängare | Fritidsparken</title>
+<meta name="theme-color" content="#080e19">
+<meta name="description" content="Spela basket i 3D gratis på Fritidsparken! Sätt tio straffkast eller tävla från fem positioner i Three Point Contest på åtta olika planer.">
+<link rel="canonical" href="https://fritidsparken.se/games/basket-legends-3d/">
+<meta property="og:image" content="https://fritidsparken.se/games/basket-legends-3d/cover.webp">
+<link rel="icon" href="icon.webp">
+<link rel="preload" href="barlow.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>
+addEventListener('error',function(event){
+ const load=document.querySelector('#load');
+ if(load&&!load.hidden&&(!event.target?.tagName||event.target.tagName==='SCRIPT'))load.querySelector('span').textContent='Spelet kräver WebGL. Uppdatera webbläsaren och ladda om sidan.'
+},true)
+</script>
+<script defer src="../../js/vendor/three.min.js"></script>
+<script defer src="core.js"></script><script defer src="court.js"></script><script defer src="worlds.js"></script><script defer src="athlete.js"></script>
+<script defer src="audio.js"></script><script defer src="physics.js"></script><script defer src="game.js"></script>
+<script defer src="../../js/activity-ranking.js?v=basket3d"></script>
+<script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
+</head>
+<body>
+<canvas id="game"></canvas><div id="shade"></div>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M5 5l14 14M5 19 19 5M2 12Q12 12 12 22M12 2Q12 12 22 12"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><ellipse cx="12" cy="10" rx="10" ry="3"/><path d="m3 11 4 10h10l4-10M7 12l6 9m-2-8 6 8m-1-9-6 9m3-8-6 8M6 4V2h12v2"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5a6 7 0 0 1-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v6m-5 0h10"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M2 6h4m6 0h10M2 18h10m6 0h4"/><circle cx="9" cy="6" r="3"/><circle cx="15" cy="18" r="3"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zm14-1q4 4 0 8m3-11q6 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zm14 1 5 5m0-5-5 5"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+</svg>
+<div id="menu" hidden>
+<a class="home" href="/?view=games"><svg><use href="#back"/></svg> Fritidsparken</a>
+<main>
+<h1>BASKET<br><em>LEGENDS</em><b>3D</b></h1>
+<button class="mode primary" id="free"><svg><use href="#target"/></svg><span>Straffkast<small>10 skott · 10 möjliga poäng</small></span><svg><use href="#next"/></svg></button>
+<button class="mode" id="three"><svg><use href="#ball"/></svg><span>Three Point Contest<small>5 positioner · 25 skott · 30 poäng</small></span><svg><use href="#next"/></svg></button>
+<button class="pick" id="venueBtn"><svg><use href="#pin"/></svg><span><small>Välj arena</small><span id="venueName"></span></span><svg><use href="#next"/></svg></button>
+<div id="difficulty" aria-label="Svårighetsgrad"><button>Lätt</button><button>Medel</button><button>Svår</button></div>
+</main>
+<footer><button id="records"><svg><use href="#cup"/></svg>Rekord</button><button id="config"><svg><use href="#settings"/></svg>Inställningar</button></footer>
+<div id="city"></div>
+</div>
+<nav id="tools" hidden><button aria-label="Ljud" id="audioBtn"></button><button id="expand" aria-label="Helskärm"><svg><use href="#full"/></svg></button><button id="pause" aria-label="Pausa" hidden><svg><use href="#stop"/></svg></button></nav>
+<section id="hud" hidden>
+<div id="tally"></div><div id="spot"></div>
+<div id="response" role="status"></div>
+<div id="controls">
+<div id="meter"><div id="cue"></div><div class="rail"><div id="green"><i></i></div><b id="needle"></b></div><div class="legend"><span>För tidigt</span><strong>Träffa grönt</strong><span>För sent</span></div></div>
+<button id="shoot" class="primary"><svg><use href="#ball"/></svg>Skjut</button>
+</div>
+</section>
+<div id="overlay" hidden><div id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading"></div></div>
+<div id="load"><svg><use href="#ball"/></svg><strong>BASKET LEGENDS 3D</strong><span>Laddar planen …</span><a href="/?view=games">Till Fritidsparken</a></div>
+</body></html>

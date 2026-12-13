@@ -1,5 +1,6 @@
 (() => {
   const games=[
+    {id:'basket-legends-3d',title:'Basket Legends 3D',tag:'TRÄFFA GRÖNT OCH SÄTT SKOTTET',type:'3D · Basket',image:'../games/basket-legends-3d/icon.webp',text:'Sätt tio straffkast eller skjut trepoängare från fem platser. Välj bland åtta planer och försök slå ditt rekord!',url:'./games/basket-legends-3d/'},
     {id:'bingo',title:'Tivolibingo',tag:'VEM FÅR FÖRST EN RAD?',type:'Bingo tillsammans',image:'../games/bingo/assets/icon.webp',text:'Skriv ut bingobrickor till alla, dra ett nummer och kryssa på brickan. Spela var för sig eller i två lag.',url:'./games/bingo/'},
     {id:'hemlyckan',title:'Hemlyckan',tag:'RENOVERA DITT DRÖMHUS',type:'Renovera & skapa',image:'../games/hemlyckan/assets/finale.webp',text:'Ge ett gammalt hus nytt liv! Välj billiga, medel eller dyra material, renovera alla rum och fixa hundkojan.',url:'./games/hemlyckan/'},
     {id:'skogsdrift',title:'Midnight Motor Syndicate',tag:'26 NATTBANOR · FYRA ÅRSTIDER',type:'Racing',image:'../games/midnight-syndicate/midnight.webp',text:'Kör över is och asfalt, tävla mot elva bilar och hitta snabbaste linjen genom natten.',url:'./games/midnight-syndicate/'},
