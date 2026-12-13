@@ -35,6 +35,7 @@ function adjust(){
  mirror.setSize(Math.round(296*clamp(aspect,.6,2)),296);mirrorTick=0
 }
 function draw(){
+ seaTime.value=clock;
  if(!low||state==='run'){
  refreshVenue=true;
  if(arena<4&&mirrorTick++%(low?8:2)===0)reflect();
@@ -107,7 +108,7 @@ function showMenu(){
  updateScoreboard(0,0);document.body.classList.remove('play');menuInfo();handBall.visible=true;handBall.material=balls[0];handBall.rotation.set(0,0,0)
 }
 function selectArena(){
- dialog('Välj arena','<div class="grid">'+locations.map(([name,town],i)=>'<button data-court="'+i+'" aria-pressed="'+(i===arena)+'"><img alt="" src="arena'+i+'.webp?v=skyline2"><span>'+name+'</span><small>'+town+'</small></button>').join('')+'</div>','arenas');
+ dialog('Välj arena','<div class="grid">'+locations.map(([name,town],i)=>'<button data-court="'+i+'" aria-pressed="'+(i===arena)+'"><img alt="" src="arena'+i+'.webp?v=athlete3"><span>'+name+'</span><small>'+town+'</small></button>').join('')+'</div>','arenas');
  for(let b of $('dialog').querySelectorAll('[data-court]'))b.onclick=()=>{
  let n=+b.dataset.court;
  if(n!==arena){loadWorld(n);save('arena',n);ambience();adjust()}
@@ -316,7 +317,7 @@ document.addEventListener('visibilitychange',()=>{
 addEventListener('resize',()=>{adjust();frameCamera();if(state==='ready'&&!paused)animateMeter();if(paused||state==='result')draw()});
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 async function boot(){
- await document.fonts.load('bold 64px Barlow');adjust();loadWorld(arena);showMenu();update(0);draw();
+ await Promise.all([document.fonts.load('bold 64px Barlow'),artReady]);adjust();loadWorld(arena);showMenu();update(0);draw();
  $('load').hidden=true;lastDraw=now();requestAnimationFrame(animate)
 }
 boot().catch(err=>{console.error(err);$('load').querySelector('span').textContent='Kunde inte ladda planen. Prova att ladda om sidan.'});

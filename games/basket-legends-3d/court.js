@@ -7,13 +7,21 @@ function courtTexture(id){
  c.translate(1024,512);c.scale(120,120);
  c.fillStyle=inside?'#dca864':['#6e746f','#77acae','#414c6e','#cf8876'][id-4];c.fillRect(-10,-5,20,36);
  if(inside){
- function wood(x,y,len,depth){
- c.fillStyle='rgba('+(rand()<.5?'255,233,174':'97,41,20')+','+(.06+rand()*.23)+')';c.fillRect(x,y,len,depth);
- c.strokeStyle='#5e38293d';c.lineWidth=.006;c.strokeRect(x,y,len,depth);
- for(let j=0;j<20;j++){c.fillStyle=rand()<.48?'#3c1f1110':'#fff3d717';c.fillRect(x+len*rand()*.5,y+rand()*depth,rand()*len*.5,.007)}
+ const n=surfaces.image.width/2-5;
+ if(id===3){
+ for(let x=-10;x<10;x++)for(let y=-5;y<31;y++){
+ c.save();c.translate(x+.5,y+.5);if((x+y)%2)c.rotate(PI/2);
+ c.drawImage(surfaces.image,2+rand()*n*.56,2+rand()*n*.6,n*.39,n*.36,-.502,-.502,1.005,1.005);
+ c.fillStyle=rand()<.5?'#5c240e26':'#ffeeae1e';c.fillRect(-.5,-.5,1,1);
+ c.strokeStyle='#35180658';c.lineWidth=.006;c.strokeRect(-.5,-.5,1,1);
+ c.restore()
  }
- if(id===3){for(let x=-10;x<10;x++)for(let y=-5;y<31;y++){c.save();c.translate(x+.5,y+.5);if((x+y)%2)c.rotate(PI/2);for(let n=0;n<6;n++)wood(-.5,-.5+n/6,1,1/6);c.restore()}}
- else for(let y=-5;y<31;y+=.145)for(let x=-11-rand()*2;x<9;){let len=1.2+rand()*1.5;wood(x,y,len,.145);x+=len}
+ }else{
+ for(let y=-5;y<31;y+=3.8)for(let x=-11-rand()*5;x<9;x+=5.2){
+ c.drawImage(surfaces.image,2,2,n,n,x,y,5.21,3.81)
+ }
+ c.fillStyle=['#fff5ce2a','#ffca6010','#902d0d10'][id];c.fillRect(-10,-5,20,36)
+ }
  }
  c.fillStyle=base;c.fillRect(-9,-5,18,3.425);c.fillRect(-9,27.076,18,4);
  for(let s of [-1,1])c.fillRect(s*7.62,-2,s*2,30);
@@ -39,8 +47,21 @@ function courtTexture(id){
  }
  c.translate(0,12.75);c.fillStyle=base;c.beginPath();c.arc(0,0,2.1,0,PI*2);c.fill();c.strokeStyle=trim;c.lineWidth=.09;arc(0,0,1.98);c.strokeStyle='white';c.lineWidth=.035;arc(0,0,1.829);
  c.scale(.01,.01);c.fillStyle='white';c.font='italic 100px Barlow';c.fillText('LEGENDS',0,0);
- c.resetTransform();let im=c.getImageData(0,0,w,h),a=im.data;
- for(let i=0;i<a.length;i+=4){let n=(rand()-.5)*(inside?10:43);a[i]+=n;a[i+1]+=n;a[i+2]+=n}c.putImageData(im,0,0)
+ c.resetTransform();
+ if(!inside){
+ c.globalCompositeOperation='overlay';c.globalAlpha=.54;
+ const n=surfaces.image.width/2;
+ for(let y=0;y<h;y+=512)for(let x=0;x<w;x+=512)
+ c.drawImage(surfaces.image,n+2,2,n-5,n-5,x,y,512,512)
+ }
+ // Fine scuffs over the markings are denser along the lane and arcs.
+ c.globalAlpha=1;c.globalCompositeOperation='source-over';
+ for(let i=0;i<3200;i++){
+ const x=rand()*w,y=rand()*h;
+ if(x<350||x>w-350)continue;
+ c.strokeStyle=i%3?'#1e193310':'#fffde614';
+ c.beginPath();c.arc(x,y,rand()*21+3,rand()*3,rand()*3+.24);c.stroke()
+ }
  })
 }
 const mirror=new T.WebGLRenderTarget(640,360,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),reflectionCam=camera.clone();
@@ -53,8 +74,16 @@ function court(p,id){
  s.fragmentShader='uniform sampler2D reflected; varying vec4 screen;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
  vec2 proj=screen.xy/screen.w*vec2(.5,-.5)+.5;
  float f=1.-abs(dot(normal,normalize(vViewPosition)));
- vec3 refl=texture2D(reflected,proj+texture2D(normalMap,vNormalMapUv).xy*.007,1.6).rgb;
- outgoingLight=mix(outgoingLight,refl,.12+.29*f*f);
+ vec2 ripples=(texture2D(normalMap,vNormalMapUv).xy-.5)*vec2(.014,.044);
+ vec3 refl=texture2D(reflected,proj+ripples,1.85).rgb;
+ vec2 p=(vMapUv-vec2(.5,.875))*vec2(17.06,34.13);
+ float pool=smoothstep(.0,1.,1.-length(p*vec2(.12,.077)));
+ outgoingLight*=.73+.43*pool;
+ vec3 viewRay=inverseTransformDirection(normalize(-vViewPosition),viewMatrix);
+ vec2 lightSpot=normalize(vec2(viewRay.x,viewRay.z));
+ float glints=pow(max(0.,cos(atan(lightSpot.x,lightSpot.y)*12.)),24.);
+ outgoingLight+=vec3(.62,.69,.79)*glints*pow(f,4.)*clamp(.65+ripples.y*32.,.14,1.);
+ outgoingLight=mix(outgoingLight,min(refl,vec3(1.)),.058+.33*f*f);
  #include <opaque_fragment>`)
  };
  if(id===6)m.onBeforeCompile=s=>{
@@ -70,11 +99,13 @@ function court(p,id){
  outgoingLight+=city*graze*(.21+.53*scatter);
  #include <opaque_fragment>`)
  };
- let ground=plane(p,m,0,0,12.8,2048/120,4096/120);ground.rotation.x=-PI/2;ground.receiveShadow=true;
+ courtMesh=plane(p,m,0,0,12.8,2048/120,4096/120);courtMesh.rotation.x=-PI/2;courtMesh.receiveShadow=true;
 }
+let courtMesh,courtBase;
 function reflect(){
+ courtBase.visible=courtMesh.visible=false;
  reflectionCam.copy(camera);reflectionCam.position.y*=-1;let d=camera.getWorldDirection(V());d.y*=-1;reflectionCam.lookAt(d.add(reflectionCam.position));
- renderer.setRenderTarget(mirror);renderer.shadowMap.autoUpdate=false;renderer.render(S,reflectionCam);renderer.shadowMap.autoUpdate=true;renderer.setRenderTarget(null)
+ renderer.setRenderTarget(mirror);renderer.shadowMap.autoUpdate=false;renderer.render(S,reflectionCam);renderer.shadowMap.autoUpdate=true;renderer.setRenderTarget(null);courtBase.visible=courtMesh.visible=true
 }
 const white=flat(0xfffcf4),steel=mat(0x54637a,{roughness:.37,metalness:.36}),dark=mat(0x101729),orange=mat(0xff410b,{emissive:0xe32a02,roughness:.25});
 const post=group(S),hoopH=3.048;
