@@ -1,5 +1,6 @@
 (() => {
   const games=[
+    {id:'formula-legends',title:'Formula Legends',tag:'TA POLE POSITION',type:'Racing',image:'../games/formula-legends/icon.webp',text:'Välj team och tävla på tio banor. Kör från Monacos hamn till Las Vegas i neon, utmana ditt rekord eller vinn mästerskapet!',url:'./games/formula-legends/'},
     {id:'sky-swing',title:'Sky Swing – City Legends',tag:'SVINGA DIG ÖVER STADEN',type:'3D · Superhjälte',image:'../games/sky-swing/icon.webp',text:'Följ med Kite över hustaken! Svinga dig fritt, jaga rekord på tio banor och lås upp nya dräkter med lufttrick och utmaningar.',url:'./games/sky-swing/'},
     {id:'basket-legends-3d',title:'Basket Legends',tag:'TRÄFFA GRÖNT OCH SÄTT SKOTTET',type:'Basket',image:'../games/basket-legends-3d/icon.webp',text:'Sätt tio straffkast eller skjut trepoängare från fem platser. Välj bland åtta planer och försök slå ditt rekord!',url:'./games/basket-legends-3d/'},
     {id:'bingo',title:'Tivolibingo',tag:'VEM FÅR FÖRST EN RAD?',type:'Bingo tillsammans',image:'../games/bingo/assets/icon.webp',text:'Skriv ut bingobrickor till alla, dra ett nummer och kryssa på brickan. Spela var för sig eller i två lag.',url:'./games/bingo/'},

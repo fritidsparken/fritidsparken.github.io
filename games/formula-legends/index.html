@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>Formula Legends | Fritidsparken</title>
+    <meta
+      name="description"
+      content="Kör Formula Legends gratis på tio racingbanor. Välj förare, slå ditt bästa varv och tävla om både förar- och teammästerskapet."
+    />
+    <meta name="theme-color" content="#090c14" />
+    <meta property="og:image" content="https://fritidsparken.se/games/formula-legends/icon.webp" />
+    <link rel="canonical" href="https://fritidsparken.se/games/formula-legends/" />
+    <link rel="icon" href="icon.webp" />
+    <link rel="preload" href="../basket-legends-3d/barlow.woff" as="font" type="font/woff" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="../../js/activity-ranking.js?v=formula1"></script>
+    <script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="ui"></div>
+    <div id="toast" role="status"></div>
+    <div id="load">
+      <div class="logo">FORMULA<br /><em>LEGENDS</em></div>
+      <p>Värmer däcken …</p>
+      <a href="/?view=games">Till Fritidsparken</a>
+    </div>
+    <script>
+      addEventListener('error', () => {
+        let box = document.getElementById('load')
+        if (box && !box.hidden)
+          box.querySelector('p').textContent =
+            'Kunde inte starta. Kontrollera att WebGL 2 är tillgängligt och ladda om sidan.'
+      })
+    </script>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>
