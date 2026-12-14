@@ -271,14 +271,98 @@ export function world(path, Q, weather) {
     bright = lit(0xffffff),
     people = mat(0xffffff),
     windows = []
+  // One indexed figure per seat. UV channels identify fabric, skin, hair and moving arms.
+  function spectator(distant = false) {
+    const points = [],
+      indices = [],
+      masks = [],
+      sides = distant ? 4 : Q > 1 ? 6 : 4
+    function rings(rows) {
+      let start = points.length / 3
+      for (let [x, y, z, depth, width, material, wave = 0] of rows) {
+        for (let k = 0; k < sides; k++) {
+          const u = (k * tau) / sides
+          points.push(x + depth * cos(u), y, z + width * sin(u))
+          masks.push(material, wave)
+          if (y !== rows[0][1]) {
+            const a = start + k,
+              b = start + ((k + 1) % sides)
+            indices.push(a - sides, a, b, a - sides, b, b - sides)
+          }
+        }
+        start += sides
+      }
+    }
+    if (distant) {
+      rings([
+        [0, 0.12, 0, 0.13, 0.16, 3],
+        [0, 0.62, 0, 0.16, 0.27, 0],
+        [-0.04, 0.93, 0, 0.17, 0.28, 0],
+        [-0.06, 1, 0, 0.089, 0.092, 1],
+        [-0.07, 1.14, 0, 0.12, 0.116, 1],
+        [-0.055, 1.26, 0, 0.01, 0.01, 2],
+      ])
+      return geo(points, indices, masks)
+    }
+    rings([
+      [0, 0.34, 0, 0.13, 0.16, 3],
+      [0, 0.56, 0, 0.14, 0.18, 0],
+      [-0.04, 0.91, 0, 0.14, 0.24, 0],
+      [-0.055, 0.99, 0, 0.08, 0.11, 0],
+      [-0.063, 1, 0, 0.07, 0.073, 1],
+      [-0.086, 1.13, 0, 0.116, 0.106, 1],
+      [-0.065, 1.21, 0, 0.11, 0.103, 2],
+      [-0.055, 1.27, 0, 0.001, 0.001, 2],
+    ])
+    for (let side of [-1, 1]) {
+      const z = side * 0.215,
+        leg = side * 0.1
+      rings([
+        [-0.34, 0.0, leg, 0.09, 0.075, 3],
+        [-0.32, 0.44, leg, 0.09, 0.09, 3],
+        [-0.16, 0.51, leg, 0.24, 0.099, 3],
+        [-0.14, 0.535, leg, 0.001, 0.001, 3],
+      ])
+      rings([
+        [-0.32, 0.55, z, 0.044, 0.044, 1, 1],
+        [-0.1, 0.61, z, 0.06, 0.062, 1, 0.55],
+        [-0.067, 0.77, z, 0.08, 0.082, 0, 0.25],
+        [-0.04, 0.92, z, 0.06, 0.068, 0],
+        [-0.04, 0.956, z, 0.001, 0.001, 0],
+      ])
+    }
+    return geo(points, indices, masks)
+  }
+  const fan = spectator(),
+    distantFan = spectator(true)
   people.onBeforeCompile = (s) => {
     s.uniforms.clock = clock
     s.vertexShader =
       'uniform float clock;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.y+=.11*sin(clock*3.+instanceMatrix[3].z);',
-      )
+      s.vertexShader
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+        float seed = dot(instanceMatrix[3].xz, vec2(3.21,7.77));
+        float rnd = fract(sin(seed)*4275.);
+        float sway = sin(clock*(2.+rnd)+seed);
+        transformed.y += .035*sway*position.y;
+        transformed.z += .024*cos(clock*2.+seed)*position.y;
+        if(rnd>.78){
+          transformed.y += uv.y*(.82+.14*sway);
+          transformed.z += uv.y*(.14*sway + .08*sign(position.z));
+        }`,
+        )
+        .replace(
+          '#include <color_vertex>',
+          `#include <color_vertex>
+        float tone = fract(sin(dot(instanceMatrix[3].xz,vec2(3.21,7.77)))*622.);
+        if(uv.x>2.5) vColor.rgb = vec3(.014,.021,.042);
+        else if(uv.x>1.5) vColor.rgb = vec3(.051,.028,.012)*(.2+6.*pow(tone,6.));
+        else if(uv.x>.5) vColor.rgb = mix(vec3(.18,.062,.032),vec3(.91,.57,.37),tone);
+        vColor.rgb *= smoothstep(-.4,.95,position.y);
+      `,
+        )
   }
   function stamp(m, col, x, y, z, b, h, l, rx = 0, ry = 0, rz = 0, g = geometry) {
     tmp.position.set(x, y, z)
@@ -390,19 +474,42 @@ export function world(path, Q, weather) {
       let a = i * 0.83,
         b = 1.86 + i * 0.597
       part(0x868a94, s * (a - 1.1), b * 0.5, 0, 1, b, 40.86)
+      for (let section = -1; section <= 1; section++) {
+        const z = section * 13.45
+        part(0x192132, s * (a - 1.04), b + 0.17, z, 0.18, 0.34, 12.06)
+        part(0x334964, s * (a - 1.08), b + 0.36, z, 0.42, 0.084, 12.22)
+        part(0x2a3950, s * (a - 0.878), b + 0.55, z, 0.068, 0.43, 12.22, 0, 0, -s * 0.12)
+      }
+      for (let gap of [-6.725, 6.725]) {
+        part(0xc3b8a2, (a - 1.28) * s, b + 0.148, gap, 0.33, 0.298, 1.12)
+        part(0xe4c56a, (a - 1.42) * s, b + 0.301, gap, 0.056, 0.021, 1.12)
+      }
       for (let j = 0; j < (Q + 1) * 9; j++) {
-        let z = (r() - 0.5) * 40
+        const count = (Q + 1) * 9,
+          jitter = r(),
+          hue = r()
+        const sectionSize = count / 3
+        const z =
+          (Math.floor(j / sectionSize) - 1) * 13.45 +
+          (((j % sectionSize) + 0.5 + (jitter - 0.5) * 0.32) / sectionSize - 0.5) * 12.06
+        const height = 0.88 + 0.18 * jitter
+        const shirt = [
+          0x9c202a, 0x18447e, 0xdfdad8, 0x232531, 0xd69537, 0x141727, 0x34716f, 0x732143, 0x818690, 0xe6e1d6,
+        ][(hue * 10) | 0]
         stamp(
           people,
-          [0xbe2735, 0x31588d, 0xf2eeec, 0x323441, 0xdda13a][(r() * 5) | 0],
-          (a - 1.3) * s,
-          b + 0.38,
+          shirt,
+          (a - 1.04) * s,
+          b,
           z,
-          0.444,
-          0.748,
-          0.392,
+          1,
+          height,
+          0.96,
+          0,
+          (s < 0 ? PI : 0) + (hue - 0.5) * 0.63,
+          0,
+          fan,
         )
-        stamp(people, 0xbd9077, (a - 1.3) * s, b + 0.87, z, 0.236, 0.253, 0.227)
       }
     }
     part(0x778390, 3.37 * s, 11.44, 0, 16, 0.22, 42, 0, 0, -s * 0.079)
@@ -776,7 +883,8 @@ export function world(path, Q, weather) {
     let cells = new Map()
     for (let item of items) {
       let e = item[0].elements,
-        key = items.length < 400 ? 'global' : Math.floor(e[12] / 174) + ',' + Math.floor(e[14] / 174)
+        extent = m === people ? 42 : 174,
+        key = items.length < 400 ? 'global' : Math.floor(e[12] / extent) + ',' + Math.floor(e[14] / extent)
       if (!cells.has(key)) cells.set(key, [])
       cells.get(key).push(item)
     }
@@ -789,9 +897,18 @@ export function world(path, Q, weather) {
       })
       if (cell !== 'global') {
         obj.computeBoundingSphere()
+        let distant = null
+        if (m === people) {
+          distant = new T.InstancedMesh(distantFan, m, items.length)
+          distant.instanceMatrix = obj.instanceMatrix
+          distant.instanceColor = obj.instanceColor
+          distant.boundingSphere = obj.boundingSphere.clone()
+          scene.add(distant)
+        }
         chunks.push([
           obj,
           m === people ? 142 + Q * 42 : m === bark ? 180 + Q * 41 : m === plain ? 256 + Q * 64 : 405 + Q * 77,
+          distant,
         ])
       }
       obj.receiveShadow = m === plain
@@ -894,9 +1011,14 @@ export function world(path, Q, weather) {
       spray.geometry.setDrawRange(0, i)
       spray.material.opacity = wetness * 0.31
     }
-    for (let [obj, range] of chunks) {
+    for (let [obj, range, distant] of chunks) {
       let b = obj.boundingSphere
-      obj.visible = b.center.distanceToSquared(cam.position) < (range + b.radius) ** 2
+      const dist2 = b.center.distanceToSquared(cam.position)
+      obj.visible = dist2 < (range + b.radius) ** 2
+      if (distant) {
+        distant.visible = obj.visible && dist2 > (40 + Q * 11 + b.radius) ** 2
+        if (distant.visible) obj.visible = false
+      }
     }
     water.normalMap.offset.set(time * 0.073, time * 0.04)
     let target = pos(d),
