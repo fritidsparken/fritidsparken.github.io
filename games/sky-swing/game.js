@@ -216,7 +216,7 @@ for(let group of [ringGroup,nextRing]){
  }
 }
 const energy=new T.Group(),cord=new T.CylinderGeometry(1,1,1,8);
-for(let i=0;i<3;i++)energy.add(new T.Mesh(cord,new T.MeshBasicMaterial({color:i?0x10ffff:0xffffff,transparent:!!i,opacity:[1,.62,.18][i],blending:i?T.AdditiveBlending:T.NormalBlending,depthWrite:!i})));
+for(let i=0;i<3;i++)energy.add(new T.Mesh(cord,new T.MeshBasicMaterial({color:i?0x10ffff:0xffffff,transparent:!!i,opacity:[1,.49,.15][i],blending:i?T.AdditiveBlending:T.NormalBlending,depthWrite:!i})));
 scene.add(energy);
 const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({transparent:true,opacity:.24,color:0x090521,depthWrite:false}));
 shadow.rotation.x=-Math.PI/2;scene.add(shadow);
@@ -225,14 +225,25 @@ function dust(p){
  for(let i=0;i<19;i++)dusts.push({p:p.clone(),v:V(Math.random()-.5,Math.random(),Math.random()-.5).multiplyScalar(5+Math.random()*10),t:.48})
 }
 function runway(){
- const obj=new T.Group();scene.add(obj);obj.position.set(0,142.062,24.9);
+ // Combine the launch pad markings into a single static mesh.
+ const pos=[],tints=[];
+ function add(shape,x,z,angle,col){
+  const v=shape.rotateY(angle).translate(x,0,z).toNonIndexed().attributes.position;
+  const c=new T.Color(col);
+  for(let i=0;i<v.count;i++){pos.push(v.getX(i),v.getY(i),v.getZ(i));tints.push(c.r,c.g,c.b)}
+ }
  for(let [r,c,w] of [[2.93,0xffbc2c,.066],[2.75,0x151327,.18],[2.48,0xb79575,.024],[1.98,0x161a31,.12],[1.80,0x678098,.027],[1.38,0xffffbf,.018]]){
-  const m=new T.Mesh(new T.RingGeometry(r-w,r,96),new T.MeshBasicMaterial({color:c}));m.rotation.x=-Math.PI/2;obj.add(m)
+  add(new T.RingGeometry(r-w,r,96).rotateX(-Math.PI/2),0,0,0,c)
  }
  for(let i=0;i<48;i++){
-  let a=i*Math.PI/24,m=new T.Mesh(new T.BoxGeometry(.061,.007,i%6?.12:.49),new T.MeshBasicMaterial({color:i%6?0x769db3:0xffcf55}));
-  m.position.set(Math.sin(a)*2.22,0,Math.cos(a)*2.22);m.rotation.y=a;obj.add(m)
+  const a=i*Math.PI/24;
+  add(new T.BoxGeometry(.061,.007,i%6?.12:.49),Math.sin(a)*2.22,Math.cos(a)*2.22,a,i%6?0x769db3:0xffcf55)
  }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(tints,3));
+ const pad=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true}));
+ pad.position.set(0,142.062,24.9);scene.add(pad)
 }
 function fx(dt,hand,menu){
  const s=session,goal=s.goals[s.index];
@@ -250,10 +261,10 @@ function fx(dt,hand,menu){
  if(energy.visible){
   let d=h.rope.at.clone().sub(hand),l=d.length();
   energy.position.copy(hand).addScaledVector(d,.5);energy.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());
-  energy.children.forEach((m,i)=>m.scale.set([.023,.053,.132][i],l,[.023,.053,.132][i]))
+  energy.children.forEach((m,i)=>m.scale.set([.012,.020,.039][i],l,[.012,.020,.039][i]))
  }
  shadow.visible=h.ground||menu;shadow.position.copy(h.p);shadow.position.y+=h.p.y===142?.078:h.p.y===0?.18:.04;
- shadow.position.z+=.14;shadow.scale.set(.41,.34,1);
+ shadow.position.z+=.03;shadow.scale.set(.34,.18,1);
  hero.pivot.visible=menu||camDist>.77
 }
 function project(p,W,H){
@@ -264,13 +275,6 @@ function paint(dt,menu){
  if(ink.width!==W||ink.height!==H){ink.width=W;ink.height=H}
  c.clearRect(0,0,W,H);if(menu||mode!=='play')return;
  let s=session,speed=h.v.length(),km=Math.round(speed*3.6),goal=s.goals[s.index],cx=W/2,cy=H/2;
- if(speed>32){
-  c.strokeStyle='rgba(255,244,218,'+Math.min(.46,(speed-32)/92)+')';c.lineWidth=1.6;
-  for(let i=0;i<44;i++){
-   let a=i*2.39,r=.36+((time*1.74+i*.154)%1)*.39,x=Math.cos(a)*W,y=Math.sin(a)*H;
-   c.beginPath();c.moveTo(cx+x*r,cy+y*r);c.lineTo(cx+x*(r+.09),cy+y*(r+.09));c.stroke()
-  }
- }
  for(let i=dusts.length-1;i>=0;i--){
   let d=dusts[i];d.p.addScaledVector(d.v,dt);d.t-=dt;
   if(d.t<0){dusts.splice(i,1);continue}
@@ -325,13 +329,13 @@ function loop(ms){
  soundscape(mode==='play');
  if(menu||mode==='play'){
   time+=dt;
-  animateCity(dt,h.p);let hand=hero.pose(dt,h,menu);frameCamera(dt,menu);fx(dt,hand,menu);paint(dt,menu);draw(menu?0:h.v.length(),elapsed*1000)
+  frameCamera(dt,menu);animateCity(dt,h.p);let hand=hero.pose(dt,h,menu);fx(dt,hand,menu);paint(dt,menu);draw(menu?0:h.v.length(),elapsed*1000)
  }
  requestAnimationFrame(loop)
 }
 async function boot(){
  try{
-  const ready=createHero();build();runway();hero=await ready;environment();toMenu();
+  const ready=createHero();build();runway();[hero]=await Promise.all([ready,...surfaces]);environment();toMenu();
   loop(performance.now());$('#load').hidden=true
  }catch(e){console.error(e);$('#load span').textContent='Staden kunde inte laddas. Ladda om sidan för att försöka igen.'}
 }

@@ -1,0 +1,251 @@
+// Display-referred colour at the output, linear light for skylight and direct illumination.
+// All materials use the same local horizon, shadow atlas and weather.
+const outdoor = `
+ uniform vec3 topColor,horizon,haze,sunColor,shade,ray;
+ uniform float night,wet,clock,fog,reflection,quality,shadowOn,texelSize;
+ uniform sampler2D cloud,shadeTex,blocks;
+ uniform mat4 shadowMat;
+ float hash(vec2 p){
+  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+  a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
+ }
+ float sat(float x){return clamp(x,0.,1.);}
+ vec3 skyColor(vec3 d){
+  float y=max(d.y,0.),s=length(d-ray);
+  vec2 uv=vec2(atan(d.z,d.x)*.31831+clock*.00042,.02+.96*sqrt(y));
+  float clouds=texture2D(cloud,uv).r*smoothstep(.0,.11,y);
+  vec3 c=mix(horizon,topColor,1.-exp(-y*3.3));
+  vec3 white=mix(vec3(1.,.992,.973),sunColor,.28+.44*(1.-ray.y));
+  c=mix(c,white*(1.-night*.78),clouds);
+  if(night>.8)c+=vec3(.76,.86,1.)*step(.998,hash(floor(uv*750.)))*y;
+  c=mix(c,haze,.68*wet+.26*fog);
+  c+=(sunColor*.51+vec3(.04,.1,.19))*(.54*exp(-s*4.)+.7*exp(-s*19.))*(1.-wet*.9);
+  c+=vec3(1.,1.,.77)*(1.-smoothstep(.017,.020,s))*(1.-wet)*(1.-night);
+  return c;
+ }
+ float shadowAt(vec3 pos,vec3 n){
+  if(shadowOn<.5)return 1.;
+  vec3 q=(shadowMat*vec4(pos+n*.16,1.)).xyz*.5+.5;
+  if(max(abs(q.x-.5),abs(q.y-.5))>.498)return 1.;
+  // The atlas is static for each sun angle. PCF follows the texel centre.
+  vec2 pixel=vec2(texelSize);
+  float ref=q.z-.00015;
+  if(quality<1.5)return step(ref,texture2D(shadeTex,q.xy).x);
+  vec2 f=fract(q.xy/pixel-.5),p=q.xy-f*pixel;
+  vec4 v=vec4(texture2D(shadeTex,p).x,texture2D(shadeTex,p+vec2(pixel.x,0.)).x,
+              texture2D(shadeTex,p+vec2(0.,pixel.y)).x,texture2D(shadeTex,p+pixel).x);
+  v=step(vec4(ref),v);
+  return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y);
+ }
+ vec3 lightAt(vec3 n,float sun,float openness){
+  vec3 bounce=mix(shade*shade,vec3(.26,.32,.41),wet*.73);
+  float diffuse=(.57+.43*max(n.y,0.))*(.68+.32*openness);
+  return sqrt(bounce*diffuse+sunColor*sunColor*(sun*(1.-.94*night)*(1.-wet*.86)*1.79));
+ }
+ vec3 aerial(vec3 col,float dist,vec3 dir){
+  float scatter=pow(max(dot(ray,dir),0.),4.);
+  vec3 air=mix(haze,horizon,scatter*.79);
+  float falloff=.00111+fog*.0045+wet*.0024+scatter*.0004;
+  float opacity=1.-exp(-max(0.,dist-6.)*falloff);
+  return mix(col,air,opacity);
+ }
+`;
+
+// One texel per two metres. Each stores the top floor and building tint.
+// Allows view-dependent reflections of neighbouring towers without another scene pass.
+function districtMap(){
+ const size=1024, data=new Uint8Array(size*size*4);
+ for(const b of buildings){
+  let x0=Math.floor((b.x-b.w)/2),x1=Math.ceil((b.x+b.w)/2),
+      z0=Math.floor((b.z-b.d)/2),z1=Math.ceil((b.z+b.d)/2);
+  if(x0>=512||z0>=512||x1< -512||z1< -512)continue;
+  const paint=b.paint||0x938776;
+  for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
+   let dx=Math.abs(x*2+1-b.x)-b.w,dz=Math.abs(z*2+1-b.z)-b.d;
+   if(dx>=.01||dz>=.01||dx+dz>=.01414-b.b)continue;
+   let p=4*((z+512)*size+x+512);
+   if(data[p]*1.3>b.h)continue;
+   data[p]=Math.round(b.h/1.3);data[p+1]=paint>>16;data[p+2]=paint>>8;data[p+3]=paint;
+  }
+ }
+ const tex=new T.DataTexture(data,size,size,T.RGBAFormat);
+ tex.magFilter=tex.minFilter=T.NearestFilter;tex.needsUpdate=true;
+ return tex;
+}
+const architecture = `
+ varying vec3 P,N,C;varying vec2 st;varying float kind;
+ uniform sampler2D bays,grain;
+ float stripe(float x,float w){float f=min(.28,fwidth(x)*.56+.004);return 1.-smoothstep(w-f,w+f,abs(x));}
+ vec4 plot(vec2 at){return texture2D(blocks,at/2048.+.5);}
+ float high(vec2 at,float y){return smoothstep(0.,14.,plot(at).r*331.5-y);}
+ float occlusion(vec3 p,vec3 n){
+  if(quality<.5)return 1.;
+  vec2 at=p.xz+n.xz*1.6;
+  float a=high(at+vec2(4.,0.),p.y)+high(at-vec2(4.,0.),p.y)
+         +high(at+vec2(0.,4.),p.y)+high(at-vec2(0.,4.),p.y);
+  return 1.-.155*max(0.,a-(n.y<.5?1.:0.));
+ }
+ vec3 cityReflection(vec3 origin,vec3 d,vec3 n,float dist){
+  vec3 dome=mix(horizon,topColor,sat(d.y*1.53))*(.77+.22*sat(d.y));
+  vec3 ground=mix(vec3(.19,.21,.24),haze,.12)*(1.-night*.47);
+  vec3 env=mix(ground,dome,smoothstep(-.09,.21,d.y));
+  if(reflection<.5||quality<.5||dist>275.)return env;
+  vec3 start=origin+n*1.8;
+  float t=5.,back=2.;
+  for(int i=0;i<8;i++){
+   vec3 check=start+d*t;
+   if(check.y<.3)return ground;
+   if(plot(check.xz).r*331.5>check.y){
+    // Refine only on a hit. Vertical surfaces mirror the facing block across the street.
+    for(int j=0;j<3;j++){
+     float m=(back+t)*.5;
+     vec3 q=start+d*m;
+     if(plot(q.xz).r*331.5>q.y)t=m;else back=m;
+    }
+    vec3 loc=start+d*t;
+    vec4 wall=plot(loc.xz);
+    // Upward-facing wet road surfaces need a horizontal coordinate too.
+    vec2 tangent=n.y>.8?(abs(d.x)>abs(d.z)?vec2(0.,1.):vec2(1.,0.)):vec2(n.z,-n.x);
+    vec2 grid=vec2(dot(loc.xz,tangent),loc.y)/vec2(3.1,3.47);
+    vec2 edge=abs(fract(grid)-.5);
+    float pane=smoothstep(.33,.44,max(edge.x,edge.y));
+    vec3 reflected=wall.gba*(.42+.26*pane+.09*hash(floor(grid)))*(1.-.70*night);
+    if(n.y>.8){
+     float glow=.24+.29*hash(vec2(floor(grid.x),0.))+.18*hash(floor(grid));
+     reflected+=vec3(.56,.44,.32)*night*glow;
+    }else reflected+=vec3(.67,.47,.25)*night*step(.65,hash(floor(grid)))*(1.-pane);
+    return mix(reflected,env,smoothstep(90.,275.,dist+t*.52));
+   }
+   back=t;t=t*1.56+2.;
+   if(quality<1.5&&i==4)break;
+  }
+  return env;
+ }
+ vec3 facade(vec3 n,vec3 D,float dist,vec3 lighting,float direct){
+  // Eight sets of four by four storeys. Channels hold masonry, glazing, cavity.
+  vec2 uv=st*.25;
+  vec2 foot=fwidth(uv);
+  vec2 cell=floor(st);
+  float id=floor(kind>16.5?kind-12.5:kind-.5);
+  vec2 offset=vec2(mod(id,4.),floor(id*.25));
+  vec2 inset=min(.47*foot+.001,vec2(.20));
+  vec2 coord=(offset+clamp(fract(uv),inset,1.-inset))*vec2(.25,.5);
+  #if __VERSION__ >= 300
+  vec3 tile=textureGrad(bays,coord,dFdx(uv)*vec2(.25,.5),dFdy(uv)*vec2(.25,.5)).rgb;
+  #else
+  vec3 tile=texture2D(bays,coord).rgb;
+  #endif
+  vec3 wall=C*tile.r*1.23*lighting;
+  float glass=tile.g;
+  if(glass>.015){
+   float rnd=hash(cell),r2=hash(cell+17.);
+   vec3 R=reflect(D,n);
+   R.y+=.008*(rnd-.5);
+   float fres=pow(1.-sat(abs(dot(n,D))),4.);
+   vec3 image=cityReflection(P,R,n,dist);
+   float sunSpot=pow(max(0.,dot(R,ray)),210.);
+   vec3 pane=image*mix(vec3(.76,.87,.96),vec3(.96,.97,1.),fres)*(.75+.24*rnd+.21*fres);
+   pane+=sunColor*direct*sunSpot*2.*(1.-night)*(1.-wet);
+   pane+=vec3(.023,.037,.052)+tile.r*.17*lighting;
+   float on=smoothstep(.985-.50*night,1.-.49*night,rnd);
+   vec3 bulb=mix(vec3(1.,.69,.40),vec3(.64,.83,1.),step(.69,r2));
+   pane+=bulb*on*(.16+.75*night)*(.72+.46*tile.r);
+   wall=mix(wall,pane*tile.b,min(1.,glass*1.24));
+  }
+  return wall;
+ }
+ vec3 street(vec3 D,float dist,vec3 daylight,float grit){
+  vec2 a=abs(mod(P.xz+42.,84.)-42.);
+  float lane=min(a.x,a.y),along=max(a.x,a.y);
+  float dust=texture2D(grain,P.xz*.0183).r;
+  float rut=abs(mod(lane,3.8)-1.9);
+  float tracks=stripe(rut-.78,.28)*smoothstep(8.,18.,along);
+  float wear=sat(.30+grit*.84+dust*.28);
+  vec3 pavement=C*(.52+grit*.56+.29*dust-.08*tracks+.068*stripe(lane-7.44,.43));
+  pavement*=1.-.34*smoothstep(7.46,8.,lane);
+  if(along>8.){
+   float yellow=stripe(lane-.164,.064)*smoothstep(12.,13.,along);
+   float broken=stripe(lane-3.8,.075)*step(.49,fract(along*.16));
+   float white=max(stripe(lane-7.5,.075),broken)*smoothstep(12.,13.,along);
+   float cross=stripe(fract(lane*.91)-.5,.26)*stripe(along-10.12,1.39)*step(lane,7.36);
+   float stopLine=stripe(along-12.72,.21)*step(lane,7.34);
+   pavement=mix(pavement,vec3(.95,.68,.22),yellow*wear);
+   pavement=mix(pavement,vec3(.91,.91,.85),max(max(white,cross),stopLine)*wear);
+   float drain=stripe(lane-7.69,.22)*stripe(along-17.,.56);
+   pavement*=1.-.61*drain*step(.31,fract(along*11.));
+  }
+  vec3 c=pavement*daylight;
+  float lamp=exp(-.094*pow(abs(lane-6.),2.)-.035*pow(abs(mod(along,28.)-14.),2.));
+  c+=vec3(.50,.32,.14)*lamp*night;
+  if(wet>.01&&reflection>.5){
+   vec3 R=reflect(D,vec3(0.,1.,0.));
+   float ripple=texture2D(grain,vec2(P.x+P.z,P.x-P.z)*vec2(.44,.07)).r-.5;
+   R.y+=.19*(grit-.5);
+   R.xz+=.115*vec2(ripple,grit-.5);
+   vec3 world=cityReflection(P,R,vec3(0.,1.,0.),dist);
+   float pool=smoothstep(.22,.80,dust+.34*ripple);
+   float sheen=sat(.30+pool*.34-abs(D.y)*.39);
+   c=mix(c*.78,world,wet*sheen);
+   float streak=exp(-abs(lane-5.8+.28*ripple)*1.3);
+   c+=vec3(.79,.52,.24)*night*wet*streak*pool*(.21+lamp);
+  }
+  return c;
+ }
+ void main(){
+  vec3 D=P-cameraPosition;float dist=length(D);D/=max(dist,.001);
+  vec3 n=normalize(N);
+  float incidence=max(0.,dot(n,ray));
+  float sun=incidence>0.?shadowAt(P,n)*incidence:0.;
+  float openness=smoothstep(-12.,125.,P.y);
+  vec3 lighting=lightAt(n,sun,openness);
+  vec3 col=C*lighting;
+  float rough=texture2D(grain,P.xz*.084+P.yy*.077).r;
+  if(kind>.5 && (kind<4.5||kind>16.5)){
+   col=facade(n,D,dist,lighting,sun);
+  }else if(kind>4.5&&kind<5.5){
+   vec2 tile=fract(P.xz*.285);
+   col*=.54+rough*.47+.08*hash(floor(P.xz*.285))+.22*texture2D(grain,P.xz*.023).r;
+   col*=.78+.22*smoothstep(.0,.017,min(tile.x,tile.y));
+  }else if(kind>5.5&&kind<6.5){
+   col=mix(col*.76+.064,C*1.43,night);
+  }else if(kind>6.5&&kind<7.5){
+   vec3 R=reflect(D,vec3(0.,1.,0.));
+   float waves=texture2D(grain,P.xz*vec2(.011,.09)+clock*.016).r-.5;
+   R.y+=waves*.32;
+   col=mix(C*lighting,skyColor(R),.28*reflection+.13*waves);
+   col+=sunColor*pow(max(0.,dot(ray,R)),148.)*(1.-night)*.93;
+  }else if(kind>7.5&&kind<8.5){
+   col=street(D,dist,lighting,rough);
+  }else if(kind>8.5&&kind<9.5){
+   vec2 tile=abs(fract(P.xz*.72)-.5);
+   float edge=max(tile.x,tile.y);
+   col*=.74+.11*hash(floor(P.xz*.72))+.34*rough;
+   col*=1.-.37*smoothstep(.48,.50,edge);
+  }else if(kind>9.5&&kind<10.5){
+   col*=rough+.45*texture2D(grain,P.xz*.031).r+.19;
+  }else if(kind>10.5&&kind<11.5){
+   if(n.y>.9){
+    vec2 uv=st-.5;float r=length(uv);
+    float blades=cos(atan(uv.x,uv.y)*7.+r*7.+clock*3.);
+    if(r<.427)col*=.24+.32*smoothstep(.2,.6,blades)+.18*step(.71,fract(r*19.));
+    if(r<.081)col=C*lighting*.82;
+   }else col*=.47+.41*step(.27,fract(P.y*12.));
+  }else if(kind>11.5&&kind<12.5){
+   col*=.58+.32*hash(vec2(floor(dot(P.xz,vec2(.6,1.))*6.),1.))+.31*rough;
+  }else if(kind>12.5&&kind<13.5){
+   col=mix(C*lighting,vec3(.88,.82,.71)*lighting,.70*step(.50,fract(st.x*4.)));
+  }else if(kind>13.5&&kind<14.5){
+   col=mix(C*lighting*.6,C*night+.11,night)+vec3(.013);
+  }else if(kind>14.5&&kind<15.5){
+   col+=sunColor*pow(max(0.,dot(reflect(D,n),ray)),26.)*sun*.72;
+  }else if(kind>15.5&&kind<16.5){
+   float phase=mod(clock*11.3+42.*abs(n.z)+42.,84.)-42.;
+   float lamp=phase>14.&&phase<20.?1.:abs(phase)<18.?0.:2.;
+   vec2 uv=vec2(st.x,st.y*3.);
+   float lit=1.-smoothstep(.31,.43,length(fract(uv)-.5));
+   vec3 tint=lamp>1.5?vec3(1.,.11,.06):lamp>.5?vec3(1.,.61,.12):vec3(.08,1.,.59);
+   col+=lit*(abs(floor(uv.y)-lamp)<.1?tint:vec3(.038));
+  }else col*=.94+.10*rough;
+  if(dist<260. && (kind<5.5||kind>7.5))col*=occlusion(P,n);
+  gl_FragColor=vec4(aerial(col,dist,D),1.);
+ }`;

@@ -192,7 +192,10 @@ function frameCamera(dt,menu){
  if(menu){
   const a=-.087+Math.sin(time*.16)*.097;
   camera.position.copy(spawn).add(V(3.44*Math.sin(a),1.86+.11*Math.sin(time*.36),3.44*Math.cos(a)));
-  camera.fov=44;camera.lookAt(spawn.clone().add(V(0,.98,0)));camera.rotateY(Math.min(.27,camera.aspect*.172));
+  const portrait=1-smooth(.5,.91,camera.aspect);
+  camera.fov=44+portrait*5;
+  camera.lookAt(spawn.clone().add(V(0,.98,0)));
+  camera.rotateY(Math.min(.27,camera.aspect*lerp(.172,.118,portrait)));
  }else{
   const speed=h.v.length(),fast=smooth(5,54,speed);
   orbit=Math.max(0,orbit-dt);if(!orbit)pitch*=Math.exp(-dt*1.65);
@@ -201,12 +204,12 @@ function frameCamera(dt,menu){
   cameraYaw+=a*(1-Math.exp(-dt*14));
   camRoll=lerp(camRoll,clamp(-a*.16,-.076,.076),k);
   camTilt=lerp(camTilt,clamp(.238+pitch+(h.dive?.68:clamp(-h.v.y*.013,-.27,.56))-(h.wall?.54:0),-1.08,1.27),k);
-  camera.fov=lerp(camera.fov,54+fast*21,k);
+  camera.fov=lerp(camera.fov,54+fast*17,k);
   let d=forward(cameraYaw).multiplyScalar(-Math.cos(camTilt));d.y=Math.sin(camTilt);
   let base=h.p.clone().add(V(0,1.24,0)),focus=base.clone().addScaledVector(h.v,.012);
   camFocus.lerp(focus,1-Math.exp(-dt*23));camFocus.sub(base).clampLength(0,.6).add(base);
   if(hit(base,camFocus.clone().sub(base).normalize(),camFocus.distanceTo(base),.08))camFocus.copy(base);
-  let ideal=4.23+fast*1.72,obstacle=hit(camFocus,d,ideal,.17),limit=obstacle?obstacle.dist:ideal;
+  let ideal=4.23+fast*2.36-(h.dive?1.35:0),obstacle=hit(camFocus,d,ideal,.17),limit=obstacle?obstacle.dist:ideal;
   if(d.y<0)limit=Math.min(limit,(camFocus.y-.36)/-d.y);
   camDist=Math.max(.15,Math.min(limit,lerp(camDist,ideal,k)));
   camera.position.copy(camFocus).addScaledVector(d,camDist);

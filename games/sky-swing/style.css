@@ -68,7 +68,8 @@ article .info{font:16px/1.53 Arial,sans-serif;margin:12px 0 18px}
  h1{position:fixed;top:15vh;left:7vw;font-size:13vw}
  .modes button{font-size:3.74vw;height:9vh}.pair button{font-size:4.7vw}.go{font-size:7vw!important}
  footer{left:5vw;width:90vw;justify-content:space-around;gap:0}footer button{padding:0 5px}
- .touch #hint{bottom:32%;max-width:84vw;white-space:normal;width:fit-content}
+ .touch #hint{top:120px;bottom:auto;left:calc(50% + 42px);width:max-content;max-width:calc(100vw - 124px);white-space:normal}
+ .touch #toast:not(:empty)+#hint{display:none}
  #pad{width:98px;height:98px;left:var(--safe)}
 }
 @media(max-height:540px) and (orientation:landscape){
@@ -82,7 +83,7 @@ article .info{font:16px/1.53 Arial,sans-serif;margin:12px 0 18px}
 @keyframes enter{from{margin-left:-5vw;opacity:0}}
 @keyframes pop{from{transform:translateY(12px);opacity:0}}
 @keyframes fade{from{opacity:0}}
-@media (max-width:380px){#stats{font-size:12px;padding:8px}#stats b{font-size:16px}nav button{width:34px;height:34px;min-height:34px}nav{right:10px}.modes button{font-size:3.58vw}.touch #hint{bottom:37%}}
+@media (max-width:380px){#stats{font-size:12px;padding:8px}#stats b{font-size:16px}nav button{width:34px;height:34px;min-height:34px}nav{right:10px}.modes button{font-size:3.58vw}}
 @media(max-height:500px) and (orientation:landscape){#goal{top:var(--edge)}#toast{font-size:16px;top:24%}}
 @media(max-height:420px) and (min-aspect-ratio:2/1){main{width:39vw}h1{font-size:12.3vh}}
 @media(max-height:650px) and (orientation:portrait){main{bottom:52px}.pair button{font-size:17px}footer{bottom:4px}h1{top:13vh}}
