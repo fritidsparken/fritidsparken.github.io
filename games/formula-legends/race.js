@@ -271,13 +271,8 @@ export function race(path, config, event) {
         heading = clamp(error * 0.093, -0.206, 0.206)
       let follow = v * look + (heading - a.angle) * 4.65
       let steer = ai ? follow / max(0.08, wheelRate) : stick
-      if (!ai && assist && front && gap < 37 && abs(stick) < 0.1 && !front.pit) {
-        let lane = front.x > 0 ? -3.2 : 3.2
-        follow += clamp((lane - ideal) * 0.38, -1.2, 1.2) * clamp((37 - gap) / 18)
-      }
-      if (!ai && assist) steer = clamp(follow / max(0.08, wheelRate), -0.98, 0.98) + stick * 0.91
-      else if (!ai && level === 1)
-        steer += clamp((v * k - a.angle * 1.56) / max(0.08, wheelRate), -0.41, 0.41)
+      if (!ai && config.steeringAssist === true)
+        steer = clamp(follow / max(0.08, wheelRate), -0.98, 0.98) + stick * 0.91
       a.steer = mix(a.steer, clamp(steer, -1, 1), dt * (ai ? 12 : 8.8))
       let yaw = wheelRate * a.steer * (a.lock ? 0.48 : 1)
       if (level === 2 && !ai) yaw *= 1 + brake * 0.14 + a.spin * 0.034 - gas * 0.043

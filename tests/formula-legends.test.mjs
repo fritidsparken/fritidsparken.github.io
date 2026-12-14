@@ -7,7 +7,7 @@ const keys = { gas: 1, brake: 0, steer: 0, drs: true, boost: true }
 function setup(track, extra = {}, record = () => {}) {
   let path = layout(track)
   path.limit = path.w + (track.city || track.alpine ? 1.9 : 8)
-  let cfg = { id: 0, mode: 'quick', level: 0, count: 1, phase: 2, tyre: 1, laps: 1, ...extra }
+  let cfg = { id: 0, mode: 'quick', level: 0, count: 1, steeringAssist: true, phase: 2, tyre: 1, laps: 1, ...extra }
   return [path, race(path, cfg, record)]
 }
 function run(r, frames = 20000) {
@@ -76,7 +76,7 @@ test('Rain disables DRS. A pit changes tyres. Free drive never ends or records a
   assert.equal(r.player.zone, false)
 })
 test('Manual shifting, braking and steering change the car', () => {
-  let [, r] = setup(tracks[6], { manual: true, level: 2 })
+  let [, r] = setup(tracks[6], { manual: true, level: 2, computer: false })
   run(r, 190)
   r.step({ ...keys, shift: 1, steer: 0.82 })
   assert.equal(r.player.gear, 2)
@@ -96,4 +96,17 @@ test('All twenty finish Interlagos in changing weather', () => {
   const [, r] = setup(tracks[8], { weather: 10, count: 20, mode: 'season' })
   for (let i = 0; i < 25000 && !r.finished; i++) r.step({ gas: 1, brake: 0, steer: 0 })
   assert.ok(r.cars.every((a) => a.finish > 0))
+})
+
+test('Player steering remains neutral without input at every difficulty', () => {
+  for (const level of [0, 1, 2]) {
+    const [, r] = setup(tracks[6], { computer: false, steeringAssist: false, count: 8, level })
+    r.player.v = 35
+    for (let i = 0; i < 50; i++) r.step({ gas: 0, brake: 0, steer: 0 })
+    assert.equal(r.player.steer, 0)
+    for (let i = 0; i < 15; i++) r.step({ gas: 0, brake: 0, steer: .5 })
+    assert.ok(r.player.steer > .2)
+    for (let i = 0; i < 120; i++) r.step({ gas: 0, brake: 0, steer: 0 })
+    assert.ok(Math.abs(r.player.steer) < .0001)
+  }
 })

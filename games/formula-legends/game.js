@@ -585,7 +585,7 @@ function setup() {
               [2, 4, 8, 12, 16, 20].map((v) => [v, v]),
             )) +
         (opt.level === 0
-          ? '<p>Håll gasen. Bilen hjälper dig att styra och bromsa.</p>'
+          ? '<p>Du styr bilen. Bromshjälpen hjälper dig inför kurvor.</p>'
           : check('manual', 'Manuell växling')) +
         (mode === 'ghost' && !available.length
           ? '<p>Kör först ett giltigt varv för att spara din spökbil.</p>' +
