@@ -85,3 +85,15 @@ test('Manual shifting, braking and steering change the car', () => {
   for (let i = 0; i < 60; i++) r.step({ ...keys, gas: 0, brake: 1 })
   assert.ok(r.player.v < speed)
 })
+test('A car can restart in a wet runoff without a reset', () => {
+  const [path, r] = setup(tracks[8], { weather: 5 })
+  r.player.x = -path.w - 3
+  run(r, 900)
+  assert.ok(r.player.d > 15)
+  assert.ok(Math.abs(r.player.x) < path.w)
+})
+test('All twenty finish Interlagos in changing weather', () => {
+  const [, r] = setup(tracks[8], { weather: 10, count: 20, mode: 'season' })
+  for (let i = 0; i < 25000 && !r.finished; i++) r.step({ gas: 1, brake: 0, steer: 0 })
+  assert.ok(r.cars.every((a) => a.finish > 0))
+})

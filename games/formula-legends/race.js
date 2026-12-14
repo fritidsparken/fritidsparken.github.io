@@ -260,7 +260,7 @@ export function race(path, config, event) {
         drag -
         0.42 -
         (1 - gas) * 1.61 -
-        (off ? 7 : 0) -
+        (off ? 7 * clamp(v / 21) : 0) -
         sample(a.d).t.y * 9.81
       a.v = clamp(v + a.acc * dt, 0, 105)
       a.roll += ((a.lock ? 0 : v + a.spin) * dt) / 0.361
