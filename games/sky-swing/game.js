@@ -11,13 +11,14 @@ const courses=[
  ['City Legends',[[0,136,-42],[0,95,-126],[-84,71,-168],[-168,41,-168],[-168,62,-252],[-84,88,-252],[0,51,-252],[84,34,-252],[84,59,-168],[84,32,-84],[84,18,0],[0,24,0]]]
 ];
 const missions=[
- ['Stadens topp','Nå taket på det högsta tornet. Håll framåt mot väggen för att klättra.'],
+ ['Stadens topp','Nå det gamla landmärket i City. Håll framåt mot väggen för att klättra.'],
  ['Energijakten','Samla de fem lysande energikloten i ordning.'],
  ['Full fart','Nå 160 km/h. Dyk medan du faller.'],
  ['Luftakrobat','Gör tre olika trick innan du landar.'],
  ['Rör inte marken','Färdas 300 meter i luften med minst tre svingar.'],
  ['Portvakten','Passera sex ringar på under 90 sekunder.']
 ];
+courses.push(...tours);missions.push(...extraTasks);
 let hero,session,mode='menu',page='',returnPage='',acc=0,last=0,toastUntil=0,started=false;
 const fmt=t=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0'),home=$('#home'),hud=$('#hud'),dialog=$('article'),overlay=$('#overlay'),nav=$('nav'),ink=$('#ink'),ctx2=ink.getContext('2d');
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
@@ -31,7 +32,7 @@ function fresh(type='free',i=0){
  let list=type==='race'?courses[i][1]:type==='mission'?([null,courses[0][1],null,null,null,courses[1][1]][i]):null;
  session={type,i,goals:(list||[]).map(v=>V(...v)),index:0,t:0,combo:0,comboTimer:0,score:0,fast:0,air:0,swings:0,tricks:new Set(),peak:0,begin:false};
  if(type==='mission'&&!i)session.goals=[summit.clone().add(V(0,14,0))];
- clearKeys();resetPointers();reset();acc=0;$('#toast').textContent='';$('#goal').textContent='';$('#stats').textContent='';$('#stats').dataset.last='';
+ clearKeys();resetPointers();reset();waypoint=null;prepareTrip(session);acc=0;$('#toast').textContent='';$('#goal').textContent='';$('#stats').textContent='';$('#stats').dataset.last='';
 }
 function visible(){
  home.hidden=mode!=='menu';hud.hidden=mode!=='play';nav.hidden=mode==='pause'||mode==='end';
@@ -40,7 +41,7 @@ function visible(){
 }
 function start(type,i=0){
  page='';mode='play';fresh(type,i);visible();camera.fov=55;started=true;audioStart();sfx('star');
- if(type==='mission')notice(missions[i][0])
+ if(type==='mission')notice(missions[i][0]);else if(type==='free')notice(touch?'Tryck på kartan för att resa':'M öppnar stadskartan')
 }
 function restart(msg){
  let {type,i}=session;start(type,i);if(msg)notice(msg)
@@ -52,7 +53,7 @@ function pause(){
  if(mode!=='play')return;
  mode='pause';clearKeys();resetPointers();panel('pause')
 }
-function resume(){page='';mode='play';visible();last=performance.now()}
+function resume(){dialog.classList.remove('map');page='';mode='play';visible();last=performance.now()}
 function end(won){
  if(mode!=='play')return;
  const s=session;
@@ -82,6 +83,7 @@ function progress(dt,distance){
  if(s.type==='tricks'&&s.t>=60){end(true);return}
  if(s.type==='mission'&&s.i===5&&s.t>=90){end(false);return}
  if(s.type==='mission'&&[false,false,s.fast>=160,s.tricks.size>=3,s.air>=300&&s.swings>=3,false][s.i]){end(true);return}
+ if(s.type==='mission'&&s.i>=6&&challenge(s,dt))return;
  let goal=s.goals[s.index];
  if(!goal)return;
  let reach=s.type==='race'?s.i<2?19:s.i<6?15:11:17;
@@ -91,7 +93,7 @@ function progress(dt,distance){
  }
  if(h.p.distanceTo(goal)<reach){
   dust(goal);s.index++;s.score+=250;sfx('star');notice(s.index+' / '+s.goals.length+'   +250');
-  if(s.index===s.goals.length)end(true)
+  if(s.index===s.goals.length&&!(s.type==='mission'&&[8,13].includes(s.i)))end(true)
  }
 }
 const icon=n=>'<svg><use href="#sym-'+n+'"/></svg>';
@@ -104,13 +106,13 @@ function panel(key){
  if(key==='pause'||key==='settings')returnPage=mode==='pause'?'pause':'';
  page=key;let t='',content='',s=session,r=settings.records,button=(k,name)=>'<button class="go" data-act="'+k+'">'+name+'</button>';
  switch(key){
- case 'pause':t='Paus';content=button('resume','Fortsätt')+row('Börja om','restart')+row('Kontroller','controls')+row('Välj miljö','sky')+row('Inställningar','settings')+row('Huvudmeny','home');break;
+ case 'pause':t='Paus';content=button('resume','Fortsätt')+row('Stadskarta','atlas',touch?'›':'M')+row('Börja om','restart')+row('Kontroller','controls')+row('Välj miljö','sky')+row('Inställningar','settings')+row('Huvudmeny','home');break;
  case 'win':case 'loss':{
   t=key==='loss'?'Tiden är ute':s.record?'Nytt rekord!':'Snyggt jobbat!';
   let race=s.type==='race',mis=s.type==='mission';
   content='<p>'+(race?courses[s.i][0]:mis?missions[s.i][0]:'Trick Mode')+'<span>'+(race||mis?fmt(s.t):s.score+' poäng')+'</span></p><p>Toppfart <span>'+s.fast+' km/h</span></p>';
-  if(mis&&key==='win')content+='<p>Avklarade utmaningar <span>'+settings.wins.length+' / 6</span></p>';
-  if(key==='win'&&(race&&s.i<9||mis&&s.i<5))content+=button('next','Nästa '+(race?'bana':'utmaning'));
+  if(mis&&key==='win')content+='<p>Avklarade utmaningar <span>'+settings.wins.length+' / '+missions.length+'</span></p>';
+  if(key==='win'&&(race&&s.i<courses.length-1||mis&&s.i<missions.length-1))content+=button('next','Nästa '+(race?'bana':'utmaning'));
   content+=row('Spela igen','restart')+row('Huvudmeny','home');break}
  case 'races':t='Checkpoint Race';content='<div class="info">Följ ringarna i ordning. Tiden startar när du rör dig. Sikta på den gula ringen. Håll svingknappen utan att styra för banhjälp.</div>'+courses.map(([n],i)=>row((i+1)+'. '+n,'race'+i,r['race'+i]?fmt(r['race'+i]):i<3?'Lätt':i<7?'Medel':'Svår')).join('');break;
  case 'missions':t='Utmaningar';content=missions.map(([n],i)=>row(n,'task'+i,settings.wins.includes(i)?'Klar ✓':'›')).join('');break;
@@ -121,8 +123,8 @@ function panel(key){
  }).join('');break;
  case 'sky':t='Välj miljö';content=themes.map(([n],i)=>row(n,'env'+i,i===settings.env?'✓':'',i===settings.env)).join('')+toggles([['rain','Regn och våta gator'],['mist','Dimma'],['reflect','Reflektioner']]);break;
  case 'settings':t='Inställningar';content=['Låg','Medium','Hög','Ultra'].map((n,i)=>row(n,'level'+i,settings.quality===i?'✓':'',settings.quality===i)).join('')+toggles([['sound','Ljud'],['music','Musik'],['assist','Banhjälp']])+row('Helskärm','full','⛶');break;
- case 'controls':t='Kontroller';content=(touch?[['Rör dig','Vänster spak'],['Vrid kameran','Svep till höger'],['Svinga','Håll Svinga'],['Sprint eller dyk','Håll Dyk'],['Dra mot huset','Dra'],['Lufttrick','Trick'],['Hoppa','Hopp']]:[['Rör dig','W A S D'],['Kamera','Dra med musen eller piltangenter'],['Svinga','Håll vänster musknapp eller F'],['Hoppa','Mellanslag'],['Sprint eller dyk','Skift'],['Dra mot huset','E'],['Lufttrick','Q'],['Börja om','R'],['Paus','Esc']]).map(([a,b])=>'<p>'+a+'<span>'+b+'</span></p>').join('')+'<div class="info">Släpp på väg upp för att flyga vidare. Håll kvar för att automatiskt byta fäste. Spring mot en vägg för att klättra och hoppa för att skjuta ifrån. Stå still vid en kant för att sätta dig.</div>';break;
- case 'records':t='Rekord';content='<p>Högsta fart <span>'+(r.speed||0)+' km/h</span></p><p>Trick Mode <span>'+(r.tricks0||0)+' poäng</span></p><p>Utmaningar <span>'+settings.wins.length+' / 6</span></p>'+courses.map(([name],i)=>'<p>'+name+'<span>'+(r['race'+i]?fmt(r['race'+i]):'–')+'</span></p>').join('');break;
+ case 'controls':t='Kontroller';content=(touch?[['Stadskarta','Tryck på minikartan'],['Rör dig','Vänster spak'],['Vrid kameran','Svep till höger'],['Svinga','Håll Svinga'],['Sprint eller dyk','Håll Dyk'],['Dra mot huset','Dra'],['Lufttrick','Trick'],['Hoppa','Hopp']]:[['Rör dig','W A S D'],['Kamera','Dra med musen eller piltangenter'],['Svinga','Håll vänster musknapp eller F'],['Hoppa','Mellanslag'],['Sprint eller dyk','Skift'],['Dra mot huset','E'],['Lufttrick','Q'],['Börja om','R'],['Stadskarta','M'],['Paus','Esc']]).map(([a,b])=>'<p>'+a+'<span>'+b+'</span></p>').join('')+'<div class="info">Släpp på väg upp för att flyga vidare. Håll kvar för att automatiskt byta fäste. Spring mot en vägg för att klättra och hoppa för att skjuta ifrån. Stå still vid en kant för att sätta dig.</div>';break;
+ case 'records':t='Rekord';content='<p>Högsta fart <span>'+(r.speed||0)+' km/h</span></p><p>Trick Mode <span>'+(r.tricks0||0)+' poäng</span></p><p>Utmaningar <span>'+settings.wins.length+' / '+missions.length+'</span></p>'+courses.map(([name],i)=>'<p>'+name+'<span>'+(r['race'+i]?fmt(r['race'+i]):'–')+'</span></p>').join('');break;
  default:if(key.startsWith('task')){let i=+key.slice(4);t=missions[i][0];content='<div class="info">'+missions[i][1]+'</div>'+button('mission'+i,'Starta');returnPage='missions'}
  }
 
@@ -132,12 +134,12 @@ function panel(key){
 function toggles(pairs){return pairs.map(([key,n])=>row(n,key,settings[key]?'På':'Av',settings[key])).join('')}
 function closePanel(){
  if(mode==='end'){toMenu();return}
- if(page==='pause'){resume();return}
+ if(page==='pause'||page==='atlas'){resume();return}
  if(returnPage&&returnPage!==page){let back=returnPage;returnPage=back==='missions'?'':mode==='pause'?'pause':'';panel(back);return}
  page='';visible()
 }
 async function action(key){
- audioStart();sfx('click');let n=+key.slice(-1),s=session;
+ audioStart();sfx('click');let n=+(key.match(/\d+$/)||[0])[0],s=session;
  if(['races','missions','suits','sky','controls','settings','records','tricks'].includes(key)||/^task\d/.test(key))return panel(key);
  if(/^race\d/.test(key))return start('race',n);
  if(/^mission\d/.test(key))return start('mission',n);
@@ -149,6 +151,7 @@ async function action(key){
  case 'close':return closePanel();
  case 'home':return toMenu();
  case 'pause':return pause();
+ case 'atlas':return openMap();
  case 'resume':return resume();
  case 'full':
   try{
@@ -177,6 +180,7 @@ document.addEventListener('pointerdown',e=>{
  const b=e.target.closest('[data-key]');e.preventDefault();
  if(b){b.setPointerCapture(e.pointerId);b.classList.add('down');input[b.dataset.key]=true;return}
  if(e.target.closest('#pad')){stick=e.pointerId;$('#pad').setPointerCapture(stick);joystick(e);return}
+ if(miniBounds&&Math.hypot(e.clientX-miniBounds.x,e.clientY-miniBounds.y)<miniBounds.r){openMap();return}
  if(e.pointerType==='mouse'&&e.button===0)input.swing=true;
  lookId=e.pointerId;prevX=e.clientX;prevY=e.clientY;$('#world').setPointerCapture(lookId)
 });
@@ -195,6 +199,7 @@ for(let event of ['pointerup','pointercancel'])document.addEventListener(event,u
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 addEventListener('keydown',e=>{
+ if(e.code==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey){page==='atlas'?resume():openMap();return}
  if(e.code==='Escape'&&!e.repeat){page?closePanel():pause();return}
  if(mode!=='play')return;
  if(e.ctrlKey||e.altKey||e.metaKey)return;
@@ -297,25 +302,17 @@ function paint(dt,menu){
   c.rotate(Math.atan2(y-ay,x-ax));c.beginPath();c.moveTo(29,0);c.lineTo(13,-9);c.lineTo(13,9);c.closePath();c.stroke();c.fill();c.restore();
   c.fillStyle='#12102a';c.fillRect(ax-32,ay-14,64,26);c.fillStyle='#ffda54';c.font='18px Barlow';c.textAlign='center';c.fillText(dist+' m',ax,ay+5)
  }
- const r=touch?37:W<700?44:62;
- c.save();c.translate(r+19,touch?106+r:H-26-r);c.beginPath();c.arc(0,0,r,0,7);c.fillStyle='#14152ddd';c.fill();c.strokeStyle='#fff9';c.lineWidth=2;c.stroke();c.clip();c.rotate(cameraYaw);
- const unit=r/187;
- c.fillStyle='#69688b';
- near(h.p,195,b=>{if(b.y>0)return;c.fillRect((b.x-b.w-h.p.x)*unit,(b.z-b.d-h.p.z)*unit,2*b.w*unit,2*b.d*unit)});
- if(goal){
-  let d=goal.clone().sub(h.p);d.y=0;d.multiplyScalar(unit).clampLength(0,r-6);
-  c.fillStyle='#ffca21';c.beginPath();c.arc(d.x,d.z,5,0,7);c.fill()
- }
- c.rotate(-cameraYaw);c.fillStyle='#53fff2';c.beginPath();c.moveTo(0,-10);c.lineTo(7,7);c.lineTo(0,4);c.lineTo(-7,7);c.fill();c.restore();
+ minimap(c,W,H);
  if(time>toastUntil&&$('#toast').textContent)$('#toast').textContent='';
  const numbers='<b>'+km+'</b> km/h &nbsp; '+Math.max(0,Math.round(h.p.y))+' m &nbsp; '+s.score+' p'+(s.combo?' <em>×'+s.combo+'</em>':'');
  if($('#stats').dataset.last!==numbers){$('#stats').innerHTML=numbers;$('#stats').dataset.last=numbers}
  let status='';
  if(s.type==='race')status=(s.index+1)+' / '+s.goals.length+'　'+fmt(s.t);
- if(s.type==='mission')status=['Nå högsta taket',s.index+' / 5 klot',s.fast+' / 160 km/h',s.tricks.size+' / 3 trick',Math.floor(s.air)+' m / 300 m · '+s.swings+' / 3 svingar',s.index+' / 6 · '+Math.ceil(90-s.t)+' s'][s.i];
+ if(s.type==='mission')status=['Nå tornet i City',s.index+' / 5 klot',s.fast+' / 160 km/h',s.tricks.size+' / 3 trick',Math.floor(s.air)+' m / 300 m · '+s.swings+' / 3 svingar',s.index+' / 6 · '+Math.ceil(90-s.t)+' s'][s.i];
+ if(s.type==='mission'&&s.i>=6)status=taskStatus(s);
  if(s.type==='tricks')status='Trick Mode　'+Math.ceil(60-s.t)+' s';
  if($('#goal').textContent!==status)$('#goal').textContent=status;
- const hint=s.t<6?(s.goals.length&&settings.assist&&!(s.type==='mission'&&!s.i)?(touch?'Håll Svinga för banhjälp':'Håll vänster musknapp för banhjälp'):touch?'Håll Svinga och svep för att styra':'Håll vänster musknapp för att svinga  ·  WASD styr  ·  Esc pausar'):h.wall?'Håll framåt för att klättra':h.ground&&s.type==='free'?'Hoppa eller håll '+(touch?'Svinga':'vänster musknapp'):'';
+ const hint=s.t<6?(!s.manual&&s.goals.length&&settings.assist&&!(s.type==='mission'&&!s.i)?(touch?'Håll Svinga för banhjälp':'Håll vänster musknapp för banhjälp'):touch?'Håll Svinga och svep för att styra':'Håll vänster musknapp för att svinga  ·  WASD styr  ·  Esc pausar'):h.wall?'Håll framåt för att klättra':h.ground&&s.type==='free'?'Hoppa eller håll '+(touch?'Svinga':'vänster musknapp'):'';
  if($('#hint').textContent!==hint)$('#hint').textContent=hint
 }
 function loop(ms){
@@ -335,7 +332,7 @@ function loop(ms){
 }
 async function boot(){
  try{
-  const ready=createHero();build();runway();[hero]=await Promise.all([ready,...surfaces]);environment();toMenu();
+  const ready=createHero();await build();runway();[hero]=await Promise.all([ready,...surfaces]);environment();toMenu();
   loop(performance.now());$('#load').hidden=true
  }catch(e){console.error(e);$('#load span').textContent='Staden kunde inte laddas. Ladda om sidan för att försöka igen.'}
 }

@@ -87,3 +87,15 @@ article .info{font:16px/1.53 Arial,sans-serif;margin:12px 0 18px}
 @media(max-height:500px) and (orientation:landscape){#goal{top:var(--edge)}#toast{font-size:16px;top:24%}}
 @media(max-height:420px) and (min-aspect-ratio:2/1){main{width:39vw}h1{font-size:12.3vh}}
 @media(max-height:650px) and (orientation:portrait){main{bottom:52px}.pair button{font-size:17px}footer{bottom:4px}h1{top:13vh}}
+article.map{width:min(1020px,100%);height:92dvh;max-height:92vh;display:flex;flex-direction:column;gap:12px;animation:none;padding:17px}
+.map header{margin:0}.map h2{font-size:clamp(20px,4vh,36px)}
+#atlas{position:relative;min-height:145px;flex:1;background:radial-gradient(ellipse,#1c4560,#11213a);border:1px solid #ffffff44;border-radius:10px;cursor:crosshair;touch-action:none}
+.tools,.travel{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.map .tools button,.map .travel button{font-size:clamp(13px,2vh,18px);padding:6px 12px;min-height:36px;background:#ffffff16;border:1px solid #ffffff29}
+.map .tools button:last-child{margin-left:auto;background:var(--gold);color:var(--ink)}.map button:hover{color:var(--sky)}
+.map .travel span{font-size:16px;color:var(--sky);padding-right:7px}.map .travel button{min-height:31px}
+@media(max-width:600px),(max-height:500px){
+ article.map{padding:9px;gap:7px;height:94vh}.map header button{min-height:30px;height:30px}
+ .map .tools button,.map .travel button{padding:4px 7px;font-size:14px}.map .travel span{font-size:13px}
+}
+@media(max-height:500px){.map .travel{flex-wrap:nowrap;overflow-x:auto;flex-shrink:0;white-space:nowrap;touch-action:pan-x}.map .travel button{flex-shrink:0}}

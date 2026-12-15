@@ -139,42 +139,65 @@ function actors(){
  const carPaint=[0xe8a224,0x919398,0xb8382d,0x456182,0xeeeae5,0x373a40,0xb6c1bd,0x182223,0xffb526].map(rgb);
  const jackets=[0x476075,0x9d473b,0xefe6d4,0x1b2532,0x907967,0xc3b082,0x8c949d,0x283544,0x6a8b87].map(rgb);
  const dummy=new T.Object3D();
- // Vehicles form waves half a block apart on crossing streets.
- for(let axis=0;axis<2;axis++)for(let lane=-7;lane<=7;lane++)for(let side of [-1,1]){
-  for(let group=0;group<16;group++){
-   let index=group+lane*19+side*7;
-   if(detailSeed(index,axis+.7)<.32 && lane!==0)continue;
-   const laneWidth=detailSeed(index,axis+1)<.27?5.7:1.9;
-   const paint=carPaint[Math.floor(detailSeed(index+side,axis+3)*carPaint.length)];
-   const long=detailSeed(index+axis,5);
-   traffic.push({axis,across:lane*84+side*laneWidth*(axis?-1:1),side,phase:group*84+axis*42+long*8-4,paint,long})
+ const buses=instances(transport(1),100),trucks=instances(transport(2),100),cycles=instances(transport(3),70);
+ const marine=seaAndAir(instances,place);
+ // Every crossing is scheduled in a common 84 m cycle. Cross traffic is half a cycle away.
+ for(let axis=0;axis<2;axis++)for(let lane=-22;lane<=22;lane++){
+  if(axis?(!lane||!islandAt(lane*84,0)):Math.abs(lane)>9)continue;
+  const paths=axis?[[-840,840]]:lane===3?[[-672,1932],[-1932,-1092]]:lane===-3?[[-1932,672],[1092,1932]]:[[-672,672],[-1932,-1092],[1092,1932]];
+  for(let [lo,hi] of paths)for(let side of [-1,1])for(let group=0;group<(hi-lo)/84;group++){
+   const id=group+lane*37+side*9,long=detailSeed(id,axis+.42);
+   if(long<.26&&Math.abs(lane)!==3)continue;
+   const paint=carPaint[Math.floor(detailSeed(id,axis+3)*carPaint.length)];
+   const across=lane*84+side*(axis?-1:1)*(long<.53?5.65:1.88);
+   traffic.push({axis,across,side,lo,hi,phase:group*84+axis*42,paint,long})
   }
  }
- function place(mesh,x,y,z,angle,w,height,depth,color){
+ function place(mesh,x,y,z,angle,w,height,depth,color,tilt=0){
+  if(mesh.count>=mesh.instanceMatrix.count)return;
   const index=mesh.count++;
   dummy.position.set(x,y,z);dummy.scale.set(w,height,depth);
-  dummy.rotation.y=angle;dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);mesh.setColorAt(index,color)
+  dummy.rotation.set(0,angle,tilt,"YXZ");dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);mesh.setColorAt(index,color)
  }
  return (p,view)=>{
   frustum.setFromProjectionMatrix(vp.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
-  const radius=[130,180,255,325][settings.quality];
-  walkers.count=cars.count=distant.count=0;
+  const radius=[153,235,365,520][settings.quality]+Math.min(p.y,590);
+  walkers.count=cars.count=distant.count=cycles.count=buses.count=trucks.count=0;
   for(const v of traffic){
-   const {axis,across,side,phase,paint,long}=v;
-   const pos=side*((phase+time*11.3+1344)%1344-672);
+   const {axis,across,side,phase,paint,long,lo,hi}=v;
+   const travel=(phase+time*11.3)%(hi-lo),pos=side>0?lo+travel:hi-travel;
    const x=axis?across:pos,z=axis?pos:across;
    const d=(x-p.x)**2+(z-p.z)**2;
-   if(d>radius*radius||!inView(x,.8,z,3.2))continue;
-   // The launch building takes the place of one city block's north-south road.
-   if(axis&&Math.abs(across)<7&&pos>18&&pos<38)continue;
-   const near=d+p.y*p.y<[45,64,84,108][settings.quality]**2;
-   place(near?cars:distant,x,0,z,axis?-side*Math.PI/2:side<0?Math.PI:0,.90+.22*long,1+long*.15,1,paint)
+   if(d>radius*radius)continue;
+   const span=bridgeAt(x,z),y=span?grade(span,x)+.04:0;
+   if(!inView(x,y+.8,z,5.5))continue;
+   const tilt=span?Math.atan((grade(span,x+side*2)-grade(span,x-side*2))/4):0;
+   const near=d+p.y*p.y<[45,64,90,120][settings.quality]**2;
+   const mesh=long>.93?buses:long>.86?trucks:near?cars:distant;
+   place(mesh,x,y,z,axis?-side*Math.PI/2:side<0?Math.PI:0,1,1,1,paint,tilt)
+  }
+  if(p.y<94){
+   for(const b of bridges)if(Math.abs(b.z-p.z)<140)for(let i=0;i<42;i++){
+    const s=i%2?1:-1,bike=i%6===0;
+    const t=(time*(bike?5:1.47)+i*23.4)%420;
+    const x=(b.start+(s>0?t:420-t))*b.side,z=b.z+s*(bike?9:9.78);
+    if(Math.abs(x-p.x)>140)continue;
+    place(bike?cycles:walkers,x,grade(b,x)+.17,z,s*b.side>0?0:Math.PI,1,1,1,jackets[i%9])
+   }
   }
   if(p.y<108){
    const cx=Math.floor(p.x/84),cz=Math.floor(p.z/84);
    const range=[42,62,86,111][settings.quality];
    for(let i=cx-2;i<=cx+2;i++)for(let j=cz-2;j<=cz+2;j++){
-    if(i< -8||i>7||j< -10||j>9)continue;
+    const X=i*84,Z=j*84;
+    if(!islandAt(X+42,Z+42))continue;
+    if(Math.abs(X-p.x)+Math.abs(Z-p.z)<130){
+     if(X!==0&&i!==8&&i!==-14)place(cars,X+8.94,.16,Z+34,-Math.PI/2,1,1,1,carPaint[Math.abs(i+j)%9]);
+     const phase=(time*11.3+42)%168;
+     const walk=clamp(phase/36,0,1)-clamp((phase-84)/36,0,1);
+     if(islandAt(X-10,Z))place(walkers,X-10+20*walk,.11,Z+10,phase<84?0:Math.PI,1,1,1,jackets[Math.abs(j)%9]);
+     place(cycles,X+9,.16,Z+14+(time*4.3+Math.abs(i*j))%56,-Math.PI/2,1,1,1,jackets[Math.abs(i)%9])
+    }
     for(let n=0;n<16;n++){
      const a=detailSeed(i*100+j,n+.292),b=detailSeed(n+12,i*100+j);
      const along=(a*128+time*(1.1+.44*b))%128;
@@ -187,7 +210,7 @@ function actors(){
     }
    }
   }
-  for(const mesh of [walkers,cars,distant]){
+  for(const mesh of [walkers,cars,distant,buses,trucks,cycles,...marine(p)]){
    mesh.visible=mesh.count>0;
    if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true}
   }

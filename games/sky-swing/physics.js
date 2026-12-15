@@ -15,7 +15,9 @@ function steer(dx,dy){
 function anchor(p,dir,pull=false){
  let candidates=[],from=p.clone();from.y+=1.37;
  const limit=pull?166:134,seen=new Set();
+ cableAnchor(from,dir,pull,limit,candidates);
  near(from,limit,b=>{
+  if(b.deck)return;
   if(seen.has(b)||b.h<from.y+5)return;seen.add(b);
   let dx=b.x-p.x,dz=b.z-p.z,along=dx*dir.x+dz*dir.z,across=dx*dir.z-dz*dir.x;
   if(along<6||along>limit+24)return;
@@ -29,16 +31,17 @@ function anchor(p,dir,pull=false){
  });
  candidates.sort((a,b)=>a.rank-b.rank);
  for(let c of candidates.slice(0,20)){
-  let t=hit(from,c.d,c.len+1);
-  if(!t||c.d.dot(dir)<.25||t.at.y<from.y+4||t.dist<8||c.d.dot(dir)*t.dist<4)continue;
+  let t=hit(from,c.d,c.len+(c.node?0:1));
+  if(c.node&&!t)t={at:c.node,dist:c.len,obj:null};
+  if(!t||c.d.dot(dir)<.25||t.at.y<from.y+(c.node?1:4)||t.dist<8||c.d.dot(dir)*t.dist<4)continue;
   const side=Math.sign((t.at.z-from.z)*dir.x-(t.at.x-from.x)*dir.z)||1;
-  return {at:t.at,b:t.obj,side,length:t.dist,pull,force:0,age:0}
+  return {at:t.at,cable:!!c.node,b:t.obj,side,length:t.dist,pull,force:0,age:0}
  }
  return null
 }
 function launch(dir,pull){
  let a=anchor(h.p,dir,pull);
- if(!a&&settings.assist&&session.goals?.length){
+ if(!a&&settings.assist&&(session.goals?.length||h.v.y< -23)){
   for(let off of [.7,-.7,1.35,-1.35,Math.PI]){
    a=anchor(h.p,dir.clone().applyAxisAngle(V(0,1,0),off),pull);if(a)break
   }
@@ -59,7 +62,7 @@ function launch(dir,pull){
 }
 function release(auto=false){
  if(!h.rope)return;
- h.rope=null;h.delay=auto?.22:0;sfx('snap')
+ h.delay=auto?(h.rope.cable?.058:.22):0;h.rope=null;sfx('snap')
 }
 function onLand(v){
  h.land=clamp(-v*.018,.08,.36);sfx('land');dust(h.p);
@@ -73,7 +76,7 @@ function simulate(dt){
   run=held('ShiftLeft')||held('ShiftRight')||k.shift,grabbing=k.swing||held('KeyF'),
   move=forward(yaw).multiplyScalar(z).addScaledVector(right(yaw),x).clampLength(0,1),moving=move.length()>.05;
  let dir=moving?move.clone().normalize():forward(yaw);
- const target=session.goals?.[session.index];
+ const target=!session.manual&&session.goals?.[session.index];
  const assist=settings.assist&&grabbing&&!moving&&target&&!(session.type==='mission'&&!session.i);
  let guidance;
  if(assist){
@@ -88,10 +91,13 @@ function simulate(dt){
  }
  if(held('ArrowLeft')||held('ArrowRight'))steer((+held('ArrowRight')-held('ArrowLeft'))*dt*430,0);
  if(held('ArrowDown')||held('ArrowUp'))steer(0,(+held('ArrowDown')-held('ArrowUp'))*dt*420);
+ const descending=assist&&session.type==='race'&&session.i>=10&&p.y>target.y+3;
+ if(descending&&h.rope&&!h.rope.pull)release();
  if(h.rope&&!grabbing&&!h.rope.pull)release();
- if(k.pull||(grabbing&&!h.rope&&h.delay<=0))launch(dir,k.pull);
+ if(k.pull||(grabbing&&!descending&&!h.rope&&h.delay<=0))launch(dir,k.pull);
  h.coyote=h.ground?.11:h.coyote-dt;
  if(k.jump){
+  if(h.ground)session.jumpHeight=p.y;
   if(h.rope){release(true);v.y=Math.max(12,v.y+7)}
   else if(h.wall){v.addScaledVector(h.wall,12);v.y=15;h.wall=null;h.delay=.24}
   else if(h.coyote>0){v.y=13.7;h.ground=h.sit=false;v.addScaledVector(dir,4);h.coyote=0}
@@ -114,7 +120,11 @@ function simulate(dt){
   v.x*=1-dt*.063;v.z*=1-dt*.063;
  }
  v.y-=dt*(h.dive?55:22);
- if(h.dive)v.addScaledVector(dir,dt*10);
+ if(h.dive){
+  const along=v.dot(dir);
+  if(along<21)v.addScaledVector(dir,dt*10);
+  else if(along>25)v.addScaledVector(dir,-dt*(along-25)*2.5)
+ }
  const rope=h.rope;
  if(rope){
   rope.age+=dt;
@@ -125,13 +135,24 @@ function simulate(dt){
    if(length<5||rope.age>2.4){release(true);v.y=Math.max(14,v.y)}
   }else{
    // Reel slack, then apply only tension. Tangential momentum survives release.
-   let reel=clamp(5+Math.max(0,21-p.y)*.65,5,18);
+   const span=bridgeAt(p.x,p.z,24);
+   const under=span&&p.y+2<grade(span,p.x)-1.4;
+   let reel=under?2:clamp(5+Math.max(0,(span?39:21)-p.y)*.65,5,18);
    rope.length=Math.max(6,Math.min(length+.3,rope.length-reel*dt));
    let force=clamp((length-rope.length)*62+(reel-along)*12,0,180);
    rope.force=force;v.addScaledVector(to,dt*force);
    if(v.dot(dir)<37)v.addScaledVector(dir,dt*(moving?4:15));
    const sideways=right(yaw),lat=v.dot(sideways);
    if(Math.abs(x)<.15)v.addScaledVector(sideways,-dt*lat*2.7);
+   if(span&&Math.abs(dir.x)>.83){
+    // Pump at the low point. Keep the chosen lane between successive hangers.
+    const desired=under?6:grade(span,p.x)+26+7*Math.sin(p.x*.054);
+    if(to.y>.06&&!assist){
+     v.y+=dt*clamp((desired-p.y)*5-4*v.y+22-force*to.y,-92,95);
+    }
+    if(Math.abs(dir.z)<.09)v.z=lerp(v.z,dir.z*35,dt*11);
+    if(ahead<.19||under&&ahead<.56)release(true)
+   }
    if((ahead<-.36&&rope.age>.53)||rope.age>2.55||length<5||to.y<-.12)release(true)
   }
   if(h.rope&&rope.age>.06){
@@ -157,11 +178,22 @@ function simulate(dt){
    v.addScaledVector(radial,-Math.max(0,v.dot(radial)))
   }
  }
- let floor=0,deck=null,wall=null;
- const outside=Math.abs(p.x)>679||Math.abs(p.z)>847;
- if(outside&&!(Math.abs(Math.abs(p.z)-252)<10&&p.x*p.z>0&&Math.abs(p.x)<1056)&&!(Math.abs(Math.abs(p.x)-1128)<80&&Math.abs(Math.abs(p.z)-252)<87&&p.x*p.z>0))floor=-2;
+ const span=bridgeAt(p.x,p.z),ground=islandAt(p.x,p.z);
+ let floor=ground?0:-2,deck=null,wall=null;
+ if(span){
+  const level=grade(span,p.x);
+  if(old.y>=grade(span,old.x)-.45||p.y>=level-.2){
+   floor=level;
+   if(was&&v.y<=0&&Math.abs(old.y-grade(span,old.x))<.35)p.y=level
+  }else if(p.y+1.79>level-1.46){
+   if(old.y+1.79<=grade(span,old.x)-1.4){
+    p.y=level-3.25;v.y=Math.min(0,v.y)
+   }else{p.z=span.z+Math.sign(p.z-span.z)*13.01;v.z=0}
+  }
+ }
  near(p,3,b=>{
-  if(!contains(b,p,.313)||p.y+1.79<b.y)return;
+  if(b.deck||!contains(b,p,.313)||p.y+1.79<b.y)return;
+  if(old.y+1.79<=b.y&&b.y>0&&v.y>0){p.y=b.y-1.791;v.y=0;return}
   if(old.y>=b.h-.5||p.y>=b.h-.32){
    if(b.h>floor){floor=b.h;deck=b}return
   }
@@ -178,7 +210,7 @@ function simulate(dt){
  h.wall=wall;
  h.ground=p.y<=floor+.012&&v.y<=0;
  if(h.ground){
-  p.y=floor;if(floor<0){restart('Tillbaka på taket');return}
+  p.y=floor;if(floor===-2){rescue();return}
   if(!was)onLand(v.y);v.y=0
  }
  h.idle=h.ground&&!moving&&!grabbing?h.idle+dt:0;
@@ -204,16 +236,16 @@ function frameCamera(dt,menu){
   cameraYaw+=a*(1-Math.exp(-dt*14));
   camRoll=lerp(camRoll,clamp(-a*.16,-.076,.076),k);
   camTilt=lerp(camTilt,clamp(.238+pitch+(h.dive?.68:clamp(-h.v.y*.013,-.27,.56))-(h.wall?.54:0),-1.08,1.27),k);
-  camera.fov=lerp(camera.fov,54+fast*17,k);
+  camera.fov=lerp(camera.fov,54+fast*17+smooth(210,630,h.p.y)*5,k);
   let d=forward(cameraYaw).multiplyScalar(-Math.cos(camTilt));d.y=Math.sin(camTilt);
   let base=h.p.clone().add(V(0,1.24,0)),focus=base.clone().addScaledVector(h.v,.012);
   camFocus.lerp(focus,1-Math.exp(-dt*23));camFocus.sub(base).clampLength(0,.6).add(base);
   if(hit(base,camFocus.clone().sub(base).normalize(),camFocus.distanceTo(base),.08))camFocus.copy(base);
   let ideal=4.23+fast*2.36-(h.dive?1.35:0),obstacle=hit(camFocus,d,ideal,.17),limit=obstacle?obstacle.dist:ideal;
-  if(d.y<0)limit=Math.min(limit,(camFocus.y-.36)/-d.y);
+  if(d.y<0)limit=Math.min(limit,(camFocus.y-(islandAt(h.p.x,h.p.z)?.36:-1.7))/-d.y);
   camDist=Math.max(.15,Math.min(limit,lerp(camDist,ideal,k)));
   camera.position.copy(camFocus).addScaledVector(d,camDist);
-  camera.lookAt(camFocus);camera.rotateZ(camRoll)
+  camera.lookAt(camFocus);camera.rotateZ(camRoll+fast*fast*.002*Math.sin(time*29))
  }
  camera.updateProjectionMatrix();camera.updateMatrixWorld()
 }

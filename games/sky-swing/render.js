@@ -34,29 +34,8 @@ sky.renderOrder=10;scene.add(sky);
 const cityMat=new T.ShaderMaterial({uniforms:U,
  vertexShader:`attribute vec3 paint;attribute float mode;
  varying vec3 P,N,C;varying vec2 st;varying float kind;
- void main(){P=position;N=normal;C=paint;kind=mode;st=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+ void main(){P=(modelMatrix*vec4(position,1.)).xyz;N=normal;C=paint;kind=mode;st=uv;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
  fragmentShader:outdoor+architecture});
-// The far shoreline is always hundreds of metres away. Light and haze per vertex.
-const shorelineMat=new T.ShaderMaterial({uniforms:U,
- vertexShader:outdoor+`
-  attribute vec3 paint;attribute float mode;
-  varying vec3 tint;varying vec2 panes;varying float lights;
-  void main(){
-   vec3 d=position-cameraPosition;
-   float dist=length(d),direct=max(0.,dot(normal,ray));
-   vec3 c=paint*lightAt(normal,direct,.78);
-   tint=aerial(c*(mode>20.?.75:.87),dist,d/dist);
-   lights=mode>20.?night*exp(-dist*.00135):0.;
-   panes=uv;
-   gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
-  }`,
- fragmentShader:`
-  varying vec3 tint;varying vec2 panes;varying float lights;
-  void main(){
-   vec2 i=floor(panes);
-   float square=step(.73,fract(52.982*fract(dot(i,vec2(.06711,.005837)))));
-   gl_FragColor=vec4(tint+vec3(.69,.46,.31)*square*lights,1.);
-  }`});
 const target=new T.WebGLRenderTarget(1,1),screen=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
 const post={sunUV:{value:new T.Vector3()},tex:{value:target.texture},pixel:{value:new T.Vector2()},speed:{value:0},quality:{value:2},t:U.clock,wet:U.wet};
 screen.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:post,
@@ -108,9 +87,9 @@ screen.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:po
  float line=abs(fract(a.x)-.5)/max(fwidth(a.x),.001);
  c+=vec3(.65,.83,1.)*step(.88,drop)*(1.-smoothstep(.0,.91,line))*pow(fract(a.y),2.)*.38;}
  gl_FragColor=vec4(c,1.);}` })));
-let shadowAngle=-1,shadows,shadowCam=new T.OrthographicCamera(-1020,1020,1020,-1020,1,3600),depthMat=new T.MeshBasicMaterial({side:T.DoubleSide});
+let shadowAngle=-1,shadows,shadowCam=new T.OrthographicCamera(-2180,2180,1630,-1630,1,5600),depthMat=new T.MeshBasicMaterial({side:T.DoubleSide});
 function environment(){
- for(let l of cityBlocks)l.m.visible=true;
+ for(let l of cityBlocks){l.m.visible=true;if(l.far)l.far.visible=false}
  const [,top,skyline,mist,sunlight,dark,elev,night]=themes[settings.env];
  [top,skyline,mist,sunlight,dark].forEach((v,i)=>U[['topColor','horizon','haze','sunColor','shade'][i]].value.copy(rgb(v)));
  scene.fog=new T.FogExp2(new T.Color(mist).convertLinearToSRGB(),settings.mist?.006:.0028);
@@ -129,7 +108,7 @@ function environment(){
  if(shadows?.width!==sz){
   shadows?.dispose();shadows=new T.WebGLRenderTarget(sz,sz);shadows.depthTexture=new T.DepthTexture(sz,sz);
  }
- shadowCam.position.copy(U.ray.value).multiplyScalar(1800);shadowCam.lookAt(0,0,0);shadowCam.layers.set(1);
+ shadowCam.position.copy(U.ray.value).multiplyScalar(2760);shadowCam.position.y+=245;shadowCam.lookAt(0,245,0);shadowCam.layers.set(1);
  scene.overrideMaterial=depthMat;renderer.setRenderTarget(shadows);renderer.render(scene,shadowCam);
  renderer.setRenderTarget(null);scene.overrideMaterial=null;
  U.shadowMat.value.multiplyMatrices(shadowCam.projectionMatrix,shadowCam.matrixWorldInverse);

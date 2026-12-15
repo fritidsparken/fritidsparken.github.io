@@ -256,7 +256,7 @@ async function createHero(){
    const a=g.attributes.position;
    for(let i=0;i<a.count;i++){
     let t=Math.floor(i/5)/22,u=(i%5-2)/4,w=t*(j?.76:1.06),wave=time*(4+speed*.073)-w*7+j*1.66;
-    const drift=menu?.72:ground?.36:.25;
+    const drift=(menu?.72:ground?.36:.25)+smooth(180,620,p.y)*(.24+.09*Math.sin(time*6));
     a.setXYZ(i,.039+drift*w+Math.sin(wave)*w*.126+u*.122,
      .428+(.09*j-.07)*t+.105*w*Math.cos(wave)+u*.076*Math.sin(wave*1.5)-w*(menu?.24:ground?.49:.08),
      .07+w*(menu?.57:ground?.57:.94)+.024*Math.cos(u*6+wave));

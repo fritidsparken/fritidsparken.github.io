@@ -30,7 +30,10 @@ function hit(from,dir,length,pad=0){
    if(Math.abs(t)<.00001)return Math.abs(d)<=a;
    let l=(-a-d)/t,h=(a-d)/t;lo=Math.max(lo,Math.min(l,h));hi=Math.min(hi,Math.max(l,h));return lo<=hi
   }
-  if(!cut(x,dir.x,b.w+pad)||!cut(z,dir.z,b.d+pad)||!cut(from.y-(b.h+b.y)/2,dir.y,(b.h-b.y)/2+pad))return;
+  if(!cut(x,dir.x,b.w+pad)||!cut(z,dir.z,b.d+pad))return;
+  if(b.slope){
+   if(!cut(from.y-b.mid-b.slope*x+.73,dir.y-b.slope*dir.x,.73+pad))return
+  }else if(!cut(from.y-(b.h+b.y)/2,dir.y,(b.h-b.y)/2+pad))return;
   let width=b.w+b.d-b.b+1.414*pad;
   if(b.b&&(!cut(x+z,dir.x+dir.z,width)||!cut(x-z,dir.x-dir.z,width)))return;
   if(lo<best&&hi>0){best=lo;obj=b}
@@ -67,14 +70,24 @@ class Batch{
  finish(detail=false,x=0,z=0){
   if(!this.p.length)return;
   let g=new T.BufferGeometry();
-  // World positions retain full precision. UVs count whole bays and storeys.
-  g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
+  // Detail coordinates are local centimetres. Physics stays in world metres.
+  if(detail){
+   const local=new Int16Array(this.p.length);
+   for(let i=0;i<local.length;i+=3){
+    local[i]=Math.round((this.p[i]-x)*96);
+    local[i+1]=Math.round((this.p[i+1]-325)*96);
+    local[i+2]=Math.round((this.p[i+2]-z)*96)
+   }
+   g.setAttribute('position',new T.BufferAttribute(local,3))
+  }else g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
   g.setAttribute('normal',new T.Int8BufferAttribute(this.n,3,true));
   g.setAttribute('paint',new T.Uint8BufferAttribute(this.c,3,true));
   g.setAttribute('uv',new T.Int16BufferAttribute(this.u,2));
   g.setAttribute('mode',new T.Uint8BufferAttribute(this.k,1));
   g.setIndex(this.i);g.computeBoundingSphere();
-  let m=new T.Mesh(g,cityMat);scene.add(m);if(!detail){m.layers.enable(1);if(x||z)cityBlocks.push({m,x,z})}else chunks.push({m,x,z});return m
+  let m=new T.Mesh(g,cityMat);
+  if(detail){m.scale.setScalar(1/96);m.position.set(x,325,z)}
+  scene.add(m);if(!detail){m.layers.enable(1);if(x||z)cityBlocks.push({m,x,z})}else chunks.push({m,x,z});return m
  }
 }
 // Keep the generator for playable lots independent of all decoration.
@@ -98,7 +111,7 @@ function sign(x,y,z,w){
  c.textAlign='center';c.font='italic 900 96px sans-serif';c.fillStyle=accent;c.fillText(pick(['KITE','NOVA','SKY 77','DISCO','ZIPP','LUMO']),256,139,446);
  c.font='bold 21px sans-serif';c.fillStyle='white';c.fillText('★    C I T Y    L I G H T S    ★',256,187);
  let tex=new T.CanvasTexture(can);tex.colorSpace=T.SRGBColorSpace;
- let m=new T.Mesh(new T.PlaneGeometry(w,w*.4375),new T.MeshBasicMaterial({map:tex}));m.position.set(x,y,z);scene.add(m);signs.push(m)
+ let m=new T.Mesh(new T.PlaneGeometry(w,w*.4375),new T.MeshBasicMaterial({map:tex}));m.position.set(x,y,z);scene.add(m);m.userData.ad=true;signs.push(m)
 }
 function tower(x,z,w,d,H,style){
  const older=style<3,tint=pick(older?stone:glass),edge=pick([0x474543,0x696660,0x889399,0xbca897]),light=pick(neon),
@@ -218,20 +231,21 @@ function tower(x,z,w,d,H,style){
  }
  if(rnd()<.042)sign(x,Math.min(H*.61,26),z+d/2+.24,Math.min(18,w*.69))
 }
-function build(){
- B=new Batch();B.quad(V(-2200,-2,2200),V(2200,-2,2200),V(2200,-2,-2200),V(-2200,-2,-2200),0x295a6c,7);
+async function build(){
+ B=new Batch();B.quad(V(-6800,-2,6800),V(6800,-2,6800),V(6800,-2,-6800),V(-6800,-2,-6800),0x295a6c,7);
  B.quad(V(-680,0,848),V(680,0,848),V(680,0,-848),V(-680,0,-848),0x585651,8);const ground=B.finish();ground.layers.disable(1);ground.renderOrder=4;
  // The permanent skyline is submitted in groups of four blocks. Near details
  // retain single-block culling, including the independent street-level layer.
  const pairs=new Map();
  for(let i=-8;i<8;i++)for(let j=-10;j<10;j++){
+  if(j===-10&&i%4===0)await new Promise(r=>setTimeout(r,0));
   const x=i*84+42,z=j*84+42,key=Math.floor(j/2);
   if(i%2===0&&j%2===0)pairs.set(key,new Batch());
   B=pairs.get(key);F=new Batch();
   let park=(i===-3&&Math.abs(j)<3)||rnd()<.045;
   if((x===210&&z===-294)||(Math.abs(x)===42&&Math.abs(z)<200))park=false;
   B.slab(x,0,z,68,.16,68,park?0x828944:0xb1aba3,park?10:9);
-  if(park){
+  if(park){parks.push([x,z]);
    for(let k=0;k<35;k++)tree(x+rnd()*56-28,.2,z+rnd()*56-28);
    F.slab(x,.17,z,5,.05,68,0xeba871);F.slab(x,.17,z,68,.05,5,0xefa878)
   }else if(x===210&&z===-294)tower(x,z,54,54,282,4);
@@ -247,6 +261,85 @@ function build(){
     tower(X,Z,64/cols-3-rnd()*3,64/rows-3-rnd()*3,h,h<61?pick([1,1,2,3]):pick([2,3,3,4]))
    }
   }
+  streetFurniture(x,z);
+  if(i%2!==0&&j%2!==0){B.finish(false,x-42,z-42);pairs.delete(key)}
+  F.finish(true,x,z)
+ }
+ B=new Batch();B.slab(0,0,28,12,142,13,0xbab5a8,4,2.6);addBuilding(0,28,12,13,0,142,2.6);
+ for(let y of [122,133,138,141.6])B.slab(0,y,28,12.4,.4,13.4,0x84bccc,14,2.7);
+ for(let n=0;n<3;n++)B.slab(0,142+n*.015,28,11-n, .013,12-n,n===1?0xffba39:0x5a5d60,n===1?6:0,2);
+ B.finish();
+ const saved=seed;
+ for(const bridge of bridges)suspension(bridge);
+ await districts();seed=saved;distantBlocks();
+ U.blocks.value=districtMap();streetLife();makeTraffic()
+}
+function makeTraffic(){
+ const dummy=new T.Object3D();
+ const advance=actors();
+ cableLights();
+ const flock=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0x211c36}),120);scene.add(flock);flock.frustumCulled=false;
+ for(let i=0;i<60;i++)birds.push(V((i%3-1)*1260+rnd()*580-290,58+rnd()*146,rnd()*880-440));
+ return animateCity=(dt,p)=>{
+  {
+   let distance=[940,1270,1800,2300][settings.quality]+Math.min(1900,p.y*3);
+   const full=[285,380,550,800][settings.quality]+p.y*.4;
+   for(let l of cityBlocks){
+    const d=(p.x-l.x)**2+(p.z-l.z)**2;
+    const visible=d<distance*distance||l.high;
+    l.m.visible=!!(visible&&(!l.far||d<full*full));
+    if(l.far)l.far.visible=!!visible&&!l.m.visible
+   }
+  }
+  const radius=[118,165,240,345][settings.quality];
+  for(let l of chunks){
+   const cutoff=l.span?365:l.storefront?Math.max(92,radius*.73):radius+(l.trees?94:0);
+   const d=(p.x+h.v.x*.34-l.x)**2+(p.z+h.v.z*.34-l.z)**2+(l.storefront?p.y*p.y:0);
+   l.m.visible=d<cutoff*cutoff;
+   if(l.m.visible)l.resident=true;
+   else if(l.resident&&!l.trees&&d>(cutoff+180)**2){
+    // Retain CPU geometry so revisiting a block only requires a GPU upload.
+    l.m.geometry.dispose();l.resident=false
+   }
+  }
+  for(let m of signs)m.visible=m.position.distanceToSquared(p)<110000;
+  dummy.rotation.set(0,0,0);
+  for(const m of signs)if(m.userData.ad)m.material.color.setScalar(.85+.15*Math.sin(time*2+m.position.x));
+  advance(p,camera);
+  birds.forEach((a,i)=>{
+   for(let j=0;j<2;j++){let s=j*2-1;
+    dummy.rotation.z=s*Math.sin(time*8+i)*.56;dummy.scale.set(.73,.055,.23);
+    dummy.position.set(a.x+Math.sin(time*.25+i)*36+s*.34,a.y+Math.cos(i+time)*2,a.z+Math.cos(time*.25+i)*36);
+    dummy.updateMatrix();flock.setMatrixAt(i*2+j,dummy.matrix)}
+  });flock.instanceMatrix.needsUpdate=true
+ }
+}
+let animateCity;
+// Repeated street furniture, independent of the landmark random sequence.
+function streetLife(){
+ plantTrees();
+ // A set of nearby shop windows, lit canopies and projecting blade signs.
+ for(let i=-23;i<23;i++)for(let j=-10;j<10;j++){
+  const x=i*84+42,z=j*84+42,L=new Batch();
+  for(let b of lots.get(i*100+j)||[]){
+   if(b.deck||b.y!==0||b.x===0||Math.abs(x-b.x)>35||Math.abs(z-b.z)>35)continue;
+   let width=(b.d-b.b)*1.44,side=Math.sign(b.x-x)||1,X=b.x+side*b.w;
+   let color=pick([0x923c32,0x255e54,0x946636,0x3e5364]);
+   L.slab(X,0,b.z,.19,4.59,width,0x26243d);
+   for(let q=0;q<5;q++){
+    let Z=b.z+(q-2)*width*.20;
+    L.slab(X+side*.12,.37,Z,.14,3.54,width*.188,0x344653,3);
+    L.slab(X+side*.65,3.76,Z,1.67,.33,width*.2,color,13);
+    L.slab(X+side*.59,3.59,Z,1,.065,width*.17,0xffd692,14)
+   }
+   L.slab(X+side*.3,4.54,b.z,.56,.25,width+.3,color,14);
+   L.slab(X+side*.73,5.6,b.z+width*.37,1.5,2.23,.27,color,14)
+  }
+  if(L.finish(true,x,z))chunks[chunks.length-1].storefront=true
+ }
+}
+
+function streetFurniture(x,z){
   for(let s of [-1,1]){
    let X=x+s*32;
    for(let k of [-28,0,28]){
@@ -285,120 +378,25 @@ function build(){
    F.slab(X,.53,z-23,.68,.12,2.34,0x936745);
    for(let n of [-1,1])F.slab(X,.16,z-23+n*.91,.59,.37,.11,0x4d4a47)
   }
-  if(i%2!==0&&j%2!==0){B.finish(false,x-42,z-42);pairs.delete(key)}
-  F.finish(true,x,z)
- }
- B=new Batch();B.slab(0,0,28,12,142,13,0xbab5a8,4,2.6);addBuilding(0,28,12,13,0,142,2.6);
- for(let y of [122,133,138,141.6])B.slab(0,y,28,12.4,.4,13.4,0x84bccc,14,2.7);
- for(let n=0;n<3;n++)B.slab(0,142+n*.015,28,11-n, .013,12-n,n===1?0xffba39:0x5a5d60,n===1?6:0,2);
- for(let side of [-1,1]){
-  let z=side*252;
-  B.slab(side*864,-1,z,384,1,21,0x706a60);
-  for(let a of [-8,8]){
-   let prev;
-   for(let k=0;k<=32;k++){
-    let x=side*(672+k*12),y=8+58*Math.pow(Math.sin(k*Math.PI/16),4);
-    let at=V(x,y,z+a);if(prev)B.beam(prev,at,1.05,0xcd6046);
-    B.slab(x,0,z+a,k%16===8?4:.3,y,k%16===8?4:.3,0xb04842);prev=at
-   }
-  }
-  B.slab(side*1128,-1,z,160,1,174,0x40775c);
-  for(let k=-1;k<=1;k++){B.slab(side*1128,0,z+k*48,42,71+k*29,37,0x7286a8,3,6);addBuilding(side*1128,z+k*48,42,37,0,71+k*29,6)}
- }
- B.finish();
- // The opposite banks form districts with clusters of taller buildings and lower quays.
- // Use a separate random stream so this scenery cannot move the activities on the island.
- const layoutSeed=seed;
- for(let side of [-1,1])for(let along of [0,1]){
-  const coast=along?1210:1320, length=along?1270:2180;
-  for(let strip=-4;strip<4;strip++){
-   B=new Batch();
-   let origin=(strip+.5)*length/4,z=side*(coast+478);
-   B.slab(along?z:origin,-3,along?origin:z,along?960:length/4,2.7,along?length/4:960,0x858177);
-   for(let k=0;k<94;k++){
-    let t=(strip+rnd())*length/4,d=side*(coast+32+rnd()*885);
-    let x=along?d:t,z=along?t:d,centre=.5+.5*Math.cos(t*.012+side*2);
-    let h=11+rnd()*42+centre*centre*rnd()**3*105;
-    let width=18+rnd()*30,depth=21+rnd()*37,colour=pick([0x998e84,0x706b61,0xbbae98,0x8c979d,0x97a4ad]);
-    B.slab(x,-1,z,width,h,depth,colour,21);
-    if(h>66)B.slab(x,h-1,z,width*.72,h*.104,depth*.76,colour,21)
-   }
-   const bank=B.finish();bank.layers.disable(1);bank.material=shorelineMat;bank.renderOrder=3
-  }
- }
- // The far shore has distinct silhouettes to help orient the player in flight.
- B=new Batch();
- for(const [x,z,height,style] of [
-  [-69,-1398,243,0],[176,-1480,191,1],[710,-1410,224,2],[-790,-1360,177,1],
-  [-1295,270,240,1],[-1410,448,184,0],[1380,-352,218,2],[1560,-248,197,1],
-  [307,1370,215,0],[643,1435,197,2],[-418,1545,226,1],[-1131,1477,186,0]
- ]){
-  const stone=style===0?0xc0ad8e:0x9caab1;
-  B.slab(x,-1,z,70,height*.32,68,stone,18,4);
-  B.slab(x,0,z,51,height*.74,46,stone,style===0?4:3,style===0?5:12);
-  for(let n=0;n<5;n++){
-   const width=40-n*(style===1?2:6),y=height*(.73+.054*n);
-   const shift=style===2?n*2.7:0;
-   B.slab(x+shift,y,z,width,height*.055,width,stone,style===1?19:20,width*(style===1?.28:.12));
-   B.slab(x+shift,y,z,width+1,1.1,width+1,0xcac0a6,15,4)
-  }
-  if(style===0){
-   B.slab(x,height*.995,z,13,16,13,0xa08c6b,15,3,stone,.14);
-   B.slab(x,height+14,z,1.4,22,1.4,0x585755)
-  }
-  if(style===1)for(let side of [-1,1])B.slab(x+side*9,height-2,z,1.3,17,1.3,0x606b72)
- }
- const landmarks=B.finish();landmarks.layers.disable(1);landmarks.renderOrder=2;
- seed=layoutSeed;
- U.blocks.value=districtMap();streetLife();makeTraffic()
 }
-function makeTraffic(){
- const dummy=new T.Object3D();
- const advance=actors();
- const flock=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0x211c36}),120);scene.add(flock);flock.frustumCulled=false;
- for(let i=0;i<60;i++)birds.push(V(rnd()*240-120,58+rnd()*112,rnd()*380-260));
- return animateCity=(dt,p)=>{
-  if(settings.quality<2){
-   let distance=settings.quality===0?550:805;
-   for(let l of cityBlocks)l.m.visible=Math.hypot(p.x-l.x,p.z-l.z)<distance
-  }
-  const radius=[118,165,240,345][settings.quality];
-  for(let l of chunks){
-   const cutoff=l.storefront?Math.max(92,radius*.73):radius+(l.trees?94:0);
-   l.m.visible=(p.x-l.x)**2+(p.z-l.z)**2+(l.storefront?p.y*p.y:0)<cutoff*cutoff
-  }
-  for(let m of signs)m.visible=m.position.distanceToSquared(p)<110000;
-  dummy.rotation.set(0,0,0);
-  advance(p,camera);
-  birds.forEach((a,i)=>{
-   for(let j=0;j<2;j++){let s=j*2-1;
-    dummy.rotation.z=s*Math.sin(time*8+i)*.56;dummy.scale.set(.73,.055,.23);
-    dummy.position.set(a.x+Math.sin(time*.25+i)*36+s*.34,a.y+Math.cos(i+time)*2,a.z+Math.cos(time*.25+i)*36);
-    dummy.updateMatrix();flock.setMatrixAt(i*2+j,dummy.matrix)}
-  });flock.instanceMatrix.needsUpdate=true
- }
-}
-let animateCity;
-// Repeated street furniture, independent of the landmark random sequence.
-function streetLife(){
- plantTrees();
- // A set of nearby shop windows, lit canopies and projecting blade signs.
- for(let i=-8;i<8;i++)for(let j=-10;j<10;j++){
-  const x=i*84+42,z=j*84+42,L=new Batch();
-  for(let b of lots.get(i*100+j)||[]){
-   if(b.y!==0||b.x===0||Math.abs(x-b.x)>35||Math.abs(z-b.z)>35)continue;
-   let width=(b.d-b.b)*1.44,side=Math.sign(b.x-x)||1,X=b.x+side*b.w;
-   let color=pick([0x923c32,0x255e54,0x946636,0x3e5364]);
-   L.slab(X,0,b.z,.19,4.59,width,0x26243d);
-   for(let q=0;q<5;q++){
-    let Z=b.z+(q-2)*width*.20;
-    L.slab(X+side*.12,.37,Z,.14,3.54,width*.188,0x344653,3);
-    L.slab(X+side*.65,3.76,Z,1.67,.33,width*.2,color,13);
-    L.slab(X+side*.59,3.59,Z,1,.065,width*.17,0xffd692,14)
-   }
-   L.slab(X+side*.3,4.54,b.z,.56,.25,width+.3,color,14);
-   L.slab(X+side*.73,5.6,b.z+width*.37,1.5,2.23,.27,color,14)
-  }
-  if(L.finish(true,x,z))chunks[chunks.length-1].storefront=true
+
+// Build one inexpensive silhouette per lot for the horizon. Keep the same facade
+// atlas and the full height of the roof. Full geometry is retained for shadows.
+function distantBlocks(){
+ for(const block of cityBlocks){
+  const {x,z,m}=block;
+  if(block.high)continue;
+  const radius=Math.abs(x)<800?84:42;
+  const proxy=new Batch(),seen=new Set();
+  near({x,z},radius,b=>{
+   if(seen.has(b)||b.deck||b.y!==0||Math.abs(x-b.x)>=radius||Math.abs(z-b.z)>=radius||b.x===0)return;
+   seen.add(b);
+   proxy.slab(b.x,0,b.z,b.w*2,b.h,b.d*2,b.paint||0x948b83,b.h>66?3:1,b.b)
+  });
+  if(!proxy.p.length)continue;
+  block.far=proxy.finish();
+  block.far.layers.disable(1);block.far.visible=false;
+  block.far.renderOrder=2;
+  block.far.frustumCulled=m.frustumCulled
  }
 }

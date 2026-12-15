@@ -13,11 +13,11 @@ const outdoor = `
  vec3 skyColor(vec3 d){
   float y=max(d.y,0.),s=length(d-ray);
   vec2 uv=vec2(atan(d.z,d.x)*.31831+clock*.00042,.02+.96*sqrt(y));
-  float clouds=texture2D(cloud,uv).r*smoothstep(.0,.11,y);
+  float clouds=texture2D(cloud,uv).r*smoothstep(.0,.11,y)*(1.-smoothstep(.70,.943,y));
   vec3 c=mix(horizon,topColor,1.-exp(-y*3.3));
   vec3 white=mix(vec3(1.,.992,.973),sunColor,.28+.44*(1.-ray.y));
   c=mix(c,white*(1.-night*.78),clouds);
-  if(night>.8)c+=vec3(.76,.86,1.)*step(.998,hash(floor(uv*750.)))*y;
+  if(night>.8)c+=vec3(.76,.86,1.)*step(.998,hash(floor(uv*750.)))*y*(1.-smoothstep(.89,.995,y));
   c=mix(c,haze,.68*wet+.26*fog);
   c+=(sunColor*.51+vec3(.04,.1,.19))*(.54*exp(-s*4.)+.7*exp(-s*19.))*(1.-wet*.9);
   c+=vec3(1.,1.,.77)*(1.-smoothstep(.017,.020,s))*(1.-wet)*(1.-night);
@@ -45,7 +45,7 @@ const outdoor = `
  vec3 aerial(vec3 col,float dist,vec3 dir){
   float scatter=pow(max(dot(ray,dir),0.),4.);
   vec3 air=mix(haze,horizon,scatter*.79);
-  float falloff=.00111+fog*.0045+wet*.0024+scatter*.0004;
+  float falloff=mix(.00104,.00049,smoothstep(120.,600.,cameraPosition.y))+fog*.0045+wet*.0024+scatter*.0004;
   float opacity=1.-exp(-max(0.,dist-6.)*falloff);
   return mix(col,air,opacity);
  }
@@ -54,21 +54,22 @@ const outdoor = `
 // One texel per two metres. Each stores the top floor and building tint.
 // Allows view-dependent reflections of neighbouring towers without another scene pass.
 function districtMap(){
- const size=1024, data=new Uint8Array(size*size*4);
+ const size=2048, data=new Uint8Array(size*1024*4);
+ // Ten height bits, six red bits. 1 metre resolution up to 1023 m.
  for(const b of buildings){
-  let x0=Math.floor((b.x-b.w)/2),x1=Math.ceil((b.x+b.w)/2),
-      z0=Math.floor((b.z-b.d)/2),z1=Math.ceil((b.z+b.d)/2);
-  if(x0>=512||z0>=512||x1< -512||z1< -512)continue;
+  let x0=Math.max(-1024,Math.floor((b.x-b.w)/2)),x1=Math.min(1024,Math.ceil((b.x+b.w)/2)),
+      z0=Math.max(-512,Math.floor((b.z-b.d)/2)),z1=Math.min(512,Math.ceil((b.z+b.d)/2));
   const paint=b.paint||0x938776;
   for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
    let dx=Math.abs(x*2+1-b.x)-b.w,dz=Math.abs(z*2+1-b.z)-b.d;
    if(dx>=.01||dz>=.01||dx+dz>=.01414-b.b)continue;
-   let p=4*((z+512)*size+x+512);
-   if(data[p]*1.3>b.h)continue;
-   data[p]=Math.round(b.h/1.3);data[p+1]=paint>>16;data[p+2]=paint>>8;data[p+3]=paint;
+   let p=4*((z+512)*size+x+1024);
+   const h=Math.round(b.slope?b.mid+b.slope*(x*2+1-b.x):b.h);
+   if(data[p]+(data[p+1]&3)*256>h)continue;
+   data[p]=h;data[p+1]=((paint>>16)&252)|(h>>8);data[p+2]=paint>>8;data[p+3]=paint;
   }
  }
- const tex=new T.DataTexture(data,size,size,T.RGBAFormat);
+ const tex=new T.DataTexture(data,size,1024,T.RGBAFormat);
  tex.magFilter=tex.minFilter=T.NearestFilter;tex.needsUpdate=true;
  return tex;
 }
@@ -76,8 +77,10 @@ const architecture = `
  varying vec3 P,N,C;varying vec2 st;varying float kind;
  uniform sampler2D bays,grain;
  float stripe(float x,float w){float f=min(.28,fwidth(x)*.56+.004);return 1.-smoothstep(w-f,w+f,abs(x));}
- vec4 plot(vec2 at){return texture2D(blocks,at/2048.+.5);}
- float high(vec2 at,float y){return smoothstep(0.,14.,plot(at).r*331.5-y);}
+ vec4 plot(vec2 at){vec4 tex=texture2D(blocks,at/vec2(4096.,2048.)+.5);
+  tex.r=tex.r*255.+mod(floor(tex.g*255.+.5),4.)*256.;
+  return tex;}
+ float high(vec2 at,float y){return smoothstep(0.,14.,plot(at).r-y);}
  float occlusion(vec3 p,vec3 n){
   if(quality<.5)return 1.;
   vec2 at=p.xz+n.xz*1.6;
@@ -95,12 +98,12 @@ const architecture = `
   for(int i=0;i<8;i++){
    vec3 check=start+d*t;
    if(check.y<.3)return ground;
-   if(plot(check.xz).r*331.5>check.y){
+   if(plot(check.xz).r>check.y){
     // Refine only on a hit. Vertical surfaces mirror the facing block across the street.
     for(int j=0;j<3;j++){
      float m=(back+t)*.5;
      vec3 q=start+d*m;
-     if(plot(q.xz).r*331.5>q.y)t=m;else back=m;
+     if(plot(q.xz).r>q.y)t=m;else back=m;
     }
     vec3 loc=start+d*t;
     vec4 wall=plot(loc.xz);
@@ -147,7 +150,8 @@ const architecture = `
    vec3 pane=image*mix(vec3(.76,.87,.96),vec3(.96,.97,1.),fres)*(.75+.24*rnd+.21*fres);
    pane+=sunColor*direct*sunSpot*2.*(1.-night)*(1.-wet);
    pane+=vec3(.023,.037,.052)+tile.r*.17*lighting;
-   float on=smoothstep(.985-.50*night,1.-.49*night,rnd);
+   float office=hash(vec2(floor(cell.x*.27),cell.y+floor(P.x*.02+P.z*.018)));
+   float on=smoothstep(.985-.36*night,1.-.31*night,mix(rnd,office,.48*night));
    vec3 bulb=mix(vec3(1.,.69,.40),vec3(.64,.83,1.),step(.69,r2));
    pane+=bulb*on*(.16+.75*night)*(.72+.46*tile.r);
    wall=mix(wall,pane*tile.b,min(1.,glass*1.24));
@@ -157,6 +161,7 @@ const architecture = `
  vec3 street(vec3 D,float dist,vec3 daylight,float grit){
   vec2 a=abs(mod(P.xz+42.,84.)-42.);
   float lane=min(a.x,a.y),along=max(a.x,a.y);
+  if(kind>21.5){lane=abs(abs(P.z)-252.);along=22.+mod(P.x,12.5);}
   float dust=texture2D(grain,P.xz*.0183).r;
   float rut=abs(mod(lane,3.8)-1.9);
   float tracks=stripe(rut-.78,.28)*smoothstep(8.,18.,along);
@@ -173,6 +178,11 @@ const architecture = `
    pavement=mix(pavement,vec3(.91,.91,.85),max(max(white,cross),stopLine)*wear);
    float drain=stripe(lane-7.69,.22)*stripe(along-17.,.56);
    pavement*=1.-.61*drain*step(.31,fract(along*11.));
+  }
+  if(kind>21.5){
+   float joint=stripe(mod(P.x+14.,28.)-14.,.095);
+   pavement*=1.-joint*.63;
+   pavement+=vec3(.88,.54,.25)*stripe(lane-7.3,.09)*stripe(mod(P.x,7.)-3.5,.15);
   }
   vec3 c=pavement*daylight;
   float lamp=exp(-.094*pow(abs(lane-6.),2.)-.035*pow(abs(mod(along,28.)-14.),2.));
@@ -200,20 +210,47 @@ const architecture = `
   vec3 lighting=lightAt(n,sun,openness);
   vec3 col=C*lighting;
   float rough=texture2D(grain,P.xz*.084+P.yy*.077).r;
-  if(kind>.5 && (kind<4.5||kind>16.5)){
+  if(kind>21.5){
+   col=street(D,dist,lighting,rough);
+  }else if(kind>20.5){
+   col=C*(.4+1.9*smoothstep(.70,.87,sin(clock*4.)));
+  }else if(kind>.5 && (kind<4.5||kind>16.5)){
    col=facade(n,D,dist,lighting,sun);
   }else if(kind>4.5&&kind<5.5){
+   if(wet>.5&&reflection>.5&&n.y>.8){
+    float pool=smoothstep(.34,.63,texture2D(grain,P.xz*.051).r);
+    col=mix(col*.72,cityReflection(P,reflect(D,n),n,dist),pool*.61);
+   }
    vec2 tile=fract(P.xz*.285);
    col*=.54+rough*.47+.08*hash(floor(P.xz*.285))+.22*texture2D(grain,P.xz*.023).r;
    col*=.78+.22*smoothstep(.0,.017,min(tile.x,tile.y));
   }else if(kind>5.5&&kind<6.5){
    col=mix(col*.76+.064,C*1.43,night);
   }else if(kind>6.5&&kind<7.5){
-   vec3 R=reflect(D,vec3(0.,1.,0.));
-   float waves=texture2D(grain,P.xz*vec2(.011,.09)+clock*.016).r-.5;
-   R.y+=waves*.32;
-   col=mix(C*lighting,skyColor(R),.28*reflection+.13*waves);
-   col+=sunColor*pow(max(0.,dot(ray,R)),148.)*(1.-night)*.93;
+   vec2 drift=vec2(.033,-.027)*clock;
+   vec2 ripple=vec2(texture2D(grain,P.xz*vec2(.024,.14)+drift).r,
+                    texture2D(grain,P.zx*vec2(.047,.29)-drift*.59).r)-.5;
+   ripple+=wet*(texture2D(grain,P.xz*.61+drift*4.).rg-.5);
+   vec3 wave=normalize(vec3(.24*ripple.x,1.,.32*ripple.y+.026*sin(P.z*1.1+clock)));
+   vec3 R=reflect(D,wave);R.y=max(.003,R.y);
+   float fres=.19+.71*pow(1.-sat(-dot(wave,D)),3.);
+   vec3 world=skyColor(R);
+   if(reflection>.5&&quality>.5){
+    vec3 mirrored=cityReflection(vec3(P.x,.4,P.z),R,vec3(0.,1.,0.),dist*.29);
+    world=mix(world,mirrored,.56);
+    float side=sign(P.x),t=(side*252.-P.z)/(R.z+.00001);
+    float u=side*(P.x+t*R.x)-672.,y=t*R.y-2.;
+    if(t>0.&&t<600.&&u>0.&&u<420.){
+     float cable=64.+70.*pow(abs(u-210.)/112.,2.);
+     float road=17.*sat((min(u,420.-u)-8.)/84.);
+     if(abs(y-road)<3.||(abs(abs(u-210.)-112.)<6.&&y<136.)||(u>98.&&u<322.&&abs(y-cable)<1.9))
+      world=mix(world,side>0.?vec3(.48,.21,.14):vec3(.17,.28,.37),.68)+night*vec3(.4,.22,.11);
+    }
+   }
+   col=mix(C*lighting*(.84+.4*ripple.y),world,fres*reflection);
+   col+=vec3(.11,.35,.37)*(.36+.25*sin(P.x*.063+P.z*.031))*exp(-dist*.003)*(1.-night);
+   col+=vec3(.87,.41,.13)*exp(-abs(abs(P.z)-252.+ripple.x*26.)*.046)*night*reflection*.45;
+   col+=sunColor*pow(max(0.,dot(ray,R)),340.)*(1.-night)*(1.-wet)*2.1;
   }else if(kind>7.5&&kind<8.5){
    col=street(D,dist,lighting,rough);
   }else if(kind>8.5&&kind<9.5){
@@ -238,6 +275,7 @@ const architecture = `
    col=mix(C*lighting*.6,C*night+.11,night)+vec3(.013);
   }else if(kind>14.5&&kind<15.5){
    col+=sunColor*pow(max(0.,dot(reflect(D,n),ray)),26.)*sun*.72;
+   if(abs(abs(P.z)-252.)<16.&&abs(P.x)>675.&&abs(P.x)<1092.)col+=C*night*.31;
   }else if(kind>15.5&&kind<16.5){
    float phase=mod(clock*11.3+42.*abs(n.z)+42.,84.)-42.;
    float lamp=phase>14.&&phase<20.?1.:abs(phase)<18.?0.:2.;
