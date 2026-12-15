@@ -1,5 +1,6 @@
 (() => {
   const games=[
+    {id:'billiards',title:'Billiards',tag:'SIKTA OCH SÄNK ÅTTAN',type:'3D · Biljard',image:'../games/billiards/icon.webp',text:'Spela 8-ball eller 9-ball mot datorn eller en kompis. Träna på att skruva klotet och klara 30 utmaningar!',url:'./games/billiards/'},
     {id:'formula-legends',title:'Formula Legends',tag:'TA POLE POSITION',type:'Racing',image:'../games/formula-legends/icon.webp',text:'Välj team och tävla på tio banor. Kör från Monacos hamn till Las Vegas i neon, utmana ditt rekord eller vinn mästerskapet!',url:'./games/formula-legends/'},
     {id:'sky-swing',title:'Sky Swing – City Legends',tag:'SVINGA DIG ÖVER STADEN',type:'3D · Superhjälte',image:'../games/sky-swing/icon.webp',text:'Följ med Kite över hustaken! Svinga dig fritt, jaga rekord på tio banor och lås upp nya dräkter med lufttrick och utmaningar.',url:'./games/sky-swing/'},
     {id:'basket-legends-3d',title:'Basket Legends',tag:'TRÄFFA GRÖNT OCH SÄTT SKOTTET',type:'Basket',image:'../games/basket-legends-3d/icon.webp',text:'Sätt tio straffkast eller skjut trepoängare från fem platser. Välj bland åtta planer och försök slå ditt rekord!',url:'./games/basket-legends-3d/'},

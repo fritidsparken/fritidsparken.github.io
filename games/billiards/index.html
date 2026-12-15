@@ -1,0 +1,60 @@
+<!doctype html><html lang="sv"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Billiards – spela biljard i 3D | Fritidsparken</title>
+<meta name="description" content="Spela biljard gratis i 3D mot datorn eller en kompis. Välj mellan 8-ball och 9-ball, öva på skruv och klara 30 utmaningar.">
+<meta name="theme-color" content="#070a0d">
+<link rel="canonical" href="https://fritidsparken.se/games/billiards/">
+<meta property="og:image" content="https://fritidsparken.se/games/billiards/icon.webp">
+<link rel="icon" href="icon.webp">
+<script defer src="../../js/activity-ranking.js?v=billiards-1"></script>
+<script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Biljardbord i 3D"></canvas>
+<section id="home">
+<a class="park" href="/?view=games" aria-label="Tillbaka till spelmenyn på Fritidsparken">← <span>Fritidsparken</span></a>
+<div id="menu">
+<svg class="crest" viewBox="0 0 220 70" fill="none" stroke="currentColor">
+<g stroke-width="1.25"><path d="M1 40h48l12-5m-43 10h34l13-5M219 40h-48l-12-5m43 10h-34l-13-5M78 8l66 54-3 2zM142 8 76 62l3 2z"/>
+<circle cx="110" cy="33" r="20" fill="#101819"/><circle cx="110" cy="33" r="16.5"/><path d="M107 4l3-3 3 3-3 3zM107 62l3-3 3 3-3 3z" fill="currentColor"/></g><text x="110" y="43" text-anchor="middle" font-size="33" fill="currentColor" stroke="none" font-family="Georgia,serif">8</text></svg>
+<h1>BILLIARDS</h1>
+<div class="rule"></div>
+<nav>
+<button class="gold" data-a="solo" data-i="play">Spela</button>
+<button data-a="two" data-i="users">Två spelare</button>
+<button data-a="practice" data-i="aim">Träning</button>
+<button data-a="tasks" data-i="cup">Utmaningar</button>
+</nav>
+<div class="minor"><button data-a="settings" data-i="gear">Inställningar</button><button data-a="help" data-i="help">Så spelar du</button></div>
+</div></section>
+<button data-a="skip" id="skip" hidden>Hoppa över ›</button>
+<div id="utility"><button data-a="sound" data-i="sound" title="Ljud"></button><button data-a="full" data-i="full" title="Helskärm"></button></div>
+<div id="hud" hidden>
+<header><button data-i="pause" data-a="pause" title="Paus"></button><div id="score"></div><button data-i="camera" data-a="cam" title="Kamera"></button></header>
+<div id="status" role="status"></div>
+<div id="tools"></div>
+<div id="controls">
+<button data-a="spin" title="Skruv"><span class="orb"><i></i></span></button>
+<button data-a="minus" title="Finjustera vänster">‹</button><button data-a="plus" title="Finjustera höger">›</button>
+<input id="power" aria-label="Styrka" min="1" max="100" type="range"><output id="pct"></output>
+<button id="hit" class="gold" data-a="hit">Stöt</button>
+</div>
+<button id="endReplay" data-a="endReplay" hidden>Avsluta repris</button>
+</div>
+<aside id="pop" hidden></aside>
+<div id="cover" hidden><article id="panel" role="dialog" aria-modal="true"></article></div>
+<div id="notice" hidden></div>
+<div id="unavailable" hidden><p>Spelet behöver WebGL. Öppna sidan i en webbläsare med stöd för 3D och ladda om.</p><a href="/?view=games">Till spelmenyn</a></div>
+<script>
+document.getElementById('view').addEventListener('webglcontextcreationerror',function(){
+ if(!window.billiardsReady)document.getElementById('unavailable').hidden=false;
+});
+</script>
+<script src="../../js/vendor/three.min.js?v=r160"></script>
+<script src="physics.js"></script>
+<script src="render.js"></script>
+<script src="rules.js"></script>
+<script src="game.js"></script>
+<script>if(window.billiardsReady)document.getElementById('unavailable').hidden=true;</script>
+</body></html>
