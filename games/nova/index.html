@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<link rel="preload" href="sky.webp" as="image">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#093657">
+<title>NOVA – Molnöarnas hemlighet | Fritidsparken</title>
+<meta name="description" content="Hjälp roboten NOVA att väcka Energitemplet! Dubbelhoppa mellan molnöarna, hitta fem gömda vänner och tänd den stora kärnan. Ett gratis plattformsäventyr i 3D.">
+<link rel="canonical" href="https://fritidsparken.se/games/nova/">
+<meta property="og:image" content="https://fritidsparken.se/games/nova/preview.webp">
+<link rel="icon" href="icon.webp">
+<link rel="stylesheet" href="nova.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="defs" aria-hidden="true">
+<defs>
+<symbol id="play" viewBox="0 0 24 24"><path d="M5 4Q5 1 8 3L21 11Q23 12 21 13L8 21Q5 23 5 20Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="5" d="M7 5v14M17 5v14"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="quiet" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
+<symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.6"/><circle cx="15.5" cy="17" r="2.6"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M6 5h12q3 0 4 9t-6 3H8q-8 6-6-3T6 5Z"/><path d="M6 11h5M8.5 8.5v5M15.5 12h.2M18 9.5h.2"/></symbol>
+<symbol id="jump" viewBox="0 0 24 24"><path d="M5 11l7-7 7 7M12 5v12M5 21h14" stroke-width="2.8"/></symbol>
+<symbol id="swirl" viewBox="0 0 24 24"><path d="M9 5C2 6-1 14 7 17s16-2 15-7c-1-6-16-3-15 1 0 3 6 3 8 1M9 2l4 3-4 3m0 13h7"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+<symbol id="gem" viewBox="0 0 24 24"><path fill="#ffc222" stroke="#fff5a0" d="m12 1 8 9-8 13-8-13Z"/><path fill="#fffda9" stroke="none" d="m12 2-1 8-6 1z"/></symbol>
+<symbol id="bud" viewBox="0 0 24 24"><path fill="#96e94c" stroke="none" d="M12 9C0 10 2 1 2 1q8-1 10 6Q14 0 22 1q0 9-10 8"/><rect x="3" y="9" width="18" height="12" rx="6" stroke="#ffcd3f" fill="#143555"/><path d="M9 14v2m6-2v2" stroke="#5af8ed"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C10 19 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-8 11-10 13Z" stroke="#ffd6bc" fill="currentColor" stroke-width="1.5"/></symbol>
+</defs></svg>
+<canvas id="game" aria-label="NOVA, ett plattformsäventyr bland Molnöarna"></canvas>
+<div id="veil"></div>
+<section id="title" hidden>
+ <div id="brand">
+ <svg class="logo" role="img" aria-label="NOVA" viewBox="0 0 512 172">
+ <defs>
+ <linearGradient id="face" x1="0" y1="0" x2="0.08" y2="1"><stop offset=".48" stop-color="#fff"/><stop offset="1" stop-color="#a1f8ff"/></linearGradient>
+ <linearGradient id="golden"><stop stop-color="#ffad2a"/><stop offset="1" stop-color="#fff274"/></linearGradient>
+ <path id="letters" fill-rule="evenodd" d="M26 137V46Q26 29 44 29H59Q70 29 77 40L107 85V29H143V119Q143 137 126 137H110Q99 137 92 126L62 80V137ZM217 25A58 58 0 1 0 217 141A58 58 0 1 0 217 25M217 59A24 24 0 1 0 217 107A24 24 0 1 0 217 59M267 29H309L333 95L357 29H399L356 126Q351 137 341 137H325Q314 137 310 126ZM382 137L422 42Q427 29 442 29H457Q472 29 477 42L511 137H472L466 119H428L420 137ZM437 94H459L449 61Z"/>
+ </defs>
+ <g transform="translate(8 1) skewX(-9)" stroke-linejoin="round">
+ <use href="#letters" transform="translate(0 10)" fill="#073351" stroke="#062e54" stroke-width="14"/>
+ <use href="#letters" transform="translate(0 5)" fill="#0099bb" stroke="#0099bb" stroke-width="9"/>
+ <use href="#letters" fill="url(#face)" stroke="#0a4669" stroke-width="6" paint-order="stroke"/>
+ <path d="M217 58Q218 79 238 83Q219 86 217 108Q214 87 195 83Q214 79 217 58" fill="url(#golden)"/>
+ <path d="M143 100Q113 149 238 99Q321 64 286 53Q348 59 230 111Q96 164 143 100" fill="#ffb02d" stroke="#ffe978" stroke-width="2"/>
+ <path d="M151 7q1 14 15 16-14 3-15 17-3-14-16-17 13-2 16-16M402 2q2 11 12 13-10 2-12 13-3-11-13-13 10-2 13-13" fill="#fff579"/>
+ </g></svg>
+ <h1>Molnöarnas hemlighet</h1>
+ <nav id="choices">
+ <button class="primary" id="new"><svg><use href="#play"/></svg>Spela</button>
+ <button id="resume" hidden><svg><use href="#play"/></svg>Fortsätt</button>
+ <div class="pair"><button data-ui="guide"><svg><use href="#pad"/></svg>Kontroller</button><button data-ui="settings"><svg><use href="#tune"/></svg>Inställningar</button></div>
+ </nav>
+ </div>
+</section>
+<div id="bar" hidden>
+ <a href="/?view=games" id="back" aria-label="Tillbaka till Fritidsparken"><svg><use href="#prev"/></svg>Fritidsparken</a>
+ <div id="counts" hidden><div class="glass" id="life"><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg></div>
+ <div class="glass"><svg><use href="#gem"/></svg><span id="score">0</span></div>
+ <div class="glass"><svg><use href="#bud"/></svg><span id="pals">0/5</span></div></div>
+ <div class="tools">
+ <button id="sound" class="round" aria-label="Stäng av ljud"><svg><use href="#speaker"/></svg></button>
+ <button id="full" class="round" aria-label="Helskärm"><svg><use href="#expand"/></svg></button>
+ <button id="freeze" class="round" aria-label="Pausa" hidden><svg><use href="#pause"/></svg></button>
+ </div>
+</div>
+<div id="hud" hidden>
+ <div class="glass" id="mission"></div>
+ <div id="area"></div><div id="notice" role="status"></div>
+ <button id="actionHint" class="primary" hidden></button>
+ <div id="direction" hidden>➤</div>
+ <div id="touch" hidden>
+  <div id="stick" role="button" aria-label="Styrspak"><i></i></div>
+  <button class="round" id="jumpBtn" aria-label="Hoppa"><svg><use href="#jump"/></svg></button>
+  <button class="round" id="spinBtn" aria-label="Snurra"><svg><use href="#swirl"/></svg></button>
+  <button class="round" id="useBtn" aria-label="Aktivera"><svg><use href="#bolt"/></svg></button>
+ </div>
+</div>
+<div id="cinema" hidden><strong id="introText">Molnöarnas hemlighet</strong><button id="skip">Hoppa över</button></div>
+<div id="overlay" hidden>
+ <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="heading">
+ <button class="round" id="dismiss" aria-label="Tillbaka" hidden><svg><use href="#prev"/></svg></button><h2 id="heading"></h2>
+ <div id="paused" class="dialog" hidden>
+ <button class="primary" id="again"><svg><use href="#play"/></svg>Fortsätt</button>
+ <button id="restore">Till senaste sparpunkt</button>
+ <div class="pair"><button data-ui="guide">Kontroller</button><button data-ui="settings">Inställningar</button></div>
+ <button data-ui="title">Till startmenyn</button>
+ </div>
+ <div id="settings" class="dialog" hidden>
+ <label>Grafik<select id="quality"><option value="-1">Automatisk</option><option value="0">Låg</option><option value="1">Medium</option><option value="2">Hög</option><option value="3">Ultra</option></select></label>
+ <label>Musik<input type="range" min="0" max="100" id="music"></label>
+ <label>Ljudeffekter<input type="range" min="0" max="100" id="sfx"></label>
+ <label>Kamerakänslighet<input type="range" min="20" max="180" id="sensitivity"></label>
+ <label>Lugn kamera<input type="checkbox" id="steady"></label>
+ <label>Rörelse vid landning<input type="checkbox" id="impact"></label>
+ <label>Färre effekter<input type="checkbox" id="reduce"></label>
+ <label>Visa pekknappar<input type="checkbox" id="mobile"></label>
+ </div>
+ <div id="guide" class="dialog" hidden>
+ <p>Följ de gula kristallerna till Energitemplet. Leta efter fem gömda vänner på öarna vid sidan av vägen.</p>
+ <div class="guides"><b>Spring</b><span>WASD, pilar eller vänster spak</span>
+ <b>Hoppa</b><span>Mellanslag, A eller hoppknappen. Tryck igen i luften.</span>
+ <b>Snurra</b><span>F, vänsterklick, X eller virvelknappen</span>
+ <b>Aktivera</b><span>E, B eller blixtknappen</span>
+ <b>Kamera</b><span>Dra i bilden eller använd höger spak.</span>
+ <b>Paus</b><span>Esc, Start eller pausknappen</span></div>
+ <p>Gå till mitten av gula studsplattor. Gå på båda sidoknapparna för att låsa upp en dubbelbro. Framstegen sparas på din enhet.</p>
+ </div>
+ <div id="confirm" class="dialog" hidden><p>Om du börjar om ersätts ditt sparade äventyr.</p><button id="restart" class="primary">Börja om</button></div>
+ <div id="finish" class="dialog" hidden><p id="result"></p><button class="primary" id="replay">Spela igen</button><button data-ui="title">Till startmenyn</button><a href="/?view=games">Till Fritidsparken</a></div>
+ <button id="close" class="primary">Tillbaka</button>
+ </section>
+</div>
+<div id="loader"><div class="sunmark">✦</div><div id="load">Väcker Molnöarna …</div></div>
+<script src="../../js/vendor/three.min.js"></script>
+<script src="puppet.js"></script><script src="base.js"></script><script src="render.js"></script>
+<script src="craft.js"></script><script src="route.js"></script><script src="world.js"></script><script src="life.js"></script>
+<script src="game.js"></script>
+</body></html>
