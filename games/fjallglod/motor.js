@@ -35,8 +35,8 @@ function cameraFor(r, dt, init = false) {
     behindX = c.mid(behindZ) + clamp(behindX - c.mid(behindZ), 2 - c.width, c.width - 2);
   camX = follow(camX, behindX, 23);
   camZ = behindZ;
-  let eye = max(surface(c, camX, camZ) + 1.85, surface(c, r.x, z) + camGrade * dist + 1.79 + r.air * 0.83);
-  if (r.rail > 0) eye += 0.24;
+  let eye = max(surface(c, camX, camZ) + 1.85, surface(c, r.x, z) + camGrade * dist + 1.79 + r.air * 0.996);
+  if (r.rail > 0) eye += max(0.24, r.boxY);
   camY = follow(camY, eye, 42);
   camY = max(surface(c, camX, camZ) + 1.63, camY);
   camera.position.set(camX, camY, camZ);
@@ -44,10 +44,10 @@ function cameraFor(r, dt, init = false) {
     dy =
       camGrade * 13.85 +
       (portrait ? -0.63 : -0.25) +
-      r.air * 0.27 +
+      min(1.35, r.air * 0.28) +
       max(0, camY - surface(c, r.x, z) - r.air - 1.85 - camGrade * dist) * 2.65;
   camera.lookAt(camX + sin(theta) * 14, camY - dy, camZ - cos(theta) * 14);
-  camera.fov = portrait ? 68 : 52 + (db.less ? 2 : clamp(sp / 31) * 7);
+  camera.fov = (portrait ? 65 : 50) + (db.less ? 2 : clamp(sp / 40) ** 1.65 * (portrait ? 8 : 17));
   camera.updateProjectionMatrix();
 }
 function render(dt) {
@@ -163,7 +163,7 @@ function render(dt) {
   );
   if (!build) detail.userData.trimGates?.(page === "look" ? Infinity : player.root.position.z);
   if (!["race", "menu", "choose"].includes(page)) {
-    plume.count = 0;
+    flakes.count = plume.count = 0;
     for (let o of contact) o.visible = false;
   }
   environment(dt);

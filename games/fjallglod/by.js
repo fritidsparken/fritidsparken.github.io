@@ -122,7 +122,7 @@ function liftLine(p, c, x1, z1, x2, z2) {
     let x = mix(x1, x2, i / n),
       z = mix(z1, z2, i / n),
       y = ground(x, z),
-      h = i === 0 || i === n ? 5.3 : c?.id === 5 && x1 !== x2 ? 24 : 11.4;
+      h = i === 0 || i === n ? 5.3 : c?.type === 2 && x1 !== x2 ? 29 : 11.4;
     points.push(V(x, y + h, z));
     if (runs.some((r) => z > r.end - 5 && z < r.start + 12 && abs(r.mid(z) - x) < r.width + 1.4)) continue;
     if (i == 0 || i == n) {
@@ -148,7 +148,8 @@ function liftLine(p, c, x1, z1, x2, z2) {
       .add(V(k * 2.7, -sin(PI * f) * 1.06, 0));
   };
   for (let k of [-1, 1])
-    for (let i = 0; i < n * 6; i++) beam(p, path(i / (n * 6), k), path((i + 1) / (n * 6), k), 0.066, ink, cube);
+    for (let i = 0; i < n * 6; i++)
+      beam(p, path(i / (n * 6), k), path((i + 1) / (n * 6), k), 0.066, ink, cube);
   return { path, len: z2 - z1 };
 }
 let cables = [],
@@ -196,7 +197,10 @@ function prepare(c, mode, build = []) {
         box(p, x, y + 4.3, z, 0.18, 8.6, 0.18, ink);
         box(p, x, y + 8.45, z, 1.63, 0.66, 0.54, glow);
       }
-      if (((c.id === 6 && k < 0) || c.id === 10 || (c.id === 9 && k > 0) || (c.id === 4 && k > 0)) && i > 45) {
+      if (
+        ((c.id === 6 && k < 0) || c.id === 10 || (c.id === 9 && k > 0) || (c.id === 4 && k > 0)) &&
+        i > 45
+      ) {
         let h = random() * 18 + 6;
         let m = item(
           p,
@@ -291,6 +295,18 @@ function prepare(c, mode, build = []) {
     };
   }
   for (let e of c.features) ramp(p, e, c);
+  for (let b of c.boosts || []) {
+    function at(u, x, h = 0.075) {
+      const z = b.z + u,
+        X = c.mid(z) + b.x - c.mid(b.z) + x;
+      return V(X, surface(c, X, z) + h, z);
+    }
+    for (let k of [-1, 1]) {
+      for (let j = 0; j < 4; j++)
+        beam(p, at(j * 2.7, 0), at(j * 2.7 + 1.6, k * 2.55), 0.42, j === 0 ? 0xff7311 : 0x039bcb, cube, 0.07);
+      for (let j = 0; j < 11; j++) beam(p, at(j, k * 2.7), at(j + 1, k * 2.7), 0.12, 0x087ca5);
+    }
+  }
   let x = c.mid(c.end),
     z = c.end,
     y = ground(x, z);

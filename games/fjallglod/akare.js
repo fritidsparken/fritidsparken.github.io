@@ -92,7 +92,8 @@ function skier(kit = 0, ghost = false) {
         let a = (j * TAU) / n,
           k = i * (n + 1) + j,
           fold =
-            sin(63 * y + 1.6 * sin(a * 3 + 12 * y) + 0.38 * sin(a * 7)) * wr + 0.28 * wr * sin(124 * y + a * 4),
+            sin(63 * y + 1.6 * sin(a * 3 + 12 * y) + 0.38 * sin(a * 7)) * wr +
+            0.28 * wr * sin(124 * y + a * 4),
           f = 1 + fold;
         pts.push(w * cos(a) * f, y, d * sin(a) * f + z);
         uv.push(j / n, i / (rows.length - 1));
@@ -123,7 +124,15 @@ function skier(kit = 0, ghost = false) {
       rows = [];
     for (let i = 0; i < L; i++) {
       let t = i / (L - 1),
-        c = leg ? (t < 0.12 || abs(t - 0.49) < 0.07 ? coal : pants) : t > 0.67 ? burg : t < 0.08 ? coal : skin;
+        c = leg
+          ? t < 0.12 || abs(t - 0.49) < 0.07
+            ? coal
+            : pants
+          : t > 0.67
+            ? burg
+            : t < 0.08
+              ? coal
+              : skin;
       rows.push([t, 0.1, 0.1, 0, c]);
     }
     let a = loft(root, rows, fabric, 0, n),
@@ -453,9 +462,19 @@ function skier(kit = 0, ghost = false) {
     root.rotation.order = "YXZ";
     root.rotation.set(
       mix(g, clamp((r.vy || 0) * 0.023, -0.28, 0.25), fly) - grab * 0.13,
-      -a + onRail * 0.73,
+      -a + onRail * (r.test?.side ? 1.52 : 0.14),
       r.fall ? 1.2 : 0,
     );
+    if (air > 0 && abs(r.flipAngle || 0) > 0.001) {
+      let f = r.flipAngle,
+        pivot = V(0, 0.71, 0);
+      // Off-axis spin or full somersault centred on the skier's mass.
+      if (r.cork) {
+        root.rotateZ(r.cork * 1.35 * sin(f / 2));
+        root.rotateX(-0.74 * sin(f / 2));
+      } else root.rotateX(f);
+      root.position.add(V(0, 0.71, 0).sub(pivot.applyQuaternion(root.quaternion)));
+    }
     let hip = V(
       l * 0.32,
       0.94 -
@@ -463,6 +482,7 @@ function skier(kit = 0, ghost = false) {
         0.122 * abs(l) -
         0.16 * press -
         0.15 * fly -
+        (r.flipAngle ? 0.095 : 0) -
         0.11 * (r.crouch || 0) +
         0.009 * sin(t * 7),
       0.064 + 0.106 * v,

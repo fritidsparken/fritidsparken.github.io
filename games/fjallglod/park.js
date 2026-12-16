@@ -80,7 +80,7 @@ function initForest(custom = []) {
     if (list.some((c) => abs(z - c.size * 0.42 - c.end) < 9 && abs(x - c.mid(z) + c.width + 6) < 9)) continue;
     if (
       rand() >
-        (0.55 + 0.24 * cos(x * 0.053 + z * 0.048) + 0.18 * sin(z * 0.089)) * clamp(2 - h / 255, 0.07, 1) ||
+        (0.69 + 0.24 * cos(x * 0.053 + z * 0.048) + 0.18 * sin(z * 0.089)) * clamp(2 - h / 255, 0.07, 1) ||
       list.some(
         (c) =>
           z > c.end - 8 &&
@@ -147,7 +147,8 @@ function ribbon(c) {
     let m = mesh(own(g), c.powder ? bankMaterial : pisteMat, detail);
     m.receiveShadow = true;
     m.castShadow = fine;
-    if (fine && page !== "build") Object.assign(m.userData, { z: low + 22, high: g, low: grid(16, 18, point) });
+    if (fine && page !== "build")
+      Object.assign(m.userData, { z: low + 22, high: g, low: grid(16, 18, point) });
   }
 }
 function ramp(p, e, c = current) {
@@ -155,20 +156,76 @@ function ramp(p, e, c = current) {
   let { x, z, r, h } = e;
   if (["box", "rail"].includes(e.kind)) {
     let rail = e.kind === "rail",
-      w = rail ? 0.19 : r * 2;
+      w = rail ? 1.02 : r * 2;
+    const at = (d, k = 0, v = 0) => V(railX(c, e, z - d) + k, railHeight(c, e, z - d) + v, z - d);
     for (let j = 0; j < e.len; j++) {
-      let Z = z - j - 0.5,
-        X = railX(c, e, Z),
-        Y = ground(X, Z) + h;
-      let o = group(p, X, Y, Z);
+      let tint = c.id === 8 ? 0xf12980 : 0xff5816;
+
+      // Horizontal sweep along the track, including its lateral bend.
+      let A = at(j),
+        B = at(j + 1),
+        mid = A.clone().lerp(B, 0.5),
+        o = group(p, ...mid);
       o.rotation.order = "YXZ";
-      o.rotation.set(-Math.atan(slope(X, Z)), -Math.atan(railX(c, e, Z - 0.5) - railX(c, e, Z + 0.5)), 0);
-      box(o, 0, -0.16, 0, w, 0.29, 1.15, 0x086878);
-      box(o, 0, -0.025, 0, w + 0.035, 0.05, 1.17, 0xb5c6ce);
-      if (!rail) for (let k of [-1, 1]) box(o, k * w * 0.49, -0.02, 0, 0.076, 0.064, 1.14, 0xff7635);
-      if (j % 2 === 0) box(o, 0, -h * 0.5, 0, w * 0.7, h, 0.16, ink);
+      o.rotation.set(Math.asin((B.y - A.y) / A.distanceTo(B)), -Math.atan(B.x - A.x), 0);
+      box(o, 0, -0.17, 0, w, 0.32, A.distanceTo(B) + 0.05, 0x103246);
+      box(o, 0, -0.029, 0, w, 0.058, A.distanceTo(B) + 0.02, 0x65768a);
+      for (let k of [-1, 1]) {
+        beam(p, at(j, k * w * 0.49, -0.07), at(j + 1, k * w * 0.49, -0.07), 0.16, 0xddebff);
+        box(o, k * w * 0.498, -0.24, 0, 0.065, 0.16, A.distanceTo(B) + 0.04, tint);
+      }
+      if (j % 3 === 0) {
+        let t = at(j),
+          h = t.y - ground(t.x, t.z);
+        box(p, t.x, t.y - h * 0.5 - 0.19, t.z, w * 0.57, h, 0.19, ink);
+        box(p, t.x, t.y - h + 0.12, t.z, w * 0.88, 0.24, 0.68, tint);
+      }
     }
+    sign(
+      p,
+      rail ? "RAIL  /  " + e.len + " M" : "BOX",
+      x,
+      railHeight(c, e, z) - 0.23,
+      z + 0.13,
+      min(w, 1.8),
+      0.32,
+      "#08233c",
+      "#61ffff",
+    );
   } else {
+    if (e.kind === "hopp") {
+      let tint = c.id === 8 ? 0xff2976 : 0x007eae;
+      for (let k of [-1, 1]) {
+        const edge = (u, off = 0) => {
+          let Z = z + u,
+            X = c.mid(Z) + e.offset + k * (r - 0.59 + off);
+          return V(X, surface(c, X, Z) + 0.052, Z);
+        };
+        for (let j = 0; j < e.L; j++) beam(p, edge(j), edge(j + 1), 0.115, tint);
+        for (let j = 0; j < 3; j++) {
+          let u = e.L * 0.47 + j * 1.35;
+          beam(p, edge(u, -0.19), edge(u + 0.85, -min(1.6, r * 0.4)), 0.19, 0x149dc9);
+        }
+        let v = edge(0, 0.01);
+        let height = e.h > 4 ? 3.8 : 2.4;
+        box(p, v.x, v.y + height * 0.43, z, 0.083, height * 1.21, 0.083, ink);
+        let cloth = group(p, v.x, v.y + height * 0.68, z);
+        cloth.rotation.z = -k * 0.11;
+        box(cloth, k * 0.42, 0, 0, 0.84, height * 0.69, 0.046, tint);
+        box(cloth, k * 0.42, height * 0.28, 0, 0.85, 0.13, 0.06, 0xffcf33);
+        sign(
+          cloth,
+          e.h > 6 ? "BIG AIR" : "FJÄLLGLÖD",
+          k * 0.42,
+          0,
+          0.034,
+          height * 0.5,
+          0.53,
+          "#0b2b49",
+        ).rotation.z = PI * 0.5;
+        for (let j = 0; j < 12; j++) beam(p, edge(-e.h * 3 - j), edge(-e.h * 3 - j - 1), 0.15, tint);
+      }
+    }
     for (let k of [-1, 1]) {
       let X = x + k * (r - 0.48),
         Y = surface(c, X, z);
@@ -215,8 +272,8 @@ let trails = instances(
     900,
   ),
   flakes = instances(
-    new T.IcosahedronGeometry(0.5),
-    new T.MeshBasicMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.65 }),
+    new T.IcosahedronGeometry(0.64),
+    new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 }),
     280,
   );
 const flakeObj = new T.Object3D(),
@@ -224,12 +281,12 @@ const flakeObj = new T.Object3D(),
   seeds = Array.from({ length: 280 }, () => [dust(), dust(), dust(), dust()]);
 function spray(r, t) {
   let on = r.air <= 0 && !r.rail,
-    amt = clamp(0.06 + abs(r.lean) * 0.8 + (r.impact || 0) + (input.brake ? 0.8 : 0)),
+    amt = clamp(0.38 + abs(r.lean) * 1.15 + (r.impact || 0) + (input.brake ? 0.8 : 0)),
     o = flakeObj;
   flakes.count = on ? floor(amt * 280 * clamp(r.speed / 9)) : 0;
   for (let m of contact) m.visible = on;
   if (!on) {
-    plume.count = 0;
+    powderCloud(r, t, 0, null);
     lastTrail = null;
     return;
   }
@@ -259,8 +316,8 @@ function spray(r, t) {
       k = i % 2 ? 1 : -1,
       s = 0.009 + v * 0.039;
     o.position.copy(now[i % 2]);
-    o.position.x += d * (k * v - 2 * r.lean);
-    o.position.y += d * (1 - d) * w * amt * 2;
+    o.position.x += d * (k * (v + 0.34) - 2.4 * r.lean) - sin(r.turn) * d * 2;
+    o.position.y += d * (1 - d) * w * amt * 6.5;
     o.position.z += 0.34 + d * (0.65 + q * 2);
     o.rotation.set(u, w, t);
     o.scale.set(s * 0.48, s * 0.36, s);
@@ -298,6 +355,7 @@ function autoLine(c, r, offset = 0) {
   return {
     steer: r.air ? 0 : clamp(Math.atan(c.tangent(q) + (c.mid(q) + offset - r.x) * 0.18), -1, 1),
     grab: r.air > 0.85,
+    brake: r.air > 1.3 && r.airT < 0.56,
   };
 }
 let opponents = [],
@@ -308,7 +366,7 @@ function parks() {
   overlay(
     "Glimmerdal · Freestyle",
     "Slopestyle",
-    '<p>Håll inne hoppknappen. Släpp vid kanten och styr i luften för att snurra. Tryck igen och håll för ett grepp. På dator fungerar även G. Styr mot lutningen på en box.</p><div class="stack">' +
+    '<p>Släpp Hoppa vid kanten. I luften blir Bromsa (↓) en volt. Styr samtidigt för en Cork 720°. Håll kvar för en dubbel på stora hopp. För en frontflip, håll grepp (Hoppa eller G) innan du trycker på volt.</p><div class="stack">' +
       [2, 5, 8]
         .map((i) =>
           btn(
@@ -342,7 +400,7 @@ function chooseAir() {
   overlay(
     "Big Air　·　Försök " + (attempts.length + 1) + " av 3",
     "Välj ansats",
-    '<p>Följ det vänstra spåret till det stora hoppet. Håll G eller tryck Hoppa i luften för ett grepp.</p><div class="stack">' +
+    '<p>Följ det vänstra spåret till det stora hoppet. Tryck Volt eller ↓ i luften. Styr samtidigt för en Cork. Håll in för en dubbelvolt.</p><div class="stack">' +
       ["Kort", "Mellan", "Lång"]
         .map((s, i) => btn(s, "take=" + i + ";start(5,'big')", i === 1 ? "primary" : ""))
         .join("") +
@@ -442,7 +500,7 @@ function extraResult() {
   }
   if (!["pipe", "big", "duel", "cross", "powder"].includes(mode)) return false;
   let r = race,
-    score = round(r.style * 600 + r.landing * 250 + min(1, r.tricks.length) * 150),
+    score = r.bigScore || 0,
     n = r.topName || "Inget landat trick";
   if (["duel", "big"].includes(mode) && !r.finalized) {
     attempts.push({ score, n });
@@ -525,17 +583,23 @@ function showRun() {
 }
 function teach() {
   let k = coach(current, race);
-  let label = race.rail
-    ? "Glid på tvären"
-    : k.grab
-      ? "Håll för grepp"
-      : k.jump
-        ? "Hoppa"
-        : k.steer < -0.12
-          ? "← Vänster"
-          : k.steer > 0.12
-            ? "Höger →"
-            : "Rakt fram";
+  if (race.air > 1.5 && race.next === 5) {
+    k.brake = true;
+    k.steer = 0.55;
+  }
+  let label = k.brake
+    ? "Volt + styr → Cork"
+    : race.rail
+      ? "Glid på tvären"
+      : k.grab
+        ? "Håll för grepp"
+        : k.jump
+          ? "Hoppa"
+          : k.steer < -0.12
+            ? "← Vänster"
+            : k.steer > 0.12
+              ? "Höger →"
+              : "Rakt fram";
   if ($("#teach")) $("#teach").textContent = "Visningsåk　·　" + label;
   return k;
 }
@@ -606,31 +670,70 @@ function snowMist() {
       map: t,
       color: 0xe6f4ff,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.81,
       depthWrite: false,
       side: T.DoubleSide,
     }),
-    36,
+    192,
   );
 }
 const plume = snowMist();
+// Two continuous wakes. Birth positions stay in world space after takeoff.
+const wake = Array.from({ length: 192 }, () => ({ age: 10 }));
+let cursor = 0,
+  lastSkis = null,
+  wakeRace,
+  prevClock = 0;
 function powderCloud(r, t, amt, now) {
+  const dt = clamp(r.time - prevClock, 0, 0.13);
+  if (wakeRace !== r || r.time < prevClock || (now && lastSkis && now[0].distanceTo(lastSkis[0]) > 7)) {
+    for (let p of wake) p.age = 10;
+    lastSkis = null;
+    wakeRace = r;
+  }
+  prevClock = r.time;
+  if (now && dt > 0 && r.speed > 1) {
+    const steps = Math.ceil(dt * 72),
+      power = amt * clamp(r.speed / 9) * (current.powder ? 1.32 : 1);
+    for (let j = 0; j < steps; j++)
+      for (let i = 0; i < 2; i++)
+        for (let layer = 0; layer < 2; layer++) {
+          let p = wake[cursor++ % wake.length],
+            k = i * 2 - 1,
+            w = (j + dust()) / steps,
+            a = now[i],
+            b = lastSkis?.[i] || a,
+            ang = r.turn,
+            side = (k * (0.48 + dust() * 1.7) - r.lean * 3.3) * (0.62 + power),
+            back = 0.25 + dust() * 0.45,
+            load = clamp(0.88 - k * r.lean * 0.42, 0.4, 1.25);
+          p.age = dt * w;
+          p.life = 0.29 + dust() * 0.28;
+          p.x = mix(a.x, b.x, w) - sin(ang) * back;
+          p.y = mix(a.y, b.y, w) + 0.065 + 0.09 * dust();
+          p.z = mix(a.z, b.z, w) + cos(ang) * back;
+          p.dx = side * cos(ang) - sin(ang) * r.speed * 0.46;
+          p.dz = side * sin(ang) + cos(ang) * r.speed * 0.46;
+          p.dy = (1.7 + dust() * 4.6) * power * load + (r.impact || 0) * 2.1;
+          p.size = (layer ? 1.26 : 0.73) * (0.37 + power) * load * (0.72 + dust() * 0.65);
+          p.theta = dust() * TAU;
+        }
+  }
+  lastSkis = now;
+  plume.count = 0;
   let o = flakeObj;
-  plume.count = min(36, round(amt * 29 * clamp(r.speed / 9) * (current.powder ? 2 : 1)));
-  for (let j = 0; j < plume.count; j++) {
-    let [u, v, w, q] = seeds[j],
-      a = (t * 2.35 + q) % 1,
-      k = j % 2 ? 1 : -1;
-    o.position.copy(now[j % 2]);
-    o.position.x += a * (k * w * 0.66 - 1.6 * r.lean);
-    o.position.y += a * (1 - a) * v * amt * 1.72;
-    o.position.z += 0.28 + a * (1 + u * 1.8);
+  for (let p of wake) {
+    if (p.age >= p.life) continue;
+    let u = p.age,
+      f = u / p.life;
+    o.position.set(p.x + p.dx * u, p.y + p.dy * u - 3.1 * u * u, p.z + p.dz * u);
     o.quaternion.copy(camera.quaternion);
-    o.rotateZ(u * 6 + t);
-    let size = (0.32 + 0.94 * a) * (0.42 + amt) * (1 - a ** 3);
-    o.scale.set(size, size * 0.74, 1);
+    o.rotateZ(p.theta + u);
+    let sz = p.size * (0.21 + 2.6 * f) * (1 - f * f);
+    o.scale.set(sz, sz * 0.78, 1);
     o.updateMatrix();
-    plume.setMatrixAt(j, o.matrix);
+    plume.setMatrixAt(plume.count++, o.matrix);
+    p.age += dt;
   }
   plume.instanceMatrix.needsUpdate = true;
 }

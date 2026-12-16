@@ -6,4 +6,4 @@
 function noGL(){document.getElementById("ui").innerHTML='<div class="overlay"><div><h2>3D-grafiken kunde inte starta</h2><p>Öppna spelet i en webbläsare med WebGL 2 och aktiverad grafikacceleration.</p><button onclick="location.reload()">Försök igen</button></div></div>'}
 if(!document.createElement("canvas").getContext("webgl2")){window.addEventListener("load",noGL)}
 document.getElementById("view").addEventListener("webglcontextlost",e=>{e.preventDefault();noGL()})
-</script><script src="three.min.js"></script><script src="pister.js"></script><script src="fjall.js"></script><script src="by.js"></script><script src="akare.js"></script><script src="park.js"></script><script src="spel.js"></script><script src="bygg.js"></script><script src="motor.js"></script></body></html>
+</script><script src="three.min.js"></script><script src="pister.js?v=3.1"></script><script src="fjall.js?v=3.1"></script><script src="by.js?v=3.1"></script><script src="akare.js?v=3.1"></script><script src="park.js?v=3.1"></script><script src="spel.js?v=3.1"></script><script src="bygg.js"></script><script src="motor.js?v=3.1"></script></body></html>

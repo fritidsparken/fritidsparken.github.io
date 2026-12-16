@@ -95,7 +95,7 @@ function clip(key, data) {
     }
   });
 }
-const recordKey = (id, aid = db.aid) => "g30-" + id + "-" + aid;
+const recordKey = (id, aid = db.aid) => "g31-" + id + "-" + aid;
 const logo =
   '<div class="brand"><svg viewBox="0 0 84 44"><circle cx="53" cy="17" r="15" fill="#ffb434"/><path d="M1 42 32 5l17 20 9-9 25 26H1" fill="#fffdf3"/><path d="M14 42 32 15 26 32l10-5 14 15M47 31l11-8 14 19-16-10 4 10" fill="#123d43"/></svg>GLIMMERDAL</div>';
 const awards = ["Solgul", "Glaciär", "Rönnbär", "Himmel", "Ljung"],
@@ -359,7 +359,7 @@ function applySettings() {
 }
 const coursePicture = (i) => "bilder/" + pad(i + 1) + ".jpg";
 let choice = 0;
-const cupKey = (id) => db.aid + "-" + id,
+const cupKey = (id) => "g31-" + db.aid + "-" + id,
   locked = (id) => runs.slice(0, floor(id / 3) * 3).some((c) => db.cup[cupKey(c.id)] === undefined);
 // Only changes affecting this ski line invalidate its record and ghost.
 function activeRecordKey(c) {
@@ -479,7 +479,12 @@ function choose(which = 0, id = selected) {
         ? medal(rec.score) + " · " + rec.score + " p · Bästa tid " + sec(rec.bestTime)
         : "Inget rekord ännu") +
       '</div><div class="row">' +
-      btn(which == 2 ? "Starta med " + animals[0].split(" ")[1] : "Starta", "fromChoice()", "primary", "play") +
+      btn(
+        which == 2 ? "Starta med " + animals[0].split(" ")[1] : "Starta",
+        "fromChoice()",
+        "primary",
+        "play",
+      ) +
       "</div>" +
       controls +
       "</div></div>",
@@ -602,7 +607,7 @@ function hud() {
     (phone ? "" : "hide") +
     '"><button id="brake">' +
     icon("stop") +
-    'Bromsa</button><button id="jump" class="jump">' +
+    '<span id="actionName">Bromsa</span></button><button id="jump" class="jump">' +
     icon("jump") +
     "Hoppa</button></div></div>";
   let pointer = null,
@@ -658,6 +663,7 @@ function updateHud() {
   $("#timer").textContent =
     mode === "free" || mode === "custom" ? round(max(r.z - c.end, 0)) + " m" : sec(r.time);
   if (mode === "cross") $("#timer").textContent = place() + " / 4";
+  $("#speed").style.color = r.turbo ? "#ffcd42" : "";
   $("#speed").textContent = round(r.speed * 3.6);
   $("#progress").style.width = (1 - (r.z - c.end) / c.size) * 100 + "%";
   let free = mode === "free" || mode === "custom";
@@ -681,9 +687,31 @@ function updateHud() {
         current.name +
         "</b>"
       : "";
+  let parkAir = c.type === 2 && r.air > 0;
+  $("#actionName").textContent = parkAir ? "Volt" : "Bromsa";
+  if (parkAir && r.airT > 0.1) {
+    const trick =
+      r.flipAngle || r.flips
+        ? (r.flips > 1 || (r.flips && r.flipAngle) ? "Dubbel " : "") +
+          (r.cork ? "Cork" : (r.flip || r.flipDone) < 0 ? "Frontflip" : "Backflip")
+        : abs(r.rot) > 1.57
+          ? round(abs(r.rot) / PI) * 180 + "°"
+          : "Lufttid";
+    $("#target").innerHTML =
+      "<small>" +
+      trick +
+      (r.grip ? " + grepp" : "") +
+      "</small><b>" +
+      r.airT.toFixed(1) +
+      " s · " +
+      r.air.toFixed(1) +
+      " m</b>";
+  }
   if (c.type === 2)
     $("#guide").textContent = r.air
-      ? "Håll " + (phone ? "Hoppa" : "G") + " för grepp"
+      ? phone
+        ? "Volt + styr för Cork"
+        : "↓ Volt  ·  ↓ + styr för Cork  ·  G Grepp"
       : input.held
         ? "Släpp för att hoppa"
         : phone
@@ -691,9 +719,11 @@ function updateHud() {
           : "← →  Sväng    •    Håll mellanslag och släpp vid kanten";
   $("#guide").classList.toggle(
     "hide",
-    (r.time > 3.4 && !(c.type === 2 && r.time < 12 && (input.held || r.air))) ||
+    (r.time > 3.4 &&
+      !(c.type === 2 && ((r.time < 12 && input.held) || (r.air && !r.flip && !r.flips && !r.grip)))) ||
       (readyTime > 0 && innerHeight < 480),
   );
+  if (c.type === 4 && r.time < 4) $("#guide").textContent = "Blå pilar ger extra fart!";
   if (mode === "pipe") {
     $("#timer").textContent =
       round(r.style * 100 + r.landing * 50 + r.tricks.length * 25 + (r.maxHeight || 0) * 10) + " p";
@@ -704,12 +734,23 @@ function updateHud() {
     $("#feedback").textContent =
       abs(r.balance) > 0.08 ? (r.balance > 0 ? "← Balansera" : "Balansera →") : "Balans ✓";
   else if (toast < r.time) $("#feedback").textContent = "";
+  if (c.type === 2 && !r.air && r.sessionScore && !c.pipe && !free && mode !== "big" && mode !== "duel") {
+    $("#timer").textContent = r.sessionScore + " p";
+    $("#timer").previousElementSibling.textContent =
+      "Stil ×" + (1 + 0.25 * clamp(r.chain - 1, 0, 4)).toLocaleString("sv-SE");
+  }
 }
 function emit(type, msg) {
   if (msg && $("#feedback")) {
     $("#feedback").textContent = msg;
     toast = race.time + 0.88;
   }
+  if (type === "hit" && race?.turbo > 2.2) {
+    audioGame.note(440, 0.15, 0.095);
+    audioGame.note(660, 0.18, 0.09, 0.07);
+    audioGame.note(880, 0.22, 0.07, 0.14);
+  }
+  if (type === "land" && race?.airT > 0.4) audioGame.note(69, 0.29, 0.2);
   audioGame.note(
     { hit: 680 + (race.combo % 5) * 70, miss: 195, fall: 104, land: 116, jump: 420 }[type],
     0.16,
@@ -724,6 +765,7 @@ function backToTrack() {
   race.test = null;
   race.switch = false;
   race.vx = 0;
+  race.flipAngle = race.flip = race.flips = 0;
   race.air = race.rail = race.spin = race.vy = race.fall = 0;
   race.speed = 4;
   lastTrail = null;
@@ -878,6 +920,13 @@ function result() {
     "</div>";
   if (!free)
     text +=
+      (c.type === 2
+        ? "<p><b>" +
+          (r.sessionScore || 0) +
+          " stilpoäng</b>　·　" +
+          (r.topName || "Försök landa ett trick") +
+          "</p>"
+        : "") +
       "<p class=legend>" +
       tasks(c, r) +
       "</p><p>" +
@@ -974,6 +1023,28 @@ function sample(arr, t) {
   let a = arr[i],
     b = arr[i + 1] || a,
     k = clamp((t - a[0]) / (b[0] - a[0] || 1));
-  let [, x, z, air, lean, turn, spin, rail, grip, boxY, speed, grabSide, vy] = a.map((v, j) => mix(v, b[j], k));
-  return { x, z, air, lean, turn, spin, rail, grip, boxY, speed, grabSide, vy };
+  let [, x, z, air, lean, turn, spin, rail, grip, boxY, speed, grabSide, vy, flipAngle, cork, impact, slide] =
+    a.map((v, j) => {
+      let delta = b[j] - v;
+      if (j === 6 || j === 13) delta = Math.atan2(sin(delta), cos(delta));
+      return v + delta * k;
+    });
+  return {
+    x,
+    z,
+    air,
+    lean,
+    turn,
+    spin,
+    rail,
+    grip,
+    boxY,
+    speed,
+    grabSide,
+    vy,
+    flipAngle,
+    cork,
+    impact,
+    test: { side: slide > 0.5 },
+  };
 }

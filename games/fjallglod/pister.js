@@ -27,11 +27,11 @@ const bases = [
   ["Kvarnfallet", 840, 1, 16, -390, 4, 3.3, 25, 17, 0, 0],
   ["Liftparken", 720, 2, 5, 390, 1, 2.6, 18, 16, 0, 0],
   ["Ravinsvängen", 1050, 3, 26, -520, 2, 5.1, 21, 15, 55, 104],
-  ["Kopparbranten", 1480, 4, 6, 520, 3, 4.2, 31, 18, 73, 117],
+  ["Kopparbranten", 1480, 4, 6, 520, 3, 4.2, 31, 18, 42, 84],
   ["Norrskensparken", 950, 2, 6, 650, 6, 3.1, 17, 17, 0, 0],
   ["Korpnålen", 980, 5, 34, -650, 0, 5.4, 20, 13, 51, 101],
   ["Iskatedralen", 1350, 1, 24, -130, 1, 4.1, 28, 16, 0, 0],
-  ["Kungslinjen", 2150, 4, 10, 780, 3, 6.4, 29, 19, 92, 143],
+  ["Kungslinjen", 2150, 4, 10, 780, 3, 6.4, 29, 19, 63, 117],
 ];
 function ground(x, z) {
   let p = max(0, z),
@@ -190,24 +190,24 @@ function design(c) {
     if (id === 5) {
       park(57, 0, 11, 0.82, 8, "våg");
       park(88, 0, 11, 1.05, 9, "våg");
-      park(153, -5, 3.8, 0.58, 5, "box", [5, 4.7, 2.4, 11], 11);
-      park(279, -5, 1.4, 0.66, 6, "rail", [4, 2.4, 0.74, 6, "box", 14, 2], 12);
-      park(409, -5, 4.6, 4.25, 12, "hopp", [5.3, 4, 2.1, 10]);
-      park(550, -5, 2, 0.8, 6, "box", [5, 4.6, 2.5, 10], 19);
-      put(592, 5, 4.6, 2.15, 10);
+      park(153, -5, 3.25, 1.15, 7, "box", [5, 5, 4.1, 13], 22);
+      park(279, -5, 1.35, 1.52, 8, "rail", [4, 2.35, 1.25, 7, "box", 28, 4], 31, -2.6);
+      park(409, -5, 5.65, 7.8, 19, "hopp", [6, 4.4, 3.8, 14]);
+      park(550, -5, 1.45, 1.74, 8, "rail", [5, 4.6, 3.0, 12], 36, 2);
+      put(612, 5, 4.6, 3.3, 11);
     } else if (id === 2) {
       for (let d of [52, 81, 110, 139]) park(d, 0, 9, 0.72 + (d - 50) * 0.005, 7, "våg");
-      park(187, -4, 4, 0.48, 5, "box", [4.6, 4, 1.58, 8], 10);
-      park(251, 0, 6, 1.65, 8);
-      park(355, 0, 8, 2.55, 10);
+      park(187, -4, 4, 0.78, 6, "box", [4.6, 4, 2.25, 10], 16);
+      park(255, 0, 5, 2.55, 10, "hopp", [-8, 1.35, 1, 7, "rail", 18]);
+      park(355, 0, 7, 4.35, 14);
     } else {
-      park(89, 0, 8, 2.7, 11);
-      park(178, -4, 1.2, 0.72, 6, "rail", [4.2, 2, 0.69, 6, "box", 14, 3], 13);
-      park(282, 2, 6, 3.2, 10);
-      park(405, -4, 4.3, 3.1, 11, "hopp", [5, 3.7, 4.5, 12]);
-      park(586, 0, 2.5, 0.9, 6, "box", [-6, 3, 2.5, 9], 15, -1.7);
-      park(718, 0, 7, 4.6, 12);
-      park(815, 0, 7, 3.6, 12);
+      park(89, 0, 8, 4.7, 14);
+      park(178, -4, 1.4, 1.75, 8, "rail", [4.2, 2, 1.28, 7, "box", 32, 5], 34, -3);
+      park(282, 2, 6, 5.85, 16);
+      park(405, -4, 4.4, 4.5, 15, "hopp", [6, 5.3, 8.6, 20]);
+      park(586, 0, 1.38, 1.8, 9, "rail", [-7, 3.8, 4.2, 13], 41, 5);
+      park(696, 0, 7, 6.4, 17);
+      park(812, 0, 7, 7.3, 19);
     }
     c.n = c.events.length;
   } else {
@@ -236,10 +236,24 @@ function design(c) {
     if (id === 11 || id === 4) put(c.size * 0.655, 9, 4.35, id === 11 ? 4.7 : 2.26, 12);
     if (id === 7) for (let f of [0.227, 0.255, 0.615, 0.79]) put(c.size * f, 0, 12, 1.65, 13, "våg");
   }
+  if (c.type === 4)
+    c.boosts = c.events
+      .map((e, i) => {
+        const z = e.z + 57;
+        return { z, x: c.mid(z) + (i % 2 ? 4 : -4) };
+      })
+      .filter((b) => b.z < c.start - 18);
   return c;
 }
 function railX(c, a, z) {
   return c.mid(z) + a.offset + a.bow * sin(clamp((a.z - z) / a.len) * PI);
+}
+function railHeight(c, a, z) {
+  return (
+    ground(railX(c, a, z), z) +
+    a.h +
+    (a.kind === "rail" ? 1.8 : 0.65) * sin(PI * clamp((a.z - z) / a.len)) ** 2
+  );
 }
 function snowSection(a, s) {
   if (a.kind === "våg") return abs(s) > a.L ? 0 : a.h * (1 + cos((PI * s) / a.L)) * 0.5;
@@ -260,7 +274,8 @@ function surface(c, x, z) {
     return y + min(5.5, 4.95 * k ** 2.48) * smooth(q * 16) * smooth((1 - q) * 12);
   }
   let curve = c.tangent(z - 5) - c.tangent(z + 5);
-  let bank = (clamp(-curve * dx * 0.12, -0.14, 0.2) * dx) / 2 + max(0, edge - 0.5) ** 2 * (c.id === 5 ? 9 : 4);
+  let bank =
+    (clamp(-curve * dx * 0.12, -0.14, 0.2) * dx) / 2 + max(0, edge - 0.5) ** 2 * (c.id === 5 ? 9 : 4);
   y += max(-0.03, bank) * smooth(q * 21) * smooth((1 - q) * 14);
   if (c.id === 5 && q > 0.22 && q < 0.36)
     y += smooth((q - 0.22) * 20) * smooth((0.36 - q) * 20) * 3.1 * smooth((-dx - 3) / 10);
@@ -355,6 +370,7 @@ function advance(r, c, dt, key, help, mode, emit) {
     on = !r.air,
     ev = c.events[r.next],
     active = !["free", "custom", "powder"].includes(mode);
+  r.turbo = max(0, (r.turbo || 0) - dt);
   r.impact = max(0, r.impact - 3.6 * dt);
   if (r.fall) {
     r.fall = max(0, r.fall - dt);
@@ -365,7 +381,7 @@ function advance(r, c, dt, key, help, mode, emit) {
   let angle = r.heading ?? Math.atan(u),
     aim = steer * 1.03,
     edge = Math.sign(lat) * max(0, abs(lat) - c.width + 4);
-  if (!steer && help < 2) aim = Math.atan(c.tangent(r.z - 4) - lat * (help ? 0.019 : 0.063));
+  if (!r.flip && !steer && help < 2) aim = Math.atan(c.tangent(r.z - 4) - lat * (help ? 0.019 : 0.063));
   if (c.pipe) aim = steer * 1.18;
   let ride = r.rail > 0;
   if (on && !ride) {
@@ -378,19 +394,23 @@ function advance(r, c, dt, key, help, mode, emit) {
   let gradient = (surface(c, r.x + vx * 0.16, r.z - vz * 0.16) - y) / 0.16;
   if (on) {
     let drive = ride ? slope(r.x, r.z) : -gradient;
-    let cap = [15 + c.level * 2.7, 23 + c.level * 2, 36][help];
+    let downhill = c.type === 4;
+    let cap = downhill
+      ? [38, 42, 46][help] + (r.turbo ? 6 : 0)
+      : [15 + c.level * 2.7, 23 + c.level * 2, 36][help];
     sp +=
       dt *
       ((9.81 * drive) / sqrt(1 + drive * drive) +
         (sp < 7 ? 3.7 : 0.34) -
-        0.0039 * sp * sp -
+        (downhill ? 0.00165 : 0.0039) * sp * sp +
+        (downhill ? 1.16 : 0) -
         0.34 * abs(steer) -
         (key.brake ? 13 : 0) -
         max(0, sp - cap) * 3 -
         abs(edge) * 1.25 -
         (c.powder ? 0.54 : 0));
   }
-  sp = r.speed = clamp(sp, key.brake ? 0 : 3, 37);
+  sp = r.speed = clamp(sp, key.brake ? 0 : 3, c.type === 4 ? 47 : 37);
   r.peak = max(r.peak, sp);
   r.vx = vx * sp;
   r.z -= vz * sp * dt;
@@ -411,6 +431,12 @@ function advance(r, c, dt, key, help, mode, emit) {
     r.rot = 0;
     r.vy = v;
     r.grabTime = 0;
+    r.flip = 0;
+    r.flipAngle = 0;
+    r.cork = 0;
+    r.flips = 0;
+    r.wasBrake = !!key.brake;
+    r.entrySwitch = r.switch;
     r.originZ = r.z;
     r.airT = 0;
     r.high = 0;
@@ -434,18 +460,37 @@ function advance(r, c, dt, key, help, mode, emit) {
             ? "Vänstergrepp"
             : "Högergrepp"
           : "Rakt hopp";
+    if (!b && r.flips)
+      name =
+        (r.flips > 1 ? "Dubbel " : "") +
+        (r.cork ? "Cork " + 720 * r.flips + "°" : r.flipDone < 0 ? "Frontflip" : "Backflip") +
+        (held ? " + grepp" : "");
+    if (!b && r.entrySwitch) name = "Switch " + name;
+    if (b && r.feature?.kind === "rail") name = r.test.side ? "Railslide" : "Rakt railglid";
+    if (b && r.test.exit && deg) name += " + " + deg + "° ut";
     let level = b
       ? r.test.side && abs(r.balance) < 0.45
         ? 1
         : r.test.side
           ? 0.8
           : 0.6
-      : deg >= 360 || (deg && held) || r.grabTime > 0.4
+      : r.flips || deg >= 360 || (deg && held) || r.grabTime > 0.4
         ? 1
         : held || deg
           ? 0.8
           : 0.6;
     if (!bad) {
+      r.chain = shaky ? 0 : (r.chain || 0) + 1;
+      r.bigScore = round(
+        250 * level +
+          (shaky ? 60 : 180) +
+          min(1440, deg) * 0.21 +
+          (r.flips || 0) * 115 +
+          (r.cork ? 60 : 0) +
+          (held ? 80 : 0) +
+          min(15, r.high || 0) * 7,
+      );
+      r.sessionScore = (r.sessionScore || 0) + round(r.bigScore * (1 + 0.25 * clamp(r.chain - 1, 0, 4)));
       r.style += level;
       r.landing += shaky ? 0.5 : 1;
       if (!r.tricks.includes(name)) r.tricks.push(name);
@@ -454,8 +499,12 @@ function advance(r, c, dt, key, help, mode, emit) {
         r.highlight = r.time;
         r.topName = name;
       }
-      emit("hit", name + (shaky ? " · Nära!" : " · Rent landat!"));
+      emit(
+        "hit",
+        name + (shaky ? " · Nära!" : r.chain > 1 ? " · " + r.chain + " i rad!" : " · Rent landat!"),
+      );
     } else {
+      r.chain = 0;
       r.fall = 0.61;
       emit("fall", "Försök igen!");
     }
@@ -465,20 +514,25 @@ function advance(r, c, dt, key, help, mode, emit) {
     let a = r.feature;
     r.balance += (steer * 0.95 + sin(r.time * 5) * 0.49) * dt * (help + 0.26);
     r.x = railX(c, a, r.z) + r.railOffset;
-    r.boxY = ground(r.x, r.z) + a.h - surface(c, r.x, r.z);
+    r.heading = Math.atan(railX(c, a, r.z - 0.5) - railX(c, a, r.z + 0.5));
+    r.turn = r.heading;
+    r.boxY = railHeight(c, a, r.z) - surface(c, r.x, r.z);
     r.rail += dt;
     if (abs(steer) > 0.27 && r.test) r.test.side = true;
     if (a.z - r.z >= a.len || key.jump || abs(r.balance) > 1) {
-      judge(abs(r.balance) > 1, abs(r.balance) > 0.54);
-      takeoff(key.jump ? 3 : 0);
+      const popOff = key.jump && abs(r.balance) <= 1 && r.test;
+      if (popOff) r.test.exit = true;
+      else judge(abs(r.balance) > 1, abs(r.balance) > 0.54);
+      takeoff(key.jump ? 3.8 : 0);
       r.air += max(0, r.boxY);
       r.boxY = 0;
     }
   } else if (on) {
     let lip = (c.features || []).find((a) => a.z <= prevZ && a.z > r.z && abs(r.x - a.x) <= a.r);
     if (lip && ["rail", "box"].includes(lip.kind)) {
+      r.grabTime = r.high = r.cork = r.flips = 0;
       r.rail = 0.01;
-      r.railOffset = r.x - lip.x;
+      r.railOffset = lip.kind === "rail" ? clamp(r.x - lip.x, -0.31, 0.31) : r.x - lip.x;
       r.feature = lip;
       r.balance = 0;
       r.rot = 0;
@@ -490,7 +544,13 @@ function advance(r, c, dt, key, help, mode, emit) {
         r.heading = -angle * 0.76;
         takeoff(4.8 + 1.6 * r.crouch);
       } else if (key.jump || (lip && lip.kind === "hopp") || ((slopeOut - gradient) * sp > 1.08 && sp > 7)) {
-        takeoff((slopeOut * sp) / sqrt(1 + slopeOut * slopeOut) + pop);
+        let launch = (slopeOut * sp) / sqrt(1 + slopeOut * slopeOut) + pop;
+        if (lip?.kind === "hopp") {
+          let major = lip.h >= 4;
+          r.speed = min(r.speed, major ? 21 : 18);
+          launch = min(major ? 9.5 : 6.7, launch - pop + min(2.4, lip.h * 0.41)) + pop * 0.49;
+        }
+        takeoff(launch);
       }
     }
   } else {
@@ -505,15 +565,49 @@ function advance(r, c, dt, key, help, mode, emit) {
       r.grabTime += dt;
     }
     r.grip = clamp((r.grip || 0) + (holding ? 6 : -9) * dt);
-    r.rot += steer * dt * (r.grip ? 7.4 : 5.88);
+    // Predict contact on the actual landing slope before committing a full inversion.
+    if (key.brake && !r.wasBrake && !r.flip && !r.flips && (c.type === 2 || c.pipe)) {
+      let t = 0.04;
+      for (; t < 5; t += 0.04)
+        if (ny + r.air + r.vy * t - 4.905 * t * t <= surface(c, r.x + r.vx * t, r.z - vz * sp * t)) break;
+      if (t > 0.64) {
+        r.flip = key.held || key.grab ? -1 : 1;
+        r.cork = abs(steer) > 0.27 ? Math.sign(steer) : 0;
+        r.flipStart = r.airT;
+        r.flipDuration = min(1.05, t - 0.09);
+        r.baseRot = r.rot;
+        r.remaining = t;
+      }
+    }
+    r.wasBrake = !!key.brake;
+    if (r.flip) {
+      let t = r.airT - r.flipStart;
+      if (t >= r.flipDuration && r.flips === 0 && key.brake && r.remaining - t > 0.78) {
+        r.flips = 1;
+        r.flipStart = r.airT;
+        r.flipDuration = min(1, r.remaining - t - 0.1);
+        t = 0;
+      }
+      let f = clamp(t / r.flipDuration),
+        u = mix(f, smooth(f), 0.56);
+      if (f >= 1) {
+        r.flips++;
+        r.flipAngle = 0;
+        r.flipDone = r.flip;
+        r.flip = 0;
+      } else r.flipAngle = TAU * u * r.flip;
+      if (r.cork) r.rot = r.baseRot + 2 * TAU * (f >= 1 ? r.flips : r.flips + u) * r.cork;
+    } else r.rot += steer * dt * (r.grip ? 7.4 : 5.88);
     let target = round(r.rot / PI) * PI;
-    if (!steer && help < 2) r.rot = mix(r.rot, target, dt * 5);
+    if (!r.flip && !steer && help < 2) r.rot = mix(r.rot, target, dt * 5);
     r.spin = (r.switch ? PI : 0) + r.rot;
     if (r.air <= 0) {
       r.air = 0;
       r.impact = clamp(0.24 + abs(r.vy - gradient * sp) * 0.056);
       r.vy = 0;
-      let error = abs(target - r.rot);
+      let error = max(abs(target - r.rot), abs(r.flipAngle || 0) > 0.4 ? 2 : 0);
+      r.flipAngle = 0;
+      r.flip = 0;
       if (abs(round(r.rot / PI)) % 2) r.switch = !r.switch;
       r.spin = r.switch ? PI : 0;
       r.grip = 0;
@@ -526,6 +620,15 @@ function advance(r, c, dt, key, help, mode, emit) {
     }
   }
   key.jump = false;
+  if (c.boosts && !r.air)
+    for (let [i, b] of c.boosts.entries()) {
+      if (prevZ >= b.z && r.z < b.z && abs(r.x - b.x) < 2.65 && !key.brake && !(r.boostMask & (1 << i))) {
+        r.boostMask = (r.boostMask || 0) | (1 << i);
+        r.turbo = 2.3;
+        r.speed = min(47, r.speed + 6);
+        emit("hit", "Fartlinje! +" + round((r.speed - sp) * 3.6) + " km/h");
+      }
+    }
   if (ev && prevZ >= ev.z && r.z < ev.z) {
     let X = mix(prevX, r.x, (prevZ - ev.z) / (prevZ - r.z)),
       dx = abs(X - ev.x),
@@ -557,6 +660,7 @@ function advance(r, c, dt, key, help, mode, emit) {
       } else if (active) emit("hit", c.type === 1 ? r.combo + " i rad!" : "");
     } else if (active) {
       r.firstMiss ??= (c.start - r.z) / c.size;
+      r.chain = 0;
       r.miss++;
       r.combo = 0;
       emit("miss", c.type === 1 ? "Ny svit!" : c.type === 2 ? "Förbi" : "+2 sek");
@@ -580,6 +684,10 @@ function advance(r, c, dt, key, help, mode, emit) {
         r.speed,
         r.grabSide || 1,
         r.vy,
+        r.flipAngle || 0,
+        r.cork || 0,
+        r.impact || 0,
+        r.test?.side ? 1 : 0,
       ].map((v) => round(v * 100) / 100),
     );
     r.last = r.time;

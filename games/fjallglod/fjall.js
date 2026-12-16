@@ -159,13 +159,13 @@ async function load3D() {
 function daylight(w) {
   weather = w;
   let n = w >= 5 ? 1 : 0,
-    s = [0.04, 0.42, 0.55, 1, 0.1, 0, 0][w];
+    s = [0.04, 0.71, 0.55, 1, 0.1, 0, 0][w];
   night.value = n;
   sunset.value = s;
   mist.value = w == 4 ? 1 : 0;
-  sun.color.set(0xfff1de).lerp(col(0xffaa73), s * 0.77);
-  sun.intensity = n ? 0.65 : w == 4 ? 0.7 : 2.08;
-  ambient.intensity = n ? 0.75 : 2.08;
+  sun.color.set(0xfff1de).lerp(col(0xffaa73), s * 0.83);
+  sun.intensity = n ? 0.98 : w == 4 ? 0.7 : 2.46;
+  ambient.intensity = n ? 0.89 : 1.86;
   ambient.color.set(n ? 0x7898dc : 0xbad7ff);
   scene.fog.color.set(n ? 0x233d61 : w === 4 ? 0xd4e3ef : 0xafceec).lerp(col(0xf4c6b7), s * 0.36);
   scene.fog.density = w === 4 ? 0.00178 : 0.00057;
@@ -255,9 +255,9 @@ function snowMat(track) {
  ${
    track
      ? `float lat=(st.x-.5)*34.; float u=lat*12.+.13*sin(wp.z*.3); float noiseX=texture2D(alt,wp.xz*.049).r;u+=.05*noiseX;
- stripe=(.5+.5*cos(u*6.283))*.115*(1.-smoothstep(.08,.94,fwidth(u)))*(1.-smoothstep(8.,30.,d));
+ stripe=(.5+.5*cos(u*6.283))*.081*(1.-smoothstep(.08,.94,fwidth(u)))*(1.-smoothstep(8.,30.,d));
  float groove=1.-smoothstep(.0,.13,abs(fract(lat*.24+.5)-.5));
- stripe+=.046*groove*(1.-smoothstep(8.,51.,d));
+ stripe+=.024*groove*(1.-smoothstep(8.,51.,d));
  stripe+=.06*smoothstep(.43,.5,abs(st.x-.5));
  float boundary=abs(abs(st.x-.5)-.395);
  diffuseColor.rgb*=mix(vec3(1.),vec3(.32,.68,.81),.57*(1.-smoothstep(.002,.006+fwidth(st.x),boundary)));`
@@ -300,9 +300,9 @@ function initSnow() {
       -3 +
       min(0, shore * 0.135) +
       amp *
-        (113 +
-          sin(x * 0.004 + z * 0.003) * 55 +
-          sin(z * 0.012 + x * 0.013) * 16 +
+        (157 +
+          sin(x * 0.004 + z * 0.003) * 102 +
+          sin(z * 0.012 + x * 0.013) * 32 +
           7 * sin(x * 0.047 + z * 0.032) +
           4 * cos(x * 0.106 - z * 0.068));
     return [x, h, z];
@@ -312,9 +312,9 @@ function initSnow() {
     float n=texture2D(t,p*.0016).r;
     float trees=texture2D(t,p*vec2(.016,.004)).r;
     float shade=clamp(dot(normalize(cross(dFdx(wp),dFdy(wp))),normalize(vec3(-.72,.6,-.39))),-.6,.95);
-    vec3 surfaceColor=mix(vec3(.15,.295,.33),vec3(.69,.792,.9),smoothstep(.61,.96,n*.34+.66*trees+shade*.095));
+    vec3 surfaceColor=mix(vec3(.15,.295,.33),vec3(.69,.792,.9),smoothstep(.72,.99,n*.43+.57*trees+shade*.14+.055*sin(wp.x*.031+wp.z*.043)));
     if(wp.y< -4.0)surfaceColor=mix(vec3(.37,.58,.71),vec3(.72,.82,.89),smoothstep(.65,.94,texture2D(t,p*vec2(.00089,.003)).r));
-    float haze=1.-exp(-distance(cameraPosition,wp)*.00053);
+    float haze=1.-exp(-distance(cameraPosition,wp)*.00036);
     vec3 c=mix(surfaceColor,mix(vec3(.61,.77,.94),vec3(.92,.76,.76),dusk),haze);
     gl_FragColor=vec4(c*mix(vec3(1.),vec3(.21,.32,.49),night),1.);
   }`;
