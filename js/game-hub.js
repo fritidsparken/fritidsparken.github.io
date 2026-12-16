@@ -1,6 +1,6 @@
 (() => {
   const games=[
-    {id:'fjallglod',title:'Fjällglöd',tag:'FRÅN TOPPEN TILL BYN',type:'3D · Skidåkning',image:'../games/fjallglod/icon.webp',text:'Susa nerför tolv backar, gör trick i parken och tävla i Fjällcupen. Åk själv, turas om med kompisar eller bygg en egen skidort!',url:'./games/fjallglod/'},
+    {id:'fjallglod',title:'Fjällglöd',tag:'FRÅN TOPPEN TILL BYN',type:'3D · Skidåkning',image:'../games/fjallglod/icon-slopestyle.webp',text:'Susa nerför tolv backar, gör trick i parken och tävla i Fjällcupen. Åk själv, turas om med kompisar eller bygg en egen skidort!',url:'./games/fjallglod/'},
     {id:'nova',title:'NOVA – Molnöarnas hemlighet',tag:'VÄCK ENERGITEMPLET',type:'3D · Plattformsäventyr',image:'../games/nova/icon.webp',text:'Dubbelhoppa mellan molnöarna, starta broar och hitta fem gömda vänner på vägen till Energitemplet.',url:'./games/nova/'},
     {id:'billiards',title:'Billiards',tag:'SIKTA OCH SÄNK ÅTTAN',type:'3D · Biljard',image:'../games/billiards/icon.webp',text:'Spela 8-ball eller 9-ball mot datorn eller en kompis. Träna på att skruva klotet och klara 30 utmaningar!',url:'./games/billiards/'},
     {id:'formula-legends',title:'Formula Legends',tag:'TA POLE POSITION',type:'Racing',image:'../games/formula-legends/icon.webp',text:'Välj team och tävla på tio banor. Kör från Monacos hamn till Las Vegas i neon, utmana ditt rekord eller vinn mästerskapet!',url:'./games/formula-legends/'},
