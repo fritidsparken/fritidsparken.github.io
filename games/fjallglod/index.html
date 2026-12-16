@@ -1,5 +1,9 @@
 <!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Fjällglöd – skidspel i 3D | Fritidsparken</title>
 <meta name="description" content="Åk skidor i Glimmerdal! Välj bland tolv backar, gör trick, tävla i Fjällcupen och bygg din egen skidort. Spela själv eller turas om med upp till fyra spelare.">
 <link rel="canonical" href="https://fritidsparken.se/games/fjallglod/">
-<meta property="og:image" content="https://fritidsparken.se/games/fjallglod/icon.webp">
-<meta name="theme-color" content="#0a3436"><link rel="stylesheet" href="stil.css"><body style="margin:0;background:#0a3436"><canvas id="view"></canvas><div id="ui"><div class="overlay"><div><h1>Fjällglöd</h1><p>Laddar skidorten …</p><a style="color:white" href="/?view=games">Till spelmenyn</a></div></div></div><script src="../../js/vendor/three.min.js"></script><script src="pister.js"></script><script src="fjall.js"></script><script src="by.js"></script><script src="akare.js"></script><script src="spel.js"></script><script src="bygg.js"></script><script src="motor.js"></script></body></html>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a3436"><link rel="stylesheet" href="stil.css"><body style="margin:0;background:#0a3436"><canvas id="view"></canvas><div id="ui"><div class="overlay"><div><h1>Fjällglöd</h1><p>Laddar skidorten …</p><a style="color:white" href="/?view=games">Till spelmenyn</a></div></div></div><script>
+function noGL(){document.getElementById("ui").innerHTML='<div class="overlay"><div><h2>3D-grafiken kunde inte starta</h2><p>Öppna spelet i en webbläsare med WebGL 2 och aktiverad grafikacceleration.</p><button onclick="location.reload()">Försök igen</button></div></div>'}
+if(!document.createElement("canvas").getContext("webgl2")){window.addEventListener("load",noGL)}
+document.getElementById("view").addEventListener("webglcontextlost",e=>{e.preventDefault();noGL()})
+</script><script src="three.min.js"></script><script src="pister.js"></script><script src="fjall.js"></script><script src="by.js"></script><script src="akare.js"></script><script src="park.js"></script><script src="spel.js"></script><script src="bygg.js"></script><script src="motor.js"></script></body></html>

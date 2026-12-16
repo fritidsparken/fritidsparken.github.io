@@ -7,7 +7,7 @@ och ljudsyntes har skapats för den här versionen. Inga resurser extraherades u
 Grafikbibliotek
 Three.js r160 (npm three 0.160.1) · MIT
 https://github.com/mrdoob/three.js/tree/r160
-Three.js GLTFExporter användes för separat GLB-export.
+Alla spelmodeller skapas lokalt i JavaScript.
  
 Höjddata
 Mapzen Terrain Tiles, a Linux Foundation project, via AWS Open Data.
@@ -27,6 +27,8 @@ Snow 01, Rob Tuytel · 1k diffuse
 https://polyhaven.com/a/snow_01
 Snow 02, Rob Tuytel · 1k OpenGL normal
 https://polyhaven.com/a/snow_02
+Snow 04, Rob Tuytel · 1k OpenGL normal, lokalt namn snow-alt.jpg
+https://polyhaven.com/a/snow_04
 Rock Face 03, Dario Barresi och Rico Cilliers · 1k diffuse
 https://polyhaven.com/a/rock_face_03
 

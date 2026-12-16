@@ -115,18 +115,6 @@ function sign(p, str, x, y, z, w, h, bg = "#103d40", fg = "#ffffff") {
   );
   return m;
 }
-function ramp(p, e) {
-  let { x, z, r } = e,
-    y = ground(x, z),
-    b = group(p, x, y + 0.088, z),
-    boxy = e.kind === "box",
-    len = boxy ? 8 : 4;
-  b.rotation.x = -Math.atan(slope(x, z)) - (boxy ? 0.035 : 0.14);
-  box(b, 0, 0.02, 0, r * 2, 0.52, len, boxy ? ink : 0xe9f7fe);
-  if (!boxy) box(b, 0, 0.295, -1.81, r * 2, 0.035, 0.23, 0xee7929);
-  for (let k of [-1, 1]) box(b, k * (r - 0.08), 0.29, 0, 0.19, 0.04, len, 0x0fbdb6);
-  for (let u = -1; u <= 1; u++) box(b, u * 1.4, 0.298, 0, 0.12, 0.03, 1.6, 0xff9638);
-}
 function liftLine(p, c, x1, z1, x2, z2) {
   let n = Math.ceil((z2 - z1) / 74),
     points = [];
@@ -134,7 +122,7 @@ function liftLine(p, c, x1, z1, x2, z2) {
     let x = mix(x1, x2, i / n),
       z = mix(z1, z2, i / n),
       y = ground(x, z),
-      h = i === 0 || i === n ? 5.3 : 11.4;
+      h = i === 0 || i === n ? 5.3 : c?.id === 5 && x1 !== x2 ? 24 : 11.4;
     points.push(V(x, y + h, z));
     if (runs.some((r) => z > r.end - 5 && z < r.start + 12 && abs(r.mid(z) - x) < r.width + 1.4)) continue;
     if (i == 0 || i == n) {
@@ -160,8 +148,7 @@ function liftLine(p, c, x1, z1, x2, z2) {
       .add(V(k * 2.7, -sin(PI * f) * 1.06, 0));
   };
   for (let k of [-1, 1])
-    for (let i = 0; i < n * 6; i++)
-      beam(p, path(i / (n * 6), k), path((i + 1) / (n * 6), k), 0.066, ink, cube);
+    for (let i = 0; i < n * 6; i++) beam(p, path(i / (n * 6), k), path((i + 1) / (n * 6), k), 0.066, ink, cube);
   return { path, len: z2 - z1 };
 }
 let cables = [],
@@ -180,6 +167,7 @@ function prepare(c, mode, build = []) {
   fox = null;
   ribbon(c);
   let random = rng(c.id + 138);
+  landmarks(c, p);
   banks(c, p, rng(c.id + 349));
   let basic = mode === "free" || mode === "custom",
     last = [null, null];
@@ -208,10 +196,7 @@ function prepare(c, mode, build = []) {
         box(p, x, y + 4.3, z, 0.18, 8.6, 0.18, ink);
         box(p, x, y + 8.45, z, 1.63, 0.66, 0.54, glow);
       }
-      if (
-        ((c.id === 6 && k < 0) || c.id === 10 || (c.id === 9 && k > 0) || (c.id === 4 && k > 0)) &&
-        i > 45
-      ) {
+      if (((c.id === 6 && k < 0) || c.id === 10 || (c.id === 9 && k > 0) || (c.id === 4 && k > 0)) && i > 45) {
         let h = random() * 18 + 6;
         let m = item(
           p,
@@ -244,14 +229,14 @@ function prepare(c, mode, build = []) {
       }
     }
   }
-  const gates = group(detail), gateRanges = [];
+  const gates = group(detail),
+    gateRanges = [];
   if (!basic || c.type === 2)
-    for (let e of (c.type === 1 || c.type === 2 ? c.events : [...c.events].reverse())) {
+    for (let e of c.type === 1 || c.type === 2 ? c.events : [...c.events].reverse()) {
       let z = e.z;
       for (let x of e.alt == null ? [e.x] : [e.x, e.alt]) {
         let y = ground(x, z);
         if (c.type === 2) {
-          ramp(p, { ...e, x, kind: x != e.x ? "hopp" : e.kind });
           continue;
         }
         if (c.type === 1) {
@@ -305,7 +290,7 @@ function prepare(c, mode, build = []) {
       batch.count = i ? ends[i - 1].end : 0;
     };
   }
-  for (let e of c.props) ramp(p, e);
+  for (let e of c.features) ramp(p, e, c);
   let x = c.mid(c.end),
     z = c.end,
     y = ground(x, z);
@@ -319,17 +304,48 @@ function prepare(c, mode, build = []) {
   for (let k = -8; k < 9; k += 0.5)
     box(p, x + k, ground(x + k, z) + 0.127, z, 0.51, 0.04, 0.47, (k * 2) % 2 ? ink : chalk);
   for (let j = 0; j < 48; j++) {
-    let sz = 9 + random() * 34,
+    let sz = c.end + random() * 34,
       sx = c.mid(sz) + (j % 2 ? 1 : -1) * (c.width + random() * 3),
       h = ground(sx, sz);
     let clr = [ink, scarlet, 0xe29d27, 0x165866][j % 4];
-    box(p, sx, h + 0.91, sz, 0.54, 1.57, 0.49, clr);
-    item(p, stone, sx, h + 1.82, sz, 0.42, 0.45, 0.42, chalk);
+    item(p, stone, sx, h + 1.14, sz, 0.59, 0.91, 0.44, clr);
+    for (let d of [-1, 1]) {
+      item(p, stone, sx + d * 0.136, h + 0.47, sz, 0.235, 1.04, 0.28, ink);
+      item(p, stone, sx + d * 0.13, h + 0.098, sz + 0.06, 0.22, 0.21, 0.38, ink);
+    }
+    item(p, stone, sx, h + 1.62, sz, 0.37, 0.38, 0.38, 0xc28361);
+    item(p, stone, sx, h + 1.65, sz + 0.13, 0.34, 0.15, 0.19, ink);
+    item(p, stone, sx, h + 1.79, sz, 0.42, 0.31, 0.42, chalk);
     beam(p, V(sx, h + 1.35, sz), V(sx + 0.54 * sin(j), h + 1.97, sz + 0.24), 0.146, clr);
   }
   let lz = c.size * 0.42 + c.end,
     lx = c.mid(lz) - c.width - 6;
-  house(p, lx, lz, 1.22, scarlet);
+  let lodge = house(p, lx, lz, 1.22, scarlet);
+  for (let k of [-1, 1]) {
+    for (let i = -19; i <= 19; i++) box(lodge, i * 0.2, 3.24, k * 3.012, 0.037, 4.35, 0.032, 0x952919);
+    for (let i = -14; i <= 14; i++) box(lodge, k * 4.014, 3.24, i * 0.2, 0.04, 4.35, 0.041, 0x8c251a);
+    for (let i = -1; i <= 1; i += 2)
+      for (let y of [2.05, 4.35]) {
+        box(lodge, k * 4.19, y, 1.5 * i, 0.1, 0.078, 1.3, wood);
+        box(lodge, k * 4.18, y, 1.5 * i, 0.1, 1.29, 0.073, wood);
+        box(lodge, k * 4.15, y - 0.65, i * 1.5, 0.38, 0.12, 1.65, chalk);
+      }
+    for (let j = 0; j < 42; j++)
+      item(lodge, stone, k * 4.79, 5.51, j * 0.18 - 3.66, 0.35, 0.29 + 0.15 * sin(j), 0.46, chalk);
+    for (let i = 0; i < 5; i++)
+      for (let j = 0; j < 6 - i; j++)
+        item(
+          lodge,
+          rod,
+          k * 4.32,
+          0.37 + i * 0.205,
+          -2.16 + j * 0.209 + 0.105 * i,
+          0.21,
+          0.53,
+          0.21,
+          0xad6e3f,
+        ).rotation.z = PI / 2;
+  }
   if (c.id === 4) {
     let w = group(p, lx + 5, lz === 0 ? 0 : ground(lx, lz) + 3, lz + 2);
     for (let j = 0; j < 12; j++) box(w, 0, 0, 0, 6, 0.22, 0.35, wood).rotation.z = (j * PI) / 12;
@@ -347,7 +363,7 @@ function prepare(c, mode, build = []) {
     for (let k of [-1, 1]) item(fox, new T.ConeGeometry(0.11, 0.29, 5), 0.44, 0.58, 0.14 * k, 1, 1, 1, wood);
     oval(fox, -0.64, -0.1, 0, 0.67, 0.29, 0.35, 0xd8903b);
   }
-  if ([7, 10].includes(c.id)) {
+  if ([7].includes(c.id)) {
     let z = c.end + c.size * 0.51,
       x = c.mid(z),
       y = ground(x, z),
@@ -367,11 +383,11 @@ function prepare(c, mode, build = []) {
         ice ? 0xc0eaff : wood,
       );
   }
-  let a = c.x + 39;
+  let a = c.x + 64;
   cables.push(liftLine(p, c, a, 0, a, c.start + 6));
   if ([3, 5, 0, 8, 11].includes(c.id)) {
-    let z = c.end + c.size * 0.63;
-    cables.push(liftLine(p, c, c.x + 44, z - 120, c.x - 53, z + 120));
+    let z = c.id === 5 ? runs[5].start - 449 : c.end + c.size * 0.63;
+    cables.push(liftLine(p, c, c.mid(z) + 77, z - 69, c.mid(z) - 74, z + 69));
   }
   pack(p);
   spawnTraffic(c);
@@ -389,7 +405,7 @@ function spawnTraffic(c) {
   chair.castShadow = true;
   chair.frustumCulled = false;
   detail.add(chair);
-  skiers = new T.InstancedMesh(cube, material(0xffffff), 500);
+  skiers = new T.InstancedMesh(stone, material(0xffffff), 3500);
   skiers.frustumCulled = false;
   detail.add(skiers);
   const o = new T.Object3D();
@@ -411,27 +427,28 @@ function spawnTraffic(c) {
         let f = (j / line.seats + (t * 2.86) / (line.len * 2)) % 1,
           k = f < 0.5 ? 1 : -1;
         let { x, y, z } = line.path(1 - abs(f * 2 - 1), k);
+        if (page !== "build" && abs(z - camera.position.z) > 550) continue;
         add(chair, x, y - 0.98, z, 0.09, 2, 0.09, ink);
         add(chair, x, y - 1.98, z, 3.42, 0.12, 0.12, ink);
         for (let d of [-1, 1]) add(chair, x + d * 1.6, y - 2.67, z, 0.09, 1.48, 0.12, ink);
         add(chair, x, y - 3.34, z, 3.34, 0.21, 1, ink);
-        add(chair, x, y - 2.95, z - 0.39 * k, 3.31, 0.75, 0.19, j % 2 ? scarlet : 0x0d7880);
-        if (j % 4 && k == 1) {
-          add(chair, x, y - 2.84, z, 0.57, 0.79, 0.41, colors[j % 5]);
-          add(chair, x, y - 2.29, z, 0.37, 0.35, 0.37, chalk);
-          add(chair, x, y - 2.33, z + 0.2, 0.35, 0.115, 0.1, ink);
+        add(skiers, x, y - 2.95, z - 0.39 * k, 3.31, 0.75, 0.19, j % 2 ? scarlet : 0x0d7880);
+        if (j % 4 && k == 1 && abs(z - camera.position.z) < 350) {
+          add(skiers, x, y - 2.84, z, 0.57, 0.79, 0.41, colors[j % 5]);
+          add(skiers, x, y - 2.29, z, 0.37, 0.35, 0.37, chalk);
+          add(skiers, x, y - 2.33, z + 0.2, 0.35, 0.115, 0.1, ink);
           for (let d of [-1, 1]) {
-            add(chair, x + 0.17 * d, y - 3.56, z + 0.46, 0.17, 0.72, 0.24, ink);
+            add(skiers, x + 0.17 * d, y - 3.56, z + 0.46, 0.17, 0.72, 0.24, ink);
             add(chair, x + 0.17 * d, y - 3.92, z + 0.46, 0.13, 0.06, 1.72, scarlet);
           }
-          add(chair, x, y - 2.99, z + 0.51, 3.37, 0.085, 0.12, ink);
+          add(skiers, x, y - 2.99, z + 0.51, 3.37, 0.085, 0.12, ink);
         }
       }
-    for (let j = 0; j < min(95, load); j++) {
+    for (let j = 0; j < min(95, page === "build" || mode === "free" ? load : 0); j++) {
       let c = paths[paths.length - 1 - (j % paths.length)],
         z = c.end + c.size * (1 - (((t * (6 + (j % 6))) / c.size + j * 0.618) % 1)),
         x = c.mid(z) + sin(t + j) * c.width * 0.46,
-        h = ground(x, z);
+        h = surface(c, x, z);
       if (page === "build") {
         let guest = guestAt(c, j, t);
         x = guest.x;
@@ -439,9 +456,12 @@ function spawnTraffic(c) {
         h = guest.y;
       } else if (paths.length === 1) {
         x = c.mid(z) + (j % 2 ? 1 : -1) * (c.width - 1.4 + sin(t + j) * 0.5);
-        h = ground(x, z);
+        h = surface(c, x, z);
       }
-      add(skiers, x, h + 0.5, z, 0.42, 0.89, 0.29, ink);
+      for (let k of [-1, 1]) {
+        add(skiers, x + k * 0.14, h + 0.49, z, 0.22, 0.93, 0.27, ink);
+        add(skiers, x + k * 0.34, h + 1.04, z, 0.176, 0.68, 0.22, colors[j % 5], 0.29 * k);
+      }
       add(skiers, x, h + 1.16, z, 0.59, 0.73, 0.45, colors[j % 5], sin(t + j) * 0.22);
       add(skiers, x, h + 1.68, z, 0.36, 0.39, 0.39, chalk);
       for (let k of [-1, 1]) add(skiers, x + k * 0.2, h + 0.12, z, 0.13, 0.07, 1.83, ink);
@@ -468,6 +488,7 @@ function spawnTraffic(c) {
     }
     scene.userData.bus.position.set(((t * 8 + 1060) % 2200) - 1100, -1.66, -111);
     for (let [b, z, y] of flags) {
+      b.visible = page === "build" || page === "look" || z <= player.root.position.z + 0.15;
       b.rotation.y = t * 1.7;
       b.position.y = y + 1.36 + 0.14 * sin(t * 3 + z);
     }
@@ -504,7 +525,7 @@ function banks(c, p, rand) {
       if (f < 6.2) continue;
       if ([3, 11].includes(c.id)) {
         if (i % 4 == 0) box(p, x + 5, y + 0.51, z, 0.13, 1.23, 0.13, 0x039393);
-      } else if (c.id !== 5 || i % 4 == 0) {
+      } else if (c.id !== 5) {
         let d = (f - 6) * 0.91;
         item(p, stone, x, y - 0.41, z, d, d * 0.7, 6, 0xc3dce9);
         if (i % 6 === 1)
@@ -530,24 +551,6 @@ function banks(c, p, rand) {
       }
     }
   }
-  if (c.id === 3 || c.id === 1 || c.id === 6) {
-    const g = own(new T.PlaneGeometry(1, 1)),
-      a = new T.InstancedMesh(g, forest.userData.mats[1], 198),
-      obj = new T.Object3D();
-    for (let i = 0; i < 198; i++) {
-      let z = c.end + c.size * (0.53 + 0.31 * rand()),
-        x = c.mid(z) + (i % 2 ? 1 : -1) * (c.width + 2 + rand() * 8),
-        h = 10 + rand() * 10;
-      obj.position.set(x, ground(x, z) + h * 0.47, z);
-      obj.scale.set(h * (0.35 + 0.23 * rand()), h, 1);
-      obj.rotation.y = rand() * 1.5 - 0.75;
-      obj.updateMatrix();
-      a.setMatrixAt(i, obj.matrix);
-    }
-    a.castShadow = true;
-    a.userData.borrow = true;
-    detail.add(a);
-  }
   if (c.id === 11 || c.id === 0 || c.id === 3) {
     for (let k of [-1, 1])
       for (let i = 0; i < 3; i++) {
@@ -557,7 +560,7 @@ function banks(c, p, rand) {
         for (let j = 0; j < 13; j++) {
           let a = z + (j - 6) * 1.13,
             y = ground(x, a) + 1 + i * 0.84;
-          box(p, x, y + 0.67, a, 0.52, 1.15, 0.51, [scarlet, 0xe29d27, ink, 0x287067][(j + i) % 4]);
+          oval(p, x, y + 0.67, a, 0.52, 1.15, 0.51, [scarlet, 0xe29d27, ink, 0x287067][(j + i) % 4]);
           item(p, stone, x, y + 1.42, a, 0.46, 0.49, 0.5, chalk);
           beam(p, V(x, y + 1, a), V(x - k * 0.48, y + 1.68, a + 0.16), 0.14, ink, cube);
         }
@@ -565,3 +568,158 @@ function banks(c, p, rand) {
   }
 }
 const bankMaterial = snowMat(false);
+
+function landmarks(c, p) {
+  let rand = rng(731 + c.id);
+  const pennants = [0xfb6831, 0x039899, 0xffbd25, 0xf7fbf5, 0xbf3545];
+  function festoon(z, h = 7) {
+    let x = c.mid(z),
+      y = surface(c, x, z),
+      d = c.width;
+    for (let k of [-1, 1]) box(p, x + k * d, y + h * 0.46, z, 0.19, h * 1.14, 0.19, wood);
+    let pos = (t) => V(x + t * d, y + h - 1.6 * (1 - t * t), z);
+    for (let j = 0; j < 32; j++) {
+      let t = j / 16 - 1,
+        P = pos(t);
+      beam(p, P, pos(t + 0.0625), 0.05, ink);
+      if (c.w >= 5) item(p, stone, P.x, P.y - 0.19, z, 0.26, 0.45, 0.26, glow);
+      else item(p, flagCone, P.x, P.y - 0.44, z, 0.97, 0.95, 0.18, pennants[j % 5]).rotation.z = PI;
+    }
+  }
+  if (c.id === 0 || c.id === 2 || c.id === 8 || c.id === 11) {
+    let rows =
+      c.id === 11
+        ? [0.91, 0.934, 0.957, 0.98]
+        : c.id === 8
+          ? [0.11, 0.45, 0.94]
+          : c.id === 0
+            ? [0.14, 0.53, 0.83]
+            : [0.06, 0.425, 0.935];
+    for (let f of rows) festoon(c.start - c.size * f, c.type === 2 ? 10 : 7);
+  }
+  if (c.id === 0)
+    for (let f of [0.09, 0.48, 0.86]) {
+      let z = c.start - c.size * f,
+        x = c.mid(z) + (f === 0.48 ? -1 : 1) * (c.width - 2.2),
+        y = surface(c, x, z);
+      for (let j = 0; j < 3; j++)
+        item(p, stone, x, y + 1.05 + j * 1.39, z, 2.4 - j * 0.57, 2.36 - j * 0.54, 2.4 - j * 0.57, chalk);
+      item(p, rod, x, y + 4.63, z, 1.05, 0.67, 1.05, ink);
+      item(p, rod, x, y + 4.32, z, 1.61, 0.12, 1.61, ink);
+      item(p, rod, x, y + 3.26, z, 1.29, 0.34, 1.29, scarlet);
+      for (let k of [-1, 1]) {
+        oval(p, x + k * 0.24, y + 3.94, z + 0.56, 0.12, 0.12, 0.12, ink);
+        beam(p, V(x + k * 0.66, y + 2.42, z), V(x + k * 1.85, y + 3.21, z), 0.088, wood);
+      }
+      item(p, flagCone, x, y + 3.78, z + 0.87, 0.28, 0.84, 0.28, 0xff6724).rotation.x = PI / 2;
+    }
+  if (c.id === 10) {
+    for (let f of [0.16, 0.57, 0.79]) {
+      let a = c.start - c.size * f;
+      for (let j = 0; j < 20; j++) {
+        let z = a - j * 1.74,
+          x = c.mid(z),
+          y = ground(x, z);
+        for (let k of [-1, 1]) {
+          let h = 16 + rand() * 5,
+            w = 12 + rand() * 5;
+          item(p, iceRock, x + k * 23, y + 4, z, w + 2, h, 7, iceSurface());
+          item(p, iceRock, x + k * 16, y + 11, z, w, 9, 7, iceSurface());
+          item(p, iceRock, x + k * 6, y + 14 + rand(), z, 19, 7, 7, iceSurface());
+          for (let i = 0; i < 3; i++) {
+            let t = rand(),
+              q = item(
+                p,
+                flagCone,
+                x + k * t * 12,
+                y + 10.98,
+                z + rand(),
+                0.27 + rand(),
+                1 + rand() * 3,
+                0.63,
+                0xc0eaff,
+              );
+            q.rotation.z = PI;
+          }
+        }
+      }
+    }
+  }
+  if (c.id === 7) {
+    let z = c.end + c.size * 0.51,
+      x = c.mid(z),
+      y = ground(x, z);
+    for (let l of [-1, 1]) {
+      box(p, x, y + 13.18, z + l * 2.88, 36, 0.26, 0.24, wood);
+      for (let j = -16; j < 16; j += 4) {
+        for (let k of [-1, 1])
+          beam(
+            p,
+            V(x + j + 2 - k * 2, y + 11.46, z + l * 2.9),
+            V(x + j + 2 + k * 2, y + 13.13, z + l * 2.9),
+            0.18,
+            wood,
+            cube,
+          );
+      }
+    }
+  }
+  if (c.id === 8 && !c.pipe) {
+    for (let s of [0.14, 0.39, 0.69, 0.86])
+      for (let k of [-1, 1]) {
+        let z = c.start - c.size * s,
+          x = c.mid(z) + k * (c.width - 1),
+          y = ground(x, z);
+        for (let j = 0; j < 3; j++) {
+          let v = V(x + k * 2, y + 8, z + j * 0.89);
+          beam(p, V(x, y, z), v, 0.18, ink);
+          item(p, stone, v.x, v.y, v.z, 1.7, 0.67, 0.91, glow);
+        }
+      }
+  }
+  if (c.id === 11 || c.id === 6 || c.id === 9) {
+    for (let j = 0; j < 98; j++) {
+      let z = c.start - c.size * (0.12 + rand() * 0.63),
+        k = c.id === 9 ? -1 : c.id === 6 ? 1 : j % 2 ? 1 : -1,
+        x = c.mid(z) + k * (c.width + 11 + rand() * 14);
+      let y = ground(x, z),
+        h = (15 + rand() * 32) * (0.64 + 0.36 * sin(z * 0.024));
+      item(p, stone, x, y, z, 18, h, 24, 0x716969);
+      item(p, stone, x, y + h * 0.4, z, 16, h * 0.27, 20, chalk);
+    }
+  }
+}
+const flagCone = new T.ConeGeometry(0.5, 1, 6);
+
+// Local UVs follow the compacted, striated walls of Iskatedralen.
+const iceRock = new T.IcosahedronGeometry(0.5, 2);
+let blueIce;
+function iceSurface() {
+  if (blueIce) return blueIce;
+  let pos = iceRock.attributes.position;
+  let color = [];
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    let grain = sin(23 * x + z * 9) * sin(y * 35 - 7 * x);
+    let d = 1 + 0.088 * grain + 0.047 * sin(x * 11 + y * 15);
+    pos.setXYZ(i, x * d, y * d, z * d);
+    let tint = col(0x3492ac).lerp(col(0xe6fcff), clamp(y + 0.5 + grain * 0.25));
+    color.push(...tint);
+  }
+  iceRock.setAttribute("color", new T.Float32BufferAttribute(color, 3));
+  iceRock.computeVertexNormals();
+  let map = atlas.grit.clone();
+  map.repeat.set(4, 2);
+  map.needsUpdate = true;
+  blueIce = new T.MeshStandardMaterial({
+    map,
+    vertexColors: true,
+    normalMap: atlas.alt,
+    normalScale: new T.Vector2(0.47, 0.67),
+    roughness: 0.34,
+    emissive: 0x0b2433,
+  });
+  return blueIce;
+}

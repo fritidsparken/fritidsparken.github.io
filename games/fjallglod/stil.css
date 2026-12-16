@@ -915,10 +915,64 @@ progress {
   border-radius: 50%;
   color: #fff;
 }
-.fp-exit:hover { background: #176368; }
-@media (orientation:portrait) and (max-width:440px) {
-  .start .corner { gap: 5px; right: max(9px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); }
-  .start .brand { top: max(22px, calc(env(safe-area-inset-top) + 10px)); left: 4%; gap: 6px; letter-spacing: 1.8px; }
-  .start h1 { top: max(10%, calc(env(safe-area-inset-top) + 54px)); }
+.fp-exit:hover {
+  background: #176368;
 }
-.fp-exit svg { width: 23px; height: 23px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linejoin: round; }
+@media (orientation: portrait) and (max-width: 440px) {
+  .start .corner {
+    gap: 5px;
+    right: max(9px, env(safe-area-inset-right));
+    top: max(8px, env(safe-area-inset-top));
+  }
+  .start .brand {
+    top: max(22px, calc(env(safe-area-inset-top) + 10px));
+    left: 4%;
+    gap: 6px;
+    letter-spacing: 1.8px;
+  }
+  .start h1 {
+    top: max(10%, calc(env(safe-area-inset-top) + 54px));
+  }
+}
+.fp-exit svg {
+  width: 23px;
+  height: 23px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+}
+.lefty #drive,
+.lefty #steer {
+  left: auto;
+  right: var(--pad);
+}
+.lefty .touchBtns {
+  right: auto;
+  left: var(--pad);
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .menurow button {
+    min-height: 44px;
+    padding: 5px;
+  }
+  .menu .primary {
+    padding: 5px 14px;
+  }
+  .menu h1 {
+    font-size: 14vh;
+    margin: 0 0 6px;
+  }
+}
+.teaching {
+  position: absolute;
+  bottom: 15%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 16px;
+  padding: 12px 19px;
+  border-radius: 20px;
+  background: #063239da;
+  color: #ffdd7d;
+}

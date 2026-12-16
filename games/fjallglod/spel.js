@@ -39,8 +39,10 @@ const icon = (k) => (k ? '<svg class="ic" viewBox="0 0 24 24"><path d="' + icons
   pad = (i) => String(i).padStart(2, "0");
 let storageOK = true;
 const defaults = {
-  v: 2,
-  last: 0,
+  v: 3,
+  zoomCam: 0,
+  lefty: false,
+  last: 2,
   aid: 0,
   sound: 0.65,
   music: 0.22,
@@ -59,22 +61,22 @@ const defaults = {
 };
 let db;
 try {
-  db = JSON.parse(localStorage.getItem("fjallglod-2"));
-  if (db?.v !== 2) db = null;
+  db = JSON.parse(localStorage.getItem("fjallglod-parken-3"));
+  if (db?.v !== 3) db = null;
 } catch {
   storageOK = false;
 }
 db = db || defaults;
 function save() {
   try {
-    localStorage.setItem("fjallglod-2", JSON.stringify(db));
+    localStorage.setItem("fjallglod-parken-3", JSON.stringify(db));
   } catch {
     storageOK = false;
   }
 }
 let replayDB = null;
 try {
-  let q = indexedDB.open("fjallglod-klipp", 1);
+  let q = indexedDB.open("fjallglod-klipp-3", 1);
   q.onupgradeneeded = () => q.result.createObjectStore("spår");
   q.onsuccess = () => (replayDB = q.result);
 } catch {}
@@ -93,7 +95,7 @@ function clip(key, data) {
     }
   });
 }
-const recordKey = (id, aid = db.aid) => "v3-" + id + "-" + aid;
+const recordKey = (id, aid = db.aid) => "g30-" + id + "-" + aid;
 const logo =
   '<div class="brand"><svg viewBox="0 0 84 44"><circle cx="53" cy="17" r="15" fill="#ffb434"/><path d="M1 42 32 5l17 20 9-9 25 26H1" fill="#fffdf3"/><path d="M14 42 32 15 26 32l10-5 14 15M47 31l11-8 14 19-16-10 4 10" fill="#123d43"/></svg>GLIMMERDAL</div>';
 const awards = ["Solgul", "Glaciär", "Rönnbär", "Himmel", "Ljung"],
@@ -200,14 +202,18 @@ const audioGame = (() => {
       sp = on ? race.speed / 24 : 0;
     wind.setTargetAtTime(on ? 0.36 * sp : 0.016, t, 0.12);
     edge.setTargetAtTime(
-      on && !race.air ? 0.16 * sp * (0.28 + abs(race.lean) + (input.brake ? 0.8 : 0)) : 0,
+      on && !race.air
+        ? (race.rail ? 0.28 : current.powder ? 0.095 : 0.16) *
+            sp *
+            (0.28 + abs(race.lean) + (input.brake ? 0.8 : 0))
+        : 0,
       t,
       0.08,
     );
     pan.pan.value = on ? race.lean * 0.52 : 0;
     if (lift && crowd) {
       let approach = on ? clamp(1 - (race.z - current.end) / 100) : 0;
-      let station = on ? clamp(1 - abs(race.x - current.x - 39) / 65) : 0;
+      let station = on ? clamp(1 - abs(race.x - current.x - 64) / 65) : 0;
       lift.setTargetAtTime(station * (0.105 + 0.065 * sin(t * 16)), t, 0.048);
       crowd.setTargetAtTime(approach * (0.32 + 0.054 * sin(t * 7.9)), t, 0.06);
     }
@@ -243,15 +249,18 @@ function fullscreen() {
 }
 function menu() {
   if (page === "build" || mode === "custom") restore();
+  else if (current?.pipe) initForest();
   page = "menu";
   mode = "race";
   input = {};
   daylight(2);
-  if (current !== runs[3] || trailLive) prepare(runs[3], "race");
+  if (current !== runs[5] || trailLive) prepare(runs[5], "race");
   trailLive = false;
-  race = attract = newRace(current, 0.27);
+  race = attract = newRace(current, 373 / current.size);
   race.lean = -0.51;
-  race.speed = 14;
+  race.speed = 18;
+  race.x -= 5;
+  race.turn = Math.atan(current.tangent(race.z));
   trails.count = flakes.count = 0;
   ghost.root.visible = false;
   player.root.visible = true;
@@ -267,6 +276,8 @@ function menu() {
       "play",
     ) +
     '<div class="menurow">' +
+    btn("Slopestyle", "parks()", "", "jump") +
+    btn("Fler åk", "sports()", "", "play") +
     btn("Välj bana", "choose()", "", "trail") +
     btn("Bygg skidorten", "buildView()", "", "build") +
     btn("Fjällcupen", "choose(1)", "", "trophy") +
@@ -276,7 +287,7 @@ function menu() {
     ib("Inställningar", "gear", "settings()") +
     '</div><div class="place">' +
     icon("flag") +
-    "Solryggen　 /　 1 200 m</div></main>";
+    "Liftparken　 /　 720 m</div></main>";
 }
 function settings(returnTo = "menu") {
   page = "settings";
@@ -318,6 +329,8 @@ function settings(returnTo = "menu") {
     "Glimmerdal",
     "Inställningar",
     (returnTo === "menu" ? field("Styrhjälp", "aid", aids) : "") +
+      field("Kamera", "zoomCam", ["Normal", "Nära", "Överblick"]) +
+      check("Vänsterhänt", "lefty") +
       field("Grafik", "quality", ["Automatisk", "Låg", "Medel", "Hög", "Ultra"]) +
       field("Jacka", "kit", awards.slice(0, 1 + floor(medals / 2))) +
       volume("Ljudeffekter", "sound") +
@@ -325,7 +338,7 @@ function settings(returnTo = "menu") {
       check("Mitt bästa åk", "ghost") +
       check("Lugn kamera", "less") +
       check("Hög kontrast", "contrast") +
-      '<p class="legend">En ny jacka för varannan medalj. Rekord och cuper sparas per hjälpnivå på den här enheten.</p><details><summary>Kontroller och medverkande</summary><p>Dra åt sidan eller använd ← →. Bromsa med ↓ eller S, hoppa med mellanslag. R sätter dig på banan. Escape pausar. Håll mot balansen på boxen. Släpp när du är rak.</p><p class="legend">Three.js r160 • Poly Haven • Blender • Barlow Condensed • DM Sans. Terräng bearbetad från Mapzen Terrain Tiles. Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global data courtesy of USGS. Se projektets licenslista.</p></details><div class="stack">' +
+      '<p class="legend">En ny jacka för varannan medalj. Rekord och cuper sparas per hjälpnivå på den här enheten.</p><details><summary>Kontroller och medverkande</summary><p>Dra åt sidan eller använd ← →. Bromsa med ↓ eller S, hoppa med mellanslag. R sätter dig på banan. Escape pausar. Håll mot balansen på boxen. Släpp när du är rak.</p><p class="legend">Three.js r160 • Poly Haven • Barlow Condensed • DM Sans. Terräng bearbetad från Mapzen Terrain Tiles. Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global data courtesy of USGS. Se projektets licenslista.</p></details><div class="stack">' +
       btn("Klar", returnTo + "()", "primary") +
       "</div>",
     returnTo + "()",
@@ -335,6 +348,11 @@ function applySettings() {
   save();
   audioGame.gain();
   resize();
+  let mats = new Set();
+  player.root.traverse((o) => {
+    if (o.isMesh) for (let m of [].concat(o.material)) mats.add(m);
+  });
+  for (let m of mats) if (m.isMaterial) m.dispose();
   clear(player.root);
   player = skier(db.kit);
   document.body.classList.toggle("hc", db.contrast);
@@ -346,8 +364,12 @@ const cupKey = (id) => db.aid + "-" + id,
 // Only changes affecting this ski line invalidate its record and ghost.
 function activeRecordKey(c) {
   if (mode !== "custom") return recordKey(c.id);
-  return "egen-" + recordKey(c.id) + "-" +
-    JSON.stringify([c.nodes, c.props.map(({x,z,kind,r}) => [x,z,kind,r])]);
+  return (
+    "egen-" +
+    recordKey(c.id) +
+    "-" +
+    JSON.stringify([c.nodes, c.props.map(({ x, z, kind, r, h }) => [x, z, kind, r, h])])
+  );
 }
 const menuAnimals = animals.slice();
 function changeAnimal(i, name) {
@@ -390,11 +412,21 @@ function choose(which = 0, id = selected) {
       ? '<label class="field">Antal åkare<select onchange="people=+this.value;choose(2)">' +
         [2, 3, 4].map((n) => "<option " + (people === n ? "selected" : "") + ">" + n + "</option>").join("") +
         "</select></label>" +
-        animals.slice(0, people).map((name, i) =>
-          '<label class="field">Åkare ' + (i + 1) +
-          '<select onchange="changeAnimal(' + i + ',this.value)">' +
-          menuAnimals.map(a => '<option' + (a === name ? ' selected' : '') + '>' + a + '</option>').join('') +
-          '</select></label>').join('')
+        animals
+          .slice(0, people)
+          .map(
+            (name, i) =>
+              '<label class="field">Åkare ' +
+              (i + 1) +
+              '<select onchange="changeAnimal(' +
+              i +
+              ',this.value)">' +
+              menuAnimals
+                .map((a) => "<option" + (a === name ? " selected" : "") + ">" + a + "</option>")
+                .join("") +
+              "</select></label>",
+          )
+          .join("")
       : which === 1
         ? "<p>Etapp " +
           (c.level + 1) +
@@ -407,7 +439,8 @@ function choose(which = 0, id = selected) {
       ? '<details><summary>Friåkning och träning</summary><label class="field">Väder<select onchange="freeW=+this.value">' +
         options(weathers, freeW) +
         '</select></label><div class="row">' +
-        btn("Friåkning", "start(selected,'free')") +
+        btn("Friåkning", "start(selected,'free',+$('#freePos').value)") +
+        '<select id="freePos" aria-label="Startplats"><option value="0">Toppen</option><option value=".25">25 %</option><option value=".5">Mitten</option><option value=".75">Sista delen</option></select>' +
         btn("Öva trick", "demo()") +
         '</div><small>Öva från mellantid</small><div class="row">' +
         [1, 2, 3].map((i) => btn(i * 25 + " %", "start(selected,'train'," + i / 4 + ")")).join("") +
@@ -495,13 +528,7 @@ function choose(which = 0, id = selected) {
   };
 }
 function demo() {
-  overlay(
-    "Träningsläger",
-    "Trickskolan",
-    '<div class="tricks"><span>⛷</span><span>⛷</span><span>⛷</span></div><p>Rakt hopp　•　Stilgrepp　•　Snurr</p><p>Åk över rampen. Släpp för ett rakt hopp, styr kort för stilgrepp eller håll in för en snurr. På en box styr du försiktigt mot lutningen. Släpp när du är rak.</p>' +
-      btn("Träna i Vågängen", "start(2,'train')", "primary"),
-    "choose()",
-  );
+  parks();
 }
 function fromChoice() {
   mp = [];
@@ -511,23 +538,27 @@ function start(id, kind = "race", part = 0) {
   if (kind !== "custom" && mode === "custom") restore();
   mode = kind;
   section = part;
-  let c = mode === "custom" ? userCourse : runs[id];
+  let c = mode === "custom" ? userCourse : activityCourse(runs[id], mode);
   if (mode !== "custom") {
     db.last = selected = id;
     save();
   }
   if (!c) return menu();
   input = {};
-  readyTime = mode === "multi" ? 2.8 : 1.75;
+  readyTime = mode === "multi" ? 2.3 : 0;
   toast = 0;
   carry = 0;
   race = newRace(c, part);
+  setupExtra(c);
   page = "race";
   camera.clearViewOffset();
   let nextWeather = mode === "free" ? freeW : c.w,
     casual = mode === "free" || mode === "custom";
   let rebuild = current !== c || trailLive !== casual || weather !== nextWeather || mode === "custom";
   daylight(nextWeather);
+  if (mode === "custom") attachEdits(c);
+  if (mode === "pipe") initForest([c]);
+  else if (current?.pipe) initForest();
   if (rebuild) prepare(c, mode);
   trailLive = casual;
   if (mode === "custom") applyPlans();
@@ -548,8 +579,11 @@ function start(id, kind = "race", part = 0) {
       if (token === race) ghostData = d;
     });
   hud();
+  if (mode === "show" && !$("#teach"))
+    ui.insertAdjacentHTML("beforeend", '<div class="teaching" id="teach"></div>');
 }
 function hud() {
+  document.body.classList.toggle("lefty", !!db.lefty);
   ui.innerHTML =
     '<div class="hud"><div class="trackbar"><div id="progress"></div></div><div class="meter"><div><small>' +
     current.name +
@@ -599,11 +633,16 @@ function hud() {
     let b = $("#" + k);
     b.onpointerdown = (e) => {
       b.setPointerCapture(e.pointerId);
-      input[k] = true;
+      if (k === "jump") pressJump();
+      else input.brake = true;
       b.classList.add("down");
     };
+    b.onpointercancel = () => {
+      input.held = input.charging = input.brake = false;
+    };
     b.onlostpointercapture = () => {
-      if (k === "brake") input[k] = false;
+      if (k === "jump") releaseJump();
+      else input.brake = false;
       b.classList.remove("down");
     };
   }
@@ -618,6 +657,7 @@ function updateHud() {
     arrow = e && abs(e.x - r.x) > e.r ? (e.x > r.x ? "↗︎ " : "↖︎ ") : "↑ ";
   $("#timer").textContent =
     mode === "free" || mode === "custom" ? round(max(r.z - c.end, 0)) + " m" : sec(r.time);
+  if (mode === "cross") $("#timer").textContent = place() + " / 4";
   $("#speed").textContent = round(r.speed * 3.6);
   $("#progress").style.width = (1 - (r.z - c.end) / c.size) * 100 + "%";
   let free = mode === "free" || mode === "custom";
@@ -641,7 +681,25 @@ function updateHud() {
         current.name +
         "</b>"
       : "";
-  $("#guide").classList.toggle("hide", r.time > 3.4 || (readyTime > 0 && innerHeight < 480));
+  if (c.type === 2)
+    $("#guide").textContent = r.air
+      ? "Håll " + (phone ? "Hoppa" : "G") + " för grepp"
+      : input.held
+        ? "Släpp för att hoppa"
+        : phone
+          ? "Dra för att svänga"
+          : "← →  Sväng    •    Håll mellanslag och släpp vid kanten";
+  $("#guide").classList.toggle(
+    "hide",
+    (r.time > 3.4 && !(c.type === 2 && r.time < 12 && (input.held || r.air))) ||
+      (readyTime > 0 && innerHeight < 480),
+  );
+  if (mode === "pipe") {
+    $("#timer").textContent =
+      round(r.style * 100 + r.landing * 50 + r.tricks.length * 25 + (r.maxHeight || 0) * 10) + " p";
+    $("#target").innerHTML = "<small>Halfpipe</small><b>Växla sida</b>";
+  } else if (mode === "powder")
+    $("#target").innerHTML = "<small>Lössnö</small><b>" + round(r.z - c.end) + " m</b>";
   if (r.rail > 0 && db.aid > 0)
     $("#feedback").textContent =
       abs(r.balance) > 0.08 ? (r.balance > 0 ? "← Balansera" : "Balansera →") : "Balans ✓";
@@ -660,7 +718,11 @@ function emit(type, msg) {
 }
 function backToTrack() {
   if (!race || page !== "race") return;
+  race.resets = (race.resets || 0) + 1;
   race.x = current.mid(race.z);
+  race.heading = Math.atan(current.tangent(race.z));
+  race.test = null;
+  race.switch = false;
   race.vx = 0;
   race.air = race.rail = race.spin = race.vy = race.fall = 0;
   race.speed = 4;
@@ -680,6 +742,7 @@ function pause() {
     current.name,
     '<div class="stack">' +
       btn("Fortsätt", "resume()", "primary", "play") +
+      (mode === "free" ? btn("Ta liften upp", "rideUp()") : "") +
       btn("Tillbaka till backen", "resume();backToTrack()") +
       (mode === "multi" ? "" : btn("Börja om", "restart()", "", "again")) +
       btn("Se dig omkring", "explore()") +
@@ -692,6 +755,11 @@ function pause() {
 }
 function changeAid(i) {
   if (db.aid !== i) {
+    if (
+      ["cup", "race"].includes(mode) &&
+      !confirm("Byta styrhjälp och fortsätta som träning? Det här resultatet sparas inte.")
+    )
+      return;
     db.aid = i;
     save();
     if (mode === "free") return resume();
@@ -704,6 +772,8 @@ function resume() {
   readyTime = 1.5;
   input = {};
   hud();
+  if (mode === "show" && !$("#teach"))
+    ui.insertAdjacentHTML("beforeend", '<div class="teaching" id="teach"></div>');
 }
 function restart() {
   start(current.id, mode, section);
@@ -735,10 +805,13 @@ addEventListener("keydown", (e) => {
   if (["KeyA", "ArrowLeft"].includes(e.code)) input.left = 1;
   if (["KeyD", "ArrowRight"].includes(e.code)) input.right = 1;
   if (["KeyS", "ArrowDown"].includes(e.code)) input.brake = true;
-  if (e.code === "Space") input.jump = true;
+  if (e.code === "Space") pressJump();
+  if (e.code === "KeyG") input.grab = true;
   if (e.code === "KeyR") backToTrack();
 });
 addEventListener("keyup", (e) => {
+  if (e.code === "Space") releaseJump();
+  if (e.code === "KeyG") input.grab = false;
   if (["KeyA", "ArrowLeft"].includes(e.code)) input.left = 0;
   if (["KeyD", "ArrowRight"].includes(e.code)) input.right = 0;
   if (["KeyS", "ArrowDown"].includes(e.code)) input.brake = false;
@@ -791,6 +864,7 @@ function endRun() {
 }
 function result() {
   page = "result";
+  if (extraResult()) return;
   let { p, v, time, pb } = finish,
     c = current,
     r = race,
@@ -804,7 +878,9 @@ function result() {
     "</div>";
   if (!free)
     text +=
-      "<p>" +
+      "<p class=legend>" +
+      tasks(c, r) +
+      "</p><p>" +
       (next ? next - p + " p till " + medal(next).toLowerCase() + ". " : "") +
       ([1, 2].includes(c.type)
         ? c.type === 1
@@ -858,7 +934,14 @@ function result() {
     if (mode === "cup" && c.id < 11 && !locked(c.id + 1))
       text += btn("Nästa • " + runs[c.id + 1].name, "start(" + (c.id + 1) + ",'cup')");
   }
-  text += '<div class="row">' + btn("Målrepris", "replay()", "", "play") + btn("Meny", "menu()") + "</div>";
+  if (mode === "free") text += btn("Ta liften upp", "rideUp()");
+  if (mode === "race" && r.miss && r.firstMiss != null)
+    text += btn("Öva vid missen", "start(current.id,'train'," + max(0, r.firstMiss - 0.055) + ")");
+  text +=
+    '<div class="row">' +
+    btn(race.highlight ? "Bästa trick" : "Målrepris", "replay()", "", "play") +
+    btn("Meny", "menu()") +
+    "</div>";
   overlay(
     c.name +
       " · " +
@@ -867,10 +950,12 @@ function result() {
         : mode === "train"
           ? "Träning"
           : mode === "custom"
-            ? (pb ? "Nytt banrekord!" : "Banrekord " + sec(db.records[activeRecordKey(c)].bestTime))
-          : pb && !free
-            ? "Nytt rekord!"
-            : aids[db.aid]),
+            ? pb
+              ? "Nytt banrekord!"
+              : "Banrekord " + sec(db.records[activeRecordKey(c)].bestTime)
+            : pb && !free
+              ? "Nytt rekord!"
+              : aids[db.aid]),
     free ? "I mål!" : mode === "multi" && mp.length === people ? "Prispallen" : medal(p) + "!",
     text,
   );
@@ -878,7 +963,7 @@ function result() {
 let replayT = 0;
 function replay() {
   page = "replay";
-  replayT = max(0, race.time - 5);
+  replayT = max(0, (race.highlight || race.time) - 4);
   ui.innerHTML = '<div class="corner">' + btn("Stäng repris", "result()", "primary") + "</div>";
 }
 function sample(arr, t) {
@@ -889,6 +974,6 @@ function sample(arr, t) {
   let a = arr[i],
     b = arr[i + 1] || a,
     k = clamp((t - a[0]) / (b[0] - a[0] || 1));
-  let [, x, z, air, lean, turn, spin, rail] = a.map((v, j) => mix(v, b[j], k));
-  return { x, z, air, lean, turn, spin, rail, speed: 14 };
+  let [, x, z, air, lean, turn, spin, rail, grip, boxY, speed, grabSide, vy] = a.map((v, j) => mix(v, b[j], k));
+  return { x, z, air, lean, turn, spin, rail, grip, boxY, speed, grabSide, vy };
 }

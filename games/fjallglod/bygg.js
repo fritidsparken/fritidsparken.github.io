@@ -1,4 +1,5 @@
 "use strict";
+let jumpSize = 1;
 let userCourse,
   plansLayer,
   overview,
@@ -55,6 +56,7 @@ function applyPlans() {
   plansLayer = group(scene);
   if (mode === "custom" && userCourse)
     userCourse.props = userCourse.nodes ? [] : runs[userCourse.id].props.slice();
+  for (let c of runs) delete c.newLift;
   customs = db.plans.filter((p) => p.k === "Pist").map(customPath);
   let props = group(plansLayer),
     lines = [];
@@ -63,7 +65,12 @@ function applyPlans() {
       y = ground(x, z);
     if (p.k === "Lift") {
       let [a, b] = p.nodes[1];
-      cables.push(liftLine(props, null, x, z, a, b));
+      let line = liftLine(props, null, x, z, a, b);
+      cables.push(line);
+      let nearest = [...customs, ...runs].sort(
+        (l, r) => hypot(a - l.mid(l.start), b - l.start) - hypot(a - r.mid(r.start), b - r.start),
+      )[0];
+      if (nearest) nearest.newLift = line;
       lines.push({ start: b, end: z, mid: (u) => mix(x, a, clamp((u - z) / (b - z))), width: 5 });
     }
     if (["Stuga", "Kafé", "Värmestuga"].includes(p.k)) {
@@ -72,8 +79,11 @@ function applyPlans() {
       sign(props, p.k, x, y + 5.9, z + 3.9, 6, 1.34);
     }
     if (["Hopp", "Box"].includes(p.k)) {
-      let e = { x, z, kind: p.k === "Box" ? "box" : "hopp", r: 3.35 };
-      ramp(props, e);
+      let e = { x, z, kind: p.k === "Box" ? "box" : "hopp", r: 3.35, h: p.h };
+      if (page === "build") {
+        let c = [...runs, ...customs].find((c) => z < c.start && z > c.end && abs(x - c.mid(z)) < c.width);
+        if (c) ramp(props, e, c);
+      }
       for (let c of customs) if (z < c.start && z > c.end && abs(c.mid(z) - x) < c.width) c.props.push(e);
       if (
         mode === "custom" &&
@@ -92,8 +102,13 @@ function applyPlans() {
   pack(props);
   if (page === "build") {
     for (let c of runs) {
-      ribbon(c);
-      cables.push(liftLine(props, c, c.x + 39, 0, c.x + 39, c.start + 6));
+      let variant = { ...c };
+      attachEdits(variant);
+      ribbon(variant);
+      for (let a of variant.features) if (!a.custom) ramp(props, a, variant);
+      let original = liftLine(props, c, c.x + 64, 0, c.x + 64, c.start + 6);
+      cables.push(original);
+      c.originalLift = original;
     }
     pack(props);
   }
@@ -108,7 +123,7 @@ function buildView() {
   mode = "build";
   input = {};
   camera.clearViewOffset();
-  daylight(1);
+  daylight(db.fest ? 5 : 1);
   clear(detail);
   clear(overview);
   detail = group(scene);
@@ -242,6 +257,9 @@ function attachMap() {
   };
 }
 function guestAt(c, j, t) {
+  let cable = c.newLift || c.originalLift;
+  let base = cable?.path(0, 1) || V(c.x + 64, 0, 0),
+    exit = cable?.path(1, 1) || V(c.x + 64, 0, c.start);
   let top = c.start,
     bottom = c.end,
     span = c.size / 10,
@@ -252,25 +270,31 @@ function guestAt(c, j, t) {
   if (q < span) {
     z = top - q * 10;
     x = c.mid(z) + sin(t + j) * c.width * 0.46;
-    y = ground(x, z);
+    y = surface(c, x, z);
   } else if (q < span + 8) {
     let f = (q - span) / 8;
-    z = bottom * (1 - f);
-    x = mix(c.mid(bottom), c.x + 39, f);
+    z = mix(bottom, base.z, f);
+    x = mix(c.mid(bottom), base.x, f);
     y = ground(x, z);
   } else if (q < span + 13) {
-    x = c.x + 39;
-    z = 0;
-    y = 0;
+    x = base.x;
+    z = base.z;
+    y = ground(x, z);
   } else if (q < span * 2 + 13) {
     let f = (q - span - 13) / span;
     z = f * top;
-    x = c.x + 41.7;
+    x = c.x + 64;
     y = ground(x, z) + 6;
+    if (cable) {
+      let seat = cable.path(f, 1);
+      x = seat.x;
+      z = seat.z;
+      y = seat.y - 4;
+    }
   } else {
     let f = (q - span * 2 - 13) / 8;
-    z = top;
-    x = mix(c.x + 39, c.mid(top), f);
+    z = mix(exit.z, top, f);
+    x = mix(exit.x, c.mid(top), f);
     y = ground(x, z);
   }
   return { x, z, y };
@@ -361,11 +385,37 @@ function checkPlan() {
     else hoverInfo = "100 fler gäster per dag";
   } else if (k === "Hopp" || k === "Box") {
     if (!on(first)) problem = "Tryck mitt på en pist en bit från start och mål.";
-    else hoverInfo = on(first).name;
+    else {
+      let [x, z] = first,
+        c = on(first);
+      hoverInfo = c.name;
+      if (k === "Hopp") {
+        let h = [1.6, 2.9, 4.2][jumpSize],
+          pitch = Math.atan((2.1 * h) / 10 - slope(x, z)),
+          land = [];
+        for (let speed of [12, 17, 22]) {
+          let vz = speed * cos(pitch),
+            vy = speed * sin(pitch),
+            d = 0;
+          for (let t = 0.05; t < 6; t += 0.05) {
+            d = t * vz;
+            if (
+              ground(x, z) + h + vy * t - 4.905 * t * t <
+              ground(x, z - d) + snowSection({ kind: "hopp", L: 10, h }, d)
+            )
+              break;
+          }
+          land.push(round(d));
+          let xx = c.mid(z - d) + x - c.mid(z);
+          oval(previewLine, xx, ground(xx, z - d) + 1.4, z - d, 8, 2, 4, 0x24cff5);
+        }
+        if (z - c.end < max(...land) + 18) problem = "Flytta hoppet längre från mål.";
+        hoverInfo += " · Landning vid cirka " + land.join(" / ") + " m";
+      }
+    }
   } else if (
     seenPaths.some(
-      (c) =>
-        first[1] >= c.end - 8 && first[1] < c.start + 10 && abs(first[0] - c.mid(first[1])) < c.width + 7,
+      (c) => first[1] >= c.end - 8 && first[1] < c.start + 10 && abs(first[0] - c.mid(first[1])) < c.width + 7,
     ) ||
     db.plans.some((p) => hypot(first[0] - p.nodes[0][0], first[1] - p.nodes[0][1]) < 12)
   )
@@ -386,7 +436,7 @@ function checkPlan() {
 }
 function confirmBuild() {
   if (!valid) return;
-  db.plans.push({ k: tool, nodes: draft, cost });
+  db.plans.push({ k: tool, nodes: draft, h: tool === "Hopp" ? [1.6, 2.9, 4.2][jumpSize] : undefined, cost });
   db.cash -= cost;
   save();
   let k = tool;
@@ -468,6 +518,11 @@ function builderUI() {
       )
       .join("") +
     "</div><p>" +
+    (tool === "Hopp"
+      ? '<select onchange="jumpSize=+this.value;checkPlan()">' +
+        options(["Litet · 1,6 m", "Mellan · 2,9 m", "Stort · 4,2 m"], jumpSize) +
+        "</select> "
+      : "") +
     hoverInfo +
     "</p>" +
     (tool !== "pan"

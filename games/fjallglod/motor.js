@@ -23,7 +23,7 @@ function cameraFor(r, dt, init = false) {
   let portrait = innerWidth / innerHeight < 0.96,
     sp = r.speed,
     c = current,
-    dist = portrait ? 4.65 : 5.24;
+    dist = [portrait ? 4.3 : 4.85, 4, 6.45][db.zoomCam || 0];
   const follow = (a, b, f) => (init ? b : mix(a, b, 1 - Math.exp(-dt * f)));
   let z = r.z,
     angle = Math.atan(c.tangent(z - 4));
@@ -35,13 +35,17 @@ function cameraFor(r, dt, init = false) {
     behindX = c.mid(behindZ) + clamp(behindX - c.mid(behindZ), 2 - c.width, c.width - 2);
   camX = follow(camX, behindX, 23);
   camZ = behindZ;
-  let eye = ground(camX, camZ) + 1.92 + r.air * 0.59;
+  let eye = max(surface(c, camX, camZ) + 1.85, surface(c, r.x, z) + camGrade * dist + 1.79 + r.air * 0.83);
   if (r.rail > 0) eye += 0.24;
   camY = follow(camY, eye, 42);
-  camY = max(ground(camX, camZ) + 1.52, camY);
+  camY = max(surface(c, camX, camZ) + 1.63, camY);
   camera.position.set(camX, camY, camZ);
   let theta = camYaw * 0.66 + angle * 0.34,
-    dy = camGrade * 13.85 + (portrait ? -0.78 : -0.68) + max(0, r.air) * 0.43;
+    dy =
+      camGrade * 13.85 +
+      (portrait ? -0.63 : -0.25) +
+      r.air * 0.27 +
+      max(0, camY - surface(c, r.x, z) - r.air - 1.85 - camGrade * dist) * 2.65;
   camera.lookAt(camX + sin(theta) * 14, camY - dy, camZ - cos(theta) * 14);
   camera.fov = portrait ? 68 : 52 + (db.less ? 2 : clamp(sp / 31) * 7);
   camera.updateProjectionMatrix();
@@ -50,10 +54,14 @@ function render(dt) {
   let t = timeU.value,
     build = page === "build",
     preview = page === "menu" || page === "choose" || (page === "settings" && race === attract);
-  if (build) buildTick(dt);
+  for (let o of opponents) o.root.visible = mode === "cross" && !build;
+  if (build) {
+    for (let o of contact) o.visible = false;
+    buildTick(dt);
+  } else if (page === "lift") chairCam(dt);
   else if (preview) {
     let portrait = innerHeight > innerWidth;
-    let r = attract;
+    let r = page === "choose" && race !== attract ? race : attract;
     camera.fov = portrait ? 68 : 53;
     camera.setViewOffset(
       innerWidth,
@@ -63,24 +71,35 @@ function render(dt) {
       innerWidth,
       innerHeight,
     );
-    r.lean = -0.53 + 0.085 * sin(t * 1.35);
+    if (!db.less && page === "menu") {
+      if (r.z < current.start - 478) {
+        race = attract = r = newRace(current, 365 / current.size);
+        r.speed = 18;
+        r.x -= 5;
+        lastTrail = null;
+        trails.count = trailIndex = 0;
+      }
+      for (let j = 0; j < round(dt * 100); j++)
+        advance(r, current, 0.01, autoLine(current, r, -5), 0, "free", () => {});
+    }
     player.pose(r, t);
     spray(r, t);
-    let x = r.x,
-      z = r.z;
-    camera.position.set(
-      x + 1.86 + sin(t * 0.19) * 0.36,
-      ground(x, z) + (portrait ? 3.05 : 3.26),
-      z + (portrait ? 4.31 : 4.65),
+    cameraFor(r, dt, true);
+    camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      portrait ? 0 : -innerWidth * 0.22,
+      portrait ? innerHeight * 0.206 : innerHeight * 0.08,
+      innerWidth,
+      innerHeight,
     );
-    camera.lookAt(x - 3.1, ground(x, z) - 1.21, z - 13);
   } else if (page === "look") {
     camera.position.set(
       race.x + sin(look) * 5,
-      ground(race.x, race.z) + 2.17 + pitch * 4,
+      surface(current, race.x, race.z) + race.air + 2.17 + pitch * 4,
       race.z + cos(look) * 5,
     );
-    camera.lookAt(race.x, ground(race.x, race.z) + 1, race.z);
+    camera.lookAt(race.x, surface(current, race.x, race.z) + race.air + 1, race.z);
   } else if (race) {
     let r = race;
     if (page === "race") {
@@ -98,7 +117,16 @@ function render(dt) {
         }
         carry += dt;
         while (carry >= 0.01 && !r.done) {
-          advance(r, current, 0.01, input, db.aid, mode, emit);
+          advance(
+            r,
+            current,
+            0.01,
+            mode === "show" ? teach() : input,
+            mode === "show" ? 0 : db.aid,
+            mode,
+            emit,
+          );
+          raceBots();
           carry -= 0.01;
         }
         if (r.done) endRun();
@@ -113,8 +141,9 @@ function render(dt) {
     if (page === "replay") {
       replayT += dt * 0.78;
       r = sample(race.samples, replayT) || race;
-      if (replayT >= race.time) result();
+      if (replayT >= min(race.time, (race.highlight || race.time) + 1.5)) result();
     }
+    if (mode === "cross") bots.forEach((b, i) => opponents[i].pose(b, t));
     player.pose(r, t, r.done ? 1 : 0);
     cameraFor(r, dt, r.time === 0 || page === "replay");
     ghost.root.visible = false;
@@ -133,6 +162,10 @@ function render(dt) {
     build ? min(90, round(economy().guests / 4)) : 18,
   );
   if (!build) detail.userData.trimGates?.(page === "look" ? Infinity : player.root.position.z);
+  if (!["race", "menu", "choose"].includes(page)) {
+    plume.count = 0;
+    for (let o of contact) o.visible = false;
+  }
   environment(dt);
   audioGame.update();
   gl.render(scene, camera);

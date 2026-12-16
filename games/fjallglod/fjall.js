@@ -85,8 +85,11 @@ function clear(p) {
   p.removeFromParent();
   p.traverse((m) => {
     if (m.isInstancedMesh) m.dispose();
-    if (m.geometry?.userData.own) m.geometry.dispose();
-    if (m.material?.userData.own && !m.userData.borrow) {
+    if (m.userData.high) {
+      m.userData.high.dispose();
+      m.userData.low.dispose();
+    } else if (m.geometry?.userData.own) m.geometry.dispose();
+    if (m.material?.userData?.own && !m.userData.borrow) {
       m.material.map?.dispose();
       m.material.dispose();
     }
@@ -131,7 +134,7 @@ function grid(nx, ny, pos) {
 }
 async function load3D() {
   const files = {
-    tree: "gran.png",
+    alt: "snow-alt.jpg",
     snow: "snow_02_nor_gl_1k.jpg",
     grit: "snow_01_diff_1k.jpg",
     rock: "rock_face_03_diff_1k.jpg",
@@ -145,7 +148,6 @@ async function load3D() {
       atlas[k] = m;
     }),
   );
-  atlas.tree.colorSpace = T.SRGBColorSpace;
   atlas.rock.colorSpace = T.SRGBColorSpace;
   let h = new Int16Array(await (await fetch("kam.bin")).arrayBuffer());
   initSky(h);
@@ -165,8 +167,8 @@ function daylight(w) {
   sun.intensity = n ? 0.65 : w == 4 ? 0.7 : 2.08;
   ambient.intensity = n ? 0.75 : 2.08;
   ambient.color.set(n ? 0x7898dc : 0xbad7ff);
-  scene.fog.color.set(n ? 0x233d61 : w === 4 ? 0xd4e3ef : 0xafceec).lerp(col(0xf4c6b7), s * 0.65);
-  scene.fog.density = w === 4 ? 0.00178 : 0.00086;
+  scene.fog.color.set(n ? 0x233d61 : w === 4 ? 0xd4e3ef : 0xafceec).lerp(col(0xf4c6b7), s * 0.36);
+  scene.fog.density = w === 4 ? 0.00178 : 0.00057;
   if (snowfall) snowfall.visible = w == 4;
 }
 function initSky(h) {
@@ -231,6 +233,7 @@ function snowMat(track) {
   m.customProgramCacheKey = () => (track ? "pist" : "snö");
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
+      alt: { value: atlas.alt },
       snow: { value: atlas.snow },
       grit: { value: atlas.grit },
       clock: timeU,
@@ -240,19 +243,19 @@ function snowMat(track) {
       "varying vec3 wp;varying vec2 st;\n" +
       sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nwp=position;st=uv;");
     sh.fragmentShader =
-      "varying vec3 wp;varying vec2 st;uniform sampler2D snow,grit;uniform float clock,nite;\n" +
+      "varying vec3 wp;varying vec2 st;uniform sampler2D snow,grit,alt;uniform float clock,nite;\n" +
       sh.fragmentShader.replace(
         "#include <color_fragment>",
         `
  float d=distance(wp,cameraPosition);vec2 uvv=wp.xz;
- vec3 b=texture2D(snow,uvv*.21).rgb-.5;
+ vec3 b=mix(texture2D(snow,uvv*.21).rgb,texture2D(alt,uvv*.67).rgb,.42)-.5;
  float m=texture2D(grit,uvv*.072).r-.8;
  float r=texture2D(grit,uvv*.018).r-.8;
  float stripe=0.;
  ${
    track
-     ? `float lat=(st.x-.5)*34.; float u=lat*9.;
- stripe=(.5+.5*cos(u*6.283))*.088*(1.-smoothstep(.08,.94,fwidth(u)))*(1.-smoothstep(8.,30.,d));
+     ? `float lat=(st.x-.5)*34.; float u=lat*12.+.13*sin(wp.z*.3); float noiseX=texture2D(alt,wp.xz*.049).r;u+=.05*noiseX;
+ stripe=(.5+.5*cos(u*6.283))*.115*(1.-smoothstep(.08,.94,fwidth(u)))*(1.-smoothstep(8.,30.,d));
  float groove=1.-smoothstep(.0,.13,abs(fract(lat*.24+.5)-.5));
  stripe+=.046*groove*(1.-smoothstep(8.,51.,d));
  stripe+=.06*smoothstep(.43,.5,abs(st.x-.5));
@@ -260,8 +263,8 @@ function snowMat(track) {
  diffuseColor.rgb*=mix(vec3(1.),vec3(.32,.68,.81),.57*(1.-smoothstep(.002,.006+fwidth(st.x),boundary)));`
      : ""
  }
- float crystal=smoothstep(.24,.38,b.g)*.55*(1.-smoothstep(0.,12.,d));
- diffuseColor.rgb*=vec3(.94,.97,1.)*clamp(.89+dot(b.xy,vec2(.55,-.56))+m*.43+r*.5-stripe+crystal,.39,1.45);
+ float crystal=smoothstep(.24,.38,b.g)*.36*(1.-smoothstep(0.,12.,d));
+ diffuseColor.rgb*=vec3(.94,.97,1.)*clamp(.89+dot(b.xy,vec2(.87,-.84))+m*.32+r*.32-stripe+crystal,.39,1.45);
  diffuseColor.rgb*=1.-.11*texture2D(snow,wp.xz*.001+clock*.00017).r;
  ${track ? `diffuseColor.rgb+=nite*(.5+.45*cos(wp.z*.157))*vec3(.79,.84,.97);` : ""}`,
       );
@@ -271,126 +274,63 @@ function snowMat(track) {
 const pisteMat = snowMat(true);
 function initSnow() {
   terrain = group(scene);
-  for (let i = -5; i < 5; i++)
+  for (let i = -9; i < 9; i++)
     for (let j = -1; j < 10; j++) {
-      let g = grid(26, 26, (u, v) => {
+      let g = grid(14, 14, (u, v) => {
         let x = (i + u) * 240,
           z = (j + v) * 240,
           y = ground(x, z) - 0.135;
         return [x, y, z];
       });
-      let o = mesh(g, snowMat(false), terrain);
+      let o = mesh(g, bankMaterial, terrain);
       o.receiveShadow = true;
     }
-  let lake = mesh(
-    new T.CircleGeometry(1, 80),
-    new T.MeshStandardMaterial({ color: 0x9bbcd0, roughness: 0.29 }),
+
+  // The shoreline dips below a continuous ice plane. The wooded headlands
+  // are lit and veiled separately so that the lake stays visible from the summit.
+  let valley = grid(263, 81, (u, v) => {
+    let x = (u - 0.5) * 9600,
+      z = -2400 + v * 2250,
+      shore =
+        abs(z + 635 + 128 * sin(0.005 * x) + 39 * cos(0.026 * x) + 14 * sin(0.073 * x)) -
+        (302 + 80 * cos(0.003 * x)) +
+        max(0, abs(x) - 1300) * 0.62;
+    let amp = smooth((-z - 160) / 490) * smooth((shore + 15) / 620);
+    let h =
+      -3 +
+      min(0, shore * 0.135) +
+      amp *
+        (113 +
+          sin(x * 0.004 + z * 0.003) * 55 +
+          sin(z * 0.012 + x * 0.013) * 16 +
+          7 * sin(x * 0.047 + z * 0.032) +
+          4 * cos(x * 0.106 - z * 0.068));
+    return [x, h, z];
+  });
+  let frag = `varying vec3 wp;uniform sampler2D t;uniform float night,dusk;void main(){
+    vec2 p=wp.xz;
+    float n=texture2D(t,p*.0016).r;
+    float trees=texture2D(t,p*vec2(.016,.004)).r;
+    float shade=clamp(dot(normalize(cross(dFdx(wp),dFdy(wp))),normalize(vec3(-.72,.6,-.39))),-.6,.95);
+    vec3 surfaceColor=mix(vec3(.15,.295,.33),vec3(.69,.792,.9),smoothstep(.61,.96,n*.34+.66*trees+shade*.095));
+    if(wp.y< -4.0)surfaceColor=mix(vec3(.37,.58,.71),vec3(.72,.82,.89),smoothstep(.65,.94,texture2D(t,p*vec2(.00089,.003)).r));
+    float haze=1.-exp(-distance(cameraPosition,wp)*.00053);
+    vec3 c=mix(surfaceColor,mix(vec3(.61,.77,.94),vec3(.92,.76,.76),dusk),haze);
+    gl_FragColor=vec4(c*mix(vec3(1.),vec3(.21,.32,.49),night),1.);
+  }`;
+  let mat = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: { t: { value: atlas.grit }, night, dusk: sunset },
+    vertexShader:
+      "varying vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: frag,
+  });
+  mesh(valley, mat, scene);
+  mesh(
+    grid(2, 2, (u, v) => [(u - 0.5) * 9550, -4.5, -2399 + v * 2210]),
+    mat,
     scene,
-    0,
-    -3.3,
-    -886,
   );
-  lake.rotation.x = -PI / 2;
-  lake.scale.set(1500, 739, 1);
-  const rand = rng(404);
-  for (let i = 0; i < 2; i++) {
-    let g = grid(340, 16, (u, v) => {
-      let x = u * 8950 - 4475,
-        z = -1410 + i * 490 + v * 525 - 260;
-      let f = sin(PI * v) ** 0.82;
-      let ht =
-        (189 + sin(x * 0.004 + i * 3) * 68 + sin(x * 0.015) * 15 + sin(x * 0.067 + v * 6) * 4 + rand() * 4) *
-        (i ? 0.58 : 1);
-      return [x, f * ht - 42 - 190 * clamp((abs(x) - 2100) / 1150), z];
-    });
-    let m = mesh(
-      g,
-      new T.ShaderMaterial({
-        side: T.DoubleSide,
-        uniforms: { t: { value: atlas.grit }, k: { value: i }, night, dusk: sunset },
-        vertexShader:
-          "varying vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader: `varying vec3 wp;uniform sampler2D t;uniform float k,night,dusk;void main(){
- vec2 uv=wp.xz*.002;
- float tree=texture2D(t,uv*2.35).r;
- float a=texture2D(t,uv*vec2(23.,5.)).r;
- float d=texture2D(t,uv*.85).r;
- float f=clamp(2.-(a+tree*.6+d*.75),0.,1.);
- vec3 c=mix(vec3(.58,.69,.8),vec3(.27,.44,.55),.46*k+f);
- c+=vec3(.11,.03,.063)*dusk; c*=1.-night*.68;
- gl_FragColor=vec4(c,1.);}`,
-      }),
-      scene,
-    );
-    let co = [];
-    for (let j = 0; j < g.attributes.position.count; j++) {
-      let v = 0.74 + rand() * 0.23 + g.attributes.normal.getY(j) * 0.17;
-      co.push(v, v, v);
-    }
-    g.setAttribute("color", new T.Float32BufferAttribute(co, 3));
-  }
-}
-function ribbon(c) {
-  let g = grid(12, Math.ceil(c.size / 1.65), (u, v) => {
-    let z = c.end - 10 + v * (c.size + 22),
-      x = c.mid(z) + (u - 0.5) * c.width * 2;
-    return [x, ground(x, z) + 0.044 + max(0, abs(u - 0.5) - 0.39) ** 2 * 22, z];
-  });
-  let m = mesh(own(g), pisteMat, detail);
-  m.receiveShadow = true;
-}
-function initForest(custom = []) {
-  clear(forest);
-  forest = group(scene);
-  const rand = rng(244),
-    list = runs.concat(custom);
-  const mats = [0, 1].map((k) => {
-    let tex = atlas.tree.clone();
-    tex.repeat.x = 0.5;
-    tex.offset.x = k * 0.5;
-    tex.needsUpdate = true;
-    return own(new T.MeshBasicMaterial({ map: tex, alphaTest: 0.39, side: T.DoubleSide }));
-  });
-  let g = own(new T.PlaneGeometry(1, 1));
-  let mat = new T.Matrix4(),
-    ob = new T.Object3D();
-  for (let i = -6; i < 6; i++)
-    for (let j = -1; j < 10; j++) {
-      let p = [[], []];
-      for (let k = 0; k < 680; k++) {
-        let x = (i + rand()) * 220,
-          z = (j + rand()) * 220;
-        if ((z < 0 && z > -120 && abs(x) < 1130) || z < -153) continue;
-        let height = ground(x, z),
-          density = 0.52 + 0.19 * sin(z * 0.049 + x * 0.014) + 0.22 * cos(x * 0.055 - z * 0.027);
-        if (rand() > density * clamp(1.84 - height / 320, 0.12, 1)) continue;
-        if (list.some((c) => z > c.end - 8 && z < c.start + 28 && abs(x - c.mid(z)) < c.width + 2.7))
-          continue;
-        if (runs.some((c) => z <= c.start + 10 && abs(x - c.x - 39) < 6)) continue;
-        if (custom.some((c) => c.lift && abs(c.lift(z) - x) < 6)) continue;
-        let h = (5 + rand() * 13) * (height > 380 ? 0.64 : 1);
-        p[rand() > 0.48 ? 0 : 1].push([x, height - 0.55, z, h]);
-      }
-      for (let n = 0; n < 2; n++) {
-        if (!p[n].length) continue;
-        let m = new T.InstancedMesh(g, mats[n], p[n].length * 2);
-        m.castShadow = true;
-        forest.add(m);
-        let idx = 0;
-        for (let [x, y, z, h] of p[n]) {
-          let a = rand() * 0.9 - 0.45;
-          for (let side = 0; side < 2; side++) {
-            ob.position.set(x, y + h / 2, z);
-            ob.scale.set((0.38 + 0.23 * rand()) * h, h, 1);
-            ob.rotation.y = a + side * 1.57;
-            ob.updateMatrix();
-            m.setMatrixAt(idx, ob.matrix);
-            m.setColorAt(idx++, col(0xffffff).multiplyScalar(0.69 + rand() * 0.31));
-          }
-        }
-      }
-    }
-  forest.userData.mats = mats;
 }
 function makeSnowfall() {
   const pos = [];
@@ -412,20 +352,20 @@ function environment(dt) {
   at.set(round(camera.position.x), round(camera.position.y - 5), round(camera.position.z - 15));
   sun.position.copy(at).add(V(-71, 60 - sunset.value * 24, -42));
   scene.userData.lod();
-  if (forest) for (let m of forest.userData.mats) m.color.set(night.value ? 0x697da5 : 0xf9fcff);
+  forest?.userData.refresh();
   if (forest) {
     let building = page === "build";
-    scene.fog.density = building ? 0.00038 : weather === 4 ? 0.00178 : 0.00086;
+    scene.fog.density = building ? 0.00038 : weather === 4 ? 0.00178 : 0.00057;
     for (let o of terrain.children) {
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       let d = o.geometry.boundingSphere.center.distanceTo(camera.position);
-      o.visible = building || d < (levelQ === 1 ? 1110 : 1770);
+      o.visible = building || d < 3450;
     }
-    for (let f of forest.children) {
-      if (!f.boundingSphere) f.computeBoundingSphere();
-      let d = camera.position.distanceTo(f.boundingSphere.center);
-      f.visible = page === "build" || d < (levelQ === 1 ? 750 : 1320);
-      f.castShadow = d < 240;
+    for (let o of detail.children) {
+      if (!o.userData.high) continue;
+      let far = abs(o.userData.z - camera.position.z) > (levelQ === 1 ? 68 : 149);
+      o.geometry = far ? o.userData.low : o.userData.high;
+      o.castShadow = !far;
     }
     for (let o of world.children) {
       o.visible =
