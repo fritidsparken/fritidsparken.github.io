@@ -8,8 +8,14 @@ let config=read('options',{sound:true,calm:false,guide:true,quality:'Auto'}),sav
 let level=1,checks=firstChecks,record=read('scores',{}),effect='',effectTime=0,slowTime=0,chapter=null
 let hemi,fill,failed=0,autoJump=0,shove=false,assist=false,halo,hitDelay=0
 const intro=$('intro'),hud=$('hud'),ov=$('overlay'),panel=$('panel')
-$('art').onload=()=>$('portrait').getContext('2d').drawImage($('art'),880,112,357,357,0,0,120,120)
-$('art').src=images.menu
+const art=$('art')
+function portrait(){
+ if(!art.naturalWidth)return
+ const crop=art.naturalWidth<art.naturalHeight?[218,45,530]:[865,33,472]
+ $('portrait').getContext('2d').drawImage(art,...crop,crop[2],0,0,120,120)
+}
+art.addEventListener('load',portrait)
+if(art.complete)portrait()
 const objectives=['Följ den gyllene tassen','Hitta ut ur labyrinten','Flytta lådan till plattan','Ta dig till trädkojan','Nå kattluckan']
 const abilities=['','Superhopp','Superstyrka','Dubbelhopp','Blixtfart'],icons=['♪','↟','✊','⏫︎','ϟ'],texts=['','Hoppa över muren vid labyrinten.','Gå fram till lådan och skjut den mot plattan.','Tryck på hopp igen i luften.','Använd blixtfart för att springa ifrån Morris.']
 let mode='menu',audio,scene,camera,renderer,world,cat,mouse,pSun,shadow,ratShadow,routeDots=[],cp=0,count=0,rare=0,clock=0,levelTime=0,catches=0,opened=false,keys={},yaw=0,pitch=.38,inv=0,fast=0,energy=1,buffer=0,grace=0,meow=0,infoEnd=0,lastText='',stuck=0,peak=0,mousePath=[],pathTimer=0,used=0,rolling=0,lastStep=0
@@ -32,7 +38,7 @@ function objective(){
 function power(){return cp&&level>1?levels[level][6].split(' ')[cp-1]:''}
 function menu(){
  mode='menu';ov.hidden=hud.hidden=true;intro.hidden=false;clear()
- $('resume').textContent=save?'Spela vidare  ·  '+levels[save.level||1][0]+'  ·  '+save.cp+'/4 tassar':(innerWidth<innerHeight?'Vänd gärna skärmen för bredare vy':'')
+ $('resume').textContent=save?'Spela vidare  ·  '+levels[save.level||1][0]+'  ·  '+save.cp+'/4 tassar':''
 }
 function clear(){keys={};moveX=moveZ=buffer=0;$('stick').firstChild.style.transform=''}
 function modal(label,title,body,buttons){

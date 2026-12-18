@@ -3,13 +3,27 @@
 <meta name="description" content="Spela Cat Escape i 3D. Hitta genom 18 världar med katten, samla gyllene tassar och ta dig hem med Morris.">
 <link rel="canonical" href="https://fritidsparken.se/games/cat-escape/">
 <meta property="og:image" content="https://fritidsparken.se/games/cat-escape/icon.webp">
-<link rel="icon" href="icon.webp"><link rel="preload" href="assets/menu.webp" as="image">
-<link rel="stylesheet" href="ui.css?v=2">
+<link rel="icon" href="icon.webp">
+<link rel="stylesheet" href="ui.css?v=4">
 <script defer src="../../js/game-navigation.js?v=home-left-20261113"></script>
 <script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
 <script defer src="../../js/activity-ranking.js?v=cat-escape-18"></script>
 <body><main id="stage"></main>
-<div id="intro"><div id="cover"><img id="art" alt="Cat Escape"><button id="play" aria-label="Spela"></button><button id="world" aria-label="Välj värld"></button><button id="settings" aria-label="Inställningar"></button></div><div id="resume"></div></div>
+<div id="intro">
+ <picture>
+  <source media="(max-aspect-ratio: 1/1)" srcset="assets/menu-tall.webp">
+  <img id="art" src="assets/menu.webp?v=4" alt="" fetchpriority="high">
+ </picture>
+ <div id="cover">
+  <h1><img src="assets/title.svg" alt="Cat Escape"></h1>
+  <button id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4Q4 1 7 2L22 11Q23 12 22 13L7 22Q4 23 4 20Z"/></svg>Spela</button>
+  <div class="choices">
+   <button id="world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17"/></svg>Välj värld</button>
+   <button id="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.7 2.3-2 .9-2.2-1.1-2.5 3.8 1.8 1.8-.2 2.4L2 13.5l1.5 4.2 2.5-.2 1.7 1.6-.1 2.1 4.3.8 1.1-2.1 2.2-.7 2.1 1.2 3.1-3.1-1.1-2.1.8-2 2-1.1-.7-4.3-2.4.1-1.5-1.8.2-2.4-4.1-1.5-1.5 1.9Z"/><circle cx="12" cy="12" r="3.3"/></svg>Inställningar</button>
+  </div>
+  <div id="resume"></div>
+ </div>
+</div>
 <div id="hud" hidden>
 <section id="status"><canvas id="portrait" width="120" height="120"></canvas><div><div id="bar"><div id="energy"></div></div><b><svg viewBox="0 0 42 23" width="32"><path fill="#ffce41" d="M1 12Q12 -6 33 9L41 3 39 12 41 21 32 15Q12 30 1 12"/><circle cx="10" cy="10" r="2" fill="#523117"/></svg><span id="score">0</span></b></div></section>
 <div id="goal"><span>🐾</span> <strong id="mission"></strong></div>
@@ -20,4 +34,4 @@
 <button id="dash" class="round">Spring</button><button id="jump" class="round">Hoppa</button><button id="use" class="round">Tass</button></div>
 <button id="power" class="round" aria-label="Superkraft"></button></div>
 <div id="overlay" hidden><article id="panel"></article></div>
-<script>const images={"bark_willow_02-diff": "./assets/bark_willow_02-diff.jpg", "snow_02-nor_gl": "./assets/snow_02-nor_gl.jpg", "cobblestone_floor_08-nor_gl": "./assets/cobblestone_floor_08-nor_gl.jpg", "coast_sand_01-diff": "./assets/coast_sand_01-diff.jpg", "cobblestone_floor_08-diff": "./assets/cobblestone_floor_08-diff.jpg", "brown_planks_03-diff": "./assets/brown_planks_03-diff.jpg", "concrete_tiles_02-diff": "./assets/concrete_tiles_02-diff.jpg", "menu": "./assets/menu.webp", "coast_sand_01-nor_gl": "./assets/coast_sand_01-nor_gl.jpg", "snow_02-diff": "./assets/snow_02-diff.jpg", "brown_planks_03-nor_gl": "./assets/brown_planks_03-nor_gl.jpg", "sky": "./assets/sky.jpg", "concrete_tiles_02-nor_gl": "./assets/concrete_tiles_02-nor_gl.jpg", "grass_ground-diff": "./assets/grass_ground-diff.jpg"}</script><script type="module" src="game.js?v=3"></script></body></html>
+<script>const images={"bark_willow_02-diff": "./assets/bark_willow_02-diff.jpg", "snow_02-nor_gl": "./assets/snow_02-nor_gl.jpg", "cobblestone_floor_08-nor_gl": "./assets/cobblestone_floor_08-nor_gl.jpg", "coast_sand_01-diff": "./assets/coast_sand_01-diff.jpg", "cobblestone_floor_08-diff": "./assets/cobblestone_floor_08-diff.jpg", "brown_planks_03-diff": "./assets/brown_planks_03-diff.jpg", "concrete_tiles_02-diff": "./assets/concrete_tiles_02-diff.jpg", "coast_sand_01-nor_gl": "./assets/coast_sand_01-nor_gl.jpg", "snow_02-diff": "./assets/snow_02-diff.jpg", "brown_planks_03-nor_gl": "./assets/brown_planks_03-nor_gl.jpg", "sky": "./assets/sky.jpg", "concrete_tiles_02-nor_gl": "./assets/concrete_tiles_02-nor_gl.jpg", "grass_ground-diff": "./assets/grass_ground-diff.jpg"}</script><script type="module" src="game.js?v=4"></script></body></html>

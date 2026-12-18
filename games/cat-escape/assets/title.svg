@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 269" stroke-linejoin="round" fill-rule="evenodd">
+ <defs>
+  <linearGradient id="sun" x2="0" y2="1">
+   <stop stop-color="#fffdec"/><stop offset=".46" stop-color="#ffe9a7"/><stop offset="1" stop-color="#ffb535"/>
+  </linearGradient>
+  <linearGradient id="ice" x2="0" y2="1">
+   <stop stop-color="#abfff2"/><stop offset=".65" stop-color="#2ff5df"/><stop offset="1" stop-color="#00b6c1"/>
+  </linearGradient>
+  <path id="c" d="M75 20Q66 0 41 0C14 0 2 19 2 46S15 92 42 92Q64 92 76 72L55 58C49 70 30 73 30 46S49 22 54 34Z"/>
+  <path id="a" d="M1 90L25 2H61L86 90H57L54 75H32L29 90ZM36 55H50L43 24Z"/>
+  <path id="t" d="M0 2H74V26H51V90H23V26H0Z"/>
+  <path id="e" d="M3 2H67V24H30V35H61V56H30V68H68V90H3Z"/>
+  <path id="s" d="M71 12Q58 0 36 0C-6 0 -7 42 17 52C30 58 47 57 43 66Q38 74 13 59L0 79Q15 92 38 92C80 92 82 48 56 39C45 34 27 33 31 25Q36 18 59 31Z"/>
+  <path id="p" d="M4 90V2H41C87 2 87 66 40 66H31V90ZM31 23V45H38C52 45 52 23 38 23Z"/>
+  <g id="words">
+   <g transform="translate(53 0) scale(1.19 1.12)"><use href="#c"/><use href="#a" x="76"/><use href="#t" x="157"/></g>
+   <g transform="translate(0 108)"><use href="#e"/><use href="#s" x="72"/><use href="#c" x="147"/><use href="#a" x="224"/><use href="#p" x="309"/><use href="#e" x="385"/></g>
+  </g>
+  <g id="paw" transform="translate(382 61) rotate(13)">
+   <ellipse cx="-34" cy="-6" rx="9" ry="14" transform="rotate(-27 -34 -6)"/>
+   <ellipse cx="-13" cy="-25" rx="10" ry="15" transform="rotate(-12 -13 -25)"/>
+   <ellipse cx="12" cy="-25" rx="10" ry="15" transform="rotate(12 12 -25)"/>
+   <ellipse cx="34" cy="-6" rx="9" ry="14" transform="rotate(27 34 -6)"/>
+   <path d="M0 -5C-14 -5 -18 7 -26 16C-39 33 -23 42 -10 37Q0 33 10 37C23 42 39 33 26 16C18 7 14 -5 0 -5"/>
+  </g>
+  <path id="shine" d="M0 -17Q1 -1 13 0Q1 1 0 17Q-1 1 -13 0Q-1 -1 0 -17"/>
+ </defs>
+ <g transform="translate(45 46) rotate(-4) skewX(-10)">
+  <g stroke="#031e2c" fill="#031e2c" stroke-width="16">
+   <use href="#words" y="12"/><use href="#words"/><use href="#paw" y="9"/><use href="#paw"/>
+  </g>
+  <use href="#words" y="10" fill="#9b451e" stroke="#9b451e" stroke-width="4"/>
+  <use href="#words" y="5" fill="#ea8427" stroke="#ea8427" stroke-width="4"/>
+  <use href="#words" fill="url(#sun)" stroke="#ffedb9" stroke-width="2.8"/>
+  <use href="#paw" y="7" stroke="#087e8c" fill="#087e8c" stroke-width="2"/>
+  <use href="#paw" stroke="#84ffed" stroke-width="1.8" fill="url(#ice)"/>
+  <g fill="#fffce1"><use href="#shine" x="67" y="21"/><use href="#shine" x="446" y="111"/></g>
+ </g>
+</svg>
