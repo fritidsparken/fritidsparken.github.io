@@ -45,7 +45,15 @@ const skin=mouse?gray:ginger
  let k=i*49+a;if(i*a)idx.push(k-50,k-49,k,k-50,k,k-1)}}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setIndex(idx);geo.computeVertexNormals()
  patch(body,0,0,0,geo,(x,y,z)=>mouse?(y<-.12?0xafa7a1:gray):coat(z,y,x))
- oval(head,0,0,.02,.218,.204,.207,(x,y,z)=>mouse?gray:y<-.086?white:abs(x)<.03&&z>.1?white:coat(x*1.6,y,z))
+ // Taper the underside of the muzzle back to the hinge.
+ if(mouse){
+  const skull=ball.clone().scale(.218,.204,.207),v=skull.attributes.position
+  for(let i=0;i<v.count;i++){
+   let k=T.MathUtils.smoothstep(-v.getY(i),.064,.16)
+   if(v.getZ(i)>0)v.setZ(i,v.getZ(i)*(1-k*.63))
+  }
+  skull.computeVertexNormals();patch(head,0,0,.02,skull,gray)
+ }else oval(head,0,0,.02,.218,.204,.207,(x,y,z)=>y<-.086?white:abs(x)<.03&&z>.1?white:coat(x*1.6,y,z))
  fluff(body,mouse?4500:14200,(t,a)=>{
  let f=t*10,j=Math.floor(f),[z,h,w,d]=profile[j].map((v,n)=>T.MathUtils.lerp(v,profile[j+1][n],f-j))
  let x=cos(a)*w,y=h+d*sin(a),shade=mouse?new T.Color(gray):coat(z,y,x)
@@ -99,14 +107,52 @@ for(let i of [-1,1]){
  }
  tail.forEach((v,i)=>{v.rotation.x=mouse?(i===0?-.46:i<8?-.03:i===8?.55:0):i===0?.31-.28*run:.052*sin(t*3+i*.32)-.025;v.rotation.y=.057*sin(t*3-i*.24)+.048})
  }
- let mouth,belly
+ let mouth,belly,teeth
+ const target=new T.Vector3()
+ function bitePoint(){return mouth.localToWorld(target.set(0,-.116,.153))}
  if(mouse){
-  mouth=part(head,0,-.107,.249)
-  oval(mouth,0,0,-.031,.207,.19,.102,0x542536)
-  oval(mouth,0,0,.012,.191,.174,.071,0x221020)
-  oval(mouth,0,-.107,.071,.122,.049,.022,0xf68591)
-  for(let i of [-1,1])patch(mouth,i*.036,.125,.065,new T.BoxGeometry(.066,.082,.041),white)
+  // Concentric sections run from the cheeks over the lip and into the throat.
+  // The upper edge stays anchored below the nose while the chin drops.
+  mouth=part(head,0,-.097,0)
+  const rings=[
+   [.11,.082,.08,-.035,.01,gray],
+   [.17,.132,.104,.026,.02,gray],
+   [.171,.154,.124,.105,.034,0x90867c],
+   [.155,.148,.127,.165,.037,0xa89b8f],
+   [.142,.137,.126,.184,.033,0xc2b1a6],
+   [.131,.128,.125,.186,.035,0x71423f],
+   [.126,.122,.125,.18,.036,0x46202d],
+   [.107,.101,.125,.147,.044,0x331627],
+   [.075,.071,.125,.104,.042,0x200f1c],
+   [0,0,.125,.094,0,0x140b14]]
+  const pos=[],colors=[],faces=[],steps=48
+  rings.forEach(([w,h,drop,z,curve,col],j)=>{
+   for(let i=0;i<steps;i++){
+    const a=2*PI*i/steps,u=cos(a),v=sin(a)
+    pos.push(w*u*(1+.19*v),v*h-drop+(w ? .026*u*u : 0),z+curve*v*v+(w ? .036*v-.021*Math.max(0,v)-.024*u*u : 0))
+    new T.Color(col).multiplyScalar(1+.15*v).toArray(colors,colors.length)
+    const k=j*steps+i,next=j*steps+(i+1)%steps
+    if(j)faces.push(k-steps,next-steps,k,next-steps,next,k)
+   }
+  })
+  const jaw=new T.BufferGeometry()
+  jaw.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  jaw.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  jaw.setIndex(faces);jaw.computeVertexNormals()
+  mouth.add(new T.Mesh(jaw,paint))
+  oval(mouth,0,-.207,.13,.087,.033,.055,0xc75d73,-.12)
   finish(mouth)
+  teeth=part(head,0,-.096,.237)
+  for(const i of [-1,1]){
+   const tooth=new T.BoxGeometry(.046,.054,.025,3,3,2)
+   const v=tooth.attributes.position
+   for(let j=0;j<v.count;j++){
+    if(v.getY(j)<-.02&&abs(v.getX(j))>.02)v.setY(j,v.getY(j)+.006)
+   }
+   tooth.computeVertexNormals()
+   patch(teeth,i*.025,-.025,0,tooth,0xfff4db)
+  }
+  finish(teeth);teeth.visible=false
   belly=part(body,0,-.03,-.05)
   oval(belly,0,0,0,.31,.33,.41,gray)
   oval(belly,0,-.12,.06,.29,.238,.32,0xc5b6a7)
@@ -114,10 +160,11 @@ for(let i of [-1,1]){
   mouth.visible=belly.visible=false
  }
  function gulp(open,full){
-  head.rotation.y=0;head.rotation.x=-.11*open+.12*full
-  head.position.y=.205+.085*open
-  mouth.visible=open>0;mouth.scale.set(.55+.55*open,open,1)
-  mouth.position.y=-.095-.13*open
+  head.rotation.y=0;head.rotation.x=-.22*open+.09*full
+  head.position.y=.205+.066*open
+  mouth.visible=teeth.visible=open>.01
+  mouth.scale.set(.68+.32*open,open,1)
+  teeth.scale.y=Math.min(1,open*3)
   belly.visible=full>0;belly.scale.setScalar(.52+.59*full)
  }
  if(!mouse){
@@ -133,5 +180,5 @@ for(let i of [-1,1]){
    o.material.depthWrite=!value;o.material.needsUpdate=true
   }})
  }
- return {root,animate,gulp,fade}
+ return {root,animate,gulp,fade,bitePoint}
 }

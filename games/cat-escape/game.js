@@ -1,7 +1,7 @@
 import {levels,powers} from './chapters.js?v=2'
 import * as T from './three.js'
 import {garden,checks as firstChecks,platforms} from './world.js?v=2'
-import {animal} from './animals.js?v=2'
+import {animal} from './animals.js?v=3'
 const $=id=>document.getElementById(id),{min,max,abs,sin,cos,hypot,PI}=Math,clamp=(x,a,b)=>max(a,min(x,b))
 const key='fp-cat-escape-01', read=(s,d)=>{try{return JSON.parse(localStorage.getItem(key+s))??d}catch{return d}},write=(s,data)=>{try{localStorage.setItem(key+s,JSON.stringify(data))}catch{}}
 let config=read('options',{sound:true,calm:false,guide:true,quality:'Auto'}),save=read('',null),mobile=matchMedia('(pointer:coarse)').matches||'ontouchstart'in window
@@ -343,15 +343,16 @@ function cutscene(dt){
  mouse.root.position.set(0,hop,z);mouse.root.scale.setScalar(size);mouse.root.rotation.y=0
  mouse.animate(t,0,0,false,false,dt);mouse.gulp(open,full)
  ratShadow.position.set(0,.01,z);ratShadow.scale.setScalar(size)
- const scale=.86*(1-pull),center=1.05+(z+.673*size-1.05)*pull
- cat.root.position.set(0,(.46*size)*pull+.28*sin(pull*PI),center)
+ const target=mouse.bitePoint()
+ const scale=.86*(1-pull),center=1.05+(target.z-1.05)*pull
+ cat.root.position.set(0,target.y*pull+.32*sin(pull*PI),center)
  cat.root.rotation.set(-.3*sin(PI*pull),-.16-.57*pull,.17*pull)
  cat.root.scale.setScalar(scale);cat.root.visible=shadow.visible=pull<.994
  cat.animate(t,4.4*(1-pull),pull*2,false,true,dt)
  shadow.position.set(0,.01,center);shadow.rotation.y=0;shadow.scale.setScalar(scale)
  if(prev<1.1&&t>=1.1){tone(460,.19,.09,97,'triangle');tone(160,.22,.07,320,'sine',.16)}
  let d=max(2.79,2.49/camera.aspect)
- camera.position.set(d*.78,1.38,d*.68+.2);camera.lookAt(0,1.04,.22-.35*full)
+ camera.position.set(d*.68,1.38,d*.78+.2);camera.lookAt(0,1.04,.22-.35*full)
  renderer.render(closeup,camera)
 }
 const blocked=(x,z,r)=>world.walls.some(w=>w.base<.5&&w.h>1.45&&inside(w,x,z,r))
@@ -365,7 +366,7 @@ function chase(dt,p,m,safe,dist){
  if(m.wait>0){m.wait-=dt;return}
  if(safe||(!cp&&p.z<2&&peak<2)||(clock-checkpointTime<1.6&&dist<8)||dist<(config.calm||inv>0?2.45:.38))return
  // Spend the full movement budget across path nodes.
- let travel=(config.calm?2.25:dist>10?6.35:5.25)*dt*(effect==='slow'?.25:1)
+ let travel=(config.calm?2.25:dist>10?5.65:4.7)*dt*(effect==='slow'?.25:1)
  while(travel>.00001){
   let [x,z]=mousePath[0]||[p.x,p.z],l=hypot(x-m.x,z-m.z)
   if(l<.001){if(!mousePath.length)break;mousePath.shift();continue}
