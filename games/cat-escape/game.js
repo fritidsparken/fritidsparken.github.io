@@ -1,12 +1,12 @@
-import {levels,powers} from './chapters.js'
+import {levels,powers} from './chapters.js?v=2'
 import * as T from './three.js'
-import {garden,checks as firstChecks,platforms} from './world.js'
-import {animal} from './animals.js'
+import {garden,checks as firstChecks,platforms} from './world.js?v=2'
+import {animal} from './animals.js?v=2'
 const $=id=>document.getElementById(id),{min,max,abs,sin,cos,hypot,PI}=Math,clamp=(x,a,b)=>max(a,min(x,b))
 const key='fp-cat-escape-01', read=(s,d)=>{try{return JSON.parse(localStorage.getItem(key+s))??d}catch{return d}},write=(s,data)=>{try{localStorage.setItem(key+s,JSON.stringify(data))}catch{}}
 let config=read('options',{sound:true,calm:false,guide:true,quality:'Auto'}),save=read('',null),mobile=matchMedia('(pointer:coarse)').matches||'ontouchstart'in window
 let level=1,checks=firstChecks,record=read('scores',{}),effect='',effectTime=0,slowTime=0,chapter=null
-let hemi,fill,failed=0
+let hemi,fill,failed=0,autoJump=0,shove=false,assist=false,halo,hitDelay=0
 const intro=$('intro'),hud=$('hud'),ov=$('overlay'),panel=$('panel')
 $('art').onload=()=>$('portrait').getContext('2d').drawImage($('art'),880,112,357,357,0,0,120,120)
 $('art').src=images.menu
@@ -87,6 +87,8 @@ function init(){
  g.addColorStop(0,'#1c0903de');g.addColorStop(1,'#29150800');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  shadow=new T.Mesh(new T.PlaneGeometry(1.16,1.78),new T.MeshBasicMaterial({map:new T.CanvasTexture(bitmap),transparent:true,depthWrite:false}));shadow.rotation.x=-PI/2;ratShadow=shadow.clone();ratShadow.scale.setScalar(.61)
  world.root.add(shadow,ratShadow)
+ halo=new T.Mesh(new T.RingGeometry(.54,.6,48),new T.MeshBasicMaterial({transparent:true,opacity:.91,side:T.DoubleSide,depthWrite:false}))
+ halo.rotation.x=-PI/2;world.root.add(halo)
  for(let i=0;i<16;i++){let x=new T.Mesh(new T.RingGeometry(.055,.105,12),new T.MeshBasicMaterial({color:0x5dfff1,side:T.DoubleSide}));x.rotation.x=PI/2;world.root.add(x);routeDots.push(x)}
  if(first){first=false;requestAnimationFrame(loop)}
 }
@@ -124,11 +126,15 @@ function respawn(){
  rat={x:-.64,z:Math.max(-3.8,z-5),angle:0}
  inv=4;energy=1;fast=0;yaw=0;pitch=.38;buffer=0;stuck=0;peak=z;infoEnd=0;grace=.13;checkpointTime=clock
  opened=cp>=3;world.block.z=world.crate.position.z=opened?55:50;world.block.h=opened?0:1.35;world.crate.position.y=opened?-1.35:0;world.door.position.y=opened?4:0;world.gate.off=opened
- effect='';effectTime=0;slowTime=0
+ effect='';effectTime=slowTime=autoJump=0;shove=false;assist=false;hitDelay=1;meow=0
  if(chapter){for(let a of chapter.parts)for(let it of a.items){it.done=a.index<cp;it.g.visible=!it.done}
- if(cp>0&&['double','jump','balance','spring','grip'].includes(powers[power()][2]))effect=powers[power()][2]
+ if(passive(kind()))effect=kind()
  }
  mousePath=[];pathTimer=0;setCheckpoint();regrid()
+ if(blocked(rat.x,rat.z,.32)){
+  let pts=path(x,z,x,rat.z),spot=pts[Math.min(9,pts.length-1)]
+  if(spot)[rat.x,rat.z]=spot
+ }
 }
 function saveNow(){save={level,cp,count,rare,time:levelTime,catches,found:world.fish.flatMap(({g},i)=>g.visible?[]:[i])};write('',save);write('slot'+level,save)}
 function setCheckpoint(){
@@ -153,23 +159,36 @@ function finish(){
  modal('Värld '+level+'   •   '+levels[level][0],level===18?'Hemma tillsammans!':level===1?'Du hittade kattluckan!':'Du klarade banan!','<div class="stars">'+'★'.repeat(stars)+'☆'.repeat(3-stars)+'</div><p>'+count+' fiskar  ·  '+rare+'/3 gyllene  ·  '+time(levelTime)+'<br>Fångad '+catches+' gånger  ·  Bästa tid '+time(record[level].time)+'</p><p>'+levels[level][4]+'</p>',[...(level<18?[['Nästa värld · '+levels[level+1][0],()=>start(true,level+1)]]:[]),['Spela igen',()=>start(false)],['Välj värld',chapterList],['Huvudmeny',menu]])
 }
 const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+function kind(){
+ return chapter?(cp?powers[power()][2]:''):['','jump','push','double','dash'][cp]
+}
+function passive(k){return ['jump','spring','double','balance','grip'].includes(k)}
 function action(){
  if(mode!=='play')return
- if(chapter){
- if(!cp){sing();return}
- let [icon,desc,kind]=powers[power()]
- if(['jump','double','spring'].includes(kind)){buffer=.17;return}
- if(kind==='friend'){sing();return}
- if(energy<.29){banner('Vila lite','Laddar kraften','Vänta en stund så fylls mätaren.',1);return}
- energy-=.29;effect=kind;effectTime=5.1
- if(kind==='dash')fast=2.2
- tone(420,.32,.053,1120)
- return
+ const k=kind(),p=player
+ if(!k||k==='friend'){sing();return}
+ if(k==='push'){
+  if(opened){banner('Grinden är öppen','Fortsätt till tassen','',1);return}
+  if(abs(p.x)>=.95||p.z<world.block.z-2.8||p.z>world.block.z-.85||p.y>.31){
+   banner('Superstyrka','Ställ dig bakom lådan','Tryck på kraften nära lådan.',1.4);return
+  }
+  shove=true;tone(170,.35,.06,420);return
  }
- if(cp===4&&energy>.4){fast=1.65;energy-=.4;tone(190,.42,.055,930);return}
- if(cp===3||cp===1){buffer=.15;return}
- if(cp===2&&!opened){banner('Superstyrka','Skjut med tassarna','Ställ dig bakom lådan och gå rakt fram.',1.8);return}
- sing()
+ if(['jump','spring','double'].includes(k)){
+  autoJump=k==='double'&&(p.ground||grace>0) ? .36 : 0
+  buffer=.17;return
+ }
+ if(passive(k)){
+  effect=k;effectTime=2.5;slowTime=0;tone(430,.22,.04,930);return
+ }
+ if(effectTime>0&&effect===k)return
+ if(energy<.29){banner('Vila lite','Laddar kraften','Släpp Spring så fylls mätaren.',1);return}
+ energy-=.29;effect=k;effectTime=k==='dash'?2.2:5.1;pathTimer=0
+ if(k==='dash'){fast=effectTime;slowTime=0}
+ if(k==='glide'&&p.ground)buffer=.17
+ if(k==='fly'){p.ground=false;p.vy=6.7;grace=0}
+ if(k==='shield')slowTime=0
+ tone(420,.32,.053,1120)
 }
 function sing(){if(clock<meow)return;meow=clock+.6;tone(490,.13,.06,770,'triangle');tone(770,.36,.065,398,'triangle',.11)}
 addEventListener('keydown',e=>{
@@ -196,7 +215,7 @@ $('stage').onlostpointercapture=()=>drag=null
 $('stick').onpointerdown=e=>{stick=e.pointerId;$('stick').setPointerCapture(stick);joystick(e)}
 function joystick(e){if(e.pointerId!==stick)return;let b=$('stick').getBoundingClientRect(),x=e.clientX-b.x-b.width/2,y=e.clientY-b.y-b.height/2,k=max(37,hypot(x,y));moveX=x/k;moveZ=-y/k;$('stick').firstChild.style.transform='translate('+moveX*33+'px,'+(-moveZ*33)+'px)'}
 $('stick').onpointermove=joystick;$('stick').onlostpointercapture=()=>{stick=null;moveX=moveZ=0;$('stick').firstChild.style.transform=''}
-$('power').onclick=action;$('jump').onpointerdown=e=>{e.preventDefault();buffer=.16};$('use').onclick=()=>!chapter&&cp===2?action():sing()
+$('power').onclick=action;$('jump').onpointerdown=e=>{e.preventDefault();buffer=.16};$('use').onclick=()=>action()
 $('dash').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.ShiftLeft=1};$('dash').onlostpointercapture=()=>keys.ShiftLeft=0
 function inside(w,x,z,r=.29){return !w.off&&abs(x-w.x)<w.w/2+r&&abs(z-w.z)<w.d/2+r}
 function collide(x,z,y){return world.walls.some(w=>inside(w,x,z)&&y<w.h-.025&&y+.86>w.base+.03)}
@@ -247,8 +266,10 @@ function radar(canvas,full=false){
  for(let it of a.items)if(a===active()&&!it.done)dot(it.x,it.z,.53,'#0affd1')
  }}
  if(full){for(let f of world.fish)if(f.rare&&f.g.visible)dot(f.x,f.z,.4,'#fff686')}
+ for(const h of chapter?.haz||[])if(h.target===active())dot(h.g.position.x,h.z,.34,'#ff8047')
+ for(const b of world.hazards)dot(b.position.x,b.position.z,.34,'#ff8047')
  let [gx,gz]=goal()
- if(config.guide||full)path(p.x,p.z,gx,gz).forEach(([x,z],i)=>{if(i%2===0)dot(x,z,.155,'#eafff6')})
+ if(config.guide||full||effect==='sense'||effect==='vision')path(p.x,p.z,gx,gz).forEach(([x,z],i)=>{if(i%2===0)dot(x,z,.155,'#eafff6')})
  dot(gx,gz,.96,'#684021');dot(gx,gz,.72,'#ffcc2d')
  for(let a of [-.77,-.27,.27,.77])dot(gx+a,gz+1-abs(a)*.5,.216,'#ffe04d')
  if(hypot(p.x-rat.x,p.z-rat.z)<12)dot(rat.x,rat.z,.87,'#e2392c')
@@ -260,7 +281,7 @@ function chapterEvents(a,p,m,dt){
  if(level===18&&cp===4){m.z=p.z-1;m.x=p.x+.85;m.angle=p.angle}
  for(let it of a.items)if(!it.done&&hypot(it.x-p.x,it.z-p.z)<(effect==='pulse'?6:effect==='magnet'?4:1.24)){
  if(a.type==='together'&&meow<=clock)continue
- it.done=true;it.g.visible=false;tone(608,.32,.065,1300)
+ it.done=true;it.g.visible=false;m.wait=1.35;inv=max(inv,2);tone(608,.32,.065,1300)
  $('mission').textContent=objective()
  if(a.items.every(o=>o.done)){
  let story=a.type==='rescue'?'Morris räckte dig namnbrickan!':a.type==='together'?'Morris har öppnat luckan!':'Alla hittade!'
@@ -272,22 +293,96 @@ function chapterEvents(a,p,m,dt){
  if(p.z>start+2.53&&p.z<a.end-2.53&&p.y<.06&&effect!=='water'&&!pad){
  failed++;respawn();tone(254,.23,.053,91)
  banner('Upp igen!',a.slim?'Håll dig på vägen':'Sikta på nästa plattform',failed>=2?'Extra hjälp är aktiverad.':'Försök igen från tassen.',1.3)
- if(failed>=2){effect='glide';effectTime=35}
+ if(failed>=2)assist=true
  return true}
  }
  for(let h of chapter.haz){
- if(h.target!==a||inv>0||effect==='shield')continue
+ if(h.target!==a||hitDelay>0||effect==='shield'||effect==='grip'&&(h.type==='snow'||effectTime>0)||effect==='balance'&&effectTime>0)continue
  let x=p.x-h.g.position.x,z=p.z-h.z,ang=h.g.rotation.y
  if(abs(z)>4.4)continue
- let hit=h.spin?(abs(x*cos(ang)-z*sin(ang))<3.96&&abs(z*cos(ang)+x*sin(ang))<.46&&p.y<.76):hypot(x,z)<.97&&p.y<(h.steam?2.75:.96)
- if(hit){p.vy=4.4;inv=1.42;slowTime=1.12;energy=max(0,energy-.17);tone(182,.22,.07,60)}
+ let hit=h.track?(hypot(x,z)<.69&&p.y<h.g.position.y+.38&&p.y+.8>h.g.position.y-.42):h.spin?(abs(x*cos(ang)-z*sin(ang))<3.96&&abs(z*cos(ang)+x*sin(ang))<.46&&p.y<.76):hypot(x,z)<.97&&p.y<(h.steam?h.g.scale.y*3.1+.52:.96)
+ if(hit){if(!h.track?.pad&&p.ground)p.vy=4.4;hitDelay=1.42;slowTime=h.track?.pad ? .49 : .9;energy=max(0,energy-.17);tone(182,.22,.07,60)}
  }
  return false
 }
+// A fixed close-up keeps both animals visible in narrow corridors.
+let closeup,elapsed=0
+function caught(){
+ catches++;clear();mode='caught';hud.hidden=true;elapsed=0;cat.fade(false)
+ if(!closeup){
+  closeup=new T.Scene()
+  const backdrop=document.createElement('canvas');backdrop.width=backdrop.height=256
+  const ctx=backdrop.getContext('2d'),g=ctx.createRadialGradient(128,140,0,128,140,174)
+  g.addColorStop(0,'#39747b');g.addColorStop(1,'#08172c')
+  ctx.fillStyle=g;ctx.fillRect(0,0,256,256)
+  closeup.background=new T.CanvasTexture(backdrop);closeup.background.colorSpace=T.SRGBColorSpace
+  const light=new T.DirectionalLight(0xffe6c9,2.7),rim=new T.DirectionalLight(0xffbe71,3)
+  light.position.set(-2,4,3);rim.position.set(1,2,-4)
+  closeup.add(new T.HemisphereLight(0xfff1de,0xacebff,1.8),light,rim)
+ }
+ closeup.add(mouse.root,cat.root,shadow,ratShadow)
+ tone(260,.31,.06,670,'triangle')
+}
+function cutscene(dt){
+ let prev=elapsed,t=elapsed+=dt
+ if(t>=1.94){
+  world.root.add(mouse.root,cat.root,shadow,ratShadow)
+  cat.root.visible=shadow.visible=true;cat.root.scale.setScalar(1)
+  cat.root.rotation.set(0,0,0);mouse.root.scale.setScalar(.6);mouse.gulp(0,0)
+  ratShadow.scale.setScalar(.61)
+  respawn();resume();saveNow()
+  banner('Mums!', 'Morris slukade dig!',mobile?'Håll Spring för att komma undan.':'Håll Shift för att springa ifrån Morris.',1.9)
+  draw(.01)
+  if(document.hidden)pause()
+  return
+ }
+ const ease=(a,b)=>{let k=clamp((t-a)/(b-a),0,1);return k*k*(3-2*k)}
+ const open=ease(.13,.56)-ease(1.02,1.23),pull=ease(.49,1.09),full=ease(1,1.24)-.4*ease(1.4,1.91)
+ const size=1.1+1.08*ease(0,.52)+.1*full,hop=.16*sin(PI*ease(1.17,1.65))
+ let z=-1.24+.32*ease(.24,.91)
+ mouse.root.position.set(0,hop,z);mouse.root.scale.setScalar(size);mouse.root.rotation.y=0
+ mouse.animate(t,0,0,false,false,dt);mouse.gulp(open,full)
+ ratShadow.position.set(0,.01,z);ratShadow.scale.setScalar(size)
+ const scale=.86*(1-pull),center=1.05+(z+.673*size-1.05)*pull
+ cat.root.position.set(0,(.46*size)*pull+.28*sin(pull*PI),center)
+ cat.root.rotation.set(-.3*sin(PI*pull),-.16-.57*pull,.17*pull)
+ cat.root.scale.setScalar(scale);cat.root.visible=shadow.visible=pull<.994
+ cat.animate(t,4.4*(1-pull),pull*2,false,true,dt)
+ shadow.position.set(0,.01,center);shadow.rotation.y=0;shadow.scale.setScalar(scale)
+ if(prev<1.1&&t>=1.1){tone(460,.19,.09,97,'triangle');tone(160,.22,.07,320,'sine',.16)}
+ let d=max(2.79,2.49/camera.aspect)
+ camera.position.set(d*.78,1.38,d*.68+.2);camera.lookAt(0,1.04,.22-.35*full)
+ renderer.render(closeup,camera)
+}
+const blocked=(x,z,r)=>world.walls.some(w=>w.base<.5&&w.h>1.45&&inside(w,x,z,r))
+function chase(dt,p,m,safe,dist){
+ // Allow a short run-up at each new landing, without slowing flat chases.
+ if(chapter?active().pads.length:cp===3){
+  const next=chapter?active().pads.slice(0,5).map(o=>o.z):platforms.map(o=>o[2])
+  const landing=next.find(z=>z>m.z&&z-m.z<2.6)
+  if(landing&&landing!==m.lastPad){m.lastPad=landing;m.wait=chapter ? .37 : .68}
+ }
+ if(m.wait>0){m.wait-=dt;return}
+ if(safe||(!cp&&p.z<2&&peak<2)||(clock-checkpointTime<1.6&&dist<8)||dist<(config.calm||inv>0?2.45:.38))return
+ // Spend the full movement budget across path nodes.
+ let travel=(config.calm?2.25:dist>10?6.35:5.25)*dt*(effect==='slow'?.25:1)
+ while(travel>.00001){
+  let [x,z]=mousePath[0]||[p.x,p.z],l=hypot(x-m.x,z-m.z)
+  if(l<.001){if(!mousePath.length)break;mousePath.shift();continue}
+  m.angle=Math.atan2(x-m.x,z-m.z)
+  let step=min(l,travel),nx=m.x+step*sin(m.angle),nz=m.z+step*cos(m.angle)
+  if(blocked(nx,nz,.17))break
+  m.x=nx;m.z=nz;travel-=step
+  if(step>=l)mousePath.shift()
+ }
+}
+function mouseHeight(m){
+ return floor(m.x,m.z,chapter?3.5:cp>=3?6:1.42)
+}
 function step(dt){
  let p=player,m=rat
- const tick=Math.floor(clock*(2.5+level%5*.25))
- if(Math.floor((clock+dt)*3)!==tick){
+ const tempo=2.5+level%5*.25,tick=Math.floor(clock*tempo)
+ if(Math.floor((clock+dt)*tempo)!==tick){
   let track=cp===1||cp===4?[220,330,392,440,494,392,330,247]:[262,330,392,494,523,392,330,294]
   if(tick%2===0||cp===1||cp===4)tone(track[(tick+level)%8]*(1+level%4*.12),.38,.018,track[(tick+level)%8]*(1+level%4*.12))
   if(tick%8===0)tone(track[0]/2,1.91,.022)
@@ -295,32 +390,36 @@ function step(dt){
  }
  clock+=dt;levelTime+=dt;inv-=dt;fast-=dt;buffer-=dt;pathTimer-=dt
  let a=active()
- if(chapter){
- effectTime-=dt
- if(effectTime<=0&&!['double','jump','grip','spring','balance'].includes(effect))effect=''
- chapter.update(dt,effect==='slow'?.23:1)
- slowTime-=dt
- }
+ hitDelay-=dt;slowTime-=dt;effectTime=max(0,effectTime-dt)
+ if(!effectTime&&!passive(effect))effect=''
+ if(chapter)chapter.update(dt,effect==='slow'?.23:1)
+ if(autoJump>0&&(autoJump-=dt)<=0&&p.jumps===1)buffer=.15
  let side=moveX+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft),fwd=moveZ+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown)
  let dx=side*cos(yaw)+fwd*sin(yaw),dz=fwd*cos(yaw)-side*sin(yaw),len=hypot(dx,dz)
  let sprint=(keys.ShiftLeft||keys.ShiftRight)&&energy>.02&&len>.1
  let v=(fast>0?8.2:sprint?5.8:keys.KeyC?1.66:4.15)/max(1,len)
  if(a?.type==='belt'&&p.z>a.start+2&&p.z<a.end-2)dz-=.2
- if((a?.type==='ice'||a?.type==='slalom')&&effect!=='grip'){
+ if((a?.type==='ice'||a?.type==='slalom'||a?.type==='cavern'||a?.type==='snow')&&effect!=='grip'){
  p.slideX=(p.slideX||0)+(dx-(p.slideX||0))*min(1,dt*6.4);dx=p.slideX
+ }
+ if(effect==='balance'&&a.pads.length&&abs(dx)<.47&&dz>.1){
+  const next=a.pads.slice(0,5).find(pad=>pad.z>p.z-.2)
+  if(next)dx+=clamp((next.x-p.x)*.44,-.56,.56)
  }
  if(slowTime>0)v*=.61
  if(fast<=0)energy=clamp(energy+dt*(sprint?-.117:.17),0,1)
  if(len>.1)p.angle+=Math.atan2(sin(Math.atan2(dx,dz)-p.angle),cos(Math.atan2(dx,dz)-p.angle))*min(1,dt*17)
+ if(fast>0&&p.ground&&len>.3&&world.walls.some(w=>w.base===0&&w.h>0&&w.h<=1.12&&p.y<w.h&&inside(w,p.x+dx*1.52,p.z+dz*1.52,.23)))buffer=.13
  if(p.ground)grace=.135;else grace-=dt
- if(buffer>0&&(grace>0||(chapter?effect==='double'||effect==='glide':cp>=3)&&p.jumps===1)){
- p.vy=grace>0?(chapter?(effect==='jump'?10.1:effect==='spring'&&p.y>.1?10:8.69):cp?8.9:6.14):8.3;p.ground=false;p.jumps=grace>0?1:2;grace=buffer=0;tone(255,.16,.03,p.jumps===2?840:510)}
+ if(buffer>0&&(grace>0||(chapter?effect==='double'||effect==='glide'||assist:cp>=3)&&p.jumps===1)){
+ p.vy=grace>0?(chapter?(effect==='jump'?10.1:effect==='spring'?(p.y>.1?10.9:10):8.69):cp?8.9:6.14):8.3;p.ground=false;p.jumps=grace>0?1:2;grace=buffer=0;tone(255,.16,.03,p.jumps===2?840:510)}
  let x=p.x+v*dx*dt,z=p.z+v*dz*dt,ox=p.x,oz=p.z
  let box=world.block
+ if(shove){dz=2.25;x=p.x;z=min(box.z-1.10,p.z+dt*5.25);p.angle=0}
  p.push=!chapter&&cp===2&&!opened&&abs(p.x)<.95&&dz>.1&&p.y<.3&&p.z>=box.z-1.17&&p.z<=box.z-.88
  if(p.push){
  box.z=min(55,box.z+dt*2.35*dz);world.crate.position.z=box.z
- if(box.z>=54.99){opened=world.gate.off=true;box.h=0;box.z=55;jingle();regrid();setCheckpoint();banner('Superstyrka','Grinden är öppen!','Gå till nästa tass.',1.8)}}
+ if(box.z>=54.99){shove=false;opened=world.gate.off=true;box.h=0;box.z=55;jingle();regrid();setCheckpoint();banner('Superstyrka','Grinden är öppen!','Gå till nästa tass.',1.8)}}
  if(abs(x)<10.7&&!collide(x,p.z,p.y))p.x=x
  if(z>-4.12&&z<116.72&&!collide(p.x,z,p.y))p.z=z
  if(!chapter){
@@ -329,60 +428,57 @@ function step(dt){
  }else if(p.z>a.end+1.68){p.z=oz}
  p.speed=hypot(p.x-ox,p.z-oz)/dt
  if(p.speed>.3&&p.ground&&clock>lastStep){tone(115,.061,.019,54);lastStep=clock+.81/p.speed}
- p.vy-=22*dt;if(effect==='glide')p.vy=max(-1.32,p.vy)
+ p.vy-=22*dt;if(effect==='glide'||assist)p.vy=max(-1.75,p.vy)
+ if(effect==='fly')p.vy=clamp((2.35-p.y)*4,-1.7,6.7)
  let ground=floor(p.x,p.z,p.y),ny=p.y+p.vy*dt
+ if(effect==='balance'&&p.vy<=0){
+  for(const pad of a.pads)if(inside(pad,p.x,p.z,.59)&&p.y>=pad.h-.05)ground=max(ground,pad.h)
+ }
  if(ny<=ground&&p.vy<=0){p.vy=0;p.y=ground;p.ground=true;p.jumps=0}else{p.y=ny;p.ground=false}
  if(chapter&&chapterEvents(a,p,m,dt))return
  if(p.z>peak+.8){peak=p.z;stuck=0}else stuck+=dt
  let [cx,cy,cz]=checks[cp]
  if(hypot(p.x-cx,p.z-cz)<1.36&&abs(p.y-cy)<1.26&&(chapter?a.items.every(i=>i.done):cp!==2||opened)){
  if(cp===4){finish();return}
- cp++;inv=5;energy=1;checkpointTime=clock;saveNow();setCheckpoint();jingle()
- if(chapter){let [ic,desc,k]=powers[power()]
- effect=['jump','double','spring','balance','grip'].includes(k)?k:'';effectTime=0;failed=0
+ cp++;inv=3.6;energy=1;assist=false;effect='';effectTime=fast=autoJump=slowTime=0;pathTimer=0;checkpointTime=clock;saveNow();setCheckpoint();jingle()
+ if(chapter){let [,desc,k]=powers[power()]
+ effect=passive(k)?k:'';effectTime=0;failed=0
  banner('Gyllene tass   •   '+cp+'/4',power(),(effect?'':mobile?'Tryck på kraften. ':'Q · ')+desc)
  }else banner('Gyllene tass   •   '+cp+'/4',abilities[cp],texts[cp])
  }
  const dist=hypot(p.x-m.x,p.z-m.z)
- if(pathTimer<0){pathTimer=.3;mousePath=path(m.x,m.z,p.x,p.z)
+ if(pathTimer<0){pathTimer=.17;mousePath=path(m.x,m.z,p.x,p.z)
+ if(dist<2.1&&!blocked((p.x+m.x)/2,(p.z+m.z)/2,.23)&&mousePath.length<=5)mousePath=[]
  let [gx,gz]=goal(),way=path(p.x,p.z,gx,gz)
  routeDots.forEach((v,i)=>{let pt=way[1+2*i];v.visible=!!(pt&&(config.guide||effect==='sense'||effect==='vision')&&(chapter?!active().pads.length:cp!==3&&(stuck>7||cp===1)));if(v.visible)v.position.set(pt[0],.055+floor(...pt,1.42),pt[1])})}
- let safe=chapter?(active().pads.length||level===18&&cp>=3||effect==='hide'||effect==='sense'||effect==='shield'):cp===3;let chasing=(!chapter||!safe||(active().pads.length&&m.z<=active().start-2))&&(p.z>2||cp)&&(chapter||cp!==3||m.z<=59)&&clock-checkpointTime>2.7&&dist>(config.calm||inv>0?2.45:.37)
- if(chasing){
- let [mx,mz]=mousePath[0]||[p.x,p.z],l=hypot(mx-m.x,mz-m.z)
- if(l<.09)mousePath.shift()
- else {m.angle=Math.atan2(mx-m.x,mz-m.z);let speed=min(l/dt,config.calm?2.25:dist>8?5.7:cp===4?4.32:cp===2?1.15:2.17)
- let nx=m.x+speed*dt*sin(m.angle),nz=m.z+speed*dt*cos(m.angle)
- if(!world.walls.some(w=>w.base<.5&&w.h>1.45&&inside(w,nx,nz,.18))){m.x=nx;m.z=nz}}
+ const safe=level===18&&cp>=3||effect==='hide'||effect==='sense'||effect==='shield'
+ chase(dt,p,m,safe,dist)
+ if(!config.calm&&!safe&&inv<=0&&hypot(p.x-m.x,p.z-m.z)<.81&&abs(p.y-mouseHeight(m))<.7&&!blocked((p.x+m.x)/2,(p.z+m.z)/2,.09)){
+  caught();return
  }
- if(chapter&&active().pads.length&&m.z>active().start-2&&m.z<p.z-2.85){
- let pad=active().pads.find(q=>q.z>=m.z-.6)
- if(pad){m.angle=Math.atan2(pad.x-m.x,2);m.x+=(pad.x-m.x)*dt*2.6;m.z+=dt*2.6}
- }
- if(!chapter&&cp===3&&m.z<min(80,p.z-3)&&m.z>59){m.z+=dt*3.72;m.x*=.95;m.angle=0}
- if(!config.calm&&!safe&&dist<.74&&inv<=0&&p.y<.6){catches++;respawn();tone(480,.34,.08,110);banner('Oops!','Morris hann ikapp','Försök igen eller välj lugnt läge i pausmenyn.');return}
  for(let f of world.fish)if(f.g.visible&&hypot(p.x-f.x,p.z-f.z,p.y+.57-f.y)<(effect==='magnet'?4.6:.95)){
  f.g.visible=false;count++;if(f.rare){rare++;banner('Hemlig skatt','Gyllene fisk   '+rare+'/3','',1.45);jingle()}else tone(830,.19,.055,1270)
  $('score').textContent=count}
- for(let ball of world.hazards){ball.position.x=sin(clock*1.89+ball.position.z)*3.9;ball.rotation.z=-ball.position.x*1.7
- if(p.y<.93&&hypot(p.x-ball.position.x,p.z-ball.position.z)<.82&&inv<0){p.vy=5;inv=1.3;fast=0;p.z-=.36;tone(200,.19,.067,70)}}
+ for(let ball of world.hazards){const track=ball.userData.track
+ ball.position.x=(track?.x||0)+sin(clock*1.89+ball.position.z)*(track?.span||3.9);ball.rotation.z=-ball.position.x*1.7
+ if(p.y<.93&&hypot(p.x-ball.position.x,p.z-ball.position.z)<.82&&hitDelay<=0){p.vy=4.1;hitDelay=1.3;slowTime=.62;tone(200,.19,.067,70)}}
  for(let g of world.swings){
  let a=sin(clock*1.86+g.position.z)*.89
- if(inv<=0&&abs(p.z-g.position.z)<.83&&abs(p.x-3*sin(a))<.61&&abs(p.y+.36-(3.7-3*cos(a)))<.52){inv=1.1;fast=0;p.vy=4.5;tone(150,.16,.05,89);energy=max(0,energy-.14)}
+ if(hitDelay<=0&&abs(p.z-g.position.z)<.83&&abs(p.x-3*sin(a))<.61&&abs(p.y+.36-(3.7-3*cos(a)))<.52){hitDelay=1.1;slowTime=.62;p.vy=4.5;tone(150,.16,.05,89);energy=max(0,energy-.14)}
  }
  let hint='' 
  if(chapter){
  let name=power()
  hint=a.pads.length?(a.slim?'Följ den smala vägen':'Hoppa mellan plattformarna'):a.items.some(o=>!o.done)?'Följ kartan till de lysande målen':'Följ den gyllene tassen'
  if(a.type==='together')hint=mobile?'Tryck på Tass nära varje hjärta':'Jama med F nära varje hjärta'
- else if(name)hint=effectTime>0?name+' · '+Math.ceil(effectTime)+' s':(mobile?'Tryck på kraften':'Q · '+name)+'  /  '+hint
+ else if(name)hint=effectTime>0?name+' · '+Math.ceil(effectTime)+' s':(passive(kind())?name+' aktiv':mobile?'Tryck på kraften':'Q · '+name)+'  /  '+hint
  if(p.z>a.end+.8)hint='Följ kartan till målet'
  }else if(cp===0&&p.z>2.1&&p.z<6.45)hint=mobile?'Hoppa över lådorna':'Mellanslag · Hoppa över lådorna'
  else if(cp===1&&p.z<14)hint='Superhopp över muren'
  else if(cp===1)hint=mobile?'Tryck på kartan för att se vägen':'M · Karta   /   Shift · Spring'
- else if(cp===2&&!opened)hint='Skjut lådan rakt fram till plattan'
+ else if(cp===2&&!opened)hint=mobile?'Tryck på Superstyrka bakom lådan':'Q bakom lådan · Superstyrka'
  else if(cp===3)hint=mobile?'Hoppa två gånger':'Mellanslag två gånger · Dubbelhopp'
- else if(cp===4)hint=mobile?'Tryck på blixten':'Q · Blixtfart'
+ else if(cp===4)hint=fast>0?'Blixtfart · '+Math.ceil(fast)+' s':mobile?'Tryck på blixten':'Q · Blixtfart'
  else if(!mobile)hint='WASD · Gå    /    Dra · Kamera    /    Esc · Paus'
  if(!chapter&&((cp===0&&p.z>=12.8)||(cp===1&&p.z>=43.65)||(cp===2&&p.z>=59.6)||(cp===3&&p.z>86.6)))hint='Ta den gyllene tassen först!'
  if(hint!==lastText){lastText=hint;$('hint').textContent=hint}
@@ -400,9 +496,14 @@ function draw(dt){
  world.marker.rotation.y=t*.66;world.paw.rotation.y=yaw-world.marker.rotation.y;world.paw.position.y=1+.104*sin(t*3);world.dust.position.x=sin(t*.46)
  for(let f of world.fish){f.g.rotation.y=t*1.83;f.g.position.y=f.y+.077*sin(3*t+f.z)}
  cat.root.position.set(p.x,p.y,p.z);cat.root.rotation.y=p.angle;cat.animate(t,min(8,p.speed),p.vy,p.push,t<meow,dt)
- let my=floor(m.x,m.z,chapter?3.5:1.42)
+ cat.fade(effect==='hide')
+ const powered=effectTime>0||shove||cp&&p.jumps>0&&['jump','spring','double'].includes(kind())
+ halo.visible=!!powered;halo.position.set(p.x,p.y+.065,p.z);halo.scale.setScalar(1+.1*sin(t*7))
+ halo.material.color.set(effect==='shield'?0xffd770:0x42ffef)
+ $('power').classList.toggle('active',!!powered)
+ let my=mouseHeight(m)
  mouse.root.position.set(m.x,my,m.z);mouse.root.rotation.y=m.angle;mouse.animate(t,2.6,0,false,false,dt)
- shadow.position.set(p.x,floor(p.x,p.z,p.y)+.032,p.z);shadow.rotation.order='YXZ';shadow.rotation.y=p.angle;ratShadow.position.set(m.x,my+.035,m.z)
+ shadow.scale.setScalar(1);shadow.position.set(p.x,floor(p.x,p.z,p.y)+.032,p.z);shadow.rotation.order='YXZ';shadow.rotation.y=p.angle;ratShadow.position.set(m.x,my+.035,m.z)
  for(let o of world.root.children)if(o.userData.zone!==undefined)o.visible=abs(o.userData.zone*16+8-p.z)<(mobile?35:43);let dist=innerWidth<innerHeight?5.28:4.06,back=dist*cos(pitch),elev=dist*sin(pitch),y=p.y+.59
  if(chapter?active().pads.length:cp===3||p.y>2)elev+=1.13
  // Shorten the boom at walls. Raise it when a hedge stands directly behind the player.
@@ -418,10 +519,11 @@ function draw(dt){
 }
 function loop(ms){
  requestAnimationFrame(loop)
- if(mode!=='play')return
+ if(mode!=='play'&&mode!=='caught')return
  let dt=clamp((ms-last)/1000,.001,.12);last=ms
+ if(mode==='caught'){cutscene(dt);return}
  let n=Math.ceil(dt*90)
  for(let j=0;j<n&&mode==='play';j++)step(dt/n)
- draw(dt)
+ if(mode==='play')draw(dt)
 }
 menu()

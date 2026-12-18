@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {levels,palette,paths,layouts,pickups,titles} from './chapters.js'
+import {levels,palette,paths,layouts,pickups,titles} from './chapters.js?v=2'
 const {cos,sin,PI,abs,hypot,min,max}=Math
 export function chapters(n,kit){
 const {scene,root,wall,box,put,obj,orb,cyl,rod,plank,iron,lawn,pave,bark,water,mat,tree,flowers,token,sphere,unitBox,r,canvas,textured}=kit
@@ -134,9 +134,13 @@ function ground(mid,len,m=floorMat){box(0,-.125,mid,22,.245,len,m,m===pave?4.8:m
 ground(-2.51,5.02);ground(116,2)
 const scoring=[1,2,3]
 const tires=new T.CylinderGeometry(.26,.26,.18,12)
-function movingHazard(type,z,j,target){
+function movingHazard(type,z,j,target,track=null){
  let g=group(0,.52,z),spin=['spinner','fan','gears'].includes(type),steam=type==='steam'
- if(spin){
+ if(track){
+  move(g,sphere,winter?snow:tropic?0xe97832:accent,0,0,0,.42,.42,.42)
+  for(let i of [-1,1])move(g,new T.TorusGeometry(.383,.035,6,24),i<0?ivory:coal,0,i*.16,0,1,1,1).rotation.x=PI/2
+  if(!track.pad)box(track.x,.019,z,track.span*2+.8,.038,.108,steel)
+ }else if(spin){
  move(g,new T.CylinderGeometry(.41,.5,1.16,12),steel,0,0,0,1,1,1)
  let rotor=move(g,unitBox,type==='spinner'?pink:accent,0,0,0,7.45,.31,.32)
  for(let i of [-1,1])move(rotor,unitBox,lamp,.45*i,0,0,.09,1.18,1.2)
@@ -150,7 +154,7 @@ function movingHazard(type,z,j,target){
  }else if(steam){for(let i=0;i<7;i++)move(g,sphere,i%2?ivory:0x88afba,sin(i)*.27,i*.46,0,.48,.62,.48)}
  else{move(g,sphere,winter?snow:type==='oranges'?0xff8711:type==='coconuts'?0x774322:accent,0,.06,0,.64,.64,.64)
  if(!winter)move(g,sphere,green,.06,.66,0,.24,.1,.11)}
- haz.push({g,z,j,spin,steam,type,target})
+ haz.push({g,z,j,spin,steam,type,target,track})
 }
 function gem(a,x,z,type,j){
  const g=group(x,.79,z)
@@ -269,6 +273,26 @@ for(let index=0;index<5;index++){
  }
  }
  }
+ // Short tracks keep rollers clear of walls and required pickups.
+ if(a.pads.length){
+  for(let j of [1,3]){
+   let pad=a.pads[j]
+   movingHazard('roller',pad.z+.91,j,a,{pad,x:pad.x,span:pad.w*.5})
+  }
+ }else if(layouts[type]){
+  for(let j of (n<9?[1,3]:[0,1,3])){
+   let [x,Z]=a.route[j]
+   movingHazard('roller',Z,j,a,{x,span:type==='ice'||type==='slalom'?1.64:1.04})
+  }
+ }else if(a.items.length){
+  if(type!=='together')for(let j of [0,1])movingHazard('roller',z+8.2+j*6.55,j,a,{x:0,span:type==='rescue'?4.9:6.4})
+ }else{
+  for(let j of [0,1]){
+   const X=(j?1:-1)*sign*4.2,Z=z+(n>=10?5.54:6.2)+j*(n>=10?12:10.66)
+   box(X,.34,Z,6.6,.68,.48,plank,2);wall(X,Z,6.6,.48,.68)
+   for(let i of [-1,0,1])box(X+i*2.7,.35,Z,.23,.72,.51,accent)
+  }
+ }
  if(!paths[type]){
  for(let s of [-1,1]){let x=s*8.6
  if(!layouts[type]){box(x,.42,z+8.41,2.02,.84,3.54,plank,2);wall(x,z+8.41,2.02,3.54,.84)}
@@ -328,8 +352,13 @@ function update(dt,slow){
  const m=p.motion
  p.h=m.slab.position.y=m.high+sin(m.phase+time*1.42)*m.amp;p.base=p.h-.35
  }
- for(let {g,j,z,spin,steam} of haz){
+ for(let {g,j,z,spin,steam,track} of haz){
  let phase=time*(1.15+n*.036+j*.099)+j*1.72+z*.17
+ if(track){
+  g.position.x=track.x+sin(phase*1.35)*track.span
+  g.position.y=(track.pad?.h||0)+.42;g.rotation.z=-g.position.x/.42
+  continue
+ }
  g.position.x=spin?0:sin(phase)*(steam?4.7:6.16)
  if(spin)g.rotation.y=phase
  else if(steam)g.scale.y=.25+abs(cos(phase))*.92

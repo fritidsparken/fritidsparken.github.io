@@ -15,3 +15,5 @@ article:has(#levels){width:min(720px,94vw);padding:clamp(12px,3vw,26px)}#levels{
 
 body:has(#hud:not([hidden])) #fp-game-menu-back{top:auto!important;bottom:5px!important;left:8px!important;font-size:12px!important;padding:4px 9px!important;min-height:32px!important}
 @media(max-height:500px){body:has(#hud.mobile:not([hidden])) #fp-game-menu-back{min-height:24px!important;font-size:11px!important;bottom:2px!important;padding:2px 6px!important}#stick{bottom:11%}}
+
+#power.active{background:#08605c;border-color:#76ffec;box-shadow:0 0 16px #36ffde99}

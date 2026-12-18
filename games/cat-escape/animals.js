@@ -99,5 +99,39 @@ for(let i of [-1,1]){
  }
  tail.forEach((v,i)=>{v.rotation.x=mouse?(i===0?-.46:i<8?-.03:i===8?.55:0):i===0?.31-.28*run:.052*sin(t*3+i*.32)-.025;v.rotation.y=.057*sin(t*3-i*.24)+.048})
  }
- return {root,animate}
+ let mouth,belly
+ if(mouse){
+  mouth=part(head,0,-.107,.249)
+  oval(mouth,0,0,-.031,.207,.19,.102,0x542536)
+  oval(mouth,0,0,.012,.191,.174,.071,0x221020)
+  oval(mouth,0,-.107,.071,.122,.049,.022,0xf68591)
+  for(let i of [-1,1])patch(mouth,i*.036,.125,.065,new T.BoxGeometry(.066,.082,.041),white)
+  finish(mouth)
+  belly=part(body,0,-.03,-.05)
+  oval(belly,0,0,0,.31,.33,.41,gray)
+  oval(belly,0,-.12,.06,.29,.238,.32,0xc5b6a7)
+  finish(belly)
+  mouth.visible=belly.visible=false
+ }
+ function gulp(open,full){
+  head.rotation.y=0;head.rotation.x=-.11*open+.12*full
+  head.position.y=.205+.085*open
+  mouth.visible=open>0;mouth.scale.set(.55+.55*open,open,1)
+  mouth.position.y=-.095-.13*open
+  belly.visible=full>0;belly.scale.setScalar(.52+.59*full)
+ }
+ if(!mouse){
+  const coatPaint=paint.clone()
+  root.traverse(o=>{if(o.material===paint)o.material=coatPaint})
+ }
+ let hidden=false
+ function fade(value){
+  if(value===hidden)return
+  hidden=value
+  root.traverse(o=>{if(o.material){
+   o.material.transparent=value;o.material.opacity=value?.24:1
+   o.material.depthWrite=!value;o.material.needsUpdate=true
+  }})
+ }
+ return {root,animate,gulp,fade}
 }

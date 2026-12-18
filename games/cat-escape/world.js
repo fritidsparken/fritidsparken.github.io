@@ -1,4 +1,4 @@
-import {chapters} from './places.js'
+import {chapters} from './places.js?v=2'
 import * as T from './three.js'
 import {mergeGeometries} from './three.js'
 let seed=62121
@@ -188,6 +188,11 @@ for(let s of [-1,1]){
  box(s*1.36,9.9,86,3.31,.2,5,roof,1.6).rotation.z=-s*.51
  pot(s*1.65,6,83.5,.9)
  for(let j=0;j<12;j++)orb(s*(.19+j*.2),10.42-j*.108,83.4,.069,.083,.069,0xffeaaa)}
+for(let [x,z,span] of [[0,3.2,2.4],[.5,18,1.05],[-4.5,26,.58],[-4.86,33,.93],[0,46,3.6],[0,57.4,3.5]]){
+ let ball=obj(new T.SphereGeometry(.48,24,16),z<25?0xef5537:0x038c99,x,.48,z)
+ for(let a of [-.25,0,.25])obj(new T.TorusGeometry(Math.sqrt(.48*.48-a*a),.029,5,28),0xffedb5,0,a,0,ball)
+ ball.userData.track={x,span};hazards.push(ball)
+}
 for(let z of [91,98,105,111]){
  let i=z%2?1:-1;hedge(i*6.4,z,9,1.35,3.4);hedge(-i*7.0,z,8,1.35,3.4)
  box(0,.245,z,5.9,.49,.77,plank,2);wall(0,z,5.9,.77,.49)
