@@ -1,0 +1,23 @@
+
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,viewport-fit=cover,user-scalable=no"><title>CAT ESCAPE • Fritidsparken</title>
+<meta name="description" content="Spela Cat Escape i 3D. Hitta genom 18 världar med katten, samla gyllene tassar och ta dig hem med Morris.">
+<link rel="canonical" href="https://fritidsparken.se/games/cat-escape/">
+<meta property="og:image" content="https://fritidsparken.se/games/cat-escape/icon.webp">
+<link rel="icon" href="icon.webp"><link rel="preload" href="assets/menu.webp" as="image">
+<link rel="stylesheet" href="ui.css">
+<script defer src="../../js/game-navigation.js?v=home-left-20261113"></script>
+<script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
+<script defer src="../../js/activity-ranking.js?v=cat-escape-18"></script>
+<body><main id="stage"></main>
+<div id="intro"><div id="cover"><img id="art" alt="Cat Escape"><button id="play" aria-label="Spela"></button><button id="world" aria-label="Välj värld"></button><button id="settings" aria-label="Inställningar"></button></div><div id="resume"></div></div>
+<div id="hud" hidden>
+<section id="status"><canvas id="portrait" width="120" height="120"></canvas><div><div id="bar"><div id="energy"></div></div><b><svg viewBox="0 0 42 23" width="32"><path fill="#ffce41" d="M1 12Q12 -6 33 9L41 3 39 12 41 21 32 15Q12 30 1 12"/><circle cx="10" cy="10" r="2" fill="#523117"/></svg><span id="score">0</span></b></div></section>
+<div id="goal"><span>🐾</span> <strong id="mission"></strong></div>
+<button id="mapbtn" aria-label="Karta"><canvas id="radar" width="340" height="340"></canvas></button><button class="round" id="pause" aria-label="Pausa">❚❚</button>
+<div id="threat" hidden>Morris är nära!</div>
+<div id="banner" hidden><small id="tag"></small><h2 id="message"></h2><div id="sub"></div></div>
+<div id="hint"></div><div id="stick"><i></i></div><div id="touch">
+<button id="dash" class="round">Spring</button><button id="jump" class="round">Hoppa</button><button id="use" class="round">Tass</button></div>
+<button id="power" class="round" aria-label="Superkraft"></button></div>
+<div id="overlay" hidden><article id="panel"></article></div>
+<script>const images={"bark_willow_02-diff": "./assets/bark_willow_02-diff.jpg", "snow_02-nor_gl": "./assets/snow_02-nor_gl.jpg", "cobblestone_floor_08-nor_gl": "./assets/cobblestone_floor_08-nor_gl.jpg", "coast_sand_01-diff": "./assets/coast_sand_01-diff.jpg", "cobblestone_floor_08-diff": "./assets/cobblestone_floor_08-diff.jpg", "brown_planks_03-diff": "./assets/brown_planks_03-diff.jpg", "concrete_tiles_02-diff": "./assets/concrete_tiles_02-diff.jpg", "menu": "./assets/menu.webp", "coast_sand_01-nor_gl": "./assets/coast_sand_01-nor_gl.jpg", "snow_02-diff": "./assets/snow_02-diff.jpg", "brown_planks_03-nor_gl": "./assets/brown_planks_03-nor_gl.jpg", "sky": "./assets/sky.jpg", "concrete_tiles_02-nor_gl": "./assets/concrete_tiles_02-nor_gl.jpg", "grass_ground-diff": "./assets/grass_ground-diff.jpg"}</script><script type="module" src="game.js"></script></body></html>

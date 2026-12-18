@@ -1,5 +1,6 @@
 (() => {
   const games=[
+    {id:'cat-escape',title:'Cat Escape',tag:'18 VÄRLDAR · 72 GYLLENE TASSAR',type:'3D · Kattäventyr',image:'../games/cat-escape/icon.webp',text:'Följ kartan, lås upp superkrafter och ta dig förbi musen Morris. Hittar du hem från labyrinten, neonstaden och fjällen?',url:'./games/cat-escape/' },
     {id:'fjallglod',title:'Fjällglöd',tag:'FRÅN TOPPEN TILL BYN',type:'3D · Skidåkning',image:'../games/fjallglod/icon-slopestyle.webp',text:'Susa nerför tolv backar, gör trick i parken och tävla i Fjällcupen. Åk själv, turas om med kompisar eller bygg en egen skidort!',url:'./games/fjallglod/'},
     {id:'nova',title:'NOVA',tag:'FYRA VÄRLDAR',type:'3D · Plattformsäventyr',image:'../games/nova/icon.webp',text:'Svinga i lianer, flyg med jetpack och hoppa på monster. Utforska molnöarna, snöriket, vulkanen och djungeln i Jaguarens dal.',url:'./games/nova/'},
     {id:'billiards',title:'Billiards',tag:'SIKTA OCH SÄNK ÅTTAN',type:'3D · Biljard',image:'../games/billiards/icon.webp',text:'Spela 8-ball eller 9-ball mot datorn eller en kompis. Träna på att skruva klotet och klara 30 utmaningar!',url:'./games/billiards/'},
