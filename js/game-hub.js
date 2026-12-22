@@ -1,6 +1,6 @@
 (() => {
   const games=[
-    {id:'rift-atv',title:'RIFT ATV',tag:'KORPÅSEN · 10 HOPP',type:'3D · Racing',image:'../games/rift-atv/icon.webp',text:'Kör fyrhjuling genom den regnvåta skogen. Gör trick över hoppen och tävla mot tre förare eller jaga ditt eget rekord.',url:'./games/rift-atv/' },
+    {id:'rift-atv',title:'RIFT ATV',tag:'3 BANOR · 6 TRICK',type:'3D · Racing',image:'../games/rift-atv/icon.webp',text:'Kör genom leran på Svartmyren, hoppa över Kopparpasset och tävla på Korpåsen. Kombinera sex trick i luften!',url:'./games/rift-atv/' },
     {id:'cat-escape',title:'Cat Escape',tag:'18 VÄRLDAR · 72 GYLLENE TASSAR',type:'3D · Kattäventyr',image:'../games/cat-escape/icon.webp',text:'Följ kartan, lås upp superkrafter och ta dig förbi musen Morris. Hittar du hem från labyrinten, neonstaden och fjällen?',url:'./games/cat-escape/' },
     {id:'fjallglod',title:'Fjällglöd',tag:'FRÅN TOPPEN TILL BYN',type:'3D · Skidåkning',image:'../games/fjallglod/icon-slopestyle.webp',text:'Susa nerför tolv backar, gör trick i parken och tävla i Fjällcupen. Åk själv, turas om med kompisar eller bygg en egen skidort!',url:'./games/fjallglod/'},
     {id:'nova',title:'NOVA',tag:'FYRA VÄRLDAR',type:'3D · Plattformsäventyr',image:'../games/nova/icon.webp',text:'Svinga i lianer, flyg med jetpack och hoppa på monster. Utforska molnöarna, snöriket, vulkanen och djungeln i Jaguarens dal.',url:'./games/nova/'},
