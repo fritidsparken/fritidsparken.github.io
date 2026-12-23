@@ -332,7 +332,7 @@ h3{font-size:min(9.2vh,14vw);transform:skew(-9deg);margin:1vh 0}
  <button class="on" id="race"><svg viewBox="0 0 24 24"><path d="M4 22V3h16v12H4"/><path fill="currentColor" stroke="none" d="M4 3h5v6H4zm5 6h6v6H9zm6-6h5v6h-5z"/></svg>Tävling</button>
  <button id="solo"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 8 4-4m2-2 2-2"/></svg>Tidsträning</button>
  <button id="cup"><svg viewBox="0 0 24 24"><path d="M6 3h12v5q0 7-6 7T6 8zM6 5H2q0 6 5 6m11-6h4q0 6-5 6m-5 4v5m-5 1h10"/></svg>Turnering</button></div>
- <div id="sets"><button id="fresh">Nya banor</button><button id="classic">Original</button></div>
+ <div id="sets"><button id="classic">Original</button><button id="fresh">Nya banor</button></div>
  <section id="cupInfo" hidden><div id="nextStop"><small id="roundTag"></small><strong id="nextName"></strong></div><div id="cupList"></div><div id="cupStatus"></div></section>
  <div id="courses" aria-label="Välj bana" role="group"></div>
  <button id="go" class="cta">Starta lopp<svg viewBox="0 0 48 26" stroke-width="4"><path d="M1 13H40 M29 2L41 13 29 24"/></svg></button>
@@ -6611,7 +6611,7 @@ const cfg={sun:[-.66,.54,-.58],rain:.85,fog:.0095,hemi:1.32,light:2.55,exposure:
 const $=s=>document.getElementById(s)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.075,2400),V=(...v)=>new T.Vector3(...v)
 const selectedCourse=new URLSearchParams(location.search).get('bana')
-let track=createTrack(T,courses.find(d=>d.id===selectedCourse)?.id||'ember')
+let track=createTrack(T,courses.find(d=>d.id===selectedCourse)?.id||courses[0].id)
 const small=matchMedia('(pointer:coarse)').matches
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',canvas:$('world')})
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=cfg.exposure
@@ -7241,12 +7241,17 @@ function makeReel(){
 }
 
 // The same four riders keep their starting numbers throughout a six-round cup.
-const cupOrder=['ember','mud','coast','korp','ridge','blue'],cupScale=[10,7,5,3],cupNumbers=[27,14,68,31]
+// Existing saves start with Glödpasset. Keep that schedule until the final.
+const originalOrder=courses.map(c=>c.id)
+const previousOrder=['ember','mud','coast','korp','ridge','blue']
+const orderForCup=log=>log?.[0]?.id===previousOrder[0]?previousOrder:originalOrder
+const cupScale=[10,7,5,3],cupNumbers=[27,14,68,31]
 const cupKey='rift-cup-v1'
 function restoreCup(){
  try{
   const log=JSON.parse(localStorage.getItem(cupKey))
-  if(Array.isArray(log)&&log.length<cupOrder.length&&log.every((row,i)=>row.id===cupOrder[i]&&Array.isArray(row.times)&&row.times.length===4&&row.times.every(v=>Number.isFinite(v)&&v>0)))return log
+  const order=orderForCup(log)
+  if(Array.isArray(log)&&log.length<order.length&&log.every((row,i)=>row?.id===order[i]&&Array.isArray(row.times)&&row.times.length===4&&row.times.every(v=>Number.isFinite(v)&&v>0)))return log
  }catch{}
  return []
 }
@@ -7282,7 +7287,7 @@ const timeLabel=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const rank=()=>1+field.slice(1).filter(p=>me.finishTime?p.finishTime&&p.finishTime<me.finishTime:p.finishTime||p.s>me.s).length
 const reel=makeReel(),slowRate=.35
 let tournament=false,historyCup=restoreCup(),clip=null,clipTime=0,playbackField=null,round=0
-let freeTrack=track.id,recordSet=false
+let cupOrder=orderForCup(historyCup),freeTrack=track.id,recordSet=false
 const newTracks=['ember','blue','coast']
 const trackLabel=c=>c.id==='ember'?'Solnedgång':c.id==='blue'?'Skymning':c.surface
 try{record=JSON.parse(localStorage.getItem('rift-korp-v1'))||{}}catch{}
@@ -7341,6 +7346,7 @@ function courseButton(c){
 }
 function choose(s,cup=false){
  tournament=cup;solo=!cup&&s
+ cupOrder=orderForCup(historyCup)
  round=tournament?historyCup.length:0
  track=routes.get(tournament?cupOrder[round]:freeTrack)
  modeKey=(track.id==='korp'?'':track.id+'-')+(solo?'solo':'race')
@@ -7583,7 +7589,7 @@ function frame(t){
  menuRender=displayTime+1/24;pending=false
  render()
 }
-;[...newTracks,...courses.map(c=>c.id).filter(id=>!newTracks.includes(id))].forEach(id=>courseButton(routes.get(id)))
+;[...originalOrder.filter(id=>!newTracks.includes(id)),...newTracks].forEach(id=>courseButton(routes.get(id)))
 for(const sw of document.querySelectorAll('#paint button'))sw.setAttribute('aria-pressed',String(sw.classList.contains('on')))
 changeCamera(3);reduceAmbient();choose(false);render();$('boot').hidden=true;requestAnimationFrame(frame)
 </script></body></html>
