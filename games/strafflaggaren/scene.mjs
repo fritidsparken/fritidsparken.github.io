@@ -1,7 +1,7 @@
-import {softwareRenderer} from './software.mjs?v=keeper-pro-20261224';
-import {keeperPose} from './physics.mjs?v=keeper-pro-20261224';
-import {createStadium} from './stadium.mjs?v=keeper-pro-20261224';
-import {createPlayers,createMatchBall} from './players.mjs?v=keeper-pro-20261224';
+import {softwareRenderer} from './software.mjs?v=nord-20261224-2';
+import {keeperPose} from './physics.mjs?v=nord-20261224-2';
+import {createStadium} from './stadium.mjs?v=nord-20261224-2';
+import {createPlayers,createMatchBall} from './players.mjs?v=nord-20261224-2';
 
 const T=window.THREE;
 const smooth=(rate,dt)=>1-Math.exp(-rate*dt);
@@ -72,7 +72,7 @@ export function createWorld(host){
   renderer.toneMappingExposure=1.04;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   host.append(renderer.domElement);
   const stadium=createStadium(T,scene,renderer),net=goal(scene);
-  const {animate,kit,gloves}=createPlayers(T,scene),{ball,ballMat}=createMatchBall(T,scene);
+  const {animate,kit,gloves,kicker}=createPlayers(T,scene),{ball,ballMat}=createMatchBall(T,scene);
   if(!renderer.isSoftware&&!scene.environment){
     // Linear radiance includes the bright sky above the pitch and a warm sun patch.
     const w=64,h=32,radiance=new Float32Array(w*h*4);
@@ -95,12 +95,14 @@ export function createWorld(host){
     mesh.rotation.x=-Math.PI/2;scene.add(mesh);return mesh;
   }
   const ballShadow=contact(.46,.38),keeperShadow=contact(1.15,.7),kickerShadow=contact(.8,.64);
+  const footShadows=kicker.sides.map(()=>contact(.32,.44));
+  const anklePoint=new T.Vector3();
   const target=new T.Mesh(new T.RingGeometry(.09,.12,32),new T.MeshBasicMaterial({color:0xf3ffb5,side:T.DoubleSide,transparent:true,opacity:.88}));
   target.name='Penalty aim';scene.add(target);target.visible=false;
   const home=new T.Vector3(),focus=new T.Vector3(),look=new T.Vector3(),destination=new T.Vector3();
   const targetLook=new T.Vector3();
   const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,0,1),0);
-  let role='shoot',quality=false;
+  let role='shoot',quality=false,wasReplay=false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function view(r,snap=false){
     role=r;const aspect=camera.aspect,portrait=aspect<.9;
@@ -110,9 +112,9 @@ export function createWorld(host){
       home.set(0,5.25,-distance);
       focus.set(0,1.28,1.4);camera.fov=Math.max(38,2*Math.atan(4.5/((distance-1.9)*aspect))*180/Math.PI);
     }else{
-      home.set(-.48,portrait?2.48:1.73,portrait?18.7:16.9);
-      focus.set(0,portrait?.88:.82,3);
-      camera.fov=portrait?Math.max(45,2*Math.atan(4.5/(16.5*aspect))*180/Math.PI):35;
+      home.set(portrait?-.22:.64,portrait?2.16:1.46,portrait?18.65:17.58);
+      focus.set(portrait?0:-.41,portrait?.75:.51,2);
+      camera.fov=portrait?Math.max(45,2*Math.atan(4.5/(16.5*aspect))*180/Math.PI):Math.max(31,2*Math.atan(5.1/(16*aspect))*180/Math.PI);
     }
     camera.updateProjectionMatrix();
     // Snap between opposite sides of the goal instead of travelling through the net.
@@ -134,16 +136,27 @@ export function createWorld(host){
     if(b){ball.rotation.x+=b.vz*dt/.11;ball.rotation.z-=b.vx*dt/.11;}else ball.rotation.set(0,0,0);
     ballShadow.position.set(ball.position.x,.025,ball.position.z);ballShadow.material.opacity=.88/(1+ball.position.y*1.5);ballShadow.scale.setScalar(1+ball.position.y*.5);
     keeperShadow.position.set(pose.x,.026,.48);keeperShadow.scale.set(1+.85*Math.abs(pose.angle),1,1);keeperShadow.material.opacity=.8/(.6+pose.y);
-    const stride=state.phase==='run'?Math.min(1,state.clock/.65):b?1:0;
-    kickerShadow.position.set(-.64+.475*stride,.026,12.72-1.52*stride);
-    animate(state,pose,dt,time);stadium.update(time,state);net.update(b,dt,state.power);
+    animate(state,pose,dt,time);
+    for(const [i,limb] of kicker.sides.entries()){
+      limb.ankle.getWorldPosition(anklePoint);
+      footShadows[i].position.set(anklePoint.x,.016,anklePoint.z-.045);
+      footShadows[i].material.opacity=.8*Math.max(0,1-(anklePoint.y-.09)*5);
+    }
+    kickerShadow.position.set(kicker.root.position.x,.019,kicker.root.position.z);stadium.update(time,state);net.update(b,dt,state.power);
     destination.copy(home);targetLook.copy(focus);
+    if(state.phase==='menu'&&camera.aspect>1.16){
+      destination.set(-2.36,1.39,16.04);targetLook.set(-1.97,1.04,11.8);
+    }
     if(!reduced.matches&&b){
       const weight=state.replay?.95:.25;
       if(role==='shoot'){destination.x+=Math.min(1,b.age)*weight;destination.z-=Math.min(1,b.age)*weight*1.65;}
       targetLook.x+=Math.max(-3.6,Math.min(3.6,b.x))*(role==='save'?.045:weight*.35);
     }
-    camera.position.lerp(destination,smooth(4,dt));look.lerp(targetLook,smooth(5,dt));camera.lookAt(look);
+    if(state.replay&&role==='shoot'&&camera.aspect>1.15&&!reduced.matches){
+      destination.set(-1.6,1.17,10.15);targetLook.set(Math.max(-3,Math.min(3,b.x))*.5,1.11,0);
+    }
+    if(wasReplay!==!!state.replay){camera.position.copy(destination);look.copy(targetLook);wasReplay=!!state.replay;}
+    camera.position.lerp(destination,smooth(state.replay?8:4,dt));look.lerp(targetLook,smooth(5,dt));camera.lookAt(look);
     renderer.setState?.(state,pose,'#'+ballMat.color.getHexString(),'#'+kit.color.getHexString());
     renderer.render(scene,camera);
   }

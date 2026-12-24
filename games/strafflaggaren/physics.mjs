@@ -18,29 +18,54 @@ export function launch(x,y,speed=22,spin=0){
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
 export function keeperMotion(k){
- const time=Math.max(0,k.time||0),start=k.startX??0,dx=k.tx-start,dir=Math.sign(dx)||1;
- const travel=ease((time-.045)/.375), push=Math.sin(Math.PI*clamp(time/.13,0,1));
- const reach=ease((time-.07)/.25),down=ease((time-.43)/.48),rest=ease((time-1.6)/.72);
- const lateral=clamp(Math.abs(dx)/1.45,0,1),high=clamp((k.ty-.75)/1.3,0,1);
- const idle=(1-reach)*Math.sin((k.idleClock||0)*3),shuffle=(1-reach)*Math.sin((k.idleClock||0)*6);
- const x=mix(start,k.tx,travel),base=.94-.11*push+.014*idle;
- const angle=-dir*lateral*reach*(1.15+.22*down)*(1-rest);
- const lowCentre=(1-lateral)*clamp((.85-k.ty)/.5,0,1)*reach;
- const y=mix(mix(base,Math.max(k.ty,.68*(1-lateral)),travel)+.13*Math.sin(Math.PI*travel)*high,mix(.30,.60,1-lateral),down);
- const airborne=reach*(1-down),sweep=reach*(1-rest);
+ const t=Math.max(0,k.time||0),start=k.startX??0,dx=k.tx-start,dir=Math.sign(dx)||1;
+ const ramp=(a,b)=>ease((t-a)/(b-a)),clock=k.idleClock||0;
+ const wide=ease(Math.abs(dx)/1.44),high=clamp((k.ty-.35)/1.75,0,1);
+ const set=ramp(0,.085)*(1-ramp(.085,.20)),go=ramp(.055,.4),extend=ramp(.06,.32);
+ const fall=ramp(.42,.79),brace=ramp(.47,.78),rise=ramp(1.61,2.32),load=ramp(1.22,1.66)*(1-rise);
+ const flight=extend*(1-brace),stretch=extend*(1-rise),side=wide*stretch;
+ const idle=1-ramp(0,.11),sway=idle*Math.sin(clock*3.1),breath=idle*Math.sin(clock*5.2);
+ const x=start+dx*ramp(.043,.42)+dir*wide*(.13*fall-.065*set)+.045*sway;
+ const angle=-dir*wide*(go*(1.38-.50*high)+fall*(.15+.50*high)-.41*load)*(1-rise);
+ const stand=.842+.012*breath+.098*rise;
+ const apex=mix(.59+.56*high,.34+.98*high,wide);
+ const y=mix(mix(stand-.123*set,apex,go)+.062*Math.sin(go*Math.PI)*high,mix(.59,.247,wide),fall);
  const limbs=[-1,1].map(s=>{
-   // Keeper faces +Z; local right and world right are opposite.
-   const leading=(-s===dir),arm=leading?1:0;
+   const lead=-s===dir, bend=lead?.60:1.79, turn=dir*-s;
+   const low=(1-high)*(1-wide),catchHigh=1.92+high*1.12;
+   const arc=lead?2.84+.24*high:3.20+.13*high;
+   const swing=mix(catchHigh,arc,wide);
+   const shoulder=mix(.57+.05*breath-.14*set,swing,stretch)-low*1.35*stretch;
+   const safeArm=mix(shoulder,mix(.39,lead?3.29:2.28,wide),brace*(1-rise));
+   const fold=mix(.77+.06*sway+.29*set,lead?.32:.85,stretch)+.64*brace*(1-rise);
+   const plant=.45+.027*sway*s+.39*set-.32*rise;
+   const knee=.88+.05*sway*s+.74*set-.65*rise;
+   const thigh=mix(plant,mix(.56+.29*low,lead?.08:1.27,wide),flight)+(.54+.24*turn)*brace*(1-rise)+.2*load;
+   const joint=mix(knee,mix(1.03+.49*low,bend,wide),flight)+(.38+.28*turn)*brace*(1-rise)+.3*load;
    return {
-     upper:[mix(.18,-.08,airborne)+.04*idle,0,s*(.78+(leading?.70:.33)*sweep-.23*push+.10*high*sweep-.43*lowCentre+.025*shuffle)],
-     elbow:[mix(.38,leading?.10:.27,sweep)+.28*down*(1-rest),0,0],
-     hand:[-.10*sweep,0,s*.07],
-     thigh:[.23-.12*airborne+.35*down*(1-rest)+.35*lowCentre+.035*s*shuffle,0,s*(.16+.10*airborne+.08*down)],
-     knee:[-.42+.30*airborne-(leading?.40:.72)*down*(1-rest)-.67*lowCentre-.035*s*shuffle,0,0],
-     ankle:[.18-.13*airborne+.15*down*(1-rest),0,0]
-   };
+    upper:[.24+.12*set+.16*flight-.47*brace*(1-rise),-s*.15, s*safeArm],
+    elbow:[fold,0,s*(.13+.14*flight)],hand:[-.18,.13*s,s*.08],
+    thigh:[thigh,-s*(.17+.12*set),s*(.29-.20*rise+turn*.09*set+(lead?-.48:.23)*side)],
+    knee:[-joint,0,0],ankle:[joint-thigh-.06-.41*flight,0,-s*.13]
+   }
  });
- return {x,y:mix(y,.94,rest),angle,spine:-.10-.16*push+.13*down*(1-rest),head:.035-.11*airborne,limbs};
+ const spine=-.32-.28*set+.24*flight-.18*load,head=.30-.2*flight;
+ // Solve the root height from the lowest boot stud, wrist or fingertip.
+ let floor=0;
+ for(let i=0;i<2;i++){
+   const a=limbs[i],s=i?1:-1;
+   const check=(v,r)=>{floor=Math.max(floor,r+v[0]*Math.sin(angle)-v[1]*Math.cos(angle))};
+   const leg=v=>add([s*.104,-.018,0],rotate(v,a.thigh));
+   const shin=v=>leg(add([0,-.424,0],rotate(v,a.knee)));
+   for(const z of [-.14,.04])check(shin(add([0,-.408,0],rotate([0,-.073,z],a.ankle))),.016);
+   check(shin([0,0,0]),.071);
+   const elbow=v=>add([s*.202,.279,0],rotate(add([0,-.275,0],rotate(v,a.elbow)),a.upper));
+   const arm=v=>add([0,.12,0],rotate(elbow(v),[spine,0,0]));
+   check(arm([0,0,0]),.062); check(arm([0,-.245,0]),.05);
+   check(arm(add([0,-.245,.008],rotate([0,-.165,0],a.hand))),.043);
+ }
+ const height=mix(y+.12*load,stand,rise);
+ return {x,y:Math.max(height,floor),angle,spine,head,limbs};
 }
 // Three Euler XYZ: vector is rotated around Z, Y, then X.
 function rotate(v,r){let [x,y,z]=v;const [a,b,c]=r;let co=Math.cos(c),si=Math.sin(c);[x,y]=[x*co-y*si,x*si+y*co];co=Math.cos(b);si=Math.sin(b);[x,z]=[x*co+z*si,-x*si+z*co];co=Math.cos(a);si=Math.sin(a);[y,z]=[y*co-z*si,y*si+z*co];return [x,y,z];}
@@ -49,7 +74,7 @@ export function keeperPose(k){
  const m=keeperMotion(k),parts=[];
  const world=(v,r)=>{const a=rotate([-v[0],v[1],-v[2]],[0,0,m.angle]);return {x:a[0]+m.x,y:a[1]+m.y,z:a[2]+.48,r};};
  const torso=v=>add([0,.12,0],rotate(v,[m.spine,0,0]));
- for(const [v,r] of [[[0,.04,0],.25],[[0,.27,0],.26],[[0,.52,0],.145],[[0,.64,0],.125]])parts.push(world(torso(v),r));
+ for(const [v,r] of [[[0,.04,0],.20],[[0,.27,0],.205],[[0,.48,0],.128],[[0,.59,0],.114]])parts.push(world(torso(v),r));
  for(let i=0;i<2;i++){
    const s=i?1:-1,a=m.limbs[i];
    const arm=v=>torso(add([s*.202,.279,0],rotate(v,a.upper)));

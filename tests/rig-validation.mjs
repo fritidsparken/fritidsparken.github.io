@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import {createPlayers} from '../games/strafflaggaren/players.mjs';
 import {keeperPose} from '../games/strafflaggaren/physics.mjs';
 const require=createRequire(import.meta.url),T=require('../js/vendor/three.min.js');
-global.document={createElement(){return {width:0,height:0,getContext(){return {fillText(){},save(){},restore(){},translate(){},scale(){}}}}}};
+global.document={createElement(){return {width:0,height:0,getContext(){return {fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){}}}}}};
 const scene=new T.Scene(),players=createPlayers(T,scene);
 let checked=0;
 for(const tx of [-3,-1,0,1,3])for(const ty of [.4,1.3,2.1])for(let t=0;t<2.6;t+=.05){
@@ -24,3 +24,12 @@ const keeper={tx:0,ty:.94,time:0};players.animate({phase,clock,keeper,ball:age==
 const limb=players.kicker.sides[1];const p=limb.ankle.localToWorld(new T.Vector3(0,-.015,-.15));if(phase==='flight'&&age===0){assert.ok(p.distanceTo(new T.Vector3(0,.11,11))<.125,'boot must contact ball at launch');}
  if(phase==='run'&&clock===.64){assert.ok(p.z>11.09&&p.z<11.17,'boot must approach ball continuously');}
 }
+let maxSlide=0;
+const anchor=new T.Vector3(-.346,.09,11.158);
+for(let f=0;f<=120;f++){
+ const time=.51+f/240,keeper={tx:0,ty:1,time:0};
+ players.animate({keeper,phase:time<.65?'run':'flight',clock:time,ball:time<.65?null:{age:time-.65}},keeperPose(keeper),1/240,time);
+ scene.updateMatrixWorld(true);
+ maxSlide=Math.max(maxSlide,players.kicker.sides[0].ankle.getWorldPosition(new T.Vector3()).distanceTo(anchor));
+}
+console.log({maxSlide});assert.ok(maxSlide<.005,'Left boot must remain planted through contact');

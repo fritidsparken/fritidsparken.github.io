@@ -40,3 +40,23 @@ test('keeper dive mirrors and recovers with continuous visible body targets',()=
  assert.ok(Math.abs(a.x+b.x)<1e-8);assert.ok(Math.abs(a.angle+b.angle)<1e-8);
 });
 
+test('a dive has an asymmetric tuck, a bent pair of elbows and a stable landing',()=>{
+ for(const tx of [-2.2,2.2]) for(const ty of [.4,1.8]){
+  const [a,b]=keeperMotion({tx,ty,time:.36}).limbs;
+  assert.ok(Math.abs(a.knee[0]-b.knee[0])>1);
+  assert.ok(a.elbow[0]>.25&&b.elbow[0]>.25);
+  assert.ok(keeperMotion({tx,ty,time:.8}).y<.38);
+ }
+});
+test('high and low glove contacts redirect the ball back into play',()=>{
+ for(const [x,y,speed] of [[2.8,1.8,21.5],[-3.15,.42,23]]){
+  const b=launch(x,y,speed,Math.sign(x)*.23),tx=x*(.64+.07*Math.min(1,Math.abs(x)/3));
+  let glove=false;
+  for(let i=0;i<200&&!b.saved;i++){
+   const k={tx,ty:y,time:Math.max(0,b.age-.115)},parts=keeperPose(k).parts;
+   step(b,1/240,parts);
+   if(b.saved)glove=[6,12].some(j=>Math.hypot(parts[j].x-b.x,parts[j].y-b.y,parts[j].z-b.z)<.23001);
+  }
+  assert.ok(glove&&b.saved&&!b.goal&&b.vz>2);
+ }
+});

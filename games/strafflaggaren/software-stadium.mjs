@@ -1,3 +1,4 @@
+import {photo} from './surfaces.mjs?v=nord-20261224-2';
 // Camera-projected arena layer for devices without WebGL. Players, ball and the
 // near net are drawn separately so they remain interactive between scenery renders.
 const tau=Math.PI*2;
@@ -36,7 +37,7 @@ function noise(x,y){const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=u*u*(3-2
   return (hash(i,j)*(1-a)+hash(i+1,j)*a)*(1-b)+(hash(i,j+1)*(1-a)+hash(i+1,j+1)*a)*b;}
 const colors=['#eec845','#d6a939','#485c77','#304866','#a6a9ad','#343d50','#b05d51','#b2beb1','#e7e4d4','#7c9291'];
 const skin=['#daa378','#c58d6e','#e9b48b','#956b50','#795540'];
-function buildSurface(g,w,h,camera,arena,noiseTile){
+function buildSurface(g,w,h,camera,arena,noiseTile,grass){
   // Ray/plane intersection gives a stable perspective texture with markings in world coordinates.
   const pixels=g.createImageData(w,h),buf=pixels.data,weather=skies[arena];
   const m=camera.matrixWorld.elements,ox=m[12],oy=m[13],oz=m[14],fy=Math.tan(camera.fov*Math.PI/360),fx=fy*camera.aspect;
@@ -68,7 +69,8 @@ function buildSurface(g,w,h,camera,arena,noiseTile){
           if(ax<.13&&Math.abs(z-11)<.13)line=Math.min(line,Math.max(0,Math.hypot(X,z-11)-.07));
         }
         const paint=Math.min(1,Math.max(0,(thickness-line)/(thickness*.64))),haze=Math.max(0,(depth-45)/260);
-        for(let j=0;j<3;j++){const ground=G[j]*tone+grain*5;buf[i+j]=(ground*(1-paint)+[216,219,185][j]*paint)*(1-haze)+weather[1][j]*haze;}
+        for(let j=0;j<3;j++){const tex=grass?.[4*((Math.floor(Z*230)&511)*640+(Math.floor(X*230)&511))+j]??G[j];
+        const ground=(G[j]*.55+tex*.45)*tone*[.78,1.03,1.13][j]+grain*5;buf[i+j]=(ground*(1-paint)+[216,219,185][j]*paint)*(1-haze)+weather[1][j]*haze;}
       }
       buf[i+3]=255;
     }
@@ -159,6 +161,8 @@ function scenery(arena){
 }
 
 export function createSoftwareStadium(T){
+  const bank=photo(T,'stands'),field=photo(T,'cloth',[.006,.508,.486,.486]);
+  let lastVersion=0,grass;
   let cache=null,key='',lastRender=-Infinity,previousRole='',previousArena=-1,previousWidth=0,previousHeight=0;
   const trees=Array.from({length:7},(_,i)=>makeTree(17316+i*152)),models=[];
   const rand=generator(1823),noiseTile=new Float32Array(128*128);for(let i=0;i<noiseTile.length;i++)noiseTile[i]=(rand()-.5)*2;
@@ -169,11 +173,12 @@ export function createSoftwareStadium(T){
     camera.updateMatrixWorld();matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     const signature=matrix.elements.map(n=>Math.round(n*420)).join(',');
     const changed=role!==previousRole||arena!==previousArena||w!==previousWidth||h!==previousHeight;
-    if(changed||(!cache)||((signature!==key)&&now-lastRender>155)){
-      const ratio=Math.min(1,960/w,700/h),W=Math.max(1,Math.round(w*ratio)),H=Math.max(1,Math.round(h*ratio));
+    if(lastVersion!==bank.version+field.version||changed||(!cache)||((signature!==key)&&now-lastRender>155)){
+      const ratio=Math.min(1,1600/w,1000/h),W=Math.max(1,Math.round(w*ratio)),H=Math.max(1,Math.round(h*ratio));
       if(!cache||cache.width!==W||cache.height!==H)cache=canvas(W,H);
       const g=cache.getContext('2d',{alpha:false});
-      buildSurface(g,W,H,camera,arena,noiseTile);
+      if(lastVersion!==bank.version+field.version){lastVersion=bank.version+field.version;grass=field.image.getContext('2d').getImageData(0,0,640,640).data;}
+      buildSurface(g,W,H,camera,arena,noiseTile,grass);
       const m=matrix.elements;
       function project(x,y,z){
         const d=m[3]*x+m[7]*y+m[11]*z+m[15];
@@ -194,8 +199,18 @@ export function createSoftwareStadium(T){
       }
       const view=camera.matrixWorldInverse.elements;
       const model=models[arena] ||= scenery(arena);
+      if(arena>=2&&bank.version>1){
+        const z=role==='save'?74:-14,upper=project(0,9.3,z+(z<0?-5:5)),lower=project(0,.15,z);
+        if(upper&&lower){
+          const hh=lower[1]-upper[1],ww=Math.max(W+2*Math.abs(lower[0]-W*.5),hh*3.1);
+          g.drawImage(bank.image,lower[0]-ww/2,upper[1],ww,hh);
+          g.fillStyle='#0c2461';g.fillRect(0,lower[1]-.064*hh,W,.071*hh);
+          g.fillStyle='#d5efff';g.font='bold '+Math.floor(.044*hh)+'px Arial';g.textAlign='center';
+          for(let i=0;i<5;i++)g.fillText('FRITIDSPARKEN',(i+.5)*W/5,lower[1]-.01*hh);
+        }
+      }
       const sorted=[];
-      for(const o of model){
+      for(const o of model){if(arena>=2&&bank.version>1)continue;
         const d=-(view[2]*o.x+view[6]*(o.y||0)+view[10]*o.z+view[14]);
         if(d<1||d>145)continue;sorted.push([o,d]);
       }
@@ -244,3 +259,4 @@ export function createSoftwareStadium(T){
   }
   return {draw};
 }
+
