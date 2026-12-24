@@ -415,3 +415,459 @@ dialog h2 {
     bottom: 8px;
   }
 }
+
+/* Racing series livery, HUD and safe areas */
+:root {
+  --accent: #ffcf39;
+  --edge: max(14px, env(safe-area-inset-left));
+  --panel: #10141bed;
+}
+body {
+  background: #090c12;
+  font-family: Arial, system-ui, sans-serif;
+}
+#menu {
+  background:
+    linear-gradient(
+      90deg,
+      #090c12fc 0%,
+      #090d14e8 26%,
+      #0d101968 43%,
+      transparent 59%
+    ),
+    linear-gradient(
+      0deg,
+      #070b1699,
+      transparent 23%,
+      transparent 84%,
+      #070b1633
+    );
+}
+header {
+  height: 60px;
+  padding: 12px 3.4vw;
+  letter-spacing: 0.19em;
+}
+header span {
+  font-style: italic;
+  text-shadow: 0 1px 5px #0009;
+}
+.brand,
+#fp-game-menu-back {
+  background: #0b0f18d9 !important;
+  color: #fff !important;
+  border: 1px solid #fff4 !important;
+  border-radius: 8px !important;
+  font:
+    700 13px Arial,
+    sans-serif !important;
+  box-shadow: none !important;
+  padding: 10px 13px !important;
+}
+#fp-game-menu-back {
+  left: var(--edge) !important;
+  top: max(12px, env(safe-area-inset-top)) !important;
+}
+body:has(#fp-game-menu-back) .brand {
+  visibility: hidden;
+}
+.garage {
+  margin: clamp(0px, calc(15vh - 106px), 8vh) 0 24px max(4.5vw, var(--edge));
+  width: min(380px, 38vw);
+}
+h1 {
+  font-family: Arial, sans-serif;
+  font-style: italic;
+  font-size: clamp(54px, min(9.8vh, 7.4vw), 108px);
+  line-height: 0.82;
+  transform: skew(-6deg);
+  font-weight: 1000;
+  letter-spacing: -0.07em;
+  margin: 15px 0 16px;
+  text-shadow: 0 4px 24px #0004;
+}
+h1 span {
+  color: var(--accent);
+}
+.garage > small {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 10px;
+  color: #fbfbfa;
+  letter-spacing: 0.18em;
+}
+.garage > small:before {
+  content: "";
+  width: 34px;
+  height: 12px;
+  transform: skew(-24deg);
+  background: repeating-linear-gradient(
+    90deg,
+    #f53c24 0 8px,
+    transparent 8px 12px
+  );
+}
+#tagline {
+  font-size: 13px;
+  color: #d0d5df;
+}
+nav button {
+  font-size: 15px;
+  color: #c5c8ce;
+}
+nav .active {
+  color: white;
+  border-color: var(--accent);
+}
+.modes .active {
+  color: var(--accent);
+  border-color: #ffcf39;
+  background: #ffca231c;
+}
+select,
+.modes button,
+.top button {
+  background: #1b222eef;
+  border-color: #ffffff30;
+  border-radius: 6px;
+}
+option {
+  background: #171d29;
+}
+select {
+  font-weight: 600;
+  min-height: 36px;
+}
+.preview {
+  border: 1px solid #ffffff3d;
+  border-radius: 8px;
+}
+.preview div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+small {
+  color: var(--accent);
+}
+.primary {
+  background: var(--accent);
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  border-radius: 6px;
+  min-height: 46px;
+  color: #10141b;
+}
+#stats p {
+  font-weight: 700;
+}
+progress,
+input {
+  accent-color: var(--accent);
+}
+.top,
+#map,
+#meters {
+  background: var(--panel);
+  border-radius: 8px;
+  border-color: #ffffff42;
+  box-shadow: 0 2px 14px #0002;
+}
+.top {
+  left: var(--edge);
+  top: max(12px, env(safe-area-inset-top));
+  padding: 6px 12px;
+  border-left: 4px solid var(--accent);
+}
+body:has(#fp-game-menu-back) .top {
+  left: calc(var(--edge) + 145px);
+}
+.top b,
+#speed {
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+}
+.top small {
+  letter-spacing: 0.095em;
+}
+.top button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.top svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+#map {
+  right: max(12px, env(safe-area-inset-right));
+  top: max(12px, env(safe-area-inset-top));
+  background: #0b0f19ae;
+}
+#count {
+  top: 26%;
+  color: #fff;
+  font-size: clamp(44px, 11vh, 98px);
+  text-shadow:
+    0 2px 0 #0009,
+    0 4px 16px #0009;
+}
+#meters {
+  bottom: max(12px, env(safe-area-inset-bottom));
+  min-width: 132px;
+  text-align: center;
+  padding: 5px 12px 7px;
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 700;
+}
+#speed {
+  font-size: 26px;
+  margin-right: 3px;
+}
+#item {
+  color: var(--accent);
+  font-size: 12px;
+}
+#touch {
+  left: var(--edge);
+  right: max(14px, env(safe-area-inset-right));
+}
+#touch button {
+  border: 1px solid #fff6;
+  background: #0d121dd9;
+  min-height: 48px;
+  border-radius: 11px;
+}
+#touch button:last-child[data-key="gas"] {
+  background: var(--accent);
+  color: #171717;
+}
+#touch button:active {
+  background: #fff;
+  color: #161d2e;
+}
+@media (min-width: 561px) and (max-height: 730px) {
+  .garage {
+    margin-top: 0;
+    width: min(357px, 40vw);
+  }
+  .garage > small {
+    font-size: 9px;
+  }
+  h1 {
+    font-size: clamp(39px, 8.65vh, 65px);
+    margin: 10px 0;
+  }
+  .preview {
+    height: 63px;
+  }
+  .fieldrow {
+    margin: 8px 0;
+  }
+  nav {
+    margin-bottom: 8px;
+  }
+  #tagline {
+    margin: 6px 0 10px;
+  }
+}
+@media (min-width: 561px) and (max-width: 980px) {
+  .garage {
+    width: min(345px, 42vw);
+  }
+  .modes button {
+    padding: 9px 3px;
+  }
+  .fieldrow label {
+    min-width: 0;
+  }
+  #tagline {
+    font-size: 12px;
+  }
+}
+@media (min-width: 561px) and (max-height: 530px) {
+  header {
+    height: 52px;
+  }
+  .garage {
+    margin: 0 0 10px max(3vw, var(--edge));
+    width: min(360px, 43vw);
+  }
+  .garage > small,
+  #tagline,
+  .preview {
+    display: none;
+  }
+  h1 {
+    font-size: clamp(26px, 8.8vh, 42px);
+    margin: 9px 0 5px;
+  }
+  h1 br {
+    display: none;
+  }
+  nav {
+    margin: 0 0 5px;
+  }
+  nav button {
+    padding: 6px 5px;
+    font-size: 13px;
+  }
+  .modes {
+    gap: 4px;
+  }
+  .modes button {
+    padding: 6px 2px;
+    font-size: 12px;
+  }
+  .fieldrow {
+    margin: 6px 0;
+  }
+  select {
+    min-height: 28px;
+    padding: 6px;
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .primary {
+    padding: 9px;
+    min-height: 38px;
+    font-size: 14px;
+  }
+  #volumes label {
+    margin-top: 4px;
+  }
+}
+@media (min-width: 561px) and (max-height: 365px) {
+  h1 {
+    display: none;
+  }
+  .garage {
+    margin-top: 4px;
+  }
+  .fieldrow {
+    margin: 3px 0;
+  }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .top {
+    padding: 4px 6px;
+    gap: 9px;
+  }
+  .top b {
+    font-size: 15px;
+  }
+  .top small {
+    font-size: 9px;
+  }
+  .top button {
+    width: 36px;
+    height: 38px;
+  }
+  #meters {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #map {
+    width: 85px;
+    height: 70px;
+  }
+}
+@media (max-width: 760px) {
+  .top small {
+    font-size: 8px;
+  }
+  #fp-game-menu-back {
+    padding: 6px !important;
+    font-size: 11px !important;
+  }
+  body:has(#fp-game-menu-back) .top {
+    left: calc(var(--edge) + 110px);
+  }
+}
+@media (max-width: 560px) {
+  header {
+    height: 52px;
+  }
+  #menu {
+    background: linear-gradient(
+      0deg,
+      #0d101c 0%,
+      #070e1f44 57%,
+      transparent 80%
+    );
+  }
+  .garage {
+    margin: calc(30dvh - 52px) auto max(16px, env(safe-area-inset-bottom));
+    background: #0b1019ed;
+    border: 1px solid #ffffff24;
+    width: 94vw;
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .garage > small,
+  #tagline {
+    display: none;
+  }
+  h1 {
+    font-size: clamp(31px, 9vw, 44px);
+    margin: 0 0 10px;
+  }
+  nav {
+    margin-bottom: 8px;
+  }
+  .modes button {
+    padding: 9px 5px;
+  }
+  .fieldrow label {
+    min-width: 0;
+  }
+  .fieldrow {
+    margin: 8px 0;
+  }
+  .preview {
+    height: clamp(42px, 8vh, 82px);
+  }
+  body:has(#fp-game-menu-back) .top,
+  .top {
+    left: 10px;
+    top: calc(max(12px, env(safe-area-inset-top)) + 53px);
+    right: 10px;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .top b {
+    font-size: 14px;
+  }
+  .top small {
+    font-size: 8px;
+  }
+  #map {
+    top: max(9px, env(safe-area-inset-top));
+    width: 71px;
+    height: 54px;
+  }
+  #meters {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 110px);
+    padding: 3px 8px;
+  }
+  #touch button {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+  #touch {
+    left: 8px;
+    right: 8px;
+  }
+  #speed {
+    font-size: 21px;
+  }
+}

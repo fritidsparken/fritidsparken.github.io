@@ -1,9 +1,36 @@
-import { world, shapes, surface, label } from "./world.js";
-import { model } from "./kart.js";
+import { world, shapes, surface, label } from "./world.js?v=apex1";
+import { model } from "./kart.js?v=apex1";
 import { paints } from "./circuits.js";
 const T = THREE,
   V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
   up = V(0, 1, 0);
+// Keep the same lap distances, physics, shortcuts and recorded split times.
+// Separate the entry and exit of the loop laterally in the rendered track.
+function loopView(path) {
+  const shift = (d) => {
+    const s = ((d % path.length) + path.length) % path.length;
+    const t = Math.max(0, Math.min(1, (s - 15) / 120));
+    const u = Math.max(0, Math.min(1, (s - 138) / 113));
+    return 22 * (t * t * (3 - 2 * t) - u * u * (3 - 2 * u));
+  };
+  const at = (d) => {
+    const f = path.at(d),
+      s = shift(d);
+    if (s > 0) {
+      f.pos.x += s;
+      f.f.x += (shift(d + 0.05) - shift(d - 0.05)) / 0.1;
+      f.f.normalize();
+      f.right.addScaledVector(f.f, -f.f.dot(f.right)).normalize();
+      f.up.crossVectors(f.f, f.right).normalize();
+    }
+    return f;
+  };
+  return {
+    ...path,
+    at,
+    route: (d, alt) => (alt ? path.route(d, true) : at(d)),
+  };
+}
 export class Display {
   constructor(canvas) {
     this.canvas = canvas;
@@ -14,7 +41,7 @@ export class Display {
     });
     this.renderer.outputColorSpace = T.SRGBColorSpace;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 0.94;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     this.camera = new T.PerspectiveCamera(52, 1, 0.09, 1100);
     this.fx = [];
@@ -29,7 +56,8 @@ export class Display {
       geos = new Set();
     this.w.scene.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
-      if (o.geometry && !this.cache.has(o.geometry)) geos.add(o.geometry);
+      if (o.geometry && !o.isSprite && !this.cache.has(o.geometry))
+        geos.add(o.geometry);
       if (o.material)
         for (let m of [].concat(o.material)) {
           materials.add(m);
@@ -40,7 +68,7 @@ export class Display {
     for (let set of [textures, materials, geos]) for (let v of set) v.dispose();
     Object.values(this.w.detail).forEach((tex) => tex.dispose());
     this.w.sun.shadow.dispose();
-    this.env?.dispose();
+
     this.fx = [];
   }
   load(track, path, settings, race) {
@@ -48,53 +76,68 @@ export class Display {
     this.ghostCar = null;
     this.podiumCars = null;
     this.track = track;
+    if (track.id === 11) path = loopView(path);
     this.path = path;
     this.race = race;
     this.q = settings.quality;
     this.renderer.shadowMap.enabled = this.q > 0;
     this.w = world(track, path, this.q);
+    this.w.sun.position.copy(path.at(0).pos).add(V(-46, 34, 29));
     let scene = this.w.scene;
-    let c = document.createElement("canvas");
-    c.width = 256;
-    c.height = 128;
-    let g = c.getContext("2d"),
-      gr = g.createLinearGradient(0, 0, 0, 128);
-    gr.addColorStop(0, track.sky);
-    gr.addColorStop(0.46, "#fff2da");
-    gr.addColorStop(0.54, track.ground);
-    gr.addColorStop(1, track.stone);
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 256, 128);
-    g.fillStyle = "#fff";
-    g.fillRect(62, 32, 24, 13);
-    let tex = new T.CanvasTexture(c);
-    tex.mapping = T.EquirectangularReflectionMapping;
-    tex.colorSpace = T.SRGBColorSpace;
-    let pm = new T.PMREMGenerator(this.renderer);
-    this.env = pm.fromEquirectangular(tex);
-    tex.dispose();
-    pm.dispose();
-    scene.environment = this.env.texture;
-    if (this.q >= 2) {
-      const target = new T.WebGLCubeRenderTarget(this.q === 3 ? 128 : 64, {
-        type: T.HalfFloatType,
-      });
-      const probe = new T.CubeCamera(0.5, 780, target);
-      probe.position.copy(path.at(0).pos).y += 2.5;
-      probe.update(this.renderer, scene);
-      const filter = new T.PMREMGenerator(this.renderer),
-        reflected = filter.fromCubemap(target.texture);
-      this.env.dispose();
-      this.env = reflected;
-      scene.environment = reflected.texture;
-      target.dispose();
-      filter.dispose();
+    // The light probe is fixed at the grid. Garage choices and race restarts
+    // reuse the same filtered environment until the venue or quality changes.
+    const environmentKey = track.id + "-" + this.q;
+    if (this.environmentKey === environmentKey && this.env)
+      scene.environment = this.env.texture;
+    else {
+      this.env?.dispose();
+      this.environmentKey = environmentKey;
+      let c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 128;
+      let g = c.getContext("2d"),
+        gr = g.createLinearGradient(0, 0, 0, 128);
+      gr.addColorStop(0, track.sky);
+      gr.addColorStop(0.46, "#fff2da");
+      gr.addColorStop(0.54, track.ground);
+      gr.addColorStop(1, track.stone);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 256, 128);
+      g.fillStyle = "#fff";
+      g.fillRect(62, 32, 24, 13);
+      let tex = new T.CanvasTexture(c);
+      tex.mapping = T.EquirectangularReflectionMapping;
+      tex.colorSpace = T.SRGBColorSpace;
+      let pm = new T.PMREMGenerator(this.renderer);
+      this.env = pm.fromEquirectangular(tex);
+      tex.dispose();
+      pm.dispose();
+      scene.environment = this.env.texture;
+      if (
+        this.q >= 1 &&
+        this.renderer.extensions.has("EXT_color_buffer_float")
+      ) {
+        const target = new T.WebGLCubeRenderTarget(this.q >= 2 ? 128 : 64, {
+          type: T.HalfFloatType,
+        });
+        const probe = new T.CubeCamera(0.5, 780, target);
+        probe.position.copy(path.at(0).pos).y += 2.5;
+        probe.update(this.renderer, scene);
+        const filter = new T.PMREMGenerator(this.renderer),
+          reflected = filter.fromCubemap(target.texture);
+        this.env.dispose();
+        this.env = reflected;
+        scene.environment = reflected.texture;
+        target.dispose();
+        filter.dispose();
+      }
     }
     this.models = race.racers.map((r) => {
       let m = model(
         r.kart,
         r.id ? (settings.driver + r.id) % 8 : settings.driver,
         r.id ? paints[(settings.paint + r.id) % 8] : paints[settings.paint],
+        !!r.id,
       );
       scene.add(m.root);
       m.shadow.material.map.userData.shared = true;
@@ -120,8 +163,7 @@ export class Display {
     this.skids = [];
     this.skidIndex = 0;
     this.objects = [];
-    const boxMat = surface("#44bdde", 0.18, 0.54, 0.25),
-      gold = surface("#ffd54c", 0.25, 0.64, 0.12),
+    const gold = surface("#ffd54c", 0.25, 0.64, 0.12),
       symbol = label("?", "#12658a", "#fff4ad");
     const add = (mesh, d, l, y) => {
       let f = path.at(d);
@@ -134,19 +176,25 @@ export class Display {
     };
     for (let it of race.items) {
       let d = it.u * path.length;
-      let box = new T.Mesh(new T.BoxGeometry(1.55, 1.55, 1.55), [
-        symbol,
-        symbol,
-        boxMat,
-        boxMat,
-        symbol,
-        symbol,
-      ]);
+      const geometry = new T.BoxGeometry(1.55, 1.55, 1.55);
+      const box = new T.Mesh(geometry, symbol);
+      box.castShadow = true;
       add(box, d, it.l, 1.45);
       let coin = new T.Mesh(shapes.ring, gold);
       coin.scale.set(0.58, 0.58, 1.4);
       add(coin, d + 9, it.l, 1.1);
-      this.objects.push({ box, coin, y: box.position.y, it });
+      const section = path.at(d);
+      const base = new T.Quaternion().setFromRotationMatrix(
+        new T.Matrix4().makeBasis(section.right, section.up, section.f),
+      );
+      this.objects.push({
+        box,
+        coin,
+        origin: box.position.clone(),
+        base,
+        up: section.up,
+        it,
+      });
     }
     let obstacleMat = surface(
       track.id === 7 ? "#8ac9db" : track.id === 2 ? "#ff6191" : track.stone,
@@ -175,8 +223,25 @@ export class Display {
         mark.rotation.y = sign.rotation.y;
       }
     }
+    const smoke = document.createElement("canvas");
+    smoke.width = smoke.height = 96;
+    const ctx = smoke.getContext("2d"),
+      gradient = ctx.createRadialGradient(48, 48, 1, 48, 48, 47);
+    gradient.addColorStop(0, "#fff");
+    gradient.addColorStop(0.36, "#ffffff99");
+    gradient.addColorStop(1, "#ffffff00");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 96, 96);
+    const vapour = new T.CanvasTexture(smoke);
     this.particles = Array.from({ length: [20, 36, 65, 90][this.q] }, () => {
-      let m = new T.Mesh(shapes.ball, new T.MeshBasicMaterial());
+      let m = new T.Sprite(
+        new T.SpriteMaterial({
+          map: vapour,
+          transparent: true,
+          opacity: 0.57,
+          depthWrite: false,
+        }),
+      );
       m.visible = false;
       scene.add(m);
       return { m, life: 0, vel: V(), ttl: 1 };
@@ -190,7 +255,7 @@ export class Display {
     const w = innerWidth,
       h = innerHeight;
     this.renderer.setPixelRatio(
-      Math.min(devicePixelRatio, [0.85, 1.1, 1.5, 2][this.q ?? 1]),
+      Math.min(devicePixelRatio, [0.93, 1.25, 1.58, 2][this.q ?? 1]),
     );
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -279,17 +344,22 @@ export class Display {
         new T.Matrix4().makeBasis(f.right, f.up, f.f),
       );
       m.body.position.y =
-        r.hop + 0.018 + (Math.sin(time * 21 + i) * 0.025 * r.v) / 40;
-      m.body.rotation.z = -r.steer * (r.drift ? 0.14 : 0.06);
+        r.hop + 0.018 + (Math.sin(time * 21 + i) * 0.009 * r.v) / 40;
+      m.body.rotation.z = -r.steer * (r.drift ? 0.026 : 0.012);
       m.body.rotation.y = r.steer * (r.drift ? 0.31 : 0.07);
       m.head.rotation.z =
         -r.steer * 0.12 + (finish ? 0.13 * Math.sin(time * 6) : 0);
       m.head.rotation.y = r.steer * 0.23;
       m.head.position.y =
-        1.67 +
+        1.735 +
         (r.hit > 0 ? 0.04 * Math.sin(time * 24) : 0) +
         (finish ? 0.09 * Math.sin(time * 7) : 0);
-      for (let w of m.wheel) w.rotation.x += (r.v * dt) / 0.43;
+      for (let w of m.wheel) w.rotation.x += (r.v * dt) / w.userData.radius;
+      for (let hub of m.knuckles)
+        hub.rotation.y = r.steer * (r.drift ? -0.27 : 0.31);
+      m.steering.rotation.z = -r.steer * 0.31;
+      m.shadow.material.opacity = Math.max(0.18, 1 - r.hop * 0.43);
+      m.shadow.rotation.z = m.body.rotation.y;
       m.lamp.emissiveIntensity = r.hit > 0 ? 2 : 0.62;
       if (r.drift && r.hop < 0.05 && Math.random() < Math.min(1, dt * 16)) {
         for (let sign of [-1, 1]) {
@@ -317,7 +387,10 @@ export class Display {
           mark.rotateX(-Math.PI / 2);
         }
       }
-      m.body.visible = menu || finish || i !== 0 || this.cameraMode !== 2;
+      m.body.visible = true;
+      m.head.visible = menu || finish || i !== 0 || this.cameraMode !== 2;
+      m.chest.visible = m.head.visible;
+      if (!m.head.visible) m.readout?.(r.v);
       m.shadow.visible = m.body.visible;
       if (
         !menu &&
@@ -371,30 +444,41 @@ export class Display {
         : menu
           ? 0.8 + Math.sin(time * 0.22) * 0.25
           : time * 0.35;
-      let narrow = innerWidth < 560;
+      let narrow = innerWidth <= 560;
+      const distance = this.podiumCars
+        ? 12
+        : narrow
+          ? Math.max(14.2, 6.58 / cam.aspect)
+          : Math.max(6.68, 11.55 / cam.aspect);
       desired = pos
         .clone()
-        .addScaledVector(right, Math.cos(angle) * (narrow ? 9.6 : 6.8))
-        .addScaledVector(fwd, Math.sin(angle) * (this.podiumCars ? 12 : 6.8))
-        .addScaledVector(axis, 3.1);
-      look = pos.clone().addScaledVector(axis, narrow ? -2.75 : 1.05);
-      if (!narrow && menu) {
-        let dir = look.clone().sub(desired).normalize(),
+        .addScaledVector(right, Math.cos(angle) * distance)
+        .addScaledVector(fwd, Math.sin(angle) * distance)
+        .addScaledVector(axis, this.podiumCars ? 3.8 : 2.37);
+      look = pos.clone().addScaledVector(axis, 1.02);
+      if (menu) {
+        const dir = look.clone().sub(desired).normalize(),
           cr = dir.clone().cross(axis).normalize();
-        look.addScaledVector(cr, -2.15);
+        if (narrow) look.addScaledVector(axis, -distance * 0.269);
+        else look.addScaledVector(cr, -distance * 0.175 * cam.aspect);
       }
     } else {
       let mode = this.cameraMode,
-        back = mode === 0 ? 6.4 + state.v * 0.027 : mode === 1 ? 4.6 : 0;
-      let height = mode === 0 ? 3.2 : mode === 1 ? 1.8 : 1.99;
+        back =
+          mode === 0
+            ? 7.1 + state.v * 0.021 + Math.max(0, 1 - cam.aspect) * 4.5
+            : mode === 1
+              ? 5.85 + Math.max(0, 1 - cam.aspect) * 4
+              : 0;
+      let height = mode === 0 ? 3.48 : mode === 1 ? 2.03 : 1.74;
       desired = pos
         .clone()
-        .addScaledVector(fwd, mode === 2 ? 0.3 : -back)
+        .addScaledVector(fwd, mode === 2 ? -0.245 : -back)
         .addScaledVector(axis, height + state.hop * (mode === 2 ? 1 : 0.68));
       look = pos
         .clone()
         .addScaledVector(fwd, mode === 2 ? 11 : 9)
-        .addScaledVector(axis, (mode === 2 ? 1.8 : 1.0) + state.hop * 0.6);
+        .addScaledVector(axis, (mode === 2 ? 0.31 : 0.73) + state.hop * 0.6);
       axis.addScaledVector(right, state.steer * 0.04).normalize();
     }
     let smoothing =
@@ -404,13 +488,43 @@ export class Display {
     cam.position.lerp(desired, smoothing);
     cam.up.lerp(axis, smoothing).normalize();
     cam.lookAt(look);
-    cam.fov += ((showroom ? 43 : state.boost > 0 ? 66 : 54) - cam.fov) * 0.12;
+    cam.fov +=
+      ((showroom
+        ? 43
+        : this.cameraMode === 2
+          ? 79
+          : state.boost > 0
+            ? 66
+            : 54) -
+        cam.fov) *
+      (this.first ? 1 : 1 - Math.exp(-dt * 8));
     cam.updateProjectionMatrix();
     this.first = false;
+    if (!showroom) {
+      for (let i = 1; i < this.models.length; i++) {
+        const car = this.models[i].root;
+        const behind = car.position.clone().sub(pos);
+        car.visible = !(
+          this.cameraMode !== 2 &&
+          behind.dot(fwd) < -1.6 &&
+          Math.abs(behind.dot(right)) < 1.46 &&
+          behind.length() < desired.distanceTo(pos) + 2
+        );
+      }
+    } else if (!this.podiumCars)
+      for (let m of this.models) m.root.visible = true;
     this.w.sky.position.copy(cam.position);
-    this.w.sun.position.copy(pos).add(V(-32, 55, -24));
+    this.w.sun.position.copy(pos).add(V(-46, 34, 29));
     this.w.sun.target.position.copy(pos);
     this.w.sea.material.uniforms.time.value = time;
+    for (let [i, l] of this.w.bulbs.entries())
+      l.material.color.set(
+        menu || race.t >= 0
+          ? "#3bff74"
+          : i < (3 + race.t) * 2 + 1
+            ? "#ff2810"
+            : "#401213",
+      );
     for (let o of this.w.animated) o.material.uniforms.time.value = time;
     if (this.w.flakes.visible) {
       this.w.flakes.position.copy(pos).y -= 7;
@@ -422,9 +536,18 @@ export class Display {
       a.needsUpdate = true;
     }
     for (let [i, o] of this.objects.entries()) {
-      o.box.rotation.set(0.18, time * 1.5 + i, 0.2);
-      o.box.position.y = o.y + 0.18 * Math.sin(time * 2 + i);
-      o.coin.rotation.y = time * 2.8;
+      o.box.quaternion
+        .copy(o.base)
+        .multiply(
+          new T.Quaternion().setFromEuler(
+            new T.Euler(0.18, time * 1.5 + i, 0.2),
+          ),
+        );
+      o.box.position
+        .copy(o.origin)
+        .addScaledVector(o.up, 0.18 * Math.sin(time * 2 + i));
+      o.coin.quaternion.copy(o.base);
+      o.coin.rotateY(time * 2.8);
       o.box.visible =
         menu ||
         !(
@@ -475,7 +598,9 @@ export class Display {
       p.m.visible = p.life > 0;
       p.m.position.addScaledVector(p.vel, dt);
       p.vel.y -= dt * 3;
-      p.m.scale.setScalar(Math.max(0.01, (p.size * p.life) / p.ttl));
+      const progress = Math.max(0, p.life / p.ttl);
+      p.m.material.opacity = 0.72 * progress;
+      p.m.scale.setScalar(p.size * (6.4 - progress * 4.1));
     }
     this.renderer.render(scene, cam);
   }

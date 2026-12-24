@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#111c2b" />
     <title>Kart Racing – gratis racingspel | Fritidsparken</title>
-    <link rel="stylesheet" href="kart.css" />
+    <link rel="stylesheet" href="kart.css?v=apex1" />
   <link rel="stylesheet" href="../shared/control-gestures.css"><script defer src="../shared/control-gestures.js"></script><meta name="description" content="Spela Kart Racing gratis på Fritidsparken. Kör gokart på spännande banor i ett fartfyllt racingspel för barn.">
 <link rel="canonical" href="https://fritidsparken.se/games/kart-racing/">
 </head>
@@ -23,7 +23,7 @@
         <small>FRITIDSPARKENS RACINGKLUBB</small>
         <h1>
           KART<br />
-          RACING
+          <span>RACING</span>
         </h1>
         <p id="tagline">Tolv banor. Åtta förare. Din plats på startlinjen.</p>
         <nav id="tabs">
@@ -98,8 +98,8 @@
         <div><small id="trackTitle"></small><b id="place"></b></div>
         <div><small>VARV</small><b id="lap"></b></div>
         <div><small>VARVTID</small><b id="clock"></b></div>
-        <button id="cam" aria-label="Byt kamera">▣</button
-        ><button id="pause" aria-label="Pausa">Ⅱ</button>
+        <button id="cam" aria-label="Byt kamera"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg></button
+        ><button id="pause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button>
       </div>
       <canvas id="map" width="160" height="130" aria-label="Minikarta"></canvas>
       <div id="meters">
@@ -108,8 +108,8 @@
       </div>
       <div id="touch">
         <div>
-          <button data-key="left" aria-label="Styr vänster">◀</button
-          ><button data-key="right" aria-label="Styr höger">▶</button>
+          <button data-key="left" aria-label="Styr vänster">◀︎</button
+          ><button data-key="right" aria-label="Styr höger">▶︎</button>
         </div>
         <div>
           <button data-key="drift">Drift</button
@@ -125,6 +125,6 @@
       <div id="actions"></div>
     </dialog>
     <script src="../../js/vendor/three.min.js"></script>
-    <script type="module" src="main.js?v=styrning-20261103"></script>
+    <script type="module" src="main.js?v=apex1"></script>
   <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script></body>
 </html>

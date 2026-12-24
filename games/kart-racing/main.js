@@ -1,6 +1,6 @@
 import { tracks, karts, drivers, paints } from "./circuits.js";
 import { makePath } from "./path.js";
-import { Display } from "./display.js";
+import { Display } from "./display.js?v=apex1";
 import { Race, clamp } from "./race.js";
 import { Sound } from "./sound.js";
 const $ = (id) => document.getElementById(id),
