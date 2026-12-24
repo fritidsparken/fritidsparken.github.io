@@ -22,19 +22,21 @@ export function keeperMotion(k){
  const travel=ease((time-.045)/.375), push=Math.sin(Math.PI*clamp(time/.13,0,1));
  const reach=ease((time-.07)/.25),down=ease((time-.43)/.48),rest=ease((time-1.6)/.72);
  const lateral=clamp(Math.abs(dx)/1.45,0,1),high=clamp((k.ty-.75)/1.3,0,1);
- const x=mix(start,k.tx,travel),base=.94-.11*push;
+ const idle=(1-reach)*Math.sin((k.idleClock||0)*3),shuffle=(1-reach)*Math.sin((k.idleClock||0)*6);
+ const x=mix(start,k.tx,travel),base=.94-.11*push+.014*idle;
  const angle=-dir*lateral*reach*(1.15+.22*down)*(1-rest);
- const y=mix(mix(base,k.ty,travel)+.13*Math.sin(Math.PI*travel)*high,.30,down);
+ const lowCentre=(1-lateral)*clamp((.85-k.ty)/.5,0,1)*reach;
+ const y=mix(mix(base,Math.max(k.ty,.68*(1-lateral)),travel)+.13*Math.sin(Math.PI*travel)*high,mix(.30,.60,1-lateral),down);
  const airborne=reach*(1-down),sweep=reach*(1-rest);
  const limbs=[-1,1].map(s=>{
    // Keeper faces +Z; local right and world right are opposite.
    const leading=(-s===dir),arm=leading?1:0;
    return {
-     upper:[mix(.18,-.08,airborne),0,s*(.78+(leading?.70:.33)*sweep-.23*push+.10*high*sweep)],
+     upper:[mix(.18,-.08,airborne)+.04*idle,0,s*(.78+(leading?.70:.33)*sweep-.23*push+.10*high*sweep-.43*lowCentre+.025*shuffle)],
      elbow:[mix(.38,leading?.10:.27,sweep)+.28*down*(1-rest),0,0],
      hand:[-.10*sweep,0,s*.07],
-     thigh:[.23-.12*airborne+.35*down*(1-rest),0,s*(.16+.10*airborne+.08*down)],
-     knee:[-.42+.30*airborne-(leading?.40:.72)*down*(1-rest),0,0],
+     thigh:[.23-.12*airborne+.35*down*(1-rest)+.35*lowCentre+.035*s*shuffle,0,s*(.16+.10*airborne+.08*down)],
+     knee:[-.42+.30*airborne-(leading?.40:.72)*down*(1-rest)-.67*lowCentre-.035*s*shuffle,0,0],
      ankle:[.18-.13*airborne+.15*down*(1-rest),0,0]
    };
  });
