@@ -188,9 +188,9 @@ export function createPlayers(T,scene){
     const b=state.ball, run=state.phase==='run'?clamp01(state.clock/.65):b?1:0;
     const follow=b?smooth(b.age/.23):0, settle=b?smooth((b.age-.23)/.55):0;
     const end=state.phase==='result'?smooth((b?.age-.45)/.6):0;
-    const stride=Math.sin(run*TAU*1.35),shotFront=b?(1-settle)*(.53+follow*.72):0;
+    const stride=Math.sin(run*TAU*1.35),shotFront=b?(1-settle)*(follow*1.23):0;
     const lift=Math.sin(run*Math.PI), breath=Math.sin(t*2.7),win=end*(b?.goal?1:0),miss=end-win;
-    kicker.root.position.set(-.64+.45*smooth(run),.955+.031*Math.abs(stride)*lift,12.72-1.72*smooth(run));
+    kicker.root.position.set(-.64+.475*smooth(run),.955+.031*Math.abs(stride)*lift,12.72-1.52*smooth(run));
     kicker.hip.rotation.y=-.14+.16*stride*lift+shotFront*.22;
     kicker.spine.rotation.set(-.05-.15*lift+.11*shotFront-.18*miss,-.10*stride*lift,.015*breath+shotFront*.13);
     kicker.head.rotation.set(.06+.18*lift+.23*miss,-.16*(1-run)+.05*breath,.02*breath);
