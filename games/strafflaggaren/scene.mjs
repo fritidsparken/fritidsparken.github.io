@@ -1,7 +1,7 @@
-import {softwareRenderer} from './software.mjs?v=keeper-click-20261103';
-import {keeperPose} from './physics.mjs?v=keeper-click-20261103';
-import {createStadium} from './stadium.mjs';
-import {createPlayers,createMatchBall} from './players.mjs?v=keeper-click-20261103';
+import {softwareRenderer} from './software.mjs?v=keeper-pro-20261224';
+import {keeperPose} from './physics.mjs?v=keeper-pro-20261224';
+import {createStadium} from './stadium.mjs?v=keeper-pro-20261224';
+import {createPlayers,createMatchBall} from './players.mjs?v=keeper-pro-20261224';
 
 const T=window.THREE;
 const smooth=(rate,dt)=>1-Math.exp(-rate*dt);
@@ -56,7 +56,7 @@ function goal(scene){
     for(let j=2;j<vertices.length;j+=3){
       const distance=Math.hypot(vertices[j-2]-impulse.x,vertices[j-1]-impulse.y);
       const t=impulse.age-distance*.035;
-      position.array[j]=vertices[j]-(t>0?Math.sin(t*20)*Math.exp(-t*4-distance*.85)*.38*impulse.force*Math.min(1,-vertices[j]):0);
+      position.array[j]=vertices[j]-(t>0?Math.sin(t*17)*Math.exp(-t*3.4-distance*.70)*.50*impulse.force*Math.min(1,-vertices[j]):0);
     }
     position.needsUpdate=true;
   }};
@@ -67,13 +67,13 @@ export function createWorld(host){
   let renderer;
   try{const canvas=document.createElement('canvas'),options={alpha:false,antialias:true,powerPreference:'high-performance'};const context=canvas.getContext('webgl2',options)||canvas.getContext('webgl',options);renderer=context?new T.WebGLRenderer({...options,canvas,context}):softwareRenderer(T);}
   catch{renderer=softwareRenderer(T);}
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.55));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
   renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.04;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   host.append(renderer.domElement);
   const stadium=createStadium(T,scene,renderer),net=goal(scene);
   const {animate,kit,gloves}=createPlayers(T,scene),{ball,ballMat}=createMatchBall(T,scene);
-  if(!renderer.isSoftware){
+  if(!renderer.isSoftware&&!scene.environment){
     // Linear radiance includes the bright sky above the pitch and a warm sun patch.
     const w=64,h=32,radiance=new Float32Array(w*h*4);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -110,9 +110,9 @@ export function createWorld(host){
       home.set(0,5.25,-distance);
       focus.set(0,1.28,1.4);camera.fov=Math.max(38,2*Math.atan(4.5/((distance-1.9)*aspect))*180/Math.PI);
     }else{
-      home.set(-.35,portrait?2.35:1.85,portrait?18.7:17.85);
-      focus.set(0,portrait?.82:.56,3);
-      camera.fov=portrait?Math.max(45,2*Math.atan(4.5/(16.5*aspect))*180/Math.PI):32;
+      home.set(-.48,portrait?2.48:1.73,portrait?18.7:16.9);
+      focus.set(0,portrait?.88:.82,3);
+      camera.fov=portrait?Math.max(45,2*Math.atan(4.5/(16.5*aspect))*180/Math.PI):35;
     }
     camera.updateProjectionMatrix();
     // Snap between opposite sides of the goal instead of travelling through the net.
@@ -132,8 +132,8 @@ export function createWorld(host){
     const b=state.ball,pose=keeperPose(state.keeper);
     ball.position.set(b?.x??0,b?.y??.11,b?.z??11);
     if(b){ball.rotation.x+=b.vz*dt/.11;ball.rotation.z-=b.vx*dt/.11;}else ball.rotation.set(0,0,0);
-    ballShadow.position.set(ball.position.x,.025,ball.position.z);ballShadow.material.opacity=.72/(1+ball.position.y);
-    keeperShadow.position.set(pose.x,.026,.48);
+    ballShadow.position.set(ball.position.x,.025,ball.position.z);ballShadow.material.opacity=.88/(1+ball.position.y*1.5);ballShadow.scale.setScalar(1+ball.position.y*.5);
+    keeperShadow.position.set(pose.x,.026,.48);keeperShadow.scale.set(1+.85*Math.abs(pose.angle),1,1);keeperShadow.material.opacity=.8/(.6+pose.y);
     const stride=state.phase==='run'?Math.min(1,state.clock/.65):b?1:0;
     kickerShadow.position.set(-.65+.46*stride,.026,12.6-1.3*stride);
     animate(state,pose,dt,time);stadium.update(time,state);net.update(b,dt,state.power);
@@ -152,3 +152,4 @@ export function createWorld(host){
     if(quality)return;quality=true;renderer.setPixelRatio(1);stadium.lowQuality();resize();
   }};
 }
+
