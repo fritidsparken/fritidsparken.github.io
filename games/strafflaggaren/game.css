@@ -56,3 +56,16 @@ footer button,.primary{background:linear-gradient(#a4f144,#65c91e)!important;col
 @media(max-width:650px){header a span{display:none}header button{padding:6px 9px;min-height:36px}header>div{gap:4px}.score{min-width:0;gap:8px;padding:7px 9px;max-width:calc(100% - 145px)}.score>div{min-width:0}.score small{font-size:clamp(7px,1.8vw,10px);letter-spacing:0}.score strong{font-size:21px}.dot{width:6px;height:6px}.score div div{gap:3px}#badge{top:53px;font-size:9px}#overlay{justify-items:center;padding-inline:12px}.panel{padding:17px}footer{gap:6px}footer>div{padding:8px 11px}footer h2{font-size:22px}footer button{font-size:11px;padding:10px 13px}#hint{max-width:190px}}
 @media(max-height:510px){footer>div{padding:6px 11px}footer h2{font-size:19px}footer p{font-size:10px}.score strong{font-size:22px}#badge{top:54px}.panel{padding:14px 20px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}
+
+
+/* Fritidsparken match broadcast: restrained, readable, original identity. */
+:root{--glass:linear-gradient(155deg,#111b29ef,#070c16f5);--edge:#b9d1ee44;--lime:#aaf35c; background:#0b1524}
+.panel{box-shadow:0 12px 60px #01061388;border-radius:20px}
+.panel h1{letter-spacing:-.045em;line-height:1.02}
+.score{border-radius:11px;background:linear-gradient(145deg,#17263aef,#080f1bee);border-color:#b9c9e744}
+.score strong{letter-spacing:.04em}
+#badge{border-radius:7px;letter-spacing:1px}
+footer>div{background:linear-gradient(90deg,#0b1425ec,#101c2db0);border-left:3px solid #aaf35c}
+#feedback{text-shadow:0 3px 12px #000b,0 1px 3px #000}
+.primary,footer button{border-radius:12px}
+#charge{height:12px;width:clamp(125px,20vw,220px);bottom:17%}
