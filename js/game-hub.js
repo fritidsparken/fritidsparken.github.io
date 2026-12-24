@@ -1,5 +1,6 @@
 (() => {
   const games=[
+    {id:'monster-truck-legends',title:'Monster Truck Legends',tag:'FRI KÖRNING · MEGA DOME',type:'3D · Monstertruck',image:'../games/monster-truck-legends/icon.webp',text:'Gasa uppför ramperna med Thunder Beast och krossa 24 bilar. Backa och kör över dem igen för att platta till dem ännu mer!',url:'./games/monster-truck-legends/' },
     {id:'construction-legends',title:'Construction Legends',tag:'FRI LEK · FÖRSTA LASSET',type:'3D · Byggmaskiner',image:'../games/construction-legends/icon.webp',text:'Kör grävmaskin och dumper i Kvarnvik. Gräv gropar, bygg högar och lasta flaket. Lek fritt eller prova ditt första uppdrag!',url:'./games/construction-legends/'},
     {id:'rift-atv',title:'RIFT ATV',tag:'6 BANOR · TURNERING',type:'3D · Racing',image:'../games/rift-atv/icon.webp',text:'Kör i solnedgång och skymning, vinn RIFT-cupen och se ditt bästa hopp i slowmotion.',url:'./games/rift-atv/' },
     {id:'cat-escape',title:'Cat Escape',tag:'18 VÄRLDAR · 72 GYLLENE TASSAR',type:'3D · Kattäventyr',image:'../games/cat-escape/icon.webp',text:'Följ kartan, lås upp superkrafter och ta dig förbi musen Morris. Hittar du hem från labyrinten, neonstaden och fjällen?',url:'./games/cat-escape/' },
