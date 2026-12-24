@@ -9,20 +9,21 @@ export function createSoftwareActors(T){
   function texture(map){
     if(!map)return null;
     if(textures.has(map))return textures.get(map);
-    const img=map.image;let data=img.data;
+    const img=map.image;let data=ArrayBuffer.isView(img.data)?img.data:null;
     if(!data&&img.getContext)data=img.getContext('2d').getImageData(0,0,img.width,img.height).data;
     const tex=data?{w:img.width,h:img.height,data,flip:map.flipY}:null;
     textures.set(map,tex);return tex;
   }
   function meshCache(mesh){
-    if(caches.has(mesh))return caches.get(mesh);
+    if(caches.has(mesh)&&caches.get(mesh).version===mesh.material.map?.version)return caches.get(mesh);
+    if(caches.has(mesh))textures.delete(mesh.material.map);
     const g=mesh.geometry,idx=g.userData.softwareIndices||g.index?.array;
     if(!idx)return null;
     const indices=[...new Set(idx)],remap=new Map(indices.map((v,i)=>[v,i]));
     const c={vertices:indices,tri:Uint16Array.from(idx,v=>remap.get(v)),coords:new Float64Array(indices.length*6),
       pos:g.attributes.position.array,nor:g.attributes.normal.array,uv:g.attributes.uv?.array,
       joints:g.attributes.skinIndex?.array,weights:g.attributes.skinWeight?.array,
-      tex:texture(mesh.material.map),palette:new Uint8Array(256*3),hex:-1};
+      version:mesh.material.map?.version,tex:texture(mesh.material.map),palette:new Uint8Array(256*3),hex:-1};
     caches.set(mesh,c);return c;
   }
   function actorMeshes(scene){
@@ -127,7 +128,7 @@ export function createSoftwareActors(T){
       const x=Math.max(0,Math.floor(bounds.left)-1),y=Math.max(0,Math.floor(bounds.top)-1);
       const sw=Math.min(width,Math.ceil(bounds.right)+1)-x,sh=Math.min(height,Math.ceil(bounds.bottom)+1)-y;
       if(sw<=0||sh<=0)continue;
-      const scale=Math.min(1.5,440/sh,340/sw),w=Math.max(1,Math.ceil(sw*scale)),h=Math.max(1,Math.ceil(sh*scale));
+      const scale=Math.min(1.5,780/sh,690/sw),w=Math.max(1,Math.ceil(sw*scale)),h=Math.max(1,Math.ceil(sh*scale));
       if(canvas.width<w||canvas.height<h){canvas.width=Math.max(w,canvas.width);canvas.height=Math.max(h,canvas.height);}
       const rw=Math.ceil(w/16)*16,rh=Math.ceil(h/16)*16;
       if(!g.image||g.image.width<rw||g.image.height<rh){
@@ -144,3 +145,4 @@ export function createSoftwareActors(T){
   }
   return {draw};
 }
+

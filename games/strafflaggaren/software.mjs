@@ -1,5 +1,5 @@
-import {createSoftwareActors} from './software-players.mjs';
-import {createSoftwareStadium} from './software-stadium.mjs';
+import {createSoftwareActors} from './software-players.mjs?v=nord-20261224-2';
+import {createSoftwareStadium} from './software-stadium.mjs?v=nord-20261224-2';
 
 // The fallback projects the same rig, ball and goal as WebGL.
 export function softwareRenderer(T){
@@ -79,7 +79,7 @@ export function softwareRenderer(T){
    castShadows(scene);
    groundShadow(state.pose.x,.48,.54);
    const run=state.ball?1:state.phase==='run'?Math.min(1,state.clock/.65):0;
-   groundShadow(-.64+.45*run,12.72-1.72*run,.37);
+   groundShadow(-1.1+.935*run,12.72-1.52*run,.37);
    const b=state.ball||{x:0,y:.11,z:11};groundShadow(b.x,b.z,.22+b.y*.05);
    if(state.role!=='save')drawGoal(scene);
    actors.draw(ctx,scene,camera,width,height);
@@ -94,3 +94,4 @@ export function softwareRenderer(T){
    setSize(w,h){width=w;height=h;canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);},
    setPixelRatio(r){ratio=Math.min(r,1.25);},render};
 }
+
