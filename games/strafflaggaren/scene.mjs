@@ -135,7 +135,7 @@ export function createWorld(host){
     ballShadow.position.set(ball.position.x,.025,ball.position.z);ballShadow.material.opacity=.88/(1+ball.position.y*1.5);ballShadow.scale.setScalar(1+ball.position.y*.5);
     keeperShadow.position.set(pose.x,.026,.48);keeperShadow.scale.set(1+.85*Math.abs(pose.angle),1,1);keeperShadow.material.opacity=.8/(.6+pose.y);
     const stride=state.phase==='run'?Math.min(1,state.clock/.65):b?1:0;
-    kickerShadow.position.set(-.65+.46*stride,.026,12.6-1.3*stride);
+    kickerShadow.position.set(-.64+.475*stride,.026,12.72-1.52*stride);
     animate(state,pose,dt,time);stadium.update(time,state);net.update(b,dt,state.power);
     destination.copy(home);targetLook.copy(focus);
     if(!reduced.matches&&b){
