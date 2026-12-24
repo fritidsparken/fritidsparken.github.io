@@ -871,3 +871,162 @@ body:has(#fp-game-menu-back) .top {
     font-size: 21px;
   }
 }
+
+/* Never cover the racing line with the inventory. */
+#prize {
+  position: absolute;
+  z-index: 2;
+  top: max(86px, calc(env(safe-area-inset-top) + 71px));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: #fff;
+  font-size: clamp(13px, 1.3vw, 18px);
+  font-weight: 800;
+  border-radius: 8px;
+  background: #0b111ef0;
+  padding: 10px 15px;
+  box-shadow:
+    inset 4px 0 var(--tint),
+    0 4px 14px #0004;
+  text-align: center;
+  white-space: nowrap;
+  animation: acquire 0.22s ease-out;
+}
+#power {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  right: max(18px, env(safe-area-inset-right));
+  color: white;
+  text-align: left;
+  background: linear-gradient(115deg, #27334a, #0c101b 65%);
+  border: 2px solid var(--tint);
+  box-shadow: 0 6px 21px #0006;
+  padding: 8px 12px 8px 8px;
+  align-items: center;
+  gap: 8px;
+  animation: acquire 0.23s ease-out;
+  touch-action: manipulation;
+}
+#power:not([hidden]) {
+  display: flex;
+}
+#powerArt {
+  display: grid;
+  place-items: center;
+  width: 49px;
+  filter: drop-shadow(0 2px 6px #0008);
+}
+#powerArt svg {
+  width: 100%;
+  height: auto;
+}
+#powerName {
+  font-size: 13px;
+  letter-spacing: 0;
+  color: white;
+}
+#powerVerb {
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 1000;
+  text-transform: uppercase;
+  color: var(--tint);
+}
+#power kbd {
+  font: bold 12px Arial;
+  background: #ffffff20;
+  border: 1px solid #ffffff60;
+  padding: 6px;
+  border-radius: 4px;
+}
+#touch #throwKey {
+  color: #c4cbd7;
+  font-size: 21px;
+  padding-inline: 5px;
+  min-width: 72px;
+}
+#touch #throwKey.ready {
+  background: #ffcf39;
+  color: #121824;
+  font-size: 16px;
+  border: 2px solid #fff4bc;
+  animation: acquire 0.24s ease-out;
+}
+#touch #throwKey.ready:active {
+  background: #fff;
+}
+@keyframes acquire {
+  from {
+    opacity: 0.42;
+    scale: 0.87;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #power {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 109px);
+    right: max(14px, env(safe-area-inset-right));
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  #powerName {
+    font-size: 12px;
+  }
+  #powerVerb {
+    font-size: 16px;
+  }
+  #powerArt {
+    width: 35px;
+  }
+  #power kbd {
+    display: none;
+  }
+  #prize {
+    top: max(68px, calc(env(safe-area-inset-top) + 58px));
+    font-size: 13px;
+    padding: 8px 12px;
+  }
+}
+@media (max-width: 560px) {
+  #power {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 110px);
+    right: 8px;
+  }
+  #meters {
+    left: 8px;
+    transform: none;
+    min-width: 105px;
+  }
+  #prize {
+    top: calc(max(12px, env(safe-area-inset-top)) + 108px);
+    max-width: 96vw;
+    white-space: normal;
+    width: max-content;
+  }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  #power {
+    padding: 3px 4px;
+  }
+  #powerVerb {
+    font-size: 14px;
+  }
+  #powerArt {
+    width: 29px;
+  }
+  #prize {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #power,
+  #prize,
+  #touch #throwKey.ready {
+    animation: none;
+  }
+}

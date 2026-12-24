@@ -329,12 +329,31 @@ export const paints = [
   "#6288e8",
   "#edd06e",
 ];
-export const powers = [
-  "Turbo",
-  "Sköld",
-  "Raket",
-  "Olja",
-  "Superhopp",
-  "Magnet",
-  "Isattack",
-];
+// The same item id drives the simulation, the 3D effect and the controls.
+export const arsenal = {
+  Vattenballong: {
+    color: "#26cfff",
+    throw: true,
+    action: "studsar",
+    speed: 65,
+  },
+  Snöboll: { color: "#bdefff", throw: true, action: "halkar", speed: 72 },
+  Slemklot: {
+    color: "#a3f634",
+    throw: true,
+    action: "fastnar i slem",
+    speed: 62,
+  },
+  Konfettiraket: {
+    color: "#ff647c",
+    throw: true,
+    action: "snurrar",
+    speed: 94,
+  },
+  Turbo: { color: "#ffb42c", action: "Extra fart" },
+  Sköld: { color: "#55ccff", action: "Skydd mot en träff" },
+  Superhopp: { color: "#c99cff", action: "Hoppa över hinder" },
+  Magnet: { color: "#ff8564", action: "Samla mynt" },
+  Olja: { color: "#8c87dc", action: "Oljefläck" },
+};
+export const powers = Object.keys(arsenal);

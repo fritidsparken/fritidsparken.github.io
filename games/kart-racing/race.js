@@ -1,4 +1,4 @@
-import { karts, powers } from "./circuits.js";
+import { karts, drivers, powers, arsenal } from "./circuits.js?v=kast1";
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)),
   mod = (x, n) => ((x % n) + n) % n;
 export class Race {
@@ -28,6 +28,12 @@ export class Race {
         vy: 0,
         air: 0,
         item: null,
+        deck: [],
+        awards: 0,
+        spin: 0,
+        slime: 0,
+        grace: 0,
+        attackAt: 0,
         coins: 0,
         alt: false,
         box: -1,
@@ -44,6 +50,7 @@ export class Race {
     this.items = Array.from({ length: 6 }, (_, i) => ({
       u: (i + 0.52) / 6,
       l: i % 2 ? 2.3 : -2.3,
+      lanes: [-4.6, 0, 4.6],
     }));
     this.hazards = [
       { u: 0.35, l: -2.6, base: -2.6 },
@@ -51,77 +58,220 @@ export class Race {
     ];
     this.shots = [];
     this.results = [];
+    this.impacts = [];
+    this.notice = null;
   }
   order() {
     return [...this.racers].sort((a, b) =>
       a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.d - a.d,
     );
   }
+  tell(text, item, duration = 1.6) {
+    this.notice = { text, item, until: this.t + duration };
+  }
+  target(r) {
+    // Prefer a kart up the road. When leading, aim back at the closest pursuer.
+    const n = this.path.length;
+    const active = this.racers.filter((o) => o !== r && !o.done);
+    const same = active.filter((o) => o.alt === r.alt);
+    const pool = same.length ? same : active;
+    const gap = (o) => mod(o.d - r.d + n / 2, n) - n / 2;
+    const ahead = pool.filter((o) => gap(o) > 0 && o.d > r.d);
+    const options = ahead.length ? ahead : pool;
+    return options.sort((a, b) => Math.abs(gap(a)) - Math.abs(gap(b)))[0];
+  }
   fire(r) {
-    if (!r.item) return;
-    const item = r.item;
+    if (!r.item || r.done) return false;
+    const item = r.item,
+      foe = arsenal[item].throw ? this.target(r) : null;
     r.item = null;
-    let foe = this.order()
-      .filter((o) => o !== r && !o.done)
-      .sort(
-        (a, b) =>
-          mod(a.d - r.d, this.path.length) - mod(b.d - r.d, this.path.length),
-      )[0];
-    switch (item) {
-      case "Turbo":
-        r.boost = 2.4;
-        break;
-      case "Sköld":
-        r.shield = 7;
-        break;
-      case "Superhopp":
-        r.vy = 12;
-        r.boost = 1.1;
-        break;
-      case "Magnet":
-        r.magnet = 8;
-        break;
-      case "Olja":
-        this.drops.push({ d: r.d - 3, l: r.l, life: 15, from: r.id });
-        break;
-      case "Raket":
-        if (foe)
-          this.shots.push({
-            from: r.id,
-            target: foe.id,
-            d: r.d,
+    if (foe) {
+      const n = this.path.length,
+        gap = mod(foe.d - r.d + n / 2, n) - n / 2;
+      const duration = clamp(
+        0.32 + Math.abs(gap) / arsenal[item].speed,
+        0.39,
+        3.8,
+      );
+      this.shots.push({
+        item,
+        from: r.id,
+        target: foe.id,
+        behind: gap < 0,
+        d: r.d,
+        start: r.d,
+        targetOffset: r.d + gap - foe.d,
+        l: r.l,
+        startL: r.l,
+        alt: r.alt,
+        height: r.hop + 1.6,
+        startHop: r.hop,
+        speed: r.v,
+        elapsed: 0,
+        duration,
+      });
+      if (!r.id) this.tell(item + (gap < 0 ? " bakåt!" : " iväg!"), item, 0.94);
+    } else {
+      switch (item) {
+        case "Sköld":
+          r.shield = 7;
+          break;
+        case "Superhopp":
+          r.vy = 12;
+          r.boost = 1.1;
+          break;
+        case "Magnet":
+          r.magnet = 8;
+          break;
+        case "Olja":
+          this.drops.push({
+            d: r.d - 3,
             l: r.l,
-            life: 7,
+            alt: r.alt,
+            life: 12,
+            from: r.id,
           });
-        break;
-      case "Isattack":
-        if (foe) this.strike(foe, true);
-        break;
+          break;
+        default:
+          r.boost = 2.4;
+          break;
+      }
+      if (!r.id)
+        this.tell(
+          arsenal[item].throw ? "Ingen motståndare kvar · Turbo!" : item + "!",
+          item,
+        );
     }
     this.emit("boost", r);
+    return true;
   }
   strike(r, ice = false) {
     if (r.shield > 0) {
       r.shield = 0;
-      return;
+      return false;
     }
-    if (r.hit > 0) return;
+    if (r.hit > 0) return false;
     r.v *= ice ? 0.82 : 0.58;
     r.hit = 0.9;
     r.ice = ice ? 2.3 : 0.6;
     this.emit("hit", r);
+    return true;
+  }
+  impact(shot, r) {
+    const item = shot.item;
+    const guarded = r.shield > 0,
+      blocked = guarded || (!r.id && r.grace > 0);
+    if (guarded) r.shield = 0;
+    this.impacts.push({
+      item,
+      blocked,
+      d: r.d,
+      l: r.l,
+      alt: r.alt,
+      h: r.hop,
+      at: this.t,
+    });
+    if (!blocked) {
+      const effect = r.id ? 1 : [0.46, 0.68, 0.85][this.settings.level];
+      r.hit = 0.63;
+      r.boost = 0;
+      r.slide = 0;
+      if (!r.id) r.grace = [4, 3, 2.1][this.settings.level];
+      switch (item) {
+        case "Snöboll":
+          r.ice = 2.55 * effect;
+          r.v *= 1 - 0.37 * effect;
+          break;
+        case "Vattenballong":
+          r.vy = Math.max(r.vy, 7.8 * effect);
+          r.v *= 1 - 0.51 * effect;
+          break;
+        case "Slemklot":
+          r.slime = 2.35 * effect;
+          r.v *= 1 - 0.46 * effect;
+          break;
+        case "Konfettiraket":
+          r.spin = 0.79;
+          r.v *= 1 - 0.62 * effect;
+          break;
+      }
+      this.emit("hit", r);
+    }
+    if (!shot.from)
+      this.tell(
+        blocked
+          ? "Skölden stoppade kastet!"
+          : "Träff!  " +
+              drivers[(this.settings.driver + r.id) % 8] +
+              " " +
+              arsenal[item].action +
+              "!",
+        item,
+      );
+    else if (!r.id)
+      this.tell(blocked ? "Skyddad!" : item + " träffade dig!", item, 1.15);
   }
   award(r) {
-    let place = this.order().indexOf(r),
-      bag =
-        place >= 4
-          ? [0, 0, 2, 2, 4, 6, 1, 5]
-          : place <= 1
-            ? [1, 3, 3, 5, 4, 0]
-            : [0, 1, 2, 3, 4, 5, 6];
-    r.item = powers[bag[Math.floor(Math.random() * bag.length)]];
-    r.action = this.t + 0.9 + Math.random() * 1.9;
+    const solo = this.racers.length === 1;
+    if (!r.deck.length) {
+      if (solo) r.deck = ["Turbo", "Superhopp", "Magnet"];
+      else if (!r.id) {
+        // A shuffled set guarantees all four throws before a repeat.
+        r.deck = powers.filter((p) => arsenal[p].throw);
+        for (let i = r.deck.length - 1; i > 0; i--) {
+          let j = Math.floor(Math.random() * (i + 1));
+          [r.deck[i], r.deck[j]] = [r.deck[j], r.deck[i]];
+        }
+        if (r.deck[0] === r.lastThrow) r.deck.push(r.deck.shift());
+        r.deck.push(r.awards % 10 === 0 ? "Turbo" : "Sköld");
+      } else {
+        const canAttack =
+          this.t >= r.attackAt &&
+          Math.random() < [0.14, 0.24, 0.34][this.settings.level];
+        if (canAttack) {
+          const throws = powers.filter((p) => arsenal[p].throw);
+          r.deck = [throws[Math.floor(Math.random() * throws.length)]];
+          r.attackAt = this.t + 6;
+        } else
+          r.deck = [
+            ["Turbo", "Sköld", "Superhopp", "Olja", "Magnet"][
+              Math.floor(Math.random() * 5)
+            ],
+          ];
+      }
+    }
+    r.item = r.deck.shift();
+    r.awards++;
+    if (arsenal[r.item].throw) r.lastThrow = r.item;
+    r.action = this.t + 1.2 + Math.random() * 1.7;
     this.emit("box", r);
+  }
+  updateShots(dt) {
+    this.impacts = this.impacts.filter((ex) => this.t - ex.at < 0.76);
+    this.shots = this.shots.filter((s) => {
+      const target = this.racers[s.target];
+      if (target.done) {
+        if (!s.from) {
+          this.racers[0].boost = 1.6;
+          this.tell("Motståndaren gick i mål · Du får turbo!", "Turbo");
+        }
+        return false;
+      }
+      s.elapsed += dt;
+      const t = clamp(s.elapsed / s.duration, 0, 1),
+        k = t * t * (3 - 2 * t);
+      const origin = s.start + s.speed * s.elapsed;
+      s.d = origin + (target.d + s.targetOffset - origin) * t;
+      s.l = s.startL + (target.l - s.startL) * k;
+      if (t > 0.5) s.alt = target.alt;
+      s.height =
+        (1 - t) * (1.65 + s.startHop) +
+        t * (0.94 + target.hop) +
+        Math.sin(Math.PI * t) * (s.item === "Konfettiraket" ? 1.1 : 2.08);
+      if (t < 1) return true;
+      this.impact(s, target);
+      return false;
+    });
   }
   step(dt, input) {
     if (this.finished) return;
@@ -200,6 +350,8 @@ export class Race {
             0.014 * Math.sin(r.id * 1.8)
           : 1) *
         (r.boost > 0 ? 1.35 : 1);
+      if (r.slime > 0) max *= r.id ? 0.56 : 0.78;
+      if (r.spin > 0) max *= r.id ? 0.45 : 0.76;
       max *= 1 - Math.abs(bend) * (r.drift ? 0.045 : 0.12);
       r.v = clamp(
         r.v +
@@ -255,7 +407,16 @@ export class Race {
         r.vy = 0;
         if (oldHop > 0) this.emit("land", r);
       }
-      for (let key of ["boost", "shield", "ice", "magnet", "hit"])
+      for (let key of [
+        "boost",
+        "shield",
+        "ice",
+        "magnet",
+        "hit",
+        "spin",
+        "slime",
+        "grace",
+      ])
         r[key] = Math.max(0, r[key] - dt);
       const lap = Math.floor(r.d / length);
       if (lap > r.lap) {
@@ -277,13 +438,35 @@ export class Race {
           token = Math.floor(r.d / length) * 6 + i;
         if (
           !r.alt &&
-          !r.item &&
+          !r.done &&
           r.box !== token &&
-          Math.abs(mod(r.d, length) - d) < 1.8 &&
-          Math.abs(r.l - it.l) < 2.2
+          Math.abs(mod(r.d, length) - d) < 2.45 &&
+          it.lanes.some((l) => Math.abs(r.l - l) < 2.57)
         ) {
           r.box = token;
+          const previous = r.item;
+          if (previous) this.fire(r);
           this.award(r);
+          if (!r.id) {
+            this.impacts.push({
+              pickup: true,
+              item: r.item,
+              d,
+              l: r.l,
+              h: r.hop,
+              alt: false,
+              at: this.t,
+            });
+            this.tell(
+              previous
+                ? previous + " användes · " + r.item + " klar!"
+                : arsenal[r.item].throw
+                  ? r.item + " · Tryck på Kasta!"
+                  : r.item + " · " + arsenal[r.item].action,
+              r.item,
+              1.85,
+            );
+          }
         }
         if (
           r.coin !== token &&
@@ -327,6 +510,8 @@ export class Race {
       o.life -= dt;
       for (let r of this.racers)
         if (
+          !r.done &&
+          r.alt === o.alt &&
           r.id !== o.from &&
           Math.abs(mod(r.d - o.d + length / 2, length) - length / 2) < 2 &&
           Math.abs(r.l - o.l) < 2 &&
@@ -337,17 +522,6 @@ export class Race {
         }
       return o.life > 0;
     });
-    this.shots = this.shots.filter((s) => {
-      let target = this.racers[s.target],
-        gap = mod(target.d - s.d, length);
-      s.d += dt * 62;
-      s.l += (target.l - s.l) * dt * 4;
-      s.life -= dt;
-      if (gap < 2) {
-        this.strike(target);
-        return false;
-      }
-      return s.life > 0;
-    });
+    this.updateShots(dt);
   }
 }

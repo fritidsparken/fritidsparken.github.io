@@ -1,7 +1,7 @@
-import { tracks, karts, drivers, paints } from "./circuits.js";
+import { tracks, karts, drivers, paints, arsenal } from "./circuits.js?v=kast1";
 import { makePath } from "./path.js";
-import { Display } from "./display.js?v=apex1";
-import { Race, clamp } from "./race.js";
+import { Display } from "./display.js?v=kast1";
+import { Race, clamp } from "./race.js?v=kast1";
 import { Sound } from "./sound.js";
 const $ = (id) => document.getElementById(id),
   keys = new Set(),
@@ -199,6 +199,12 @@ function resetRace(menu) {
     mode: menu ? "free" : cfg.mode,
     laps: cfg.mode === "quick" ? cfg.laps : 3,
   };
+  pendingFire = false;
+  slot = null;
+  lastMessage = null;
+  $("power").hidden = $("prize").hidden = true;
+  $("throwKey").textContent = "?";
+  $("throwKey").classList.remove("ready");
   race = new Race(path, t, settings, onEvent);
   display.load(t, path, settings, race);
   recording = [];
@@ -237,6 +243,70 @@ function makeMap() {
   g.closePath();
   g.stroke();
 }
+// Original pictograms keep the collected item recognisable even on small displays.
+const art = {
+  Vattenballong:
+    '<path d="M22 37l-4 8h12l-4-8" fill="#42caff"/><path d="M41 20c0 11-11 20-17 20S7 31 7 20a17 17 0 0 1 34 0Z" fill="#139ce8"/><path d="M13 21c0-6 4-11 10-12" stroke="white" stroke-width="4" fill="none"/>',
+  Snöboll:
+    '<circle cx="24" cy="24" r="20" fill="#eefaff"/><path d="M24 10v28M12 17l24 14M12 31l24-14M19 13l5 5 5-5M19 35l5-5 5 5" fill="none" stroke="#279ad6" stroke-width="3"/>',
+  Slemklot:
+    '<path d="M7 25C3 8 21 3 26 5c20 2 20 27 13 30s-5-7-10-4 2 12-6 13-5-11-9-11-9 5-7-8Z" fill="#99e937"/><path d="M13 20q1-7 9-9" stroke="#fff" stroke-width="4" fill="none"/><circle cx="29" cy="21" r="3" fill="#407411"/><circle cx="22" cy="27" r="2" fill="#407411"/>',
+  Konfettiraket:
+    '<g transform="rotate(39 24 24)"><path d="M19 33l5 14 5-14" fill="#ffb511"/><path d="M15 27l-5 11 14-6 14 6-5-11" fill="#ff3559"/><rect x="16" y="12" width="16" height="21" rx="3" fill="#fff"/><path d="M16 19l16-6v6l-16 6v-6Zm0 10 16-6v5l-16 5Z" fill="#ff3559"/><path d="M24 1 12 15h24Z" fill="#ff3559"/></g><path d="M6 8h7v7H6zm29 25h6v6h-6Z" fill="#ffcf39"/>',
+  Turbo: '<path d="M24 3h16L27 20h11L13 46l6-18H8Z" fill="#ffca23"/>',
+  Superhopp:
+    '<path d="M5 24 24 5l19 19H31v15H17V24Z" fill="#d0a6ff"/><path d="M9 44h30" stroke="white" stroke-width="3"/>',
+  Sköld:
+    '<path d="M24 3 6 10v12q1 14 18 23 17-9 18-23V10Z" fill="#22a9e3" stroke="#e0feff" stroke-width="3"/><path d="M24 9v29q12-8 12-18v-6Z" fill="#b9f4ff"/>',
+  Magnet:
+    '<path d="M10 8v17a14 14 0 0 0 28 0V8" fill="none" stroke="#ff583d" stroke-width="11"/><path d="M10 6v8M38 6v8" stroke="white" stroke-width="11"/>',
+};
+let slot = null,
+  lastMessage = null;
+function itemHud() {
+  const item = race.racers[0].item,
+    power = $("power"),
+    fire = $("throwKey");
+  if (slot !== item) {
+    slot = item;
+    power.hidden = !item;
+    fire.classList.toggle("ready", !!item);
+    const verb = item ? (arsenal[item].throw ? "Kasta" : "Använd") : "?";
+    fire.textContent = verb;
+    fire.setAttribute(
+      "aria-label",
+      item ? verb + " " + item : "Hämta ett frågetecken",
+    );
+    if (item) {
+      $("powerName").textContent = item;
+      $("powerVerb").textContent = verb;
+      power.setAttribute("aria-label", verb + " " + item);
+      power.style.setProperty("--tint", arsenal[item].color);
+      $("powerArt").innerHTML =
+        '<svg viewBox="0 0 48 48" stroke-linecap="round" stroke-linejoin="round">' +
+        art[item] +
+        "</svg>";
+    }
+  }
+  const msg = race.notice;
+  if (msg !== lastMessage) {
+    lastMessage = msg;
+    if (msg) {
+      $("prize").textContent = msg.text;
+      $("prize").style.setProperty(
+        "--tint",
+        arsenal[msg.item]?.color || "#ffcf39",
+      );
+    }
+  }
+  $("prize").hidden = !msg || race.t > msg.until || race.finished;
+}
+function useItem() {
+  if (phase !== "race" || race.finished || race.t < 0) return;
+  if (race.racers[0].item) pendingFire = true;
+  else race.tell("Kör genom ett frågetecken!", null, 1.3);
+}
+$("power").onclick = useItem;
 function hud() {
   const r = race.racers[0],
     ord = race.order(),
@@ -253,7 +323,8 @@ function hud() {
       : Math.min(r.lap + 1, race.settings.laps) + " / " + race.settings.laps;
   $("clock").textContent = fmt(time);
   $("speed").textContent = Math.round(r.v * 3.6);
-  $("item").textContent = (r.item || "") + "  ◈ " + r.coins;
+  $("item").textContent = "◈ " + r.coins;
+  itemHud();
   $("turbo").value = r.boost ? 3 : r.slide;
   let g = $("map").getContext("2d");
   g.clearRect(0, 0, 160, 130);
@@ -323,7 +394,7 @@ function pause() {
   pendingFire = false;
   sound.pause();
   dialog(
-    "<small>DEPÅSTOPP</small><h2>Paus</h2><p>Pilar eller WASD kör. Håll mellanslag i en kurva och släpp för driftboost. Shift använder din box. Den gröna pilen visar vägen till genvägen.</p>",
+    "<small>DEPÅSTOPP</small><h2>Paus</h2><p>Pilar eller WASD kör. Håll mellanslag i en kurva och släpp för driftboost. Kör genom ett frågetecken. Tryck på Kasta, Shift eller F. Du kan också dra upp från Gas utan att släppa. Du siktar automatiskt, även bakåt när du leder. Vid nästa låda används ett sparat föremål automatiskt. Den gröna pilen visar vägen till genvägen.</p>",
     [
       ["Fortsätt köra", resume],
       ["Starta om loppet", () => start(true)],
@@ -335,6 +406,7 @@ function onEvent(name, r) {
   if (name === "finish") {
     phase = "finish";
     $("count").textContent = "MÅL!";
+    $("power").hidden = $("prize").hidden = true;
     setTimeout(results, 850);
   } else if (!r.id) sound.fx(name);
 }
@@ -461,7 +533,7 @@ window.addEventListener("keydown", (e) => {
   if (!e.repeat) {
     if (e.code === "Escape") phase === "paused" ? resume() : pause();
     if (e.code === "KeyC") camera();
-    if (e.code.startsWith("Shift")) pendingFire = true;
+    if (e.code.startsWith("Shift") || e.code === "KeyF") useItem();
   }
   keys.add(e.code);
 });
@@ -471,11 +543,33 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) pause();
 });
 for (let b of document.querySelectorAll("[data-key]")) {
+  let startY = 0,
+    swiped = false,
+    gasPointer = null;
   b.onpointerdown = (e) => {
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
     touch.add(b.dataset.key);
-    if (b.dataset.key === "fire") pendingFire = true;
+    if (b.dataset.key === "fire") useItem();
+    if (b.dataset.key === "gas") {
+      startY = e.clientY;
+      swiped = false;
+      gasPointer = e.pointerId;
+    }
+  };
+  // Keep the accelerator held as a thumb slides up to the action above it.
+  b.onpointermove = (e) => {
+    if (
+      b.dataset.key !== "gas" ||
+      gasPointer !== e.pointerId ||
+      !b.hasPointerCapture(e.pointerId)
+    )
+      return;
+    if (e.clientY > startY - 12) swiped = false;
+    if (!swiped && startY - e.clientY >= 38 && race.racers[0].item) {
+      swiped = true;
+      useItem();
+    }
   };
   b.onlostpointercapture = () => touch.delete(b.dataset.key);
   b.onpointerup = b.onpointercancel = () => touch.delete(b.dataset.key);
@@ -484,7 +578,7 @@ function readInput() {
   let pad = navigator.getGamepads?.()?.[0],
     p = (i) => pad?.buttons[i]?.pressed,
     axis = pad?.axes[0] || 0;
-  if (p(1) && !prevPad.fire) pendingFire = true;
+  if (p(1) && !prevPad.fire) useItem();
   if (p(9) && !prevPad.pause) pause();
   if (p(3) && !prevPad.cam) camera();
   prevPad = { fire: p(1), pause: p(9), cam: p(3) };
@@ -532,6 +626,7 @@ function loop(now) {
       if (!input.fire) pendingFire = false;
       acc -= 1 / 60;
     }
+    if (phase === "race") itemHud();
     let p = race.racers[0];
     sound.tick(p.v, p.drift, input.brake, selected());
     uiClock += dt;

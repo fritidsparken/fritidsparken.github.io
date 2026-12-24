@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#111c2b" />
     <title>Kart Racing – gratis racingspel | Fritidsparken</title>
-    <link rel="stylesheet" href="kart.css?v=apex1" />
+    <link rel="stylesheet" href="kart.css?v=kast1" />
   <link rel="stylesheet" href="../shared/control-gestures.css"><script defer src="../shared/control-gestures.js"></script><meta name="description" content="Spela Kart Racing gratis på Fritidsparken. Kör gokart på spännande banor i ett fartfyllt racingspel för barn.">
 <link rel="canonical" href="https://fritidsparken.se/games/kart-racing/">
 </head>
@@ -86,7 +86,7 @@
           >
           <div id="volumes"></div>
           <p class="hints">
-            Pilar eller WASD kör · Mellanslag driftar · Shift använder föremål ·
+            Pilar eller WASD kör · Mellanslag driftar · Shift eller F använder föremål ·
             C byter kamera · Esc pausar. Handkontroll: RT gas, LT broms, A drift
             och B föremål.
           </p>
@@ -106,6 +106,12 @@
         <strong id="speed"></strong> km/h <span id="item"></span
         ><progress id="turbo" max="3" value="0"></progress>
       </div>
+      <div id="prize" role="status" hidden></div>
+      <button id="power" aria-label="Använd föremål" hidden>
+        <span id="powerArt" aria-hidden="true"></span>
+        <span class="powerLabel"><small id="powerName"></small><b id="powerVerb"></b></span>
+        <kbd>Shift</kbd>
+      </button>
       <div id="touch">
         <div>
           <button data-key="left" aria-label="Styr vänster">◀︎</button
@@ -113,7 +119,7 @@
         </div>
         <div>
           <button data-key="drift">Drift</button
-          ><button data-key="fire">Box</button
+          ><button data-key="fire" aria-label="Använd föremål" id="throwKey">?</button
           ><button data-key="brake">Broms</button
           ><button data-key="gas">Gas</button>
         </div>
@@ -125,6 +131,6 @@
       <div id="actions"></div>
     </dialog>
     <script src="../../js/vendor/three.min.js"></script>
-    <script type="module" src="main.js?v=apex1"></script>
+    <script type="module" src="main.js?v=kast1"></script>
   <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script></body>
 </html>

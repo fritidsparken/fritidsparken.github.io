@@ -1,6 +1,6 @@
 import { world, shapes, surface, label } from "./world.js?v=apex1";
 import { model } from "./kart.js?v=apex1";
-import { paints } from "./circuits.js";
+import { paints, arsenal } from "./circuits.js?v=kast1";
 const T = THREE,
   V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
   up = V(0, 1, 0);
@@ -31,6 +31,253 @@ function loopView(path) {
     route: (d, alt) => (alt ? path.route(d, true) : at(d)),
   };
 }
+// Allocate meshes lazily and reuse them between throws. Geometry follows the
+// track's local up vector, including the inverted section of Rainbow Speedway.
+function throwable(type) {
+  const root = new T.Group();
+  const part = (geo, color, x, y, z, w, h, d, shine = 0) => {
+    const m = new T.Mesh(geo, surface(color, 0.28, 0.14, shine));
+    m.position.set(x, y, z);
+    m.scale.set(w, h, d);
+    root.add(m);
+    return m;
+  };
+  if (type === "Olja") {
+    part(shapes.ball, "#151029", 0, 0, 0, 1.9, 0.055, 1.78);
+    const rim = part(
+      shapes.ring,
+      "#714491",
+      0,
+      0.04,
+      0,
+      1.48,
+      1.34,
+      0.066,
+      0.12,
+    );
+    rim.rotation.x = Math.PI / 2;
+    return root;
+  }
+  const tint = arsenal[type].color;
+  if (type === "Konfettiraket") {
+    const barrel = part(
+      shapes.pole,
+      "#fff9e6",
+      0,
+      0,
+      0,
+      0.33,
+      1.23,
+      0.33,
+      0.31,
+    );
+    barrel.rotation.x = Math.PI / 2;
+    part(
+      shapes.cone,
+      "#f62953",
+      0,
+      0,
+      0.78,
+      0.456,
+      0.7,
+      0.456,
+      0.29,
+    ).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 3; i++)
+      part(
+        shapes.ring,
+        tint,
+        0,
+        0,
+        -0.4 + i * 0.34,
+        0.34 - i * 0.019,
+        0.34 - i * 0.019,
+        0.71,
+        0.52,
+      );
+    for (let s of [-1, 1])
+      part(
+        shapes.box,
+        tint,
+        s * 0.354,
+        0,
+        -0.4,
+        0.33,
+        0.118,
+        0.41,
+        0.42,
+      ).rotation.y = -s * 0.47;
+    part(
+      shapes.cone,
+      "#ffab19",
+      0,
+      0,
+      -0.95,
+      0.26,
+      0.88,
+      0.26,
+      2.4,
+    ).rotation.x = -Math.PI / 2;
+  } else if (type === "Vattenballong") {
+    part(shapes.ball, "#009cfa", 0, 0, 0, 0.59, 0.65, 0.59, 0.35);
+    part(shapes.cone, tint, 0, -0.675, 0, 0.156, 0.24, 0.156, 0.46);
+    part(
+      shapes.ball,
+      "#ddffff",
+      0.235,
+      0.274,
+      -0.434,
+      0.11,
+      0.18,
+      0.057,
+      0.74,
+    ).rotation.x = -0.45;
+  } else if (type === "Slemklot") {
+    part(shapes.ball, "#82e617", 0, 0, 0, 0.65, 0.56, 0.64, 0.48);
+    for (let i = 0; i < 7; i++)
+      part(
+        shapes.ball,
+        i % 2 ? tint : "#48ac17",
+        Math.sin(i * 2.4) * 0.48,
+        0.21 * Math.cos(i * 4),
+        Math.cos(i * 2.4) * 0.48,
+        0.23,
+        0.275,
+        0.23,
+        0.33,
+      );
+  } else {
+    part(shapes.rock, "#e8fbff", 0, 0, 0, 0.6, 0.614, 0.6, 0.54);
+    for (let i = 0; i < 6; i++)
+      part(
+        shapes.ball,
+        "#95deff",
+        Math.sin(i * 2.4) * 0.466,
+        0.28 * Math.cos(i * 4),
+        Math.cos(i * 2.4) * 0.466,
+        0.156,
+        0.17,
+        0.126,
+        0.42,
+      );
+  }
+  return root;
+}
+function drawItems(display) {
+  const { race, path, w, projectiles } = display;
+  const counts = {};
+  function projectile(o, kind) {
+    const pool = (projectiles[kind] ??= []);
+    const i = counts[kind] || 0;
+    counts[kind] = i + 1;
+    if (!pool[i]) {
+      pool[i] = throwable(kind);
+      w.scene.add(pool[i]);
+    }
+    const m = pool[i],
+      f = path.route(o.d, o.alt);
+    m.visible = true;
+    m.position
+      .copy(f.pos)
+      .addScaledVector(f.right, o.l)
+      .addScaledVector(f.up, o.height ?? 0.115);
+    m.quaternion.setFromRotationMatrix(
+      new T.Matrix4().makeBasis(f.right, f.up, f.f),
+    );
+    if (kind === "Olja") return;
+    if (o.behind) m.rotateY(Math.PI);
+    if (kind === "Konfettiraket") m.rotateZ(o.elapsed * 8);
+    else m.rotateZ(Math.sin(o.elapsed * 10) * 0.46);
+  }
+  for (const s of race.shots) projectile(s, s.item);
+  for (const oil of race.drops) projectile(oil, "Olja");
+  for (const [kind, pool] of Object.entries(projectiles))
+    for (let j = counts[kind] || 0; j < pool.length; j++)
+      pool[j].visible = false;
+
+  const burst = display.burst,
+    stamp = display.stamp;
+  const colors = ["#ff3655", "#22daff", "#ffcb19", "#99ff29", "#e657ff"];
+  let n = 0;
+  function particle(p, size, tint, angle, flat) {
+    if (n >= burst.instanceMatrix.count) return;
+    stamp.position.copy(p);
+    stamp.scale.set(
+      size,
+      size * (flat ? 2.36 : 1.16),
+      size * (flat ? 0.24 : 1),
+    );
+    stamp.rotation.set(angle * 0.65, angle, angle * 1.76);
+    stamp.updateMatrix();
+    burst.setMatrixAt(n, stamp.matrix);
+    burst.setColorAt(n++, new T.Color(tint).multiplyScalar(1.48));
+  }
+  // Pickup and impact bursts take priority over trails.
+  for (const hit of race.impacts) {
+    const f = path.route(hit.d, hit.alt),
+      t = (race.t - hit.at) / 0.76;
+    const center = f.pos
+      .clone()
+      .addScaledVector(f.right, hit.l)
+      .addScaledVector(f.up, hit.h + 0.97);
+    const confetti = hit.item === "Konfettiraket" || hit.pickup;
+    const tint = hit.blocked ? "#8bdfff" : arsenal[hit.item].color;
+    for (let j = 0; j < (confetti ? 42 : 27); j++) {
+      const a = j * 2.39996,
+        r = 0.39 + (0.56 + (j % 8) * 0.087) * t * 4;
+      const p = center
+        .clone()
+        .addScaledVector(f.right, Math.cos(a) * r)
+        .addScaledVector(f.f, Math.sin(a) * r)
+        .addScaledVector(f.up, t * (5 + (j % 7) * 0.69) - 6.5 * t * t);
+      particle(
+        p,
+        (1 - 0.85 * t) * (confetti ? 0.144 : 0.218),
+        confetti ? colors[j % 5] : j % 5 ? tint : "#fff",
+        a + t * 10,
+        confetti,
+      );
+    }
+  }
+  for (const s of race.shots) {
+    const f = path.route(s.d, s.alt);
+    for (let j = 0; j < 7; j++) {
+      const p = f.pos
+        .clone()
+        .addScaledVector(f.right, s.l + 0.108 * Math.sin(j + race.t * 25))
+        .addScaledVector(f.f, (s.behind ? 1 : -1) * (0.51 + j * 0.31))
+        .addScaledVector(f.up, s.height - 0.06 * j);
+      particle(
+        p,
+        0.19 - 0.022 * j,
+        arsenal[s.item].color,
+        j + s.elapsed * 13,
+        false,
+      );
+    }
+  }
+  for (const r of race.racers)
+    if (r.slime > 0 && !r.done) {
+      const car = display.models[r.id].root;
+      if (!car.visible) continue;
+      for (let j = 0; j < 14; j++) {
+        const p = V(
+          Math.cos(j * 2.4) * 1.12,
+          0.46 + r.hop + 0.28 * Math.sin(j * 1.4 + race.t * 3),
+          -1.42 + 0.4 * Math.sin(j * 2.4),
+        );
+        p.applyQuaternion(car.quaternion).add(car.position);
+        particle(p, 0.247 * Math.min(1, r.slime * 2), "#8cea15", j, false);
+      }
+    }
+  burst.count = n;
+  burst.visible = n > 0;
+  if (n) {
+    burst.instanceMatrix.needsUpdate = true;
+    burst.instanceColor.needsUpdate = true;
+  }
+}
+
 export class Display {
   constructor(canvas) {
     this.canvas = canvas;
@@ -177,9 +424,14 @@ export class Display {
     for (let it of race.items) {
       let d = it.u * path.length;
       const geometry = new T.BoxGeometry(1.55, 1.55, 1.55);
-      const box = new T.Mesh(geometry, symbol);
-      box.castShadow = true;
-      add(box, d, it.l, 1.45);
+      const box = new T.Group();
+      for (let lane of it.lanes) {
+        const gift = new T.Mesh(geometry, symbol);
+        gift.castShadow = true;
+        gift.position.x = lane;
+        box.add(gift);
+      }
+      add(box, d, 0, 1.32);
       let coin = new T.Mesh(shapes.ring, gold);
       coin.scale.set(0.58, 0.58, 1.4);
       add(coin, d + 9, it.l, 1.1);
@@ -247,7 +499,17 @@ export class Display {
       return { m, life: 0, vel: V(), ttl: 1 };
     });
     this.particleIndex = 0;
-    this.projectiles = [];
+    this.projectiles = {};
+    this.burst = new T.InstancedMesh(
+      shapes.box,
+      new T.MeshBasicMaterial({ toneMapped: false }),
+      [140, 208, 296, 380][this.q],
+    );
+    this.burst.frustumCulled = false;
+    this.burst.count = 0;
+    this.burst.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    scene.add(this.burst);
+    this.stamp = new T.Object3D();
     this.first = true;
     this.resize();
   }
@@ -347,6 +609,12 @@ export class Display {
         r.hop + 0.018 + (Math.sin(time * 21 + i) * 0.009 * r.v) / 40;
       m.body.rotation.z = -r.steer * (r.drift ? 0.026 : 0.012);
       m.body.rotation.y = r.steer * (r.drift ? 0.31 : 0.07);
+      if (r.spin > 0 && !finish) {
+        const t = 1 - r.spin / 0.79;
+        // Keep the first-person camera steady when the player is hit.
+        if (i !== 0 || this.cameraMode !== 2)
+          m.body.rotation.y += Math.PI * 2 * t * t * (3 - 2 * t);
+      }
       m.head.rotation.z =
         -r.steer * 0.12 + (finish ? 0.13 * Math.sin(time * 6) : 0);
       m.head.rotation.y = r.steer * 0.23;
@@ -536,12 +804,12 @@ export class Display {
       a.needsUpdate = true;
     }
     for (let [i, o] of this.objects.entries()) {
-      o.box.quaternion
-        .copy(o.base)
-        .multiply(
-          new T.Quaternion().setFromEuler(
-            new T.Euler(0.18, time * 1.5 + i, 0.2),
-          ),
+      o.box.quaternion.copy(o.base);
+      for (const gift of o.box.children)
+        gift.rotation.set(
+          0.16,
+          time * 1.48 + i + 0.074 * gift.position.x,
+          0.16,
         );
       o.box.position
         .copy(o.origin)
@@ -563,27 +831,7 @@ export class Display {
         .addScaledVector(f.right, h.l)
         .addScaledVector(f.up, 0.6);
     }
-    let dynamic = [
-      ...race.drops.map((o) => ({ ...o, type: "oil" })),
-      ...race.shots.map((o) => ({ ...o, type: "missile" })),
-    ];
-    dynamic.forEach((o, i) => {
-      if (!this.projectiles[i]) {
-        let mesh = new T.Mesh(shapes.ball, surface("white"));
-        scene.add(mesh);
-        this.projectiles.push(mesh);
-      }
-      let m = this.projectiles[i],
-        f = path.at(o.d);
-      m.visible = true;
-      m.position
-        .copy(f.pos)
-        .addScaledVector(f.right, o.l)
-        .addScaledVector(f.up, o.type === "oil" ? 0.1 : 1.0);
-      m.scale.set(...(o.type === "oil" ? [1.6, 0.08, 1.8] : [0.3, 0.3, 0.8]));
-      m.material.color.set(o.type === "oil" ? "#272039" : "#ff624a");
-    });
-    this.projectiles.slice(dynamic.length).forEach((o) => (o.visible = false));
+    drawItems(this);
     if (finish && Math.random() < dt * 20)
       this.spawn(
         pos.clone().add(V(Math.random() * 4 - 2, 3, Math.random() * 4 - 2)),
