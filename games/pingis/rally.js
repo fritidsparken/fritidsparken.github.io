@@ -7,13 +7,43 @@ class Rally {
  ready(){
   const n=this.score[0]+this.score[1];
   this.server=this.practice||((n>=20?n:Math.floor(n/2))%2===0)?1:-1;
-  this.phase='ready';this.time=this.hits=this.streak=this.power=this.motion=this.spin=0;this.swings=[0,0];this.contact=[null,null];
+  this.phase='ready';this.time=this.hits=this.streak=this.power=this.spin=0;this.swings=[0,0];this.contact=[null,null];
   this.ball={x:this.server>0?this.user:this.bot,y:.21,z:1.41*this.server};
-  this.direction=0;this.target=null;this.emit('ready')
+  this.direction=0;this.target=null;this.resetStroke();this.emit('ready')
  }
  serve(){if(this.phase==='ready'){this.phase='toss';this.time=0}}
  smash(){if(this.phase==='play'&&this.direction===1)this.power=.32}
- move(x){this.aim=Math.max(-.84,Math.min(.84,x))}
+ resetStroke(){
+  this.sweep=0;this.age=0;this.grip=false;this.lastInput=this.aim;
+ }
+ get reach(){return [.212,.163,.123][this.level]}
+ move(x,fresh=false){
+  const next=Math.max(-.91,Math.min(.91,x));
+  const dx=next-this.lastInput;
+  this.lastInput=next;this.aim=Math.max(-.84,Math.min(.84,next));
+  // A new touch positions the racket. Only subsequent movement is a stroke.
+  if(fresh){this.resetStroke();this.lastInput=next;return}
+  if((this.phase==='play'&&this.direction===1&&this.ball.z>.12)||
+     (this.phase==='toss'&&this.server===1)){
+   if(Math.abs(dx)<.0003)return;
+   if(this.age>.13||dx*this.sweep<0&&Math.abs(dx)>.001)this.sweep=0;
+   this.sweep=Math.max(-.25,Math.min(.25,this.sweep+dx));this.age=0
+  }
+ }
+ // The far ring and the rally solver share a landing point, in table coordinates.
+ intent(lane){
+  const amount=Math.max(0,Math.abs(this.sweep)-.008);
+  const spin=Math.sign(this.sweep)*Math.min(1,amount/.156);
+  const straight=Math.max(-.55,Math.min(.55,lane*.87));
+  const weight=Math.abs(spin);
+  const land=straight* (straight*spin>=0 ? 1-weight : (1-weight)**4)+.59*spin;
+  return {spin,land}
+ }
+ // Preserve the incoming tangent at the end of a flight segment.
+ tangent(){
+  const f=this.flight;
+  return f?(f.ex-f.x-4*f.side)/Math.abs(f.ez-f.z):0
+ }
  // Each flight segment includes horizontal drag, gravity and spin.
  leg(z,x,d,g=9.81,side=0){
   const b=this.ball;
@@ -26,15 +56,30 @@ class Rally {
   this.swings[me?0:1]=.29;
   this.contact[me?0:1]={x:b.x,y:b.y};
   const span=this.practice?.49:[.43,.57,.67][L];
-  let spin=me?Math.max(-1,Math.min(1,this.motion*.36)):r()-.5;
-  let x=me?-.36*b.x+(b.x-this.user)*2.9+spin*.48+(serve?this.user*.85:0):(r()*2-1)*span;
-  if(!me&&!serve&&L>0&&r()<.3)x=(this.user>0?-1:1)*span*.91;
-  x=Math.max(-.665,Math.min(.665,x));
+  const depth=serve?.78:me?.90:.76+r()*.23;
+  const incoming=serve?0:this.tangent();
+  let spin,land,x;
+  if(me){
+   ({spin,land}=this.intent(b.x));
+   // Side force bends the last part of the flight towards the swipe.
+   // Preserve the lateral speed through the bounce, with a small spin kick.
+   const run=(1.41-depth)/(1.41+depth);
+   x=land+(land-b.x+.24*spin)*run+.035*spin;
+   x=Math.max(-.79,Math.min(.79,x))
+  }else{
+   spin=r()-.5;
+   x=(r()*2-1)*span;
+   if(!serve&&L>0&&r()<.3)x=(this.user>0?-1:1)*span*.91;
+   land=x+(b.x-x)*(1.41-depth)/2.82
+  }
+  const curve=-spin*(serve?.028:.06);
+  const outgoing=(land-b.x+4*curve)/(1.41+depth);
+  const yaw=-side*(Math.atan(outgoing)-Math.atan(incoming))*.5;
+  Object.assign(this.contact[me?0:1],{spin,yaw,smash,serve});
   if(!serve){this.hits++;if(me){this.streak++;this.best=Math.max(this.best,this.streak);this.emit('return')}}
+  this.spin=spin;this.serving=serve;this.resetStroke();
   this.emit(smash?'smash':'hit');
-  const depth=serve?.78:.76+r()*.23;
-  const land=x+(b.x-x)*(1.41-depth)/2.82;
-  this.target=x;this.spin=spin;this.serving=serve;
+  this.target=x;
   this.delay=this.practice?0:[.29,.19,.12][L]+r()*.06;
   const pressure=Math.abs(this.bot-x)*.35+Math.min(.61,this.hits*.04)+(smash?.48:0);
   const error=this.practice?0:[.086,.067,.053][L]*(1+pressure*2);
@@ -42,12 +87,14 @@ class Rally {
   this.botSpeed=this.practice?4:[1.32,1.83,2.38][L]*(smash?.78:1);
   this.stage=serve?'own':'other';
   if(serve){
-   this.serviceX=land;this.leg(side*.87,b.x+(x-b.x)*.19,.166);
+   this.serviceX=land;
+   const first=Math.max(-.738,Math.min(.738,b.x+(land-b.x)*.247-.032*spin));
+   this.leg(side*.87,first,.166,9.81,-.004*spin);
   }else{
    const dur=(smash?.326:Math.max(.384,.482-this.hits*.006))*(.99+.02*r());
    const u=1.41/(1.41+depth);
    const g=Math.max(smash?16.8:11.4,2*(.227-b.y*(1-u)-.02*u)/(u*(1-u)*dur*dur));
-   this.leg(-side*depth,land,dur,g,spin*.036)
+   this.leg(-side*depth,land,dur,g,curve)
   }
  }
  point(who){
@@ -60,8 +107,17 @@ class Rally {
  tick(dt){
   this.time+=dt;
   const limit=(v,m)=>Math.max(-m,Math.min(m,v));
-  const shift=limit((this.aim-this.user)*(1-Math.exp(-dt*32)),dt*5.6);
-  this.user+=shift;this.motion+=(shift/dt-this.motion)*(1-Math.exp(-dt*12));
+  this.age+=dt;
+  if(this.age>.13)this.sweep*=Math.exp(-dt*32);
+  // When the racket is already in reach just before contact,
+  // let the wrist turn instead of dragging the whole blade past the ball.
+  if(this.phase==='play'&&this.direction===1&&this.ball.z>.54&&
+     !this.grip&&Math.abs(this.target-this.user)<this.reach*.87){
+   this.grip=true
+  }
+  const goal=!this.grip?this.aim:this.target+limit((this.aim-this.target)*.25,.075);
+  const shift=limit((goal-this.user)*(1-Math.exp(-dt*32)),dt*5.6);
+  this.user+=shift;
   this.power=Math.max(0,this.power-dt);
   for(let i=0;i<2;i++)this.swings[i]=Math.max(0,this.swings[i]-dt);
   const b=this.ball;
@@ -89,16 +145,16 @@ class Rally {
   if(b.z*oldZ<=0&&b.y<.1725){this.emit('net');this.point(this.direction);return}
   if(u<1)return;
   if(this.stage==='own'){
-   this.emit('bounce');this.stage='other';this.leg(.78*this.direction,this.serviceX,.399,10.4);return
+   this.emit('bounce');this.stage='other';this.leg(.78*this.direction,this.serviceX,.399,10.4,-this.spin*.028);return
   }
   if(this.stage==='other'){
    this.emit('bounce');this.stage='receive';
    const air=Math.abs(1.41-Math.abs(b.z))/(Math.abs(f.ez-f.z)/f.d*.88);
    const vy=(f.d*f.g-f.vy)*.84;
-   this.leg(1.41*this.direction,this.target,air,9.81,this.spin*.004);this.flight.vy=vy;return
+   this.leg(1.41*this.direction,this.target,air,9.81,-this.spin*.006);this.flight.vy=vy;return
   }
   const human=this.direction>0;
-  const reach=human?[.212,.163,.123][this.level]:.115;
+  const reach=human?this.reach:.115;
   const diff=b.x-(human?this.user:this.bot);
   if(Math.abs(diff)<=reach)this.hit(this.direction);
   else this.point(-this.direction)

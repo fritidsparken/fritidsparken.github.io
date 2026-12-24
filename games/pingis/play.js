@@ -2,33 +2,76 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const levels=['Lätt','Medel','Proffs'],keys=new Set();
-let game,arena,paused=false,level=0,best=0,muted=false,ctx,bus,crowd,dialog,flash=0;
-const audio={},assets={hit:'../minigolf/assets/audio/putt-2.mp3',bounce:'../minigolf/assets/audio/impact-1.mp3',crowd:'../strafflaggaren/sound/crowd.mp3',applause:'../strafflaggaren/sound/applause.mp3'};
+let game,arena,paused=false,level=0,best=0,muted=false,dialog,flash=0;
+let ctx,bus,ambience,alternate=0,legacy=false;
+const audio={},fallback={};
+const effects={cheer:'cheer.mp3',crowd:'../strafflaggaren/sound/crowd.mp3'};
 try{best=Number(localStorage.getItem('fp-pingis-record'))||0;muted=localStorage.getItem('fp-pingis-mute')==='1'}catch{}
 function mix(){
  $('sound').setAttribute('aria-label',muted?'Slå på ljudet':'Stäng av ljudet');
+ $('sound').setAttribute('aria-pressed',String(!muted));
  $('waves').setAttribute('d',muted?'M16 9l6 6m-6 0 6-6':'M16 8q4 4 0 8m3-11q6 7 0 14');
- if(bus)bus.gain.value=muted||paused||!game?0:.8
+ const off=muted||paused||!game;
+ if(bus)bus.gain.value=off?0:.91;
+ if(off)for(const a of Object.values(fallback))a.pause()
+}
+function media(name,gain,rate){
+ const a=fallback[name]??=new Audio(effects[name]||'data:audio/wav;base64,'+pingisClips[name]);
+ a.volume=gain;a.preservesPitch=false;a.playbackRate=rate;
+ if(name==='crowd'){a.loop=true;if(!a.paused)return}
+ else a.currentTime=0;
+ a.play().catch(()=>{})
 }
 function sample(name,gain,rate=1){
- if(!audio[name]||muted)return;
+ if(muted||paused||!game)return;
+ if(legacy||!ctx||ctx.state!=='running'||!audio[name]){
+  if(name!=='crowd'||legacy)media(name,gain,rate);
+  return
+ }
  const src=ctx.createBufferSource(),vol=ctx.createGain();
  src.buffer=audio[name];src.playbackRate.value=rate;src.connect(vol);vol.connect(bus);vol.gain.value=gain;
- if(name==='crowd'){src.loop=true;crowd=src}
- if(name==='applause'){vol.gain.setTargetAtTime(0,ctx.currentTime+1,.32);src.start();src.stop(ctx.currentTime+2.6)}else src.start()
+ if(name==='crowd'){src.loop=true;ambience=src}
+ src.start()
+}
+function ensureCrowd(){
+ if(!ambience&&(legacy||audio.crowd))sample('crowd',.1)
 }
 function sound(){
  if(muted)return;
  try{
-  if(!ctx){
-   ctx=new (window.AudioContext||window.webkitAudioContext)();bus=ctx.createGain();bus.connect(ctx.destination);
-   for(const [name,url] of Object.entries(assets))fetch(url).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buf=>{audio[name]=buf;if(name==='crowd'&&!crowd)sample('crowd',.085)}).catch(()=>{})
+  if(!ctx&&!legacy){
+   ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+   bus=ctx.createGain();bus.connect(ctx.destination);
+   // The short WAV samples ship with the game. No network or MP3 decoder on the contact path.
+   for(const [name,encoded] of Object.entries(pingisClips)){
+    const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0));
+    const pcm=new DataView(bytes.buffer,44);
+    const clip=ctx.createBuffer(1,pcm.byteLength/2,24000),data=clip.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=pcm.getInt16(2*i,true)/32768;
+    audio[name]=clip
+   }
+   for(const [name,url] of Object.entries(effects)){
+    fetch(url).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
+     .then(b=>ctx.decodeAudioData(b)).then(buf=>{audio[name]=buf;ensureCrowd()})
+     .catch(()=>{if(name==='crowd'&&game&&!paused&&!muted)media(name,.1,1)})
+   }
+   ctx.onstatechange=()=>{if(ctx.state==='running')ensureCrowd()}
   }
-  ctx.resume().catch(()=>{});if(audio.crowd&&!crowd)sample('crowd',.085)
- }catch{}
- mix()
+  if(ctx&&ctx.state!=='running')ctx.resume().then(ensureCrowd).catch(()=>{legacy=true;ensureCrowd()})
+ }catch{legacy=true}
+ mix();ensureCrowd()
 }
-$('sound').onclick=()=>{muted=!muted;try{localStorage.setItem('fp-pingis-mute',muted?'1':'0')}catch{}sound();mix()};
+function wake(){
+ if(game&&!paused&&!muted&&(!ctx||ctx.state!=='running'))sound()
+}
+window.addEventListener('pointerdown',wake,true);
+window.addEventListener('keydown',wake,true);
+$('sound').onclick=()=>{
+ muted=!muted;
+ try{localStorage.setItem('fp-pingis-mute',muted?'1':'0')}catch{}
+ sound();mix();
+ if(!muted&&game)sample('tap',.65,1.12)
+};
 function record(){$('record').textContent='Rekord '+best+(best===1?' retur':' returer')}
 function board(){
  const [a,b]=game.score;
@@ -48,15 +91,17 @@ function event(e){
   board()
  }
  if(e==='hit'||e==='smash'){
-  $('call').textContent='';$('tip').textContent=game.hits<=1&&game.score[0]+game.score[1]<2?(game.level===2&&!game.practice?'Följ bollen i sidled':'Flytta racket till ringen'):'';
-  sample('hit',e==='smash'?.82:.55,1.52+Math.random()*.15);
+  $('call').textContent='';$('tip').textContent=game.hits<=1&&game.score[0]+game.score[1]<2?(game.level===2&&!game.practice?'Följ bollen i sidled':'Följ ringen och svep för att skruva'):'';
+  const hard=e==='smash',near=game.direction<0;
+  const clip=hard?'smash':Math.abs(game.spin)>.48?'spin':game.serving?'tap':near?'drive':'tap2';
+  sample(clip,hard?.98:near?.88:.73,(near?1.18:1.04)+Math.random()*.07);
   if(e==='smash'){flash=.44;$('power').hidden=false}
  }
- if(e==='bounce'){arena.bounce(game.ball);sample('bounce',.41,1.39+Math.random()*.08)}
+ if(e==='bounce'){arena.bounce(game.ball);sample(alternate++%2?'bounce':'bounce2',game.ball.z>0?.69:.58,1.54+Math.random()*.08)}
  if(e==='point'){
   board();$('tip').textContent='';
   $('call').textContent=game.practice?(game.streak===1?'1 retur':game.streak+' returer'):(game.winner>0?'Din poäng!':'Poäng till datorn');
-  if(game.winner>0||game.streak>5)sample('applause',.41)
+  if(game.winner>0||game.streak>5)sample('cheer',.43)
  }
  if(e==='done')show('done')
 }
@@ -75,7 +120,7 @@ function show(kind){
  const end=kind==='done',help=kind==='help';
  $('heading').textContent=help?'Så spelar du':end?(game.score[0]>game.score[1]?'Du vann!':'Datorn vann'):'Paus';
  $('detail').innerHTML=help?
- '<p><b>Serva</b> med ett tryck eller mellanslag. Följ sedan bollen i sidled med fingret, musen eller piltangenterna. Racket slår automatiskt.</p><p><b>Styr slaget</b> genom att röra racket i sidled vid träffen. På Lätt och Medel visar ringen var du ska möta bollen.</p><p><b>Smasha</b> genom att svepa uppåt, klicka eller trycka på mellanslag precis före träffen.</p><p>Först till 11 vinner. Du behöver vinna med två poäng.</p><small>Studsljud från <a style="display:inline;padding:0;border:0" href="../minigolf/assets/audio/credits.html" target="_blank" rel="noopener">Mike Koenig, CC BY 3.0</a> i ändrad tonhöjd.</small>':
+ '<p><b>Serva</b> med ett tryck eller mellanslag. Följ sedan bollen i sidled med fingret, musen eller piltangenterna. Racket slår automatiskt.</p><p><b>Skruva</b> med ett kort svep åt vänster eller höger när bollen närmar sig racket. Håll still för att slå rakt. Du kan också använda piltangenterna.</p><p><b>Sikta</b> med den ljusblå ringen på andra sidan nätet. Den närmaste ringen visar var du ska möta bollen. På Proffs visas ringarna bara i träning.</p><p><b>Smasha</b> med ett svep uppåt, ett klick eller mellanslag strax före träffen.</p><p>Först till 11 vinner. Du behöver vinna med två poäng.</p>':
  end?'<p><b>'+game.score.join(' – ')+'</b> · '+levels[level]+'</p>Längsta serie med egna returer · '+game.best:
  '<p>Flytta racket i sidled. Svep uppåt eller tryck precis innan träffen för att smasha.</p><p>'+levels[level]+' · '+(game.practice?'Träning':'Match till 11')+'</p>';
  $('resume').textContent=end?'Spela igen':game?'Fortsätt':'Tillbaka';
@@ -95,18 +140,24 @@ function action(){
  if(game.phase==='ready'&&game.server>0){game.serve();$('call').textContent=$('tip').textContent=''}
  else game.smash()
 }
-let touchY=0;
-function move(e){
+let touchY=0,touchOffset=0;
+function move(e,fresh=false){
  if(!game||paused||!e.isPrimary)return;
- game.move((2*e.clientX/innerWidth-1)*arena.span);
+ game.move((2*e.clientX/innerWidth-1)*arena.span+touchOffset,fresh);
  if(e.buttons&&touchY-e.clientY>26){game.smash();touchY=e.clientY}
 }
 $('court').onpointerdown=e=>{
  if(!game||paused||!e.isPrimary)return;
  $('court').setPointerCapture(e.pointerId);touchY=e.clientY;
- if(game.phase!=='ready'||e.pointerType==='mouse')move(e);action()
+ touchOffset=0;
+ if(e.pointerType==='touch'){
+  if(game.phase==='ready')touchOffset=game.user-(2*e.clientX/innerWidth-1)*arena.span;
+  move(e,true)
+ }else move(e);
+ action()
 };
 $('court').onpointermove=move;
+$('court').onlostpointercapture=()=>{touchOffset=0};
 window.addEventListener('keydown',e=>{
  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat){if(paused&&dialog!=='done')resume();else if(game&&!paused)show('pause')}return}
  if(!game||paused)return;

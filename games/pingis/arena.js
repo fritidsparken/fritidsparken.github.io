@@ -152,7 +152,7 @@ async function buildArena(host){
  c.fillStyle='#fffcf4';c.fillRect(0,0,w,h);c.fillStyle='#191920';c.textAlign='center';c.font='16px Arial';c.fillText('★★★',378,127);c.font='bold 12px Arial';c.fillText('40+',378,141)
  },7);
  const ball=add(scene,new T.SphereGeometry(.024,40,28),pbr(0xffffff,.59,0,{map:ballMap,bumpMap:ballMap,bumpScale:.00012,emissive:0x282118}));
- const rings=[0,1].map(i=>{let m=add(scene,new T.RingGeometry(.045,.05,64),basic(0x7beeff,{transparent:true,opacity:.8,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;return m});
+ const rings=[0,1,2].map(i=>{let m=add(scene,new T.RingGeometry(.045,.05,64),basic(0x7beeff,{transparent:true,opacity:.8,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;return m});
  const particles=new T.BufferGeometry(),dust=[];
  for(let i=0;i<350;i++)dust.push((Math.random()-.5)*8,Math.random()*2.2,-1.65-Math.random()*3);
  particles.setAttribute('position',new T.Float32BufferAttribute(dust,3));
@@ -179,35 +179,68 @@ async function buildArena(host){
   time+=dt;flecks.position.y=.07*Math.sin(time*.48);flecks.position.x=.11*Math.sin(time*.37);
   let b=g.ball;
   ball.visible=g.phase!=="point"||g.time<.21;ball.position.set(b.x,b.y,b.z);ball.scale.setScalar(scale);
-  ball.rotation.x+=dt*(g.phase==='play'?g.direction*27:1.2);ball.rotation.y+=dt*(g.spin||.14)*14;
+  ball.rotation.x+=dt*(g.phase==='play'?g.direction*27:1.2);ball.rotation.y+=dt*(g.direction?-g.direction*g.spin*43:.14);
   for(let i=0;i<2;i++){
    const player=i===0,m=player?me:bot,side=player?1:-1;
    let x=player?g.user:g.bot;
    let swing=g.swings[i]/.29;
    const incoming=g.direction===side&&g.phase==='play';
-   let assist=incoming?T.MathUtils.smoothstep(b.z*side,.99,1.41):0;
-   let d=b.x-x,reach=player?[.212,.163,.123][g.level]:.115;
-   if(Math.abs(d)<reach)x+=assist*d*.81;
-   let service=side===g.server&&(g.phase==='ready'||g.phase==='toss');
-   let dip=service?.074*(g.phase==="toss"?Math.max(0,1-g.time/.34):1):0;
-   if(service)x+=(x>.57?-1:x<-.57?1:side)*.119*(g.phase==="toss"?Math.max(0,1-g.time/.34):1);
-   let height=.193+Math.sin(time*3+i)*.008;
-   height+=(b.y-height)*assist;
+   const service=side===g.server&&(g.phase==='ready'||g.phase==='toss');
+   const toss=service?(g.phase==='toss'?T.MathUtils.smoothstep(g.time,.14,.36):0):1;
+   const prep=incoming?T.MathUtils.smoothstep(b.z*side,.36,1.41):service?toss:0;
+   const line=incoming?g.target:x;
+   const shot=player?g.intent(line):{spin:0,land:0};
+   const align=incoming?T.MathUtils.smoothstep(b.z*side,.83,1.41):0;
+   const inReach=Math.abs(line-x)<(player?g.reach:.115);
+   const idle=side*.19+x*.31;
+   const outAngle=Math.atan((shot.land-line-.24*shot.spin)/2.31);
+   const aim=-side*(outAngle-Math.atan(incoming?g.tangent():0))*.5;
    const hit=g.contact[i];
-   if(hit&&swing>0){
-    const blend=swing**3;
-    height+=(hit.y-height)*blend;
-    x+=(hit.x-x)*blend
+   const release=T.MathUtils.smoothstep(swing,0,.98);
+   const follow=Math.sin(Math.PI*(1-swing))*Math.sqrt(swing);
+   const power=hit?.smash?1.32:1;
+   const spin=hit&&swing?hit.spin:shot.spin;
+   const cross=spin*side;
+   const yaw=T.MathUtils.lerp(idle,aim,prep);
+   const face=T.MathUtils.lerp(yaw,hit?.yaw??0,release);
+   const windup=Math.sin(prep*Math.PI);
+   const lift=follow*power;
+   let y=.193+Math.sin(time*3+i)*.008;
+   if(incoming&&inReach){
+    x+=(line-x)*align*.92;
+    y+=(b.y-y)*align
    }
-   let follow=Math.sin(swing*Math.PI)*swing;
-   m.position.set(x,height-dip+follow*.135,side*(1.448+dip*.56-.185*follow+.022*(1-assist)*(1-swing)));
-   m.rotation.set(.16*side+.5*follow,side*(.29+x*.49)-follow*.62,(player?.61:-.66)-x*.48+.45*follow);
+   if(service){x+=(x>.57?-1:x<-.57?1:side)*.125*(1-toss);y-=.078*(1-toss)}
+   if(hit&&swing>0){
+    const blend=swing**2;
+    x+=(hit.x-x)*blend;
+    y+=(hit.y-y)*blend
+   }
+   // Lift through contact and turn the forearm in the direction of the stroke.
+   const active=Math.max(prep,release);
+   const travel=spin*(.142*lift-.055*windup);
+   m.position.set(x+travel,y+.114*lift-.04*windup,
+    side*(1.448+.032*(1-active)+.064*windup-.174*lift));
+   m.rotation.set(side*(.13-.11*active+.25*windup-.46*lift),
+    face-.38*cross*active-.41*cross*lift+side*.19*windup,
+    side*.55-x*.45+.34*spin*active+(.33*side+.34*spin)*lift-.22*side*windup,'YXZ');
    m.scale.setScalar(scale*(player?1.17:1.12));
   }
   table.orb.value.copy(ball.position);table.bat.value.copy(me.position);table.rival.value.copy(bot.position);
   let hint=rings[0];hint.visible=g.direction===1&&g.phase==='play'&&(g.level!==2||g.practice)&&g.stage!=='own';
-  hint.position.set(g.target??0,.002,1.32);hint.material.color.setHex(Math.abs(g.user-g.target)<[.212,.163,.123][g.level]?0x79ffb9:0xffe491);
+  hint.position.set(g.target??0,.002,1.32);hint.material.color.setHex(Math.abs(g.user-g.target)<g.reach?0x79ffb9:0xffe491);
   hint.scale.setScalar(1.05+Math.sin(time*10)*.095);
+  const aimRing=rings[2];
+  const receiving=g.direction===1&&g.phase==='play'&&g.stage!=='own';
+  const serving=g.server===1&&(g.phase==='ready'||g.phase==='toss');
+  aimRing.visible=(g.practice||g.level<2)&&(serving||receiving);
+  if(aimRing.visible){
+   const placement=g.intent(serving?b.x:g.target);
+   aimRing.position.set(placement.land,.003,serving?-.78:-.90);
+   aimRing.material.color.setHex(0x9ffaff);
+   aimRing.material.opacity=.88;
+   aimRing.scale.setScalar(1.42)
+  }
   pulse-=dt;rings[1].visible=pulse>0;rings[1].scale.setScalar(1.72-pulse*7);rings[1].material.opacity=pulse*3;
   renderer.render(scene,camera)
  }
