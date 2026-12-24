@@ -15,7 +15,7 @@ function pitch(T,group,renderer){
     const im=ctx.createImageData(w,h);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
       const v=random()*30+Math.sin(x*.14+Math.sin(y*.03))*3;
-      const i=(y*w+x)*4;im.data[i]=92+v*.75;im.data[i+1]=115+v;im.data[i+2]=49+v*.55;im.data[i+3]=255;
+      const i=(y*w+x)*4;im.data[i]=55+v*.65;im.data[i+1]=92+v*1.1;im.data[i+2]=39+v*.45;im.data[i+3]=255;
     }
     ctx.putImageData(im,0,0);
     for(let i=0;i<18000;i++){
@@ -25,7 +25,7 @@ function pitch(T,group,renderer){
       ctx.lineTo(x+random()*2-.4,y-1-random()*4);ctx.stroke();
     }
   });
-  tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.repeat.set(60,75);
+  tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.repeat.set(76,92);
   tile.anisotropy=Math.min(8,renderer.capabilities?.getMaxAnisotropy?.()||1);
   const normal=paint(T,256,256,(ctx,w,h)=>{
     const pixels=ctx.createImageData(w,h);
@@ -40,7 +40,8 @@ function pitch(T,group,renderer){
     s.fragmentShader='varying vec3 fpField;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       float stripe=smoothstep(-.12,.12,sin(fpField.z*.58));
       float grain=sin(fpField.x*1.2+fpField.z*.7)*sin(fpField.z*.8-fpField.x*.65);
-      diffuseColor.rgb *= .90+stripe*.13+grain*.025;
+      float broad=sin(fpField.z*3.2+sin(fpField.x*.8))*sin(fpField.x*2.7);
+      diffuseColor.rgb *= .78+stripe*.24+grain*.035+broad*.022;
     `);
   };
   const surface=new T.Mesh(new T.PlaneGeometry(116,146),m);surface.rotation.x=-Math.PI/2;surface.position.set(0,-.009,30);surface.receiveShadow=true;group.add(surface);
@@ -65,15 +66,15 @@ function pitch(T,group,renderer){
   lines.receiveShadow=true;group.add(lines);
   // Small clusters of short, bent blades are only needed where either camera gets close.
   const blades=[];
-  for(let i=0;i<3800;i++){
-    const x=(random()-.5)*20,z=random()*30-10,h=.018+random()*.032,b=.006+random()*.006;
+  for(let i=0;i<18000;i++){
+    const x=(random()-.5)*17,z=random()*24-5,h=.013+random()*.024,b=.003+random()*.004;
     for(let j=0;j<2;j++){
       const dx=random()*.028-.014, dz=random()*.028-.014;
       blades.push(x-b,0,z,x+b,0,z,x+dx,h,z+dz); 
     }
   }
   const bladeGeo=new T.BufferGeometry();bladeGeo.setAttribute('position',new T.Float32BufferAttribute(blades,3));bladeGeo.computeVertexNormals();
-  const grass=new T.Mesh(bladeGeo,new T.MeshLambertMaterial({color:'#849545',side:T.DoubleSide}));grass.receiveShadow=true;group.add(grass);return grass;
+  const grass=new T.Mesh(bladeGeo,new T.MeshLambertMaterial({color:'#547c32',side:T.DoubleSide}));grass.receiveShadow=true;group.add(grass);return grass;
 }
 
 function skyDome(T,root){
@@ -317,8 +318,8 @@ function bowl(T,root,finale){
       const A=spot(edgeA,d,h),B=spot(edgeB,d,h),length=Math.hypot(B[0]-A[0],B[2]-A[2]);
       b.box(pt[0],h-.25,pt[2],length,.55,1.08,layer%2?'#59647c':'#354964',yaw,0,false);
       // Larger groups of lower-detail spectators fill the distant rings without per-seat draws.
-      for(let i=0;i<9;i++){
-        const t=(i+.53)/9;if(i===0&&k%3===1)continue;
+      for(let i=0;i<22;i++){
+        const t=(i+.53)/22;if(i===0&&k%3===1)continue;
         seats.push([A[0]+(B[0]-A[0])*t,h+.045,A[2]+(B[2]-A[2])*t,face]);
       }
       if(row===0&&layer>0)b.box(pt[0],h-.67,pt[2],length,.45,.56,finale?'#936939':'#a6afba',yaw,0,false);
@@ -400,11 +401,13 @@ export function createStadium(T,scene,renderer){
   const root=new T.Group();root.name='Straffarenor';scene.add(root);
   const grass=pitch(T,root,renderer),sky=skyDome(T,root),arenas=[];
   const hemi=new T.HemisphereLight();root.add(hemi);
-  const sun=new T.DirectionalLight();sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
-  Object.assign(sun.shadow.camera,{left:-15,right:15,top:18,bottom:-14,near:.1,far:64});
-  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.018;sun.shadow.bias=-.00025;
+  const sun=new T.DirectionalLight();sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-12,right:12,top:15,bottom:-12,near:.1,far:64});
+  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.012;sun.shadow.bias=-.00012;sun.shadow.radius=3;
   sun.target.position.set(0,0,5);root.add(sun,sun.target);
-  const fill=new T.DirectionalLight('#dce8ff',.28);fill.position.set(12,6,-9);root.add(fill);
+  const fill=new T.DirectionalLight('#c1d9ff',.45);fill.position.set(12,9,-9);root.add(fill);
+  const rim=new T.DirectionalLight('#fff0d6',.65);rim.position.set(-5,9,-12);root.add(rim);
+  const front=new T.DirectionalLight('#d8e6ff',.22);front.position.set(4,5,16);root.add(front);
   const farGoal=architecture(T,root);
   for(const x of [-3.66,3.66]){farGoal.rod(x,0,L,x,2.44,L,.055,'#ededdd');farGoal.rod(x,2.44,L,x,1.9,L+1.3,.035,'#e4e6d8');}
   farGoal.rod(-3.66,2.44,L,3.66,2.44,L,.055,'#ededdd');farGoal.flush();
@@ -424,7 +427,7 @@ export function createStadium(T,scene,renderer){
     scene.background=new T.Color(opts.horizon);scene.fog=new T.Fog(opts.fog,50,index<2?148:136);
     hemi.color.set(opts.sky);hemi.groundColor.set(opts.ground);hemi.intensity=opts.ambient;
     sun.color.set(opts.sun);sun.position.set(...opts.direction).add(sun.target.position);sun.intensity=opts.intensity;
-    fill.intensity=index>1?.65:.28;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=opts.exposure;
+    fill.intensity=index>1?1.05:.36;rim.intensity=index>1?1.25:.42;front.intensity=index>1?.44:.15;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=opts.exposure;
   }
   function update(t,state){
     const current=arenas[active];if(!current)return;
@@ -440,6 +443,7 @@ export function createStadium(T,scene,renderer){
       }
     }
   }
-  function lowQuality(){low=true;grass.visible=false;for(const arena of arenas)arena?.crowd.lowQuality();}
+  function lowQuality(){low=true;grass.visible=false;sun.shadow.mapSize.set(1024,1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}for(const arena of arenas)arena?.crowd.lowQuality();}
   setArena(0);return {setArena,update,lowQuality};
 }
+
