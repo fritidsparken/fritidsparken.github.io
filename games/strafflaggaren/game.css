@@ -77,7 +77,8 @@ header button{font-size:12px}
 .panel h1{font-family:"Arial Black",system-ui,sans-serif;font-style:italic;font-weight:1000}
 #overlay.lobby{background:linear-gradient(90deg,#030d1dfc 1%,#07172ef5 29%,#0510208c 46%,transparent 65%)}
 .lobby .panel{border:0;box-shadow:none;background:transparent;padding:16px 10px 20px;width:min(410px,44vw)}
-.lobby h1{font-size:clamp(28px,4.4vw,47px);letter-spacing:-.064em;white-space:nowrap;margin:10px 0}
+.lobby .panel{container-type:inline-size}
+.lobby h1{font-size:min(7vw,35px);font-size:min(9cqw,38px);letter-spacing:-.064em;white-space:nowrap;margin:10px 0}
 .lobby .lead{font-size:14px;margin:6px 0 12px;color:#dce7ff}
 .lobby label{margin:9px 0;font-weight:700;color:white}
 .lobby select{background:#101f36;width:56%;padding:8px}
@@ -95,6 +96,6 @@ footer h2{display:inline;margin-left:10px;font-size:14px;text-transform:uppercas
 footer p{color:#f2f6ff;max-width:none}
 footer small{letter-spacing:1px}
 #feedback{top:22%;font-size:clamp(26px,4vw,54px)}
-@media(max-width:850px){.lobby .panel{background:#081528eb;width:min(408px,100%);padding:17px}.lobby h1{font-size:min(9vw,40px)}.lobby .grid button{font-size:12px;padding:9px}.lobby .grid small{font-size:10px}.panel select{font-size:12px}#overlay.lobby{background:#050e1938}header button{font-size:10px;padding:6px}.score{gap:4px}footer{justify-content:space-evenly}}
+@media(max-width:850px){.lobby .panel{background:#081528eb;width:min(408px,100%);padding:17px}.lobby .grid button{font-size:12px;padding:9px}.lobby .grid small{font-size:10px}.panel select{font-size:12px}#overlay.lobby{background:#050e1938}header button{font-size:10px;padding:6px}.score{gap:4px}footer{justify-content:space-evenly}}
 @media(max-height:520px){footer>div{padding:4px 12px}footer small{display:none}footer h2{margin:0 6px 0 0;font-size:12px}footer p{display:inline}#badge{display:none}#feedback{top:17%}.lobby .grid small,.lobby .lead{display:none}}
 @media(max-width:399px){.score small{font-size:6.5px}.score{padding:5px}.lobby .grid button{font-size:11px}}
