@@ -116,6 +116,7 @@ $('#replay').onclick=stopReplay;
 try{world=createWorld($('#world'));const canvas=world.renderer.domElement;canvas.addEventListener('pointerdown',inputDown);canvas.addEventListener('pointermove',inputMove);canvas.addEventListener('pointerup',inputUp);canvas.addEventListener('pointercancel',resetPointer);window.addEventListener('resize',()=>{world.resize();resetPointer();});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});window.addEventListener('blur',pause);canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$('#hint').textContent='Grafiken pausades. Vänta en stund och fortsätt.';});canvas.addEventListener('webglcontextrestored',()=>world.resize());soundUI();menu();
  let prev=performance.now(),elapsed=0,acc=0;
  function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-prev)/1000,.12);prev=now;if(dt>.033)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);if(slowFrames>120){world.lowQuality();slowFrames=-1e6;}if(paused)return;elapsed+=dt;
+ if(!aiActed)state.keeper.idleClock=elapsed;
  if(replayCursor>=0){
    replayTime+=dt*.45;
    while(replayCursor+1<recording.length&&recording[replayCursor+1].time<=replayTime)replayCursor++;
