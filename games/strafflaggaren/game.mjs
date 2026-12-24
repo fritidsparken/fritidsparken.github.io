@@ -1,8 +1,8 @@
-import {clamp,winner,launch,step,swipe,keeperPose} from './physics.mjs?v=keeper-click-20261103';
+import {clamp,winner,launch,step,swipe,keeperPose} from './physics.mjs?v=keeper-pro-20261224';
 import {arenaAudio} from './audio.mjs';
-import {createWorld} from './scene.mjs?v=keeper-click-20261103';
+import {createWorld} from './scene.mjs?v=keeper-pro-20261224';
 const $=s=>document.querySelector(s), overlay=$('#overlay'),KEY='fp-strafflaggaren-v1';
-let data={wins:0,xp:0,ball:0,kit:0,gloves:0,net:0,arena:0,record:0,completed:[],tutorial:false,sound:true};
+let data={wins:0,xp:0,ball:0,kit:0,gloves:0,net:0,arena:2,record:0,completed:[],tutorial:false,sound:true};
 let storedDifficulty;
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&typeof d==='object'){for(const k of ['wins','xp','ball','kit','gloves','net','arena','record'])if(Number.isFinite(d[k])&&d[k]>=0)data[k]=Math.floor(d[k]);if(Array.isArray(d.completed))data.completed=d.completed.filter(n=>Number.isInteger(n)&&n>=0&&n<5);data.tutorial=!!d.tutorial;data.sound=d.sound!==false;if(d.edition!==2)data.arena=[0,0,1,1,2,3][data.arena]??0;storedDifficulty=Number.isInteger(d.difficulty)?clamp(d.difficulty,0,3):undefined;}}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...data,edition:2,difficulty}));}catch{$('#warning').hidden=false;}};
@@ -134,7 +134,7 @@ try{world=createWorld($('#world'));const canvas=world.renderer.domElement;canvas
  if(state.phase==='run'){state.clock+=dt;const stride=Math.floor(state.clock/.22);if(stride!==stepIndex){audio('step',.6);stepIndex=stride;}if(state.clock>=.65){state.ball=launch(shot.x,shot.y,shot.speed,shot.spin);state.phase='flight';state.clock=0;audio('kick',state.power/29);}}
  if(state.phase==='flight'||state.phase==='result'){const b=state.ball;const slow=state.phase==='flight'&&decisive()&&b.z<2&&b.z>-.3&&!matchMedia('(prefers-reduced-motion: reduce)').matches;acc+=dt*(slow?.48:1);while(acc>=1/240){acc-=1/240;if(aiActed)state.keeper.time+=1/240;if(state.phase==='flight'&&state.role==='shoot'&&!aiActed&&b.age>[.30,.22,.16,.13][difficulty]){const t=Math.max(0,(b.z-.48)/Math.max(1,-b.vz)),error=[1.15,.65,.3,.16][difficulty];dive(b.x+b.vx*t+(Math.random()-.5)*error*2,b.y+b.vy*t-4.905*t*t+(Math.random()-.5)*error);}
  const oldBounce=b.bounce;step(b,1/240,keeperPose(state.keeper).parts);if(oldBounce!==b.bounce)audio('bounce',clamp(Math.abs(b.vy)/5,.12,.82),b.x/4);}
- if(aiActed&&!landingSound&&state.keeper.time>.85){audio('land',.7,state.keeper.tx/4);landingSound=true;}
+ if(aiActed&&!landingSound&&state.keeper.time>.78){audio('land',.7,state.keeper.tx/4);landingSound=true;}
  if(b.hit&&!hitSound){audio(b.hit==='bar'?'bar':'post',1,b.x/4);hitSound=true;}if(b.saved&&!saveSound){audio('save',state.power/29,b.x/4);saveSound=true;}if(b.net&&!netSound){audio('net');netSound=true;}
  if((state.phase==='flight'||resultClock<.65)&&recording.length<450&&elapsed!==lastFrameTime){
     recording.push({time:elapsed,ball:{...b},keeper:{...state.keeper}});lastFrameTime=elapsed;
@@ -150,4 +150,5 @@ try{world=createWorld($('#world'));const canvas=world.renderer.domElement;canvas
  }
  requestAnimationFrame(frame);
 }catch(e){console.error(e);panel('<h1>EN LITEN<br><em>TIME OUT</em></h1><p>Webbläsaren kunde inte starta 3D-grafiken. Prova att öppna spelet i en uppdaterad webbläsare med WebGL aktiverat.</p><a href="../../?view=games" target="_top">← Tillbaka till Fritidsparken</a>');}
+
 
