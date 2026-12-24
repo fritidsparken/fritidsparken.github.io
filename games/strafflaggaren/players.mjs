@@ -1,3 +1,5 @@
+import {assets} from './blender-assets.mjs';
+import {keeperMotion} from './physics.mjs?v=keeper-pro-20261224';
 // Bind-pose surfaces are stored together by material. Adjacent rings blend across
 // elbow, knee and hip joints without opening gaps when the animation bends them.
 const clamp01 = x => Math.min(1, Math.max(0, x));
@@ -70,12 +72,23 @@ function human(T,scene,keeper,materials) {
       const [y,rx,rz,x=0,z=0,w=0]=rings[k];
       for(let j=0;j<=segments;j++){
         const a=TAU*j/segments;
-        d.xyz.push(o[0]+x+rx*Math.sin(a),o[1]+y,o[2]+z+rz*Math.cos(a));
+        const fold=garment?1+.018*Math.sin(a*7+y*49)+.009*Math.cos(a*11-y*67):1;
+        d.xyz.push(o[0]+x+rx*Math.sin(a)*fold,o[1]+y,o[2]+z+rz*Math.cos(a)*fold);
         d.uv.push(j/segments,k/(rings.length-1));
         d.joints.push(index.get(b),next?index.get(next):0,0,0);d.weights.push(1-w,w,0,0);
         if(k&&j){const v=base+k*(segments+1)+j;d.indices.push(v-segments-2,v-segments-1,v, v-segments-2,v,v-1);}
       }
     }
+  }
+  function sculpt(b,m,asset){
+    const d=batch(m),base=d.xyz.length/3,o=origin.get(b);
+    for(let i=0;i<asset.p.length;i+=3){
+      const x=asset.p[i],y=asset.p[i+1],z=asset.p[i+2];
+      d.xyz.push(o[0]+x,o[1]+y,o[2]+z);
+      d.uv.push(.5+Math.atan2(x,z)/TAU,Math.max(0,Math.min(1,(y+.08)/.35)));
+      d.joints.push(index.get(b),0,0,0);d.weights.push(1,0,0,0);
+    }
+    for(const i of asset.i){d.indices.push(base+i);d.lod.push(base+i);}
   }
   function oval(b,m,x,y,z,rx,ry,rz,segs=16){
     const rings=[];for(let i=0;i<=10;i++){const a=Math.PI*i/10-Math.PI/2;
@@ -88,14 +101,13 @@ function human(T,scene,keeper,materials) {
   surface(spine,shirt,[[-.12,.187,.144,0,.004],[-.105,.190,.146],[0,.155,.12],[.12,.18,.13],[.24,.212,.137],[.30,.22,.117],[.34,.168,.095],[.38,.089,.074]],30);
   surface(spine,trim,[[.361,.124,.091],[.376,.103,.084],[.384,.088,.075]],24);
   surface(neck,skin,[[-.045,.068,.06],[.06,.062,.066],[.09,.074,.074]]);
-  surface(head,skin,[[-.012,.036,.059,0,-.025],[.013,.072,.080,0,-.018],[.054,.095,.088,0,-.01],[.10,.108,.098],[.16,.11,.102],[.21,.10,.1],[.25,.072,.083],[.267,.006,.012]],32);
-  oval(head,skin,0,.091,-.097,.022,.043,.027);
-  oval(head,lips,0,.043,-.093,.030,.006,.006);
+  sculpt(head,skin,assets.head);
+  oval(head,lips,0,.043,-.101,.029,.004,.004);
   for(const s of [-1,1]){
     oval(head,skin,s*.107,.091,.004,.022,.040,.019);
-    oval(head,white,s*.045,.126,-.089,.024,.009,.009);
-    oval(head,eyes,s*.044,.126,-.097,.010,.009,.004);
-    oval(head,hair,s*.045,.147,-.087,.028,.005,.008);
+    oval(head,white,s*.045,.126,-.079,.019,.006,.007);
+    oval(head,eyes,s*.044,.126,-.086,.008,.006,.003);
+    oval(head,hair,s*.045,.147,-.098,.023,.004,.004);
   }
   // A hairline that rises over the forehead and follows the back of the skull.
   const hairBatch=batch(hair),start=hairBatch.xyz.length/3,ho=origin.get(head);
@@ -128,8 +140,8 @@ function human(T,scene,keeper,materials) {
     surface(knee,sock,[[-.421,.042,.052],[-.31,.047,.054],[-.20,.067,.077,0,.006],[-.12,.073,.083,0,.005],[-.055,.063,.068],[-.008,.062,.068]]);
     surface(knee,trim,[[-.073,.067,.072],[-.065,.066,.072]]);
     surface(knee,skin,[[-.019,.062,.068],[.016,.062,.068]]);
-    oval(ankle,boot,0,-.014,-.042,.066,.065,.132,24);
-    oval(ankle,sole,0,-.054,-.050,.068,.021,.137);
+    sculpt(ankle,boot,assets.boot);
+    sculpt(ankle,sole,assets.sole);
     for(const side of [-1,1])for(const z of [-.13,-.067,.035])oval(ankle,sole,side*.042,-.074,z,.013,.017,.015,8);
     for(let i=0;i<3;i++)oval(ankle,white,0,.034-i*.007,-.06-i*.02,.030,.005,.005,10);
     sides.push({s,upper,elbow,hand,thigh,knee,ankle});
@@ -168,7 +180,7 @@ export function createPlayers(T,scene){
   const weave=knit(T),mat=(color,options={})=>new T.MeshStandardMaterial({color,roughness:.85,...options});
   const fabric=color=>mat(color,{normalMap:weave,normalScale:new T.Vector2(.21,.21)});
   const m={kit:fabric('#edbf23'),red:fabric('#ba292c'),shorts:fabric('#174583'),keeperShorts:fabric('#202128'),
-    skin:mat('#bd896b',{roughness:.70}),hair:mat('#382c24'),sole:mat('#30353a'),
+    skin:mat('#be8b71',{roughness:.72}),hair:mat('#382c24'),sole:mat('#30353a'),
     boot:mat('#222a31',{roughness:.43}),socks:fabric('#edbe28'),gloves:mat('#d1e890',{roughness:.58}),
     trim:fabric('#233a55'),eyes:mat('#342821'),lips:mat('#a76e59'),white:mat('#eadfcf')};
   const kicker=human(T,scene,false,m),keeper=human(T,scene,true,m);
@@ -192,18 +204,21 @@ export function createPlayers(T,scene){
       limb.upper.rotation.set(-s*stride*.47*lift-.04*breath,0,s*(.15+.19*lift+.26*shotFront+2.02*win));
       limb.elbow.rotation.x=.22+.31*lift+.15*win;
     }
-    const dive=smooth(state.keeper.time/.42),recover=state.phase==='result'?smooth((state.keeper.time-1.15)/.71):0;
-    keeper.root.position.set(pose.x,pose.y+( .94-pose.y)*recover,.48);
-    keeper.root.rotation.z=pose.angle*(1-recover);keeper.spine.rotation.x=-.09*(1-dive)+.09*recover;
-    keeper.head.rotation.x=.04*Math.sin(t*2.3)-.12*dive*(1-recover);
-    keeper.hip.rotation.z=.025*breath*(1-dive);keeper.spine.scale.z=1+.014*breath;
-    const reach=dive*(1-recover),height=state.keeper.ty-.94;
+    const motion=keeperMotion(state.keeper);
+    keeper.root.position.set(pose.x,pose.y,.48);
+    keeper.root.rotation.z=pose.angle;
+    keeper.spine.rotation.set(motion.spine,0,0);
+    keeper.head.rotation.set(motion.head,0,0);
+    keeper.hip.rotation.set(0,0,0);
+    keeper.spine.scale.set(1,1,1);
     for(const limb of keeper.sides){
-      const s=limb.s,cheer=end*(b?.saved?1:0)*recover;
-      limb.upper.rotation.z=s*(.96+.045*Math.sin(t*3+s)+( .36+height*.38)*reach+1.25*cheer);
-      limb.upper.rotation.x=.17+.17*reach;limb.elbow.rotation.x=.24+.12*(1-reach);
-      limb.hand.rotation.z=s*.1;limb.thigh.rotation.set(.24-.18*reach,0,s*(.23+.12*reach));
-      limb.knee.rotation.x=-.44+.33*reach;limb.ankle.rotation.x=.18*(1-reach);
+      const a=motion.limbs[limb.s===-1?0:1];
+      limb.upper.rotation.set(...a.upper);
+      limb.elbow.rotation.set(...a.elbow);
+      limb.hand.rotation.set(...a.hand);
+      limb.thigh.rotation.set(...a.thigh);
+      limb.knee.rotation.set(...a.knee);
+      limb.ankle.rotation.set(...a.ankle);
     }
   }
   return {kicker,keeper,kit:m.kit,gloves:m.gloves,animate};
@@ -247,3 +262,4 @@ export function createMatchBall(T,scene){
   const ball=new T.Mesh(new T.SphereGeometry(.11,36,24),ballMat);ball.castShadow=true;ball.receiveShadow=true;ball.userData.footballActor=true;scene.add(ball);
   return {ball,ballMat};
 }
+
