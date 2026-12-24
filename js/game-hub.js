@@ -1,5 +1,6 @@
 (() => {
   const games=[
+    {id:'pingis',title:'Pingis Legends',tag:'MATCH · TRÄNING',type:'3D · Bordtennis',image:'../games/pingis/icon.png',text:'Följ bollen, placera returerna och smasha! Spela till 11 mot datorn eller slå ditt rekord i träning.',url:'./games/pingis/'},
     {id:'monster-truck-legends',title:'Monster Truck Legends',tag:'TIDJAKT · DUELL · 1–2 SPELARE',type:'3D · Monstertruck',image:'../games/monster-truck-legends/icon.webp',text:'Krossa 24 bilar på tid, kör fritt eller möt datorn eller en kompis i en duell på samma skärm.',url:'./games/monster-truck-legends/' },
     {id:'construction-legends',title:'Construction Legends',tag:'FRI LEK · FÖRSTA LASSET',type:'3D · Byggmaskiner',image:'../games/construction-legends/icon.webp',text:'Kör grävmaskin och dumper i Kvarnvik. Gräv gropar, bygg högar och lasta flaket. Lek fritt eller prova ditt första uppdrag!',url:'./games/construction-legends/'},
     {id:'rift-atv',title:'RIFT ATV',tag:'6 BANOR · TURNERING',type:'3D · Racing',image:'../games/rift-atv/icon.webp',text:'Kör i solnedgång och skymning, vinn RIFT-cupen och se ditt bästa hopp i slowmotion.',url:'./games/rift-atv/' },
