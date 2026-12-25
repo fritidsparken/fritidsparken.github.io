@@ -1,16 +1,31 @@
-import {STEP,END,names,tick,makeRun,ramps,goals,goalNames,clamp} from './course.js';
-import {build} from './scene.js';
-import {makeSound} from './sound.js';
+import {nyc,STEP,END,FINISH,names,tick,makeRun,ramps,goals,goalNames,clamp} from './course.js?v=ny2';
+import {build} from './scene.js?v=ny2';
+import {makeSound} from './sound.js?v=ny2';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('sv-SE');
-const dataKey='fp-skate-sf-v1',sound=makeSound(),dialog=$('panel'),stick=$('stick');
+const dataKey=nyc?'fp-skate-ny-v1':'fp-skate-sf-v1',sound=makeSound(),dialog=$('panel'),stick=$('stick');
+$(nyc?'ny':'sf').setAttribute('aria-current','page');
+document.title='Skatepark – '+(nyc?'Manhattan, New York':'San Francisco Downhill')+' | Fritidsparken';
+if(nyc){
+ $('citytitle').textContent='New York City';
+ document.querySelector('#copy h1').textContent='Manhattan';
+ document.querySelector('.sub').innerHTML='Flatiron <span>⟶</span> Central Park <b>·</b> 1,92 km';
+ $('alternate').textContent='San Francisco ↗';$('alternate').href='./';
+ $('street').setAttribute('aria-label','Skateboard på Manhattan i New York');
+ $('eyebrow').textContent='Skatepark / Manhattan';
+ $('loader').querySelector('span').textContent='Bygger Manhattan';
+}
 const state={rider:0,camera:0,help:true,audio:true,best:0};
 try{
  const saved=JSON.parse(localStorage.getItem(dataKey));
  if(saved){state.rider=saved.rider===1?1:0;state.audio=saved.audio!==false;state.help=saved.help!==false;
  state.best=Number(saved.best)||0;state.camera=[0,1,2].includes(saved.camera)?saved.camera:0}
+ const prefs=JSON.parse(localStorage.getItem('fp-downhill-prefs'));
+ if(prefs)for(const prop of ['rider','audio','help','camera'])if(typeof prefs[prop]===typeof state[prop]&&[true,false,0,1,2].includes(prefs[prop]))state[prop]=prefs[prop];
+ if(state.rider!==1)state.rider=0;
 }catch{}
 let scene,run,mode='menu',last=0,stashed=0,frame=0,notice='',expiry=0,awardUntil=0,loading=false;
-let keySet=new Set(),controlId=null,cx=0,cy=0,analogX=0,analogY=0,nextJump=0;
+const queue=[];
+let keySet=new Set(),controlId=null,cx=0,cy=0,analogX=0,analogY=0;
 const mobile=matchMedia('(pointer:coarse)');
 function touch(v){document.body.classList.toggle('touch',v)}
 touch(mobile.matches);
@@ -21,12 +36,12 @@ function renderSettings(){
  $('assist').textContent=state.help?'Hopphjälp på':'Hopphjälp av';
  $('view').textContent=['Trickkamera','Följkamera','Överblick'][state.camera];
  $('record').textContent=state.best?'Rekord '+fmt(state.best)+' p':'';
- try{localStorage.setItem(dataKey,JSON.stringify(state))}catch{}
+ try{localStorage.setItem(dataKey,JSON.stringify(state));const {best,...preferences}=state;localStorage.setItem("fp-downhill-prefs",JSON.stringify(preferences))}catch{}
 }
 renderSettings();
 for(const b of document.querySelectorAll('[data-rider]'))b.onclick=()=>{state.rider=+b.dataset.rider;renderSettings()};
 function clear(){
- keySet.clear();controlId=null;nextJump=analogX=analogY=0;stick.querySelector('i').style.transform='';
+ keySet.clear();controlId=null;queue.length=0;analogX=analogY=0;stick.querySelector('i').style.transform='';
 }
 function setMode(m){
  mode=m;clear();cancelAnimationFrame(frame);sound.mute(m!=='play'||!state.audio);
@@ -42,6 +57,11 @@ function pop(txt,val=''){
 }
 function event(type,value,bonus){
  if(type==='points'){pop(value,'+'+fmt(bonus));return}
+ if(type==='chain')note(value,.77);
+ if(type==='line'){
+   clear();$('hud').classList.add('crossed');$('arrival').hidden=false;
+   $('arrival').querySelector('span').textContent=timeText(run.finishTime);
+ }
  if(type==='hit'){pop('Upp igen!','Kombon bröts')}
  if(type==='finish'){finish();return}
  sound.event(type,value);
@@ -49,7 +69,7 @@ function event(type,value,bonus){
 function ui(){
  const p=run;
  $('place').textContent=names[p.region];
- $('distance').textContent=fmt(Math.max(0,END+14-p.s))+' m';
+ $('distance').textContent=fmt(Math.max(0,FINISH-p.s))+' m';
  $('dot').style.transform='scaleX('+clamp((p.s-14)/END)+')';
  $('kmh').textContent=fmt(p.v*3.6);$('points').textContent=fmt(p.points);
  $('combo').textContent=p.combo>1?'×'+p.combo:'';
@@ -67,12 +87,12 @@ function ui(){
    else if(r){
      const d=r.x-p.x;
      text=Math.abs(d)<r.w/2-.17?'Rakt på rampen!':d>0?'Ramp åt höger  →':'←  Ramp åt vänster';
-   }else if(p.s<28)text='Sikta på pilarna!';
+   }else if(p.s<28)text='Sikta på pilarna!';else if(p.s>152&&p.s<183)text='Prova Volt + 360°';
  }
  $('advice').textContent=text;
 }
 function play(){
- run=makeRun(state.help);expiry=awardUntil=0;notice='';ui();
+ run=makeRun(state.help);expiry=awardUntil=0;notice='';$('arrival').hidden=true;$('hud').classList.remove('crossed');ui();
  if(dialog.open)dialog.close();
  scene.resize();scene.draw(run,state.rider,state.camera,0);setMode('play');
 }
@@ -88,7 +108,7 @@ async function start(){
    play();
  }catch(e){
    console.error(e);setMode('menu');
-   $('fault').textContent='3D-vyn kunde inte starta. Ladda om sidan eller öppna skateparkerna.';
+   $('fault').textContent=/WebGL/i.test(String(e))?'Spelet behöver WebGL. Öppna sidan i en webbläsare med grafikacceleration.':'3D-vyn kunde inte starta. Ladda om sidan eller öppna skateparkerna.';
  }finally{
    $('loader').hidden=true;$('start').disabled=$('showguide').disabled=false;loading=false
  }
@@ -101,7 +121,7 @@ function loop(ms){
  if(run.air?.big&&state.camera===0)slow=1-.39*Math.sin(Math.PI*clamp(run.air.t/run.air.span))**2;
  stashed+=dt*slow;
  while(stashed>=STEP&&mode==='play'){
-   k.jump=nextJump;nextJump=0;tick(run,k,STEP,event);stashed-=STEP;
+   k.jump=queue.shift()||0;tick(run,k,STEP,event);stashed-=STEP;
  }
  if(mode==='play'){
   scene.draw(run,state.rider,state.camera,dt);ui();
@@ -110,23 +130,52 @@ function loop(ms){
 }
 function panel(m){
  if(dialog.open||loading)return;
- setMode(m);$('heading').textContent=m==='guide'?'Så spelar du':m==='paused'?'Paus':'Framme vid Pier 39!';
+ setMode(m);$('heading').textContent=m==='guide'?'Så spelar du':m==='paused'?'Paus':nyc?'I mål i Central Park!':'Framme vid Pier 39!';
  $('instructions').hidden=m==='finish';$('results').hidden=m!=='finish';$('extra').hidden=m==='guide';
  $('restart').hidden=m==='finish';$('resume').textContent=m==='guide'?'Tillbaka':m==='paused'?'Fortsätt':'Åk igen';
+ $('breakdown').hidden=m!=='finish';
  dialog.showModal();dialog.scrollTop=0;
+ if(m==='finish'){$('results').scrollTop=0;scoreNav()}
 }
+function scoreNav(){
+ const list=$('results'),button=$('breakdown');
+ if(mode!=='finish'||!dialog.open)return;
+ button.hidden=list.scrollHeight<=list.clientHeight+1;
+ button.textContent=list.scrollTop>1?'Översikt ↑':'Alla poäng ↓';
+}
+$('breakdown').onclick=()=>{
+ const list=$('results');
+ list.scrollTop=list.scrollTop>1?0:list.querySelector('table').getBoundingClientRect().top-list.getBoundingClientRect().top-32;
+ scoreNav();
+};
+$('results').onscroll=scoreNav;
+window.addEventListener('resize',scoreNav);
 function back(){
  if(!dialog.open)return;
  dialog.close();if(mode==='finish'){play();return}
  if(mode==='paused'){if(state.audio)sound.unlock();setMode('play')}else setMode('menu')
 }
+function timeText(seconds){
+ const t=Math.round(seconds*100);
+ return Math.floor(t/6000)+':'+String(Math.floor(t/100)%60).padStart(2,'0')+','+String(t%100).padStart(2,'0');
+}
 function finish(){
  const p=run,win=p.points>state.best;
  if(win){state.best=p.points;renderSettings()}
  const g=goals(p);
- $('results').innerHTML='<strong>'+fmt(p.points)+' p'+(win?' · Rekord!':'')+'</strong><p>'+fmt(p.clock)+' sekunder &nbsp; · &nbsp; Bästa kombo ×'+p.maxCombo+'</p><ul>'+
-  goalNames.map((text,i)=>'<li>'+(g[i]?'✓':'○')+' &nbsp; '+text+' &nbsp; ('+[p.trams,p.grinds,p.specials][i]+')</li>').join('')+'</ul>';
- panel('finish');
+ const rows=Object.entries(p.ledger).sort((a,b)=>b[1].points-a[1].points);
+ const stats=[['Tid',timeText(p.finishTime)],['Toppfart',fmt(p.peak*3.6)+' km/h'],['Bästa kombo','×'+p.maxCombo],['Längst i luften',p.longest.toFixed(2).replace('.',',')+' s'],
+ ['Hopp',p.jumps],['Bilar',p.cars],...(nyc?[['Taxi',p.taxis],['Bussar',p.buses],['Bänkar',p.benches],['Avancerade',p.stunts]]:[['Spårvagnar',p.trams]]),['Räcken',p.grinds],['Takhopp',p.roofs],['Wallrides',p.slides],['Special',p.specials],['Krockar',p.crashes]];
+ $('results').innerHTML='<div class="total"><strong>'+fmt(p.points)+' p</strong><span>'+(win?'Nytt rekord!':'Rekord '+fmt(state.best)+' p')+'</span></div>'+
+   '<div class="summary">'+(state.rider?'Maya':'Leo')+' · '+fmt(END)+' m · Hopphjälp '+(p.assist?'på':'av')+'</div>'+
+   '<div class="stats">'+stats.map(([name,value])=>'<div>'+name+'<b>'+value+'</b></div>').join('')+'</div>'+
+   '<h3>Uppdrag <span>'+g.filter(Boolean).length+' / 3</span></h3><ul>'+goalNames.map((text,i)=>'<li class="'+(g[i]?'ok':'')+'">'+(g[i]?'✓ ':'○ ')+text+'</li>').join('')+'</ul>'+
+   '<h3>Alla poäng <span>inkl. kombobonus</span></h3>'+
+   '<table><thead><tr><th>Trick eller hinder</th><th>Antal</th><th>Poäng</th></tr></thead><tbody>'+
+   rows.map(([name,r])=>'<tr><td>'+name+'</td><td>'+r.count+'</td><td>'+fmt(r.points)+'</td></tr>').join('')+
+   '</tbody><tfoot><tr><th colspan="2">Totalt</th><th>'+fmt(p.points)+' p</th></tr></tfoot></table>';
+ scene.draw(p,state.rider,state.camera,STEP);
+ panel('finish');dialog.scrollTop=0;
 }
 function changeCamera(){
  state.camera=(state.camera+1)%3;renderSettings();if(mode==='play')note($('view').textContent)
@@ -135,10 +184,13 @@ function jump(n){
  if(mode!=='play')return;
  if(n===5&&run.special<.999){note('Fyll mätaren med trick');return}
  if(run.air&&n===5){note('Tryck på special på marken');return}
- nextJump=n;
+ if(run.crossed)return;
+ if(n===6&&(analogY<-.55||keySet.has('up')))n=7;
+ if(n===2&&(analogY>.45||keySet.has('down')))n=3;
+ if(queue.length<2)queue.push(n);
 }
 const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
-const flips={Space:1,KeyX:2,KeyV:3,KeyZ:4,KeyF:5};
+const flips={Space:1,KeyX:2,KeyV:3,KeyZ:4,KeyF:5,KeyB:6,KeyN:7};
 window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  const c=e.code;
@@ -174,7 +226,7 @@ stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{
 };
 for(const b of document.querySelectorAll('[data-act]')){
  b.onpointerdown=e=>{e.preventDefault();jump(+b.dataset.act)};
- b.onclick=e=>{if(!e.detail)jump(+b.dataset.act)};
+ b.onclick=e=>{if(!e.detail&&!e.pointerType)jump(+b.dataset.act)};
 }
 $('camera').onclick=$('view').onclick=changeCamera;
 $('start').onclick=start;$('showguide').onclick=()=>panel('guide');$('pause').onclick=()=>panel('paused');

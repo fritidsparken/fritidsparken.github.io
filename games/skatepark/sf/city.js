@@ -1,6 +1,7 @@
-import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,paint,geo,shadow} from './mesh.js';
-import {BLOCK,COUNT,END,clamp,ease,rng,names,center,height,slope,turn,ground,ramps,rampY,rails,railY,walls,cones,vehicle,traffic} from './course.js';
-import {vehicles} from './vehicles.js';
+import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,paint,geo,shadow} from './mesh.js?v=ny2';
+import {nyc,BLOCK,COUNT,END,clamp,ease,rng,names,center,height,slope,turn,ground,ramps,rampY,rails,railY,walls,cones,vehicle,traffic} from './course.js?v=ny2';
+import {manhattan} from './manhattan.js?v=ny2';
+import {vehicles} from './vehicles.js?v=ny2';
 const T=window.THREE;
 const C=(s,x,y=0)=>V(center(s)+x,height(s)+y,-s);
 const pole=0x304044,dark=0x343338;
@@ -45,7 +46,7 @@ function materials(t){
  const concrete=diff(t.paving,0xd4c5b7);
  const decal=canvas(1024,256,(c,W,H)=>{
    c.fillStyle='#19535b';c.fillRect(0,0,W,H);c.strokeStyle='#f0b666';c.lineWidth=11;c.strokeRect(14,14,W-28,H-28);
-   c.font='900 158px sans-serif';c.fillStyle='#fce4b5';c.textAlign='center';c.fillText('PACIFIC   /   SKATE',512,181,937);
+   c.font='900 158px sans-serif';c.fillStyle='#fce4b5';c.textAlign='center';c.fillText(nyc?'BROOKLYN   /   SKATE':'PACIFIC   /   SKATE',512,181,937);
  });
  const metal=diff(null,0x737576);
  const sign=canvas(256,256,(c,W,H)=>{
@@ -67,7 +68,7 @@ function materials(t){
   mural:diff(decal,0xffffff,{side:T.DoubleSide}),stop:diff(sign,0xffffff,{side:T.DoubleSide}),tower:diff(tower)};
 }
 function roads(g,i,m){
- const b=BLOCK*i,e=b+BLOCK,garden=i===3||i===4,track=i>=6&&i<=10;
+ const b=BLOCK*i,e=b+BLOCK,garden=!nyc&&(i===3||i===4),track=!nyc&&i>=6&&i<=10;
  const street=garden?m.brick:m.asphalt;
  surface(g,street,b,e,-7.65,7.65,0,garden?3.5:5.7,120);
  for(const side of [-1,1]){
@@ -103,13 +104,15 @@ function roads(g,i,m){
    }
    surface(g,m.asphalt,e-8,e+8,side>0?14:-94,side>0?94:-14,-.013,5.7,2);
    const cx=center(e);
+   if(e!==END){
    box(g,0x897d6c,cx+side*80,height(e)+9,-e,13,28,63);
    for(let n=-2;n<=2;n++){
      const x=cx+side*73.42,y=height(e)-.6,z=-e+n*10.4;
      const id=(n+4+i)%6;
      quad(g,m.facade,V(x,y,z-side*5.2),V(x,y,z+side*5.2),V(x,y+21,z-side*5.2),V(x,y+21,z+side*5.2),id/6,0,(id+1)/6,1);
    }
-   for(const sideStreet of [-1,1]){
+   }
+   for(const sideStreet of e===END?[1]:[-1,1]){
     const z=-e+sideStreet*6.86;
     box(g,0xb7ac9a,cx+side*45,height(e)+.043,z,60,.082,2.77);
     box(g,0xaf4730,cx+side*45,height(e)+.046,-e+sideStreet*5.47,60,.1,.152);
@@ -117,7 +120,7 @@ function roads(g,i,m){
      const x=cx+side*(21.6+17*n);
      const treeRoot=group(g,x,height(e)+.08,z);
      const q=n===0?8.5:10.1;
-     quad(treeRoot,m.trees,V(0,0,-q*.5),V(0,0,q*.5),V(0,q,-q*.5),V(0,q,q*.5),0,0,.643,1);
+     quad(treeRoot,m.trees,V(0,0,-q*.5),V(0,0,q*.5),V(0,q,-q*.5),V(0,q,q*.5),0,0,nyc?.46:.643,1);
      rod(treeRoot,pole,V(4,0,0),V(4,5,0),.097,.05,6);
     }
     for(let n=0;n<5;n++){
@@ -126,6 +129,10 @@ function roads(g,i,m){
      const id=(n*2+i)%6;
      box(g,0xb7a798,x,height(e)+h/2,z,10.25,h,13.43);
      quad(g,m.facade,pt(5.15*sideStreet,0),pt(-5.15*sideStreet,0),pt(5.15*sideStreet,h),pt(-5.15*sideStreet,h),id/6,0,(id+1)/6,1,.62,1);
+     if(!n){
+       const endPt=(d,y)=>V(x-5.176*side,height(e)+y,z+side*d);
+       quad(g,m.facade,endPt(-6.72,0),endPt(6.72,0),endPt(-6.72,h),endPt(6.72,h),id/6,0,(id+1)/6,1,.65,1);
+     }
     }
    }
    for(let j=0;j<2;j++){
@@ -136,7 +143,7 @@ function roads(g,i,m){
     }
    }
  }
- for(const x of [-.75,.75]){
+ if(!nyc)for(const x of [-.75,.75]){
    box(g,dark,center(e),height(e)+.014,-e+x,145,.014,.15);
    box(g,0xb1aaa0,center(e),height(e)+.028,-e+x,145,.012,.075);
  }
@@ -376,7 +383,7 @@ function skyline(scene,t,m){
  const sky=group(scene),tex=t.bay;
  // A distant panorama on a curved horizon, behind fully modelled city blocks.
  const q=strip(sky,new T.MeshBasicMaterial({map:tex,fog:false,side:T.DoubleSide,depthWrite:false}),-PI,PI,(a,i)=>{
-   return [V(330*Math.sin(a),i?320:-170,-330*Math.cos(a)),1-Math.abs(1-((.24+a/1.76+4)%2)),i]
+   return [V(330*Math.sin(a),nyc?(i?309:-128):(i?320:-170),-330*Math.cos(a)),1-Math.abs(1-((.24+a/1.76+4)%2)),i]
  },128);
  q.renderOrder=-10;q.frustumCulled=false;
  const city=group(scene),R=rng(844);
@@ -387,18 +394,25 @@ function skyline(scene,t,m){
   box(city,0x8e8883,x,H-51,-s,9,3.7,11);
  }
  batch(city,true);city.traverse(o=>o.castShadow=false);
+ if(nyc)return (p,camera)=>{
+  sky.position.copy(camera.position);
+  city.position.set(center(p.s)*.43,height(p.s)+11,-p.s*.995);city.visible=p.s<1140;
+ };
  const water=group(scene,0,height(END)-1.77,-END-152);
- const sea=put(water,new T.PlaneGeometry(700,278,2,2),mat(0x418197,.32,.23));sea.rotation.x=-PI/2;
+ const sea=put(water,new T.PlaneGeometry(730,400,2,2),mat(0x418197,.32,.23));sea.rotation.x=-PI/2;
  const bridge=group(scene,1,height(END),-END-95);
  for(const x of [-31,31]){
    for(const dx of [-2.46,2.46])rod(bridge,0xb24630,V(x+dx,-6,0),V(x+dx,35,0),1.192,.801,4);
    for(const y of [5,12,21,28,33])box(bridge,0xc35436,x,y,0,5.22,1.51,1.01);
  }
- box(bridge,0xbc5032,0,7,0,246,1.65,5.4);
+ box(bridge,0xbc5032,0,7,0,726,1.65,5.4);
  const cable=x=>12+22*((Math.abs(x)-62*Math.round(x/62))/31)**2;
- for(let x=-90;x<90;x+=2){
+ for(let x=-188;x<188;x+=2){
     rod(bridge,0xbe5c3c,V(x,cable(x),1),V(x+2,cable(x+2),1),.213);
     rod(bridge,0xb34b31,V(x,7,1),V(x,cable(x),1),.089);
+ }
+ for(const x of [-155,-93,93,155]){
+   box(bridge,0xad4837,x,12,0,3.8,46,3.319);
  }
  batch(bridge,true);bridge.traverse(o=>o.castShadow=false);
  return (p,camera)=>{
@@ -408,8 +422,10 @@ function skyline(scene,t,m){
 }
 export async function buildCity(scene,t,progress){
  const m=materials(t),sky=skyline(scene,t,m),cars=vehicles(scene,t),blocks=[];
+ const ny=nyc?manhattan(scene,t,m,{C,quad,strip,surface,specials,roads,lamp,details,flowers}):null;
+ if(ny)ny.terrace();
  for(let i=0;i<COUNT;i++){
-   const o=block(i,m);scene.add(o);blocks.push(o);progress((i+1)/COUNT);
+   const o=nyc?ny.block(i):block(i,m);scene.add(o);blocks.push(o);progress((i+1)/COUNT);
    if(i%2===0)await new Promise(r=>setTimeout(r,0))
  }
  const c=group();
@@ -419,26 +435,65 @@ export async function buildCity(scene,t,progress){
  batch(c,true);
  const models=cones.map(o=>{const mesh=c.clone();scene.add(mesh);return [o,mesh]});
  const end=group(scene,0,height(END),-END);
+ if(!nyc){
  // The far half of the last crossing does not have a following city block.
  const apron=group(scene);surface(apron,m.asphalt,END,END+8.025,-14,14,0,5.7,4);batch(apron,true);
- for(let j=0;j<20;j++){
-   const x=(j%2?1:-1)*10.89;
+ // Continuous waterfront foundations, arcades and boats remain visible when the camera turns.
+ box(end,0x775f4d,0,-1.47,5,212,2.77,26);
+ for(const side of [-1,1]){
+   for(let j=0;j<6;j++){
+     const x=side*(21.41+12*j),z=-6;
+     box(end,j%2?0xa35d49:0x867a62,x,3.872,1.13,12.096,8.06,14.18);
+     const k=(j+1)%3;
+     quad(end,m.shops,V(x+6,0,z-.063),V(x-6,0,z-.063),V(x+6,7.88,z-.063),V(x-6,7.88,z-.063),(k+.01)/3,0,(k+.99)/3,.98);
+     if(!j){
+       const pt=(d,y)=>V(x-side*6.085,y,1.13+d*side);
+       quad(end,m.facade,pt(-7,0),pt(7,0),pt(-7,7.89),pt(7,7.89),.3334,0,.499,.48);
+     }
+     box(end,0x364b48,x,8.02,z+.14,12.133,.399,1.206)
+   }
+   for(let j=0;j<4;j++){
+     const boat=group(end,side*(24+13*j),-1.687,-25-8*j);boat.rotation.y=side*(j*.38-.8);
+     oval(boat,j%2?0xc94528:0xedece2,0,0,0,3.01,.649,1.022);
+     rod(boat,0x283434,V(),V(0,7.936,0),.059);
+     quad(boat,new T.MeshLambertMaterial({color:0xfff0cc,side:T.DoubleSide}),V(.11,.681,0),V(2.782,.681,0),V(.11,7.77,0),V(.149,7.77,0));
+   }
+ }
+ for(const side of [-1,1]){
+    for(let n=0;n<15;n++){
+      const x=side*11.48,z=-10-3.44*n;
+      rod(end,0x5d4930,V(x,1.16,z),V(x,1.16,z-3.44),.048,.048,6);
+      if(!(n%3)){
+        rod(end,0x303b39,V(x,0,z),V(x,3.98,z),.081);
+        oval(end,0xffe6ae,x,4.21,z,.236,.326,.236);
+        rod(end,0x36423e,V(x,4.44,z),V(x,4.68,z),.31,.04);
+      }
+    }
+ }
+ for(let j=0;j<32;j++){
+   const x=(j%2?1:-1)*11.48;
    rod(end,0x725031,V(x,-2,-10-j*1.72),V(x,1.42,-10-j*1.72),.171,.158);
  }
- box(end,mat(0xc39561,.86,0,{map:t.wood}),0,-.183,-26.48,24,.356,36.98);
- for(let j=0;j<98;j++)box(end,0x705038,0,-.011,-8.25-j*.37,23.98,.016,.019);
+ box(end,mat(0xc39561,.86,0,{map:t.wood}),0,-.183,-36.48,24,.356,56.98);
+ for(let j=0;j<152;j++)box(end,0x705038,0,-.011,-8.25-j*.37,23.98,.016,.019);
+ }
+ for(let j=0;j<44;j++)for(let row=0;row<3;row++)
+   box(end,(row+j)%2?0x202426:0xfff3d9,(j-21.5)*.49,.004,-14+(row-1)*.49,.49,.012,.49);
  batch(end,true);
  
  for(const s of [-1,1])rod(end,pole,V(10.88*s,0,-14),V(10.88*s,9.23,-14),.192);
  const banner=canvas(1536,192,(c,w,h)=>{
-   c.fillStyle='#f95524';c.fillRect(0,0,w,h);c.fillStyle='#fff2c5';c.textAlign='center';c.font='bold 129px sans-serif';c.fillText('PIER 39    /    MÅL',768,141);
+   c.fillStyle='#f95524';c.fillRect(0,0,w,h);c.fillStyle='#fff2c5';c.textAlign='center';c.font='bold 129px sans-serif';c.fillText(nyc?'CENTRAL PARK    /    MÅL':'PIER 39    /    MÅL',768,141);
    for(const x of [0,1344])for(let i=0;i<4;i++)for(let j=0;j<4;j++) if((i+j)%2)c.fillRect(x+48*i,j*48,48,48);
  });
- put(end,new T.PlaneGeometry(21.79,2.06),new T.MeshLambertMaterial({map:banner,side:T.DoubleSide}),0,8.23,-14);
+ for(const side of [1,-1]){
+   const sign=put(end,new T.PlaneGeometry(21.79,2.06),new T.MeshLambertMaterial({map:banner}),0,8.23,-14+side*.025);
+   if(side<0)sign.rotation.y=PI;
+ }
  return (p,cam)=>{
-   sky(p,cam);cars(p);
+   sky(p,cam);cars(p);ny?.animate(p,cam);
    for(let i=0;i<COUNT;i++){
-     const b=blocks[i];b.visible=i*BLOCK<p.s+204&&(i+1)*BLOCK>p.s-27;
+     const b=blocks[i];b.visible=i*BLOCK<p.s+204&&(i+1)*BLOCK>p.s-(p.s>END?72:27);
      if(!b.visible)continue;
      const near=i*BLOCK<p.s+45;
      if(near!==b.userData.near){

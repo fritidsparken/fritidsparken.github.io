@@ -1,5 +1,5 @@
-import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,shadow} from './mesh.js';
-import {carColors,traffic,center,height,slope,turn,vehicle} from './course.js';
+import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,shadow} from './mesh.js?v=ny2';
+import {nyc,carColors,traffic,center,height,slope,turn,vehicle} from './course.js?v=ny2';
 const T=window.THREE;
 const chrome=mat(0xe0ded8,.2,.81),rubber=0x1e1b1a,dark=0x30292b;
 function sign(g,text,base,ink,w,h,x,y,z,angle=0){
@@ -98,6 +98,7 @@ function car(t,id){
     oval(g,chrome,0,.751,2.254,.075,.031,.024);
    }
  }
+ if(nyc&&id===0){for(const side of [-1,1]){sign(g,'NYC  ◉','#efaa1f','#161819',.705,.194,-.263,.536,.954*side,side<0?PI:0)}}
  if(id===0){box(g,dark,0,roof+.095,.123,.458,.133,.16);box(g,0xffd060,0,roof+.112,.126,.42,.119,.162);sign(g,"TAXI","#ffdc79","#241e14",.423,.102,0,roof+.113,.21)}
  if(sport){box(g,paint,0,.932,2,1.78,.054,.21);for(const s of [-1,1])box(g,dark,.568*s,.89,2,.07,.095,.102)}
  batch(g);shadow(g,t,3.65,6.78,.94);return g;
@@ -153,6 +154,62 @@ function cable(t){
  }
  batch(g);shadow(g,t,13.8,4.31,.91);return g
 }
+// Northbound crosstown bus and NYC Parks cast iron benches.
+function transit(t){
+ const g=group(),blue=mat(0x125599,.33,.31),ivory=0xf0f0e2,glass=mat(0x232e36,.14,.57);
+ box(g,0x151d27,0,.524,0,9.91,.54,2.24);
+ box(g,blue,0,.965,0,10.05,1.18,2.408);
+ box(g,ivory,0,1.33,0,10.114,.745,2.41);
+ box(g,glass,0,2.096,0,10.12,1.228,2.376);
+ box(g,ivory,0,2.826,0,10.08,.245,2.43);
+ box(g,blue,0,2.957,0,9.97,.055,2.427);
+ box(g,0xcacbc3,-.93,3.073,0,5.749,.28,2.097);
+ for(const x of [-2.4,.51]){
+  rod(g,0x3d474e,V(x,3.19,0),V(x,3.247,0),.64,.64,24);
+  for(let j=0;j<7;j++)box(g,0x707980,x,3.25,(j-3)*.153,1-.041*Math.abs(j),.024,.048)
+ }
+ for(const s of [-1,1]){
+  const z=s*1.216;
+  box(g,0xf5c62a,0,1.033,z,10.14,.074,.029);
+  box(g,blue,0,1.407,z,10.13,.073,.03);
+  for(let n=0;n<11;n++){
+   const x=-4.988+.996*n;
+   box(g,dark,x,2.11,s*1.193,.08,1.24,.043);
+   if(n<10){box(g,chrome,x+.499,2.433,s*1.196,.971,.025,.02);
+    box(g,0xffdba0,x+.49,2.823,s*1.222,.135,.051,.035)}
+  }
+  for(const x of [-3.34,3.34]){
+   const pin=v=>V(x,.502,s*v);
+   rod(g,0x161a1c,pin(.928),pin(1.235),.524,.524,24);
+   rod(g,chrome,pin(1.236),pin(1.264),.327,.304,24);
+   rod(g,0x556166,pin(1.264),pin(1.293),.15,.137,18);
+   for(let j=0;j<8;j++){
+    const a=PI*j/4,u=x+Math.sin(a)*.23,y=.503+Math.cos(a)*.23;
+    rod(g,dark,V(u,y,1.265*s),V(u,y,1.27*s),.036,.036,6)
+   }
+  }
+  for(const x of [-1.4,4.433]){
+   box(g,0x202830,x,1.513,z,.988,2.14,.056);
+   for(const a of [-1,1])box(g,glass,x+a*.237,1.543,s*1.249,.381,1.845,.023);
+  }
+  sign(g,'M42    •    CROSSTOWN','#131b1c','#ffbe42',2.52,.328,.87,2.461,1.228*s,s<0?PI:0);
+  sign(g,'NEW YORK CITY   /   TRANSIT','#0a5299','#faf4d5',2.66,.35,.951,1.235,1.245*s,s<0?PI:0);
+  box(g,0x263646,5.077*s,.499,0,.098,.25,2.403);
+  for(const j of [-1,1]){box(g,0xffe6a2,5.074*s,.947,j*.818,.09,.16,.41);box(g,dark,5.095*s,2.127,1.337*j,.12,.324,.19)}
+ }
+ batch(g);shadow(g,t,13.4,4.55,.93);return g;
+}
+function parkBench(t){
+ const g=group();
+ for(let j=0;j<5;j++)box(g,0x995026,0,.493,j*.116-.232,3.02,.054,.107);
+ for(let j=0;j<4;j++)box(g,0xba6637,0,.584+j*.116,-.224-j*.022,3.02,.099,.063).rotation.x=-.14;
+ for(const x of [-1.28,1.28]){
+   for(const a of [-1,1])rod(g,0x174139,V(x,0,a*.256),V(x,.496,a*.151),.06,.044,8);
+   line(g,0x174139,[V(x,.16,.215),V(x,.71,.216),V(x,.746,-.162),V(x,.76,-.28),V(x,.501,-.213)],.035);
+   rod(g,0x214037,V(x,.433,-.2),V(x,.958,-.341),.039,.044,8)
+ }
+ batch(g);shadow(g,t,4.1,1.72,.88);return g
+}
 export function vehicles(scene,t){
  // Static radiance from the same skyline and coloured houses used by the street.
  const faces=Array.from({length:6},(_,n)=>canvas(256,256,(c,w,h)=>{
@@ -165,14 +222,14 @@ export function vehicles(scene,t){
    else c.drawImage(t.bay.image,0,0,256,167);
  }).image);
  const env=new T.CubeTexture(faces);env.colorSpace=T.SRGBColorSpace;env.needsUpdate=true;
- const fleet=carColors.map((_,i)=>car(t,i));const tram=cable(t);
+ const fleet=carColors.map((_,i)=>car(t,i));const tram=nyc?transit(t):cable(t),bench=nyc?parkBench(t):null;
  for(const item of [...fleet,tram])item.traverse(o=>{
    if(o.material?.isMeshStandardMaterial){
      o.material.envMap=env;o.material.envMapIntensity=o.material.roughness<.4?1.57:.51;
    }
  });
  const units=traffic.map(o=>{
-   const g=(o.type==='tram'?tram:fleet[o.paint]).clone();
+   const g=(o.type==='bench'?bench:o.type==='tram'||o.type==='bus'?tram:fleet[o.paint]).clone();
    scene.add(g);return [o,g];
  });
  return p=>{
@@ -182,7 +239,7 @@ export function vehicles(scene,t){
     const {s,x}=vehicle(o,p);
     if(Math.abs(x)>19||s<p.s-15){g.visible=false;continue}
     g.position.set(center(s)+x,height(s)+.007,-s);
-    const r=o.cross?(o.type==='tram'?0:-o.cross*PI/2): -Math.atan(turn(s));
+    const r=o.cross?(o.type==='tram'||o.type==='bus'?0:-o.cross*PI/2): -Math.atan(turn(s));
     const reverse=o.move||o.park&&o.x<0;
     g.rotation.set((reverse?-1:1)*Math.atan(slope(s)/Math.hypot(1,turn(s))),r+(reverse?PI:0),0,'YXZ');
    }

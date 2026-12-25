@@ -100,14 +100,16 @@ export function tile(img,x,y,w,h,size=512){
  const t=canvas(size,size,(c,W,H)=>c.drawImage(img,img.width*x,img.height*y,img.width*w,img.height*h,0,0,W,H));
  t.wrapS=t.wrapT=T.RepeatWrapping;return t;
 }
-export async function textures(renderer){
+export async function textures(renderer,nyc=false){
  const loader=new T.TextureLoader(),set={};
- await Promise.all(['asphalt','facades','surfaces','bay','trees','wave','flowers','shops'].map(async name=>{
+ const maps=['asphalt','surfaces','wave','flowers','shops',...(nyc?['skyline','maples','lofts','led','lawns']:['facades','bay','trees'])];
+ await Promise.all(maps.map(async name=>{
    const t=await loader.loadAsync(new URL(name+'.webp',import.meta.url).href);
    t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
    if(name==='asphalt')t.wrapT=t.wrapS=T.RepeatWrapping;
    set[name]=t;
  }));
+ if(nyc){set.bay=set.skyline;set.facades=set.lofts;set.trees=set.maples}
  const a=set.surfaces.image;
  ['wood','jeans','brick','paving'].forEach((n,i)=>set[n]=tile(a,i%2*.5+.004,Math.floor(i/2)*.5+.004,.492,.492,640));
  set.soft=canvas(128,128,c=>{

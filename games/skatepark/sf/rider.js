@@ -1,5 +1,5 @@
-import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,paint} from './mesh.js';
-import {clamp,ease,rng} from './course.js';
+import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,paint} from './mesh.js?v=ny2';
+import {clamp,ease,rng} from './course.js?v=ny2';
 const T=window.THREE, {cos,sin,abs,pow}=Math;
 const rubber=0x202126, shell=mat(0x28272a,.4,.15),steel=mat(0xbcbcc0,.34,.68);
 const ring=([y,w,d,z=0],a)=>[w*sin(a),y,z+d*cos(a)];
@@ -137,8 +137,14 @@ function bend(a,b,pole,len){
  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
  return a.clone().lerp(b,.5).addScaledVector(pole,Math.sqrt(Math.max(.0001,len*len-d*d)));
 }
+// Body yaw, somersault, board roll and shove-it. The board travels with the feet in a somersault.
+const rotation=[
+ [0,0,0,0],[0,0,-1,0],[0,0,1,0],[1,0,0,0],[1,0,1,.5],
+ [0,1,0,0],[0,-1,0,0],[0,0,-2,0],[2,0,0,0],[1,0,-1,0],
+ [1,1,0,0],[0,1,-1,0],[0,2,0,0],[0,0,-1,1],[1,0,1,0],[0,-1,-1,0]
+];
 export function skater(parent,t,alt=false){
- const pose=group(parent),fly=group(pose),torso=group(fly),body=group(torso);
+ const pose=group(parent),axis=group(pose,0,.766,0),fly=group(axis,0,-.766,0),torso=group(fly),body=group(torso);
  const deckPivot=group(fly,0,.106,0),board=deck(deckPivot,t);board.position.y=-.106;
  const skin=alt?0xb8754f:0xbd7656,tee=alt?0xf8af40:0xfff8e9;
  const knit=mat(tee,.94,0,{map:shirtMap(t),vertexColors:true});
@@ -175,20 +181,25 @@ export function skater(parent,t,alt=false){
  return {root:pose,update(p){
    const a=p.air,u=a?clamp(a.t/a.span):0,f=a?sin(PI*u):0,wall=p.wall?Math.sign(p.wall.x):0;
    const trick=a?.trick||0,progress=a?ease((a.t-(a.trickStart||0))/(a.span-(a.trickStart||0))):0;
-   const shift=sin(progress*PI),flip=(trick===1||trick===2||trick===4);
-   const spin=trick===4||trick===3?1:0,sg=a?.angle||1;
+   const now=rotation[trick],prev=a?.linked?rotation[a.previous]:now;
+   const next=a?.linked?ease((a.t-a.changeAt)/(a.span-a.changeAt)):progress;
+   const motion=i=>(prev[i]*progress+(now[i]-prev[i])*next)*TAU;
+   const shift=sin(progress*PI),flip=!!now[2],sg=a?.angle||1;
+   const inverted=!!now[1],trophy=ease((p.roll-.36)/.72),cork=trick===10?.64*shift*sg:0;
+   axis.rotation.set(motion(1),motion(0)*sg,cork,'ZXY');
    const lean=p.lean,bank=wall*.57,settle=sin(PI*p.landing/.31),fall=sin(PI*p.fall/.54);
-   const tuck=clamp(.38+clamp((p.v-10)/13)*.46+f*.56+settle*.61+fall*.74+(p.ramp?.big?.22:0)+abs(lean)*.1);
+   const tuck=clamp(.38+clamp((p.v-10)/13)*.46+f*.56+settle*.61+fall*.74+(p.ramp?.big?.22:0)+abs(lean)*.1-.31*trophy);
    const idle=sin(p.clock*4)*.009+sin(p.ride*1.94)*.002;
    const hy=.976-.303*tuck+idle, hx=-.105-.138*tuck+.103*lean-.17*wall;
    fly.rotation.order='ZXY';fly.rotation.z=bank+.34*p.slamSide*fall-lean*.071;
-   fly.rotation.y=spin*progress*TAU*sg;
+   fly.rotation.y=0;
    // Pacific 540 combines a full body rotation and an extra half turn of the symmetric deck.
    deckPivot.rotation.order='YXZ';
-   deckPivot.rotation.y=trick===3?0:trick===4?progress*PI*sg:p.rail&&p.grinds%2===0?PI/2:0;
-   deckPivot.rotation.z=(flip?progress*TAU*(trick===1?-1:1):0)+bank*.57-lean*.058;
+   deckPivot.rotation.y=p.rail&&p.grinds%2===0?PI/2:motion(3)*sg;
+   deckPivot.rotation.z=motion(2)+bank*.57-lean*.058;
    deckPivot.rotation.x=(a?.from?.big?.27:.19)*sin(TAU*u)-.015*settle;
-   deckPivot.position.y=.106;
+   const liftBoard=inverted?.14*shift:0;
+   deckPivot.position.y=.106+liftBoard;
    pelvis.position.set(hx,hy,.02);pelvis.rotation.y=-1.05;
    torso.position.set(hx,hy,.014);torso.rotation.order='YXZ';
    torso.rotation.set(-.26-.623*tuck+.15*f,-.61+.28*lean-.26*shift*sg,-.22*lean+.09*sin(p.clock*2)-.08*wall,'YXZ');
@@ -211,7 +222,7 @@ export function skater(parent,t,alt=false){
      const front=s<0;
      const hip=V(hx+s*.056,hy,.021+s*.093);
      const footRot=front?-.88:-1.31;
-     const shoeLift=(flip?.129:trick===3?.092:.016)*shift+.055*f*(front?1:.6);
+     const shoeLift=liftBoard+(flip?.147:trick===3?.092:.016)*shift+.055*f*(front?1:.6);
      const boardYaw=p.rail&&p.grinds%2===0?PI/2:0;
      const ankle=V(-.028,.202+shoeLift+.025*(front?-1:1)*sin(u*TAU),s*(.246+f*.022));
      if(boardYaw)ankle.x+=s*.175,ankle.z*=.13;
@@ -222,10 +233,15 @@ export function skater(parent,t,alt=false){
      const shoulder=V(s*.191,.431,-.006).applyQuaternion(torso.quaternion).add(torso.position);
      const spread=clamp(.073+f*.837+(p.rail?.62:0)+abs(lean)*.48+abs(wall)*.63+.2*fall);
      const sway=sin(p.clock*2.9+s)*.058;
-     const grab=(trick===4&&front)?f*.56:0;
+     const grab=front?(inverted&&!flip?shift*.92:trick===4?f*.56:0):0;
      const wrist=V(s*(.224+spread*.295)+.03*lean,-.488+spread*.409+s*lean*.145+s*.081+sway,front?-.24:.085+spread*.08);
      wrist.applyAxisAngle(V(0,1,0),-.4).clampLength(.33,.615).add(shoulder);
-     if(grab)wrist.lerp(V(.083,.32,-.143),grab);
+     if(grab)wrist.lerp(V(-.105,.195+liftBoard,-.19),grab);
+     if(inverted&&!front)wrist.lerp(V(.215,.47,.154),.87*shift);
+     if(trophy){
+       const armUp=front?V(-.19,.535+.067*sin(6*p.roll),-.14):V(.42,.12+.17*sin(5*p.roll),.04);
+       wrist.lerp(armUp.add(shoulder),trophy);
+     }
      const midArm=bend(shoulder,wrist,V(.69*s,.36,1),.333);
      segment(arm,shoulder,midArm);segment(fore,midArm,wrist);elbow.position.copy(midArm);
      glove.position.copy(wrist);glove.quaternion.copy(fore.quaternion);glove.rotateY(s*1.28);

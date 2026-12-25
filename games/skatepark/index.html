@@ -4,16 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#161e23">
-<title>Skatepark – San Francisco Downhill | Fritidsparken</title>
-<meta name="description" content="Åk skateboard genom San Francisco. Hoppa över spårvagnar, grinda och gör trick på väg till Pier 39. Eller spela tillsammans i tre skateparker.">
+<title>Skatepark – San Francisco och New York | Fritidsparken</title>
+<meta name="description" content="Åk skateboard i San Francisco och på Manhattan i New York. Hoppa över spårvagnar, grinda och gör trick på väg till Pier 39. Eller spela tillsammans i tre skateparker.">
 <link rel="canonical" href="https://fritidsparken.se/games/skatepark/">
 <link rel="icon" href="sf/icon.webp">
 <script>
 if(['riverside','midnight-rush','solkajen','amber-heights','alpstrand','parker'].includes(new URLSearchParams(location.search).get('bana')))
   location.replace('./parker.html'+location.search+location.hash)
 </script>
-<link rel="preload" as="image" href="sf/cover.webp">
-<link rel="stylesheet" href="sf/game.css">
+<script>
+if(new URLSearchParams(location.search).get('bana')==='manhattan')document.documentElement.classList.add('nyc');
+</script>
+<link rel="stylesheet" href="sf/game.css?v=ny2">
 <link rel="stylesheet" href="../shared/control-gestures.css">
 <script defer src="../shared/control-gestures.js"></script>
 </head>
@@ -22,8 +24,12 @@ if(['riverside','midnight-rush','solkajen','amber-heights','alpstrand','parker']
 <div id="glass" hidden></div>
 <main id="home">
   <div class="brand"><svg viewBox="0 0 52 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M3 4Q6 10 14 10H38Q46 10 49 4"/><circle cx="14" cy="18" r="2"/><circle cx="38" cy="18" r="2"/></svg>Skatepark</div>
+  <nav class="cities" aria-label="Välj bana">
+    <a id="sf" href="./"><i>01</i> San Francisco</a>
+    <a id="ny" href="?bana=manhattan"><i>02</i> New York</a>
+  </nav>
   <div id="copy">
-    <div class="kicker"><i></i> San Francisco</div>
+    <div class="kicker"><i></i> <span id="citytitle">San Francisco</span></div>
     <h1>DOWNHILL</h1>
     <div class="sub">Nob Hill <span>⟶</span> Pier 39 <b>·</b> 1,68 km</div>
     <div class="choices" aria-label="Välj åkare">
@@ -49,24 +55,35 @@ if(['riverside','midnight-rush','solkajen','amber-heights','alpstrand','parker']
   <div id="award"><b id="trick"></b><span id="gain"></span></div>
   <div id="score"><div><strong id="points">0</strong><b id="combo"></b></div><div class="track"><i id="power"></i></div><label id="powertext">Special</label></div>
   <div id="speed"><strong id="kmh">35</strong> km/h</div>
-  <div id="keys">← → &nbsp; Styr &nbsp; <b>↓</b> Bromsa &nbsp; <b>Space</b> Hopp &nbsp; <b>X</b> Flip &nbsp; <b>Z</b> Snurr &nbsp; <b>F</b> Special</div>
+  <div id="keys">← → &nbsp; Styr &nbsp; <b>↓</b> Bromsa &nbsp; <b>Space</b> Hopp &nbsp; <b>X</b> Flip &nbsp; <b>Z</b> Snurr &nbsp; <b>B</b> Volt &nbsp; <b>F</b> Special</div>
+  <div id="arrival" hidden><b>I mål!</b><span></span></div>
   <div id="pad">
     <div id="stick" role="group" aria-label="Styr med tummen, dra nedåt för att bromsa"><span>‹</span><i></i><span>›</span></div>
     <div id="buttons">
       <button id="jump" data-act="1">Hopp</button>
       <button id="flip" data-act="2">Flip</button>
       <button id="spin" data-act="4">360°</button>
+      <button id="somersault" data-act="6">Volt</button>
       <button id="super" data-act="5" disabled>Special</button>
     </div>
   </div>
 </section>
 <dialog id="panel">
-  <div class="eyebrow">Skatepark &nbsp; / &nbsp; San Francisco</div>
+  <div id="eyebrow" class="eyebrow">Skatepark &nbsp; / &nbsp; San Francisco</div>
+  <button id="breakdown" aria-controls="results" hidden>Alla poäng ↓</button>
   <h2 id="heading">Så spelar du</h2>
   <section id="instructions">
     <p>Du får fart automatiskt. Sikta på pilarna för att flyga över trafiken. Kör upp på ett räcke för att grinda eller tätt intill tegelmuren för en wallride.</p>
     <p class="desktop">Styr med <b>← →</b> eller <b>A D</b>. Håll <b>↑</b> för mer fart och <b>↓</b> för att bromsa. Hoppa med <b>mellanslag</b>, gör en flip med <b>X</b> eller <b>V</b> och snurra med <b>Z</b>.</p>
     <p class="mobile">Dra styrspaken åt sidorna, nedåt för att bromsa eller uppåt för mer fart. Tryck på <b>Hopp</b>, <b>Flip</b> eller <b>360°</b> med andra tummen.</p>
+    <p class="mobile">Tryck på <b>Volt</b> för en bakåtvolt. Dra uppåt samtidigt för en framåtvolt. Dra nedåt och tryck på <b>Flip</b> för en heelflip.</p>
+    <p class="desktop">Gör en bakåtvolt med <b>B</b> eller en framåtvolt med <b>N</b>.</p>
+    <p>Tryck två gånger snabbt, före rampkanten eller i början av hoppet.</p>
+    <div id="combos">
+     <span>Flip + Flip <b>Dubbel kickflip</b></span><span>360° + 360° <b>720°</b></span>
+     <span>Flip + 360° <b>360 kickflip</b></span><span>Volt + 360° <b>Cork 360</b></span>
+     <span>Volt + Flip <b>Volt med kickflip</b></span><span>Volt + Volt <b>Dubbelvolt på stor ramp</b></span>
+    </div>
     <p>Gör flera trick i rad för en högre poäng. När mätaren är full kan du göra en <b>Pacific 540</b> med Special eller F.</p>
   </section>
   <section id="results" hidden></section>
@@ -75,9 +92,9 @@ if(['riverside','midnight-rush','solkajen','amber-heights','alpstrand','parker']
     <button id="view">Kamera</button>
   </div>
   <button class="primary" id="resume">Tillbaka</button>
-  <div id="extra"><button id="restart">Börja om</button><button id="quit">Till menyn</button></div>
+  <div id="extra"><button id="restart">Börja om</button><button id="quit">Till menyn</button><a id="alternate" href="?bana=manhattan">New York ↗</a></div>
 </dialog>
 <script src="../../js/vendor/three.min.js"></script>
-<script type="module" src="sf/main.js"></script>
+<script type="module" src="sf/main.js?v=ny2"></script>
 <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script>
 </body></html>

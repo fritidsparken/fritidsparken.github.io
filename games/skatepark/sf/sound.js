@@ -39,8 +39,13 @@ export function makeSound(){
      if(e==='hit')pulse(292,0,.59,.78,.08,true);
    }
    if(e==='cone')pulse(490,90,.16,.13);
+   if(e==='horn')for(const hz of [328,412]){pulse(hz,hz*.966,.089,.37);pulse(hz*2,hz*1.935,.035,.28)}
    if(e==='bell')for(const d of [0,.278])for(const [f,v] of [[807,.11],[1570,.06],[2138,.028]])pulse(f,f*.996,v,.77,d);
-   if(e==='finish')pulse(340,0,.22,.52,.02,true);
+   if(e==='chain'){pulse(490,300,.08,.096);pulse(2800,0,.12,.19,.015,true)}
+   if(e==='line'){
+     pulse(110,52,.35,.44);pulse(3200,0,.4,.7,.02,true);
+     for(let i=0;i<42;i++)pulse(900+Math.random()*1800,0,.18,.1+.08*Math.random(),.16+i*.061+Math.random()*.07,true);
+   }
  },update(p){
    if(!ctx||muted)return;
    const t=ctx.currentTime,f=p.v/20,w=.8+.15*Math.sin(p.ride*17)+.08*Math.sin(p.ride*4);
