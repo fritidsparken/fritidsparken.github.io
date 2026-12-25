@@ -16,6 +16,7 @@ const fs=require('node:fs'),path=require('node:path');
    });
    await page.addInitScript(()=>localStorage.setItem('fp-skatepark-v1',JSON.stringify({quality:'låg'})));
    await page.goto(origin+'/games/skatepark/');
+   await page.getByRole('link',{name:/Skateparker.*Spela tillsammans/i}).click();
    return {page,errors,received};
   }
   const a=await player();await a.page.locator('[data-park="4"]').click();await a.page.getByText('Spela tillsammans',{exact:true}).click();await a.page.getByText('Skapa rum',{exact:true}).click();
