@@ -124,6 +124,7 @@ function loop(ms){
    k.jump=queue.shift()||0;tick(run,k,STEP,event);stashed-=STEP;
  }
  if(mode==='play'){
+  sound.update(run);
   scene.draw(run,state.rider,state.camera,dt);ui();
   frame=requestAnimationFrame(loop);
  }
