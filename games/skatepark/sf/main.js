@@ -1,0 +1,186 @@
+import {STEP,END,names,tick,makeRun,ramps,goals,goalNames,clamp} from './course.js';
+import {build} from './scene.js';
+import {makeSound} from './sound.js';
+const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('sv-SE');
+const dataKey='fp-skate-sf-v1',sound=makeSound(),dialog=$('panel'),stick=$('stick');
+const state={rider:0,camera:0,help:true,audio:true,best:0};
+try{
+ const saved=JSON.parse(localStorage.getItem(dataKey));
+ if(saved){state.rider=saved.rider===1?1:0;state.audio=saved.audio!==false;state.help=saved.help!==false;
+ state.best=Number(saved.best)||0;state.camera=[0,1,2].includes(saved.camera)?saved.camera:0}
+}catch{}
+let scene,run,mode='menu',last=0,stashed=0,frame=0,notice='',expiry=0,awardUntil=0,loading=false;
+let keySet=new Set(),controlId=null,cx=0,cy=0,analogX=0,analogY=0,nextJump=0;
+const mobile=matchMedia('(pointer:coarse)');
+function touch(v){document.body.classList.toggle('touch',v)}
+touch(mobile.matches);
+mobile.addEventListener('change',()=>touch(mobile.matches));
+function renderSettings(){
+ for(const b of document.querySelectorAll('[data-rider]'))b.setAttribute('aria-pressed',String(+b.dataset.rider===state.rider));
+ $('sound').textContent=state.audio?'Ljud på':'Ljud av';
+ $('assist').textContent=state.help?'Hopphjälp på':'Hopphjälp av';
+ $('view').textContent=['Trickkamera','Följkamera','Överblick'][state.camera];
+ $('record').textContent=state.best?'Rekord '+fmt(state.best)+' p':'';
+ try{localStorage.setItem(dataKey,JSON.stringify(state))}catch{}
+}
+renderSettings();
+for(const b of document.querySelectorAll('[data-rider]'))b.onclick=()=>{state.rider=+b.dataset.rider;renderSettings()};
+function clear(){
+ keySet.clear();controlId=null;nextJump=analogX=analogY=0;stick.querySelector('i').style.transform='';
+}
+function setMode(m){
+ mode=m;clear();cancelAnimationFrame(frame);sound.mute(m!=='play'||!state.audio);
+ $('home').hidden=m!=='menu'&&m!=='guide';
+ $('hud').hidden=m!=='play';$('glass').hidden=m!=='play'&&m!=='paused';
+ if(m==='play'){last=0;stashed=0;frame=requestAnimationFrame(loop)}
+}
+function note(txt,time=1.1){notice=txt;expiry=run.clock+time}
+function pop(txt,val=''){
+ $('trick').textContent=txt;$('gain').textContent=val;
+ awardUntil=run.clock+1.33;
+ $('award').animate([{transform:'translateX(-22px) skewX(-6deg)',opacity:0},{transform:'skewX(-6deg)',opacity:1}],{duration:142});
+}
+function event(type,value,bonus){
+ if(type==='points'){pop(value,'+'+fmt(bonus));return}
+ if(type==='hit'){pop('Upp igen!','Kombon bröts')}
+ if(type==='finish'){finish();return}
+ sound.event(type,value);
+}
+function ui(){
+ const p=run;
+ $('place').textContent=names[p.region];
+ $('distance').textContent=fmt(Math.max(0,END+14-p.s))+' m';
+ $('dot').style.transform='scaleX('+clamp((p.s-14)/END)+')';
+ $('kmh').textContent=fmt(p.v*3.6);$('points').textContent=fmt(p.points);
+ $('combo').textContent=p.combo>1?'×'+p.combo:'';
+ $('power').style.transform='scaleX('+p.special+')';
+ $('power').style.background=p.special>=.999?'#ffcd53':'';
+ $('powertext').textContent=p.special>=.999?'Special klar':'Special';
+ $('super').disabled=p.special<.999;
+ $('award').style.opacity=clamp((awardUntil-p.clock)*4);
+ $('keys').hidden=p.clock>9;
+ let text=p.clock<expiry?notice:'';
+ if(!text&&!p.air&&!p.wall){
+   const r=ramps.find(r=>r.s>p.s+5&&r.s<p.s+51&&r.big);
+   const roof=ramps.find(r=>r.roof&&r.s-r.len>p.s&&r.s-r.len<p.s+30);
+   if(roof)text=roof.x>0?'Takhopp åt höger →':'← Takhopp åt vänster';
+   else if(r){
+     const d=r.x-p.x;
+     text=Math.abs(d)<r.w/2-.17?'Rakt på rampen!':d>0?'Ramp åt höger  →':'←  Ramp åt vänster';
+   }else if(p.s<28)text='Sikta på pilarna!';
+ }
+ $('advice').textContent=text;
+}
+function play(){
+ run=makeRun(state.help);expiry=awardUntil=0;notice='';ui();
+ if(dialog.open)dialog.close();
+ scene.resize();scene.draw(run,state.rider,state.camera,0);setMode('play');
+}
+async function start(){
+ if(loading||mode!=='menu')return;loading=true;
+ if(state.audio)try{sound.unlock()}catch{state.audio=false;renderSettings()}
+ $('fault').textContent='';$('start').disabled=true;$('showguide').disabled=true;
+ try{
+   if(!scene){
+     $('loader').hidden=false;
+     scene=await build($('street'),v=>$('loader').querySelector('progress').value=v);
+   }
+   play();
+ }catch(e){
+   console.error(e);setMode('menu');
+   $('fault').textContent='3D-vyn kunde inte starta. Ladda om sidan eller öppna skateparkerna.';
+ }finally{
+   $('loader').hidden=true;$('start').disabled=$('showguide').disabled=false;loading=false
+ }
+}
+function loop(ms){
+ if(mode!=='play')return;
+ const dt=last?Math.min(.1,(ms-last)/1000):0;last=ms;
+ const k={axis:analogX||(+keySet.has('right')-+keySet.has('left')),go:keySet.has('up')||analogY<-.55,brake:keySet.has('down')||analogY>.45};
+ let slow=1;
+ if(run.air?.big&&state.camera===0)slow=1-.39*Math.sin(Math.PI*clamp(run.air.t/run.air.span))**2;
+ stashed+=dt*slow;
+ while(stashed>=STEP&&mode==='play'){
+   k.jump=nextJump;nextJump=0;tick(run,k,STEP,event);stashed-=STEP;
+ }
+ if(mode==='play'){
+  scene.draw(run,state.rider,state.camera,dt);ui();
+  frame=requestAnimationFrame(loop);
+ }
+}
+function panel(m){
+ if(dialog.open||loading)return;
+ setMode(m);$('heading').textContent=m==='guide'?'Så spelar du':m==='paused'?'Paus':'Framme vid Pier 39!';
+ $('instructions').hidden=m==='finish';$('results').hidden=m!=='finish';$('extra').hidden=m==='guide';
+ $('restart').hidden=m==='finish';$('resume').textContent=m==='guide'?'Tillbaka':m==='paused'?'Fortsätt':'Åk igen';
+ dialog.showModal();dialog.scrollTop=0;
+}
+function back(){
+ if(!dialog.open)return;
+ dialog.close();if(mode==='finish'){play();return}
+ if(mode==='paused'){if(state.audio)sound.unlock();setMode('play')}else setMode('menu')
+}
+function finish(){
+ const p=run,win=p.points>state.best;
+ if(win){state.best=p.points;renderSettings()}
+ const g=goals(p);
+ $('results').innerHTML='<strong>'+fmt(p.points)+' p'+(win?' · Rekord!':'')+'</strong><p>'+fmt(p.clock)+' sekunder &nbsp; · &nbsp; Bästa kombo ×'+p.maxCombo+'</p><ul>'+
+  goalNames.map((text,i)=>'<li>'+(g[i]?'✓':'○')+' &nbsp; '+text+' &nbsp; ('+[p.trams,p.grinds,p.specials][i]+')</li>').join('')+'</ul>';
+ panel('finish');
+}
+function changeCamera(){
+ state.camera=(state.camera+1)%3;renderSettings();if(mode==='play')note($('view').textContent)
+}
+function jump(n){
+ if(mode!=='play')return;
+ if(n===5&&run.special<.999){note('Fyll mätaren med trick');return}
+ if(run.air&&n===5){note('Tryck på special på marken');return}
+ nextJump=n;
+}
+const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
+const flips={Space:1,KeyX:2,KeyV:3,KeyZ:4,KeyF:5};
+window.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ const c=e.code;
+ if(dialog.open){
+   if(c==='KeyP'&&!e.repeat&&mode==='paused')back();return
+ }
+ if(mode!=='play')return;
+ if(c in keys||c in flips||['KeyP','Escape','KeyC'].includes(c))e.preventDefault();
+ if(c in keys){touch(false);keySet.add(keys[c])}
+ if(e.repeat)return;
+ if(c in flips)jump(flips[c]);
+ if(c==='Escape'||c==='KeyP')panel('paused');
+ if(c==='KeyC')changeCamera();
+});
+window.addEventListener('keyup',e=>keySet.delete(keys[e.code]));
+window.addEventListener('blur',()=>{clear();if(mode==='play')panel('paused')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')panel('paused')});
+window.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touch(true)},{capture:true});
+function move(e){
+ if(e.pointerId!==controlId)return;
+ const x=e.clientX-cx,y=e.clientY-cy,r=stick.offsetWidth*.32;
+ const f=Math.max(r,Math.hypot(x,y));analogX=Math.abs(x/r)<.1?0:clamp(x/r,-1,1);analogY=y/r;
+ stick.querySelector('i').style.transform='translate('+x*r/f+'px,'+y*r/f+'px)';
+}
+stick.onpointerdown=e=>{
+ if(controlId!==null)return;e.preventDefault();controlId=e.pointerId;
+ stick.setPointerCapture(e.pointerId);
+ const r=stick.getBoundingClientRect();cx=r.x+r.width/2;cy=r.y+r.height/2;move(e)
+};
+stick.onpointermove=move;
+stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{
+ if(controlId===e.pointerId){controlId=null;analogX=analogY=0;stick.querySelector('i').style.transform=''}
+};
+for(const b of document.querySelectorAll('[data-act]')){
+ b.onpointerdown=e=>{e.preventDefault();jump(+b.dataset.act)};
+ b.onclick=e=>{if(!e.detail)jump(+b.dataset.act)};
+}
+$('camera').onclick=$('view').onclick=changeCamera;
+$('start').onclick=start;$('showguide').onclick=()=>panel('guide');$('pause').onclick=()=>panel('paused');
+$('sound').onclick=()=>{state.audio=!state.audio;if(state.audio)sound.unlock();renderSettings()};
+$('assist').onclick=()=>{state.help=!state.help;if(run)run.assist=state.help;renderSettings()};
+$('resume').onclick=back;$('restart').onclick=play;$('quit').onclick=()=>{dialog.close();setMode('menu')};
+dialog.oncancel=e=>{e.preventDefault();if(mode==='finish')$('quit').click();else back()};
+$('street').addEventListener('webglcontextlost',e=>{e.preventDefault();if(mode==='play')panel('paused')});
+$('street').addEventListener('webglcontextrestored',()=>scene?.resize());

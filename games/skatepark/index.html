@@ -1,73 +1,83 @@
 <!doctype html>
-<html data-game-page lang="sv">
-  <head>
-    <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#142326" />
-    <title>Skatepark – skateboardspel i 3D | Fritidsparken</title>
-    <link rel="icon" href="../../assets/game-icons-2026/new-skatepark.webp" />
-    <link rel="stylesheet" href="./style.css?v=evening-1" />
-    <link rel="stylesheet" href="../ride-stick.css?v=1" />
-  <style>#parks{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:640px){#parks{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
-  <link rel="stylesheet" href="../shared/control-gestures.css"><script defer src="../shared/control-gestures.js"></script><meta name="description" content="Spela Skatepark gratis på Fritidsparken. Åk skateboard i en stor 3D-park med ramper, rails och tricks.">
+<html lang="sv" data-game-page>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#161e23">
+<title>Skatepark – San Francisco Downhill | Fritidsparken</title>
+<meta name="description" content="Åk skateboard genom San Francisco. Hoppa över spårvagnar, grinda och gör trick på väg till Pier 39. Eller spela tillsammans i tre skateparker.">
 <link rel="canonical" href="https://fritidsparken.se/games/skatepark/">
+<link rel="icon" href="sf/icon.webp">
+<script>
+if(['riverside','midnight-rush','solkajen','amber-heights','alpstrand','parker'].includes(new URLSearchParams(location.search).get('bana')))
+  location.replace('./parker.html'+location.search+location.hash)
+</script>
+<link rel="preload" as="image" href="sf/cover.webp">
+<link rel="stylesheet" href="sf/game.css">
+<link rel="stylesheet" href="../shared/control-gestures.css">
+<script defer src="../shared/control-gestures.js"></script>
 </head>
-  <body>
-    <canvas id="game" aria-label="Skatepark i 3D"></canvas>
-    <main id="menu">
-      <section class="shell">
-        <header>
-          <a href="../../">← Fritidsparken</a
-          ><b>FP &nbsp; / &nbsp; SKATE CLUB</b>
-        </header>
-        <div id="hero">
-          <div class="hero-copy">
-            <small>FRI ÅKNING &nbsp; / &nbsp; VOL. 01</small>
-            <h1>SKATEPARK<span>®</span></h1>
-            <p>Din bräda. Din linje.</p>
-          </div>
-        </div>
-        <div class="content">
-          <div class="heading">
-            <h2>Välj skatepark</h2>
-            <small>01 — 03</small>
-          </div>
-          <div id="parks"></div>
-          <div class="actions">
-            <button class="primary" id="play">Spela &nbsp; ▶</button
-            ><button id="together">Spela tillsammans</button><button data-panel="guide">Trickguide</button
-            ><button data-panel="kit">Min utrustning</button
-            ><button data-panel="settings">Inställningar</button>
-          </div>
-          <p id="error" role="alert"></p>
-        </div>
-      </section>
-    </main>
-    <div id="ride" hidden>
-      <div class="stats">
-        <div><small>POÄNG</small><strong id="total">0</strong></div>
-        <div><small>REKORD</small><strong id="best">0</strong></div>
-      </div>
-      <button id="pause" aria-label="Pausa">Ⅱ</button>
-      <output id="room-code" hidden style="position:absolute;top:4.5rem;left:1rem;color:white;background:#142326dc;padding:.3rem .6rem;border-radius:.4rem"></output><div id="message"></div>
-      <div id="touch" hidden>
-        <div class="ride-stick" role="group" aria-label="Styrspak. Dra uppåt för fart och nedåt för broms."><span></span></div>
-        <div class="pad tricks">
-          <button data-key="volt">Volt</button><button data-key="grab">Grab</button><button data-key="z">Z</button><button data-key="x">X</button
-          ><button data-key="c">C</button><button id="jumpStick" class="ride-stick" aria-label="Svep i hoppriktningen för ett trick. Tryck för ollie."><span>Hopp</span><small aria-hidden="true">↑</small><small aria-hidden="true">→</small><small aria-hidden="true">↓</small><small aria-hidden="true">←</small><output id="jumpPreview"></output></button>
-        </div>
-      </div>
-      <button id="reset" aria-label="Återställ åkaren">↺</button>
+<body>
+<canvas id="street" aria-label="Skateboard genom San Francisco"></canvas>
+<div id="glass" hidden></div>
+<main id="home">
+  <div class="brand"><svg viewBox="0 0 52 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M3 4Q6 10 14 10H38Q46 10 49 4"/><circle cx="14" cy="18" r="2"/><circle cx="38" cy="18" r="2"/></svg>Skatepark</div>
+  <div id="copy">
+    <div class="kicker"><i></i> San Francisco</div>
+    <h1>DOWNHILL</h1>
+    <div class="sub">Nob Hill <span>⟶</span> Pier 39 <b>·</b> 1,68 km</div>
+    <div class="choices" aria-label="Välj åkare">
+      <button data-rider="0" aria-pressed="true"><i></i>Leo</button>
+      <button data-rider="1" aria-pressed="false"><i></i>Maya</button>
     </div>
-    <dialog id="dialog">
-      <div id="dialogBody"></div>
-      <button id="back">Tillbaka</button>
-    </dialog>
-    <script src="../ride-stick.js?v=1"></script>
-    <script src="../../js/vendor/three.min.js"></script>
-    <script type="module" src="./game.js?v=alpstrand1"></script>
-  <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script></body>
-</html>
+    <div class="actions">
+      <button class="primary" id="start">Starta åket <svg fill="currentColor" viewBox="0 0 34 24" aria-hidden="true"><path d="M0 2H9L17 12L9 22H0L8 12ZM15 2H24L32 12L24 22H15L23 12Z"/></svg></button>
+      <button class="ghost" id="showguide">Så spelar du</button>
+    </div>
+    <div id="loader" hidden><span>Bygger San Francisco</span><progress max="100" value="0"></progress></div>
+    <div id="fault" role="alert"></div>
+  </div>
+  <div class="bar"><a href="./parker.html">Skateparker <span>·</span> Spela tillsammans <b>↗</b></a><span id="record"></span></div>
+</main>
+<section id="hud" hidden aria-label="Spel">
+  <div id="route"><strong id="place"></strong><small id="distance"></small><div class="track"><i id="dot"></i></div></div>
+  <div id="tools">
+    <button id="camera" aria-label="Byt kamera" title="Kamera (C)"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+    <button id="pause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="advice"></div>
+  <div id="award"><b id="trick"></b><span id="gain"></span></div>
+  <div id="score"><div><strong id="points">0</strong><b id="combo"></b></div><div class="track"><i id="power"></i></div><label id="powertext">Special</label></div>
+  <div id="speed"><strong id="kmh">35</strong> km/h</div>
+  <div id="keys">← → &nbsp; Styr &nbsp; <b>↓</b> Bromsa &nbsp; <b>Space</b> Hopp &nbsp; <b>X</b> Flip &nbsp; <b>Z</b> Snurr &nbsp; <b>F</b> Special</div>
+  <div id="pad">
+    <div id="stick" role="group" aria-label="Styr med tummen, dra nedåt för att bromsa"><span>‹</span><i></i><span>›</span></div>
+    <div id="buttons">
+      <button id="jump" data-act="1">Hopp</button>
+      <button id="flip" data-act="2">Flip</button>
+      <button id="spin" data-act="4">360°</button>
+      <button id="super" data-act="5" disabled>Special</button>
+    </div>
+  </div>
+</section>
+<dialog id="panel">
+  <div class="eyebrow">Skatepark &nbsp; / &nbsp; San Francisco</div>
+  <h2 id="heading">Så spelar du</h2>
+  <section id="instructions">
+    <p>Du får fart automatiskt. Sikta på pilarna för att flyga över trafiken. Kör upp på ett räcke för att grinda eller tätt intill tegelmuren för en wallride.</p>
+    <p class="desktop">Styr med <b>← →</b> eller <b>A D</b>. Håll <b>↑</b> för mer fart och <b>↓</b> för att bromsa. Hoppa med <b>mellanslag</b>, gör en flip med <b>X</b> eller <b>V</b> och snurra med <b>Z</b>.</p>
+    <p class="mobile">Dra styrspaken åt sidorna, nedåt för att bromsa eller uppåt för mer fart. Tryck på <b>Hopp</b>, <b>Flip</b> eller <b>360°</b> med andra tummen.</p>
+    <p>Gör flera trick i rad för en högre poäng. När mätaren är full kan du göra en <b>Pacific 540</b> med Special eller F.</p>
+  </section>
+  <section id="results" hidden></section>
+  <div class="options">
+    <button id="sound">Ljud på</button><button id="assist">Hopphjälp på</button>
+    <button id="view">Kamera</button>
+  </div>
+  <button class="primary" id="resume">Tillbaka</button>
+  <div id="extra"><button id="restart">Börja om</button><button id="quit">Till menyn</button></div>
+</dialog>
+<script src="../../js/vendor/three.min.js"></script>
+<script type="module" src="sf/main.js"></script>
+<script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script>
+</body></html>
