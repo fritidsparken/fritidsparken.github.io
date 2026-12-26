@@ -1,13 +1,13 @@
 // Distances are in metres. Batch static shapes in 64 m sections. The two
 // destinations use the same height function as the tyres and physics.
-function buildTour({scene,c,root,low,high,r,pbr,light}){
+function buildTour({scene,c,root,low,r,pbr}){
   const city=c.theme==="london",PI=Math.PI,tau=PI*2;
   const wall=pbr(0xffffff),metal=pbr(0xffffff,{roughness:.36,metalness:.39,envMapIntensity:1.04});
   const lit=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});
   const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,10);
   const ball=new T.SphereGeometry(1,12,8),pyramid=new T.ConeGeometry(.707,1,4).rotateY(PI/4);
   const flat=new T.PlaneGeometry(),up=V(0,1,0),temp=new T.Object3D();
-  const segments=[], moving=[], roadMeshes=[];
+  const segments=[], moving=[];
   let batch=new Map(),pivot=new T.Matrix4();
   const at=(s,l=0,h=0)=>V(c.center(s)+l,c.height(s,l)+h,-s);
   const yaw=s=>-Math.atan(c.center(s+.5)-c.center(s-.5));
@@ -92,7 +92,6 @@ function buildTour({scene,c,root,low,high,r,pbr,light}){
     }
   }
   const cliff=pbr(0xffffff,{map:artMap("cliff"),normalMap:artMap("cliff-n",true),roughness:.97});
-  let reflect=null;
   function ribbon(start,offsets,mat,make,scale=1){
     const g=new ForestMesh(),n=offsets.length;
     for(let i=0;i<=128;i++){
@@ -105,57 +104,21 @@ function buildTour({scene,c,root,low,high,r,pbr,light}){
     }
     const o=sheet(g.build(),mat);segments.push({s:start+32,range:city?249:293,objects:[o]});return o;
   }
-  const roadMap=artMap(city?"street":"dirt"),road=pbr(city?0x999ba1:0xe9dbca,
-    {map:roadMap,bumpMap:roadMap,bumpScale:city?.014:.042,roughness:city?.44:.97,vertexColors:true});
-  if(city&&!low){
-    // Reflect the sky, lamps, vehicles and architecture in a reduced resolution
-    // target aligned to the current stretch of road. Break reflections with grit.
-    const mirror=new T.PerspectiveCamera(),matrix=new T.Matrix4();
-    const target=new T.WebGLRenderTarget(high?640:384,high?380:216,{depthBuffer:true});
-    root.userData.mirror=target;
-    road.onBeforeCompile=sh=>{
-      sh.uniforms.reflected={value:target.texture};sh.uniforms.proj={value:matrix};
-      sh.vertexShader="varying vec4 projPoint;uniform mat4 proj;\n"+sh.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nprojPoint=proj*vec4(position,1.);");
-      sh.fragmentShader="varying vec4 projPoint;uniform sampler2D reflected;\n"+sh.fragmentShader.replace("#include <opaque_fragment>",`
-        vec2 q=projPoint.xy/max(.01,projPoint.w)*.5+.5;
-        float grit=texture2D(map,vMapUv).g;
-        float wet=smoothstep(.02,.16,texture2D(map,vMapUv*.41).r);
-        q+=vec2(.018,.09)*(grit-.1);
-        float mask=smoothstep(0.,.07,min(min(q.x,q.y),min(1.-q.x,1.-q.y)));
-        float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-        vec3 refl=texture2D(reflected,clamp(q,.0,1.)).rgb;
-        outgoingLight=mix(outgoingLight,refl,mask*(.13+.54*fr)*(.24+.76*wet));
-        #include <opaque_fragment>
-      `);
-    };
-    let last=-100,lastT=-1;
-    reflect=(s,cam,q)=>{
-      if(!high&&Math.abs(last-s)<1.1&&Math.abs(q.t+q.roll-lastT)<.065)return;
-      last=s;lastT=q.t+q.roll;
-      const n=V(0,1,(c.base(s+3)-c.base(s-3))/6).normalize(),p=V(0,c.base(s),-s);
-      mirror.copy(cam,false);mirror.position.addScaledVector(n,-2*n.dot(cam.position.clone().sub(p)));
-      mirror.up.set(0,1,0).applyQuaternion(cam.quaternion).reflect(n);
-      mirror.lookAt(mirror.position.clone().add(cam.getWorldDirection(V()).reflect(n)));
-      mirror.updateMatrixWorld();matrix.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
-      const old=renderer.shadowMap.autoUpdate,update=renderer.shadowMap.needsUpdate;
-      renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;
-      const visible=roadMeshes.filter(o=>o.visible);
-      for(const o of visible)o.visible=false;
-      const oldTarget=renderer.getRenderTarget();
-      renderer.setRenderTarget(target);renderer.render(scene,mirror);renderer.setRenderTarget(oldTarget);
-      renderer.shadowMap.autoUpdate=old;renderer.shadowMap.needsUpdate=update;
-      for(const o of visible)o.visible=true;
-    };
-  }
+  // Dry asphalt scatters the evening light. Keep the aggregate visible in shadow.
+  const roadMap=artMap(city?"street":"dirt");
+  const road=city
+    ?pbr(0xc0c1c3,{map:roadMap,bumpMap:roadMap,bumpScale:.023,roughness:.96,
+        metalness:0,envMapIntensity:.12,vertexColors:true})
+    :pbr(0xe9dbca,{map:roadMap,bumpMap:roadMap,bumpScale:.042,roughness:.97,vertexColors:true});
   const wood=pbr(0xa9825b,{map:artMap("bark"),roughness:.98});
   const planks=pbr(0xc69c73,{vertexColors:true});
   const traffic=pbr(0xe4591a);
   function trail(start){
     const offsets=Array.from({length:17},(_,j)=>j/8-1);
-    roadMeshes.push(ribbon(start,offsets,road,(s,f)=>{
+    ribbon(start,offsets,road,(s,f)=>{
       const l=f*c.half(s),shade=.99-.39*Math.abs(f)**3+.04*Math.cos(s+f*7);
       return [l,c.height(s,l),shade,(f+1)*.68,s/4.5];
-    }));
+    });
     for(const e of c.events.filter(e=>e.s>=start&&e.s<start+64)){
       if(e.type==="o"){
         place(at(e.s,-.8),yaw(e.s));
@@ -674,6 +637,5 @@ function buildTour({scene,c,root,low,high,r,pbr,light}){
       }
     }
     for(const fn of moving)fn(s,q);
-    if(reflect)reflect(s,cam,q);
   };
 }

@@ -215,7 +215,6 @@ function dispose() {
           });
         }
       o.shadow?.map?.dispose();
-      o.userData.mirror?.dispose();
       if (o.isInstancedMesh) o.dispose();
     });
     gs.forEach((g) => g.dispose());
