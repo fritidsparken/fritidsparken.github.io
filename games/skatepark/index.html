@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#161e23">
-<title>Skatepark – San Francisco och New York | Fritidsparken</title>
-<meta name="description" content="Åk skateboard i San Francisco och på Manhattan i New York. Hoppa över spårvagnar, grinda och gör trick på väg till Pier 39. Eller spela tillsammans i tre skateparker.">
+<title>Skatepark – Stockholm, San Francisco och New York | Fritidsparken</title>
+<meta name="description" content="Åk från Odenplan genom Kungsträdgården till Gröna Lund och Skansen i Stockholm. Prova även San Francisco och Manhattan eller spela tillsammans i tre skateparker.">
 <link rel="canonical" href="https://fritidsparken.se/games/skatepark/">
 <link rel="icon" href="sf/icon.webp">
 <script>
@@ -13,9 +13,11 @@ if(['riverside','midnight-rush','solkajen','amber-heights','alpstrand','parker']
   location.replace('./parker.html'+location.search+location.hash)
 </script>
 <script>
-if(new URLSearchParams(location.search).get('bana')==='manhattan')document.documentElement.classList.add('nyc');
+const cityRoute=new URLSearchParams(location.search).get('bana');
+if(cityRoute==='manhattan')document.documentElement.classList.add('nyc');
+if(cityRoute==='stockholm')document.documentElement.classList.add('sthlm');
 </script>
-<link rel="stylesheet" href="sf/game.css?v=ny2">
+<link rel="stylesheet" href="sf/game.css?v=sto1">
 <link rel="stylesheet" href="../shared/control-gestures.css">
 <script defer src="../shared/control-gestures.js"></script>
 </head>
@@ -27,6 +29,7 @@ if(new URLSearchParams(location.search).get('bana')==='manhattan')document.docum
   <nav class="cities" aria-label="Välj bana">
     <a id="sf" href="./"><i>01</i> San Francisco</a>
     <a id="ny" href="?bana=manhattan"><i>02</i> New York</a>
+    <a id="sto" href="?bana=stockholm"><i>03</i> Stockholm</a>
   </nav>
   <div id="copy">
     <div class="kicker"><i></i> <span id="citytitle">San Francisco</span></div>
@@ -92,9 +95,9 @@ if(new URLSearchParams(location.search).get('bana')==='manhattan')document.docum
     <button id="view">Kamera</button>
   </div>
   <button class="primary" id="resume">Tillbaka</button>
-  <div id="extra"><button id="restart">Börja om</button><button id="quit">Till menyn</button><a id="alternate" href="?bana=manhattan">New York ↗</a></div>
+  <div id="extra"><button id="restart">Börja om</button><button id="quit">Till menyn</button><a id="alternate" href="?bana=manhattan">New York ↗</a><a id="other" href="?bana=stockholm">Stockholm ↗</a></div>
 </dialog>
 <script src="../../js/vendor/three.min.js"></script>
-<script type="module" src="sf/main.js?v=ny3"></script>
+<script type="module" src="sf/main.js?v=sto1"></script>
 <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script>
 </body></html>

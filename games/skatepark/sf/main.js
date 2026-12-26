@@ -1,11 +1,22 @@
-import {nyc,STEP,END,FINISH,names,tick,makeRun,ramps,goals,goalNames,clamp} from './course.js?v=ny2';
-import {build} from './scene.js?v=ny2';
-import {makeSound} from './sound.js?v=ny2';
+import {nyc,sthlm,STEP,END,FINISH,names,tick,makeRun,ramps,goals,goalNames,clamp} from './course.js?v=sto1';
+import {build} from './scene.js?v=sto1';
+import {makeSound} from './sound.js?v=sto1';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('sv-SE');
-const dataKey=nyc?'fp-skate-ny-v1':'fp-skate-sf-v1',sound=makeSound(),dialog=$('panel'),stick=$('stick');
-$(nyc?'ny':'sf').setAttribute('aria-current','page');
-document.title='Skatepark – '+(nyc?'Manhattan, New York':'San Francisco Downhill')+' | Fritidsparken';
-if(nyc){
+const dataKey=sthlm?'fp-skate-sthlm-v1':nyc?'fp-skate-ny-v1':'fp-skate-sf-v1',sound=makeSound(),dialog=$('panel'),stick=$('stick');
+$(sthlm?'sto':nyc?'ny':'sf').setAttribute('aria-current','page');
+document.title='Skatepark – '+(sthlm?'Stockholm':nyc?'Manhattan, New York':'San Francisco Downhill')+' | Fritidsparken';
+if(sthlm){
+ $('citytitle').textContent='Sverige';
+ document.querySelector('#copy h1').textContent='Stockholm';
+ document.querySelector('.sub').innerHTML='Odenplan <span>⟶</span> Djurgården <b>·</b> 2,64 km';
+ $('other').textContent='San Francisco ↗';$('other').href='./';
+ $('street').setAttribute('aria-label','Skateboard genom Stockholm från Odenplan till Djurgården');
+ $('eyebrow').textContent='Skatepark / Stockholm';
+ $('loader').querySelector('span').textContent='Bygger Stockholm';
+ const tip=document.createElement('p');
+ tip.textContent='På Strandvägen kommer spårvagnen rakt emot dig. Följ pilarna på spåret för att hoppa över den eller grinda längs kajen.';
+ $('instructions').children[0].after(tip);
+}else if(nyc){
  $('citytitle').textContent='New York City';
  document.querySelector('#copy h1').textContent='Manhattan';
  document.querySelector('.sub').innerHTML='Flatiron <span>⟶</span> Central Park <b>·</b> 1,92 km';
@@ -87,7 +98,7 @@ function ui(){
    else if(r){
      const d=r.x-p.x;
      text=Math.abs(d)<r.w/2-.17?'Rakt på rampen!':d>0?'Ramp åt höger  →':'←  Ramp åt vänster';
-   }else if(p.s<28)text='Sikta på pilarna!';else if(p.s>152&&p.s<183)text='Prova Volt + 360°';
+   }else if(sthlm&&p.s>839&&p.s<866)text='← Grinda vid körsbärsträden';else if(sthlm&&p.s>1800&&p.s<1836)text='Grinda längs kajen →';else if(p.s<28)text='Sikta på pilarna!';else if(p.s>152&&p.s<183)text='Prova Volt + 360°';
  }
  $('advice').textContent=text;
 }
@@ -131,7 +142,7 @@ function loop(ms){
 }
 function panel(m){
  if(dialog.open||loading)return;
- setMode(m);$('heading').textContent=m==='guide'?'Så spelar du':m==='paused'?'Paus':nyc?'I mål i Central Park!':'Framme vid Pier 39!';
+ setMode(m);$('heading').textContent=m==='guide'?'Så spelar du':m==='paused'?'Paus':sthlm?'I mål på Djurgården!':nyc?'I mål i Central Park!':'Framme vid Pier 39!';
  $('instructions').hidden=m==='finish';$('results').hidden=m!=='finish';$('extra').hidden=m==='guide';
  $('restart').hidden=m==='finish';$('resume').textContent=m==='guide'?'Tillbaka':m==='paused'?'Fortsätt':'Åk igen';
  $('breakdown').hidden=m!=='finish';
@@ -166,7 +177,7 @@ function finish(){
  const g=goals(p);
  const rows=Object.entries(p.ledger).sort((a,b)=>b[1].points-a[1].points);
  const stats=[['Tid',timeText(p.finishTime)],['Toppfart',fmt(p.peak*3.6)+' km/h'],['Bästa kombo','×'+p.maxCombo],['Längst i luften',p.longest.toFixed(2).replace('.',',')+' s'],
- ['Hopp',p.jumps],['Bilar',p.cars],...(nyc?[['Taxi',p.taxis],['Bussar',p.buses],['Bänkar',p.benches],['Avancerade',p.stunts]]:[['Spårvagnar',p.trams]]),['Räcken',p.grinds],['Takhopp',p.roofs],['Wallrides',p.slides],['Special',p.specials],['Krockar',p.crashes]];
+ ['Hopp',p.jumps],['Bilar',p.cars],...(sthlm?[['Spårvagnar',p.trams],['Bussar',p.buses],['Bänkar',p.benches],['Avancerade',p.stunts]]:nyc?[['Taxi',p.taxis],['Bussar',p.buses],['Bänkar',p.benches],['Avancerade',p.stunts]]:[['Spårvagnar',p.trams]]),['Räcken',p.grinds],['Takhopp',p.roofs],['Wallrides',p.slides],['Special',p.specials],['Krockar',p.crashes]];
  $('results').innerHTML='<div class="total"><strong>'+fmt(p.points)+' p</strong><span>'+(win?'Nytt rekord!':'Rekord '+fmt(state.best)+' p')+'</span></div>'+
    '<div class="summary">'+(state.rider?'Maya':'Leo')+' · '+fmt(END)+' m · Hopphjälp '+(p.assist?'på':'av')+'</div>'+
    '<div class="stats">'+stats.map(([name,value])=>'<div>'+name+'<b>'+value+'</b></div>').join('')+'</div>'+

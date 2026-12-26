@@ -1,5 +1,5 @@
-import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,shadow} from './mesh.js?v=ny2';
-import {nyc,carColors,traffic,center,height,slope,turn,vehicle} from './course.js?v=ny2';
+import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,shadow} from './mesh.js?v=sto1';
+import {nyc,sthlm,carColors,traffic,center,height,slope,turn,vehicle} from './course.js?v=sto1';
 const T=window.THREE;
 const chrome=mat(0xe0ded8,.2,.81),rubber=0x1e1b1a,dark=0x30292b;
 function sign(g,text,base,ink,w,h,x,y,z,angle=0){
@@ -22,12 +22,12 @@ function wheel(g,x,z){
  rod(g,chrome,a(.14),a(.159),.087,.077,12);
 }
 const power=(a,n)=>Math.sign(a)*Math.pow(Math.abs(a),n);
-function car(t,id){
+function car(t,id,distant=false){
  const g=group(),paint=mat(carColors[id],.26,.27);
  const van=[3,6].includes(id),sport=[1,4,7].includes(id),roof=sport?1.31:1.47;
  const glass=mat(0x384b59,.103,.58);
  function shell(m,profile){
-  return loft(g,m,profile,36,([y,w,len,z,n=.33,shadow=1],a)=>{
+  return loft(g,m,profile,distant?16:36,([y,w,len,z,n=.33,shadow=1],a)=>{
     const x=power(Math.sin(a),n),d=power(Math.cos(a),n);
     return [w*x,y,z+len*d,shadow*(.95+.1*Math.cos(a*2))]
   })
@@ -35,6 +35,20 @@ function car(t,id){
  shell(paint,[[.202,.68,1.86,0,.4,.32],[.27,.838,2.104,0,.31,.52],[.334,.91,2.19,0],[.524,.942,2.24,0],[.68,.939,2.239,0],[.738,.926,2.24,0],[.81,.92,2.194,.013],[.851,.89,2.14,.02],[.867,.762,2.066,.022],[.876,.001,.001,0]]);
  shell(glass,[[.84,.867,van?1.706:1.444,van?.366:.132],[.91,.854,van?1.661:1.364,van?.387:.148],[roof-.08,.731,van?1.319:.927,van?.522:.19],[roof-.02,.695,van?1.244:.846,van?.51:.2]]);
  shell(paint,[[roof-.054,.737,van?1.35:.934,van?.51:.19],[roof-.004,.699,van?1.295:.888,van?.50:.19],[roof+.04,.598,van?1.198:.791,van?.506:.194],[roof+.055,.02,.02,.18]]);
+ // On the far side of the next junction these cars are only a few dozen pixels wide.
+ // Retain the same lofts, paint and wheel positions but omit the grille, hubs and trim.
+ if(distant){
+   for(const a of [-1,1]){
+     for(const z of [-1.46,1.46]){
+       rod(g,rubber,V(.79*a,.362,z),V(.969*a,.362,z),.369,.369,10);
+       rod(g,chrome,V(.97*a,.362,z),V(.99*a,.362,z),.216,.216,8);
+     }
+     box(g,0xb51a0f,.59*a,.654,2.203,.466,.172,.07);
+     box(g,0xffefd0,.59*a,.654,-2.203,.466,.172,.07);
+     box(g,0xf5f6ef,0,a>0?.57:.417,2.265*a,.538,.13,.033);
+   }
+   batch(g);shadow(g,t,3.65,6.78,.94);return g;
+ }
  shell(chrome,[[.778,.924,2.209,0],[.796,.924,2.209,0]]);
  for(const s of [-1,1]){
    const x=.857*s,X=.721*s;
@@ -98,6 +112,11 @@ function car(t,id){
     oval(g,chrome,0,.751,2.254,.075,.031,.024);
    }
  }
+ if(sthlm)for(const d of [-1,1]){
+   box(g,0xf5f6ef,0,d<0?.417:.57,2.289*d,.538,.13,.016);
+   box(g,0x1553af,-.241*d,d<0?.417:.57,2.301*d,.05,.131,.013);
+   for(const j of [-3,-2,-1,1,2,3])box(g,0x222930,d*(.027+j*.054),d<0?.417:.57,2.302*d,.026,.067,.013);
+ }
  if(nyc&&id===0){for(const side of [-1,1]){sign(g,'NYC  ◉','#efaa1f','#161819',.705,.194,-.263,.536,.954*side,side<0?PI:0)}}
  if(id===0){box(g,dark,0,roof+.095,.123,.458,.133,.16);box(g,0xffd060,0,roof+.112,.126,.42,.119,.162);sign(g,"TAXI","#ffdc79","#241e14",.423,.102,0,roof+.113,.21)}
  if(sport){box(g,paint,0,.932,2,1.78,.054,.21);for(const s of [-1,1])box(g,dark,.568*s,.89,2,.07,.095,.102)}
@@ -156,7 +175,7 @@ function cable(t){
 }
 // Northbound crosstown bus and NYC Parks cast iron benches.
 function transit(t){
- const g=group(),blue=mat(0x125599,.33,.31),ivory=0xf0f0e2,glass=mat(0x232e36,.14,.57);
+ const g=group(),blue=mat(sthlm?0xb72a28:0x125599,.33,.31),ivory=sthlm?0xd52722:0xf0f0e2,glass=mat(0x232e36,.14,.57);
  box(g,0x151d27,0,.524,0,9.91,.54,2.24);
  box(g,blue,0,.965,0,10.05,1.18,2.408);
  box(g,ivory,0,1.33,0,10.114,.745,2.41);
@@ -192,10 +211,59 @@ function transit(t){
    box(g,0x202830,x,1.513,z,.988,2.14,.056);
    for(const a of [-1,1])box(g,glass,x+a*.237,1.543,s*1.249,.381,1.845,.023);
   }
-  sign(g,'M42    •    CROSSTOWN','#131b1c','#ffbe42',2.52,.328,.87,2.461,1.228*s,s<0?PI:0);
-  sign(g,'NEW YORK CITY   /   TRANSIT','#0a5299','#faf4d5',2.66,.35,.951,1.235,1.245*s,s<0?PI:0);
+  sign(g,sthlm?'2    SVEAVÄGEN':'M42    •    CROSSTOWN','#131b1c','#ffbe42',2.52,.328,.87,2.461,1.228*s,s<0?PI:0);
+  sign(g,sthlm?'STOCKHOLM':'NEW YORK CITY   /   TRANSIT',sthlm?'#be2928':'#0a5299','#faf4d5',2.66,.35,.951,1.235,1.245*s,s<0?PI:0);
   box(g,0x263646,5.077*s,.499,0,.098,.25,2.403);
   for(const j of [-1,1]){box(g,0xffe6a2,5.074*s,.947,j*.818,.09,.16,.41);box(g,dark,5.095*s,2.127,1.337*j,.12,.324,.19)}
+ }
+ batch(g);shadow(g,t,13.4,4.55,.93);return g;
+}
+// Short low-floor tram. Its full rounded nose, windows, doors and roof fit the collision envelope.
+function cityTram(t){
+ const g=group(),blue=mat(0x0866b6,.28,.3),white=mat(0xe4e8e7,.35,.32),glass=mat(0x172b3b,.139,.47);
+ const trim=0x141f29;
+ function shell(m,profile){
+  loft(g,m,profile,54,([y,len,width,n=.29,shade=1],a)=>[len*power(Math.sin(a),n),y,width*power(Math.cos(a),n),shade]);
+ }
+ shell(trim,[[.13,4.45,1.04,.38,.35],[.24,4.95,1.146],[.39,5.08,1.21]]);
+ shell(blue,[[.31,5.03,1.18],[.43,5.105,1.217],[.81,5.115,1.222],[1.14,5.035,1.215]]);
+ shell(white,[[1.11,5.047,1.216],[1.28,5.024,1.219],[1.34,4.996,1.211]]);
+ shell(glass,[[1.317,5,1.21],[1.48,4.98,1.22],[2.45,4.688,1.214],[2.84,4.444,1.172],[2.978,4.236,1.139]]);
+ shell(white,[[2.9,4.38,1.16],[3.017,4.285,1.14],[3.117,4.124,1.083],[3.133,.01,.01]]);
+ box(g,trim,0,3.185,0,6.248,.131,1.676);
+ for(const x of [-2.26,2.26]){
+   box(g,0xabadad,x,3.279,0,1.634,.182,1.711);
+   for(let j=0;j<6;j++)box(g,0x45535e,x-.6+j*.236,3.369,0,.112,.014,1.49);
+ }
+ for(const s of [-1,1]){
+   const z=s*1.225;
+   for(const x of [-2.21,2.21]){
+    box(g,trim,x,1.51,z,1.391,2.376,.043);
+    for(const a of [-1,1]){
+      box(g,blue,x+.34*a,1.495,z*1.022,.622,2.248,.017);
+      box(g,glass,x+.34*a,1.74,z*1.033,.509,1.681,.019);
+      box(g,0xffd854,x+.347*a,.39,z*1.035,.627,.058,.018);
+    }
+   }
+   for(const x of [-3.589,-.569,.569,3.589])box(g,trim,x,2.093,z,.057,1.636,.03);
+   for(const x of [-1.144,1.144,-3.422,3.422]){
+     const pin=v=>V(x,.316,v*s);
+     rod(g,trim,pin(.719),pin(1.094),.321,.321,16);
+     rod(g,chrome,pin(1.094),pin(1.124),.201,.196,16)
+   }
+   sign(g,'7   DJURGÅRDEN','#12191e','#ffc250',1.597,.259,0,2.521,s*1.249,s<0?PI:0);
+   sign(g,'SPÅRVÄG CITY','#0061b0','#ffffff',1.743,.311,0,.823,s*1.25,s<0?PI:0);
+   const screen=group(g,s*4.642,2.612,0);screen.rotation.y=s*PI/2;screen.rotation.x=0;
+   screen.rotateX(-.452);
+   box(screen,trim,0,0,0,1.814,.41,.09);
+   sign(screen,'7  SKANSEN','#0c1820','#ffc52f',1.686,.307,0,0,.061);
+   box(g,trim,5.111*s,.571,0,.11,.187,.846);
+   for(const side of [-1,1]){
+    const target=group(g,5.003*s,.893,.757*side);target.rotation.y=s*(PI/2-.23*side);
+    box(target,trim,0,0,.02,.487,.22,.123);
+    for(const j of [-1,1])rod(target,0xfff9d1,V(.106*j,0,.09),V(.106*j,0,.119),.077,.069,14);
+    rod(g,trim,V(s*4.946,1.48,.526*side),V(4.794*s,2.096,side*.17),.016);
+   }
  }
  batch(g);shadow(g,t,13.4,4.55,.93);return g;
 }
@@ -222,24 +290,30 @@ export function vehicles(scene,t){
    else c.drawImage(t.bay.image,0,0,256,167);
  }).image);
  const env=new T.CubeTexture(faces);env.colorSpace=T.SRGBColorSpace;env.needsUpdate=true;
- const fleet=carColors.map((_,i)=>car(t,i));const tram=nyc?transit(t):cable(t),bench=nyc?parkBench(t):null;
- for(const item of [...fleet,tram])item.traverse(o=>{
+ const distant=sthlm?carColors.map((_,i)=>car(t,i,true)):[];
+ const fleet=carColors.map((_,i)=>car(t,i));const tram=sthlm?cityTram(t):nyc?transit(t):cable(t),bus=sthlm?transit(t):tram,bench=nyc||sthlm?parkBench(t):null;
+ for(const item of new Set([...fleet,...distant,tram,bus]))item.traverse(o=>{
    if(o.material?.isMeshStandardMaterial){
      o.material.envMap=env;o.material.envMapIntensity=o.material.roughness<.4?1.57:.51;
    }
  });
  const units=traffic.map(o=>{
-   const g=(o.type==='bench'?bench:o.type==='tram'||o.type==='bus'?tram:fleet[o.paint]).clone();
-   scene.add(g);return [o,g];
+   const g=(o.type==='bench'?bench:o.type==='tram'?tram:o.type==='bus'?bus:fleet[o.paint]).clone();
+   const far=sthlm&&o.type==='car'?distant[o.paint].clone():null;
+   scene.add(g);if(far)scene.add(far);
+   return [o,g,far];
  });
  return p=>{
-   for(const [o,g] of units){
-    const d=o.s-p.s;g.visible=d>-18&&d<160;
-    if(!g.visible)continue;
+   for(const [o,near,far] of units){
+    near.visible=false;if(far)far.visible=false;
+    const d=o.s-p.s;if(d<=-18||d>=160)continue;
     const {s,x}=vehicle(o,p);
-    if(Math.abs(x)>19||s<p.s-15){g.visible=false;continue}
+    if(Math.abs(x)>19||s<p.s-15)continue;
+    const g=far&&s-p.s>55?far:near;
+    g.visible=true;
     g.position.set(center(s)+x,height(s)+.007,-s);
-    const r=o.cross?(o.type==='tram'||o.type==='bus'?0:-o.cross*PI/2): -Math.atan(turn(s));
+    if(o.along){g.rotation.set(Math.atan(slope(s)),-Math.atan(turn(s))-PI/2,0,'YXZ');continue}
+   const r=o.cross?(o.type==='tram'||o.type==='bus'?0:-o.cross*PI/2): -Math.atan(turn(s));
     const reverse=o.move||o.park&&o.x<0;
     g.rotation.set((reverse?-1:1)*Math.atan(slope(s)/Math.hypot(1,turn(s))),r+(reverse?PI:0),0,'YXZ');
    }

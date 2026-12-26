@@ -2,12 +2,20 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const source=await readFile(new URL('../../games/skatepark/sf/course.js',import.meta.url));
-for(const city of ['sf','manhattan']){
+for(const city of ['sf','manhattan','stockholm']){
  globalThis.location={search:'?bana='+city};
- const {STEP,END,makeRun,tick,ramps,traffic,height,ground,clamp,vehicle,rng,nyc,ROLLOUT,FINISH,tricks,parkStart}=await import('data:text/javascript;base64,'+source.toString('base64')+'#'+city);
+ const {STEP,END,makeRun,tick,ramps,traffic,height,ground,clamp,vehicle,rng,nyc,ROLLOUT,FINISH,tricks,parkStart,sthlm,center,names,COUNT,goals,pedestrian}=await import('data:text/javascript;base64,'+source.toString('base64')+'#'+city);
  assert.equal(nyc,city==='manhattan');
- assert.equal(END,nyc?1920:1680);
+ assert.equal(sthlm,city==='stockholm');
+ assert.equal(END,sthlm?2640:nyc?1920:1680);
  assert(traffic.every(o=>o.s<parkStart||o.type==='bench'));
+ if(sthlm){
+  assert.equal(names.length,COUNT);
+  assert.deepEqual(names.filter((x,i)=>[0,2,7,11,15,17,20,21].includes(i)),['Odenplan','Sveavägen','Kungsträdgården','Sturegatan','Strandvägen','Djurgårdsbron','Gröna Lund','Skansen']);
+  assert.equal(traffic.filter(o=>o.along).length,3);
+  assert(traffic.every(o=>o.type==='bench'||!pedestrian(Math.floor(o.s/120))||o.cross&&o.s%120===0));
+  for(let i=0;i<END;i++)assert(Math.abs(center(i+1)-center(i))<.8);
+ }
  function check(p){
   assert.equal(p.done,true);
   assert(!p.air&&p.s>FINISH+3&&p.s<FINISH+48&&p.v<1);
@@ -44,10 +52,34 @@ for(const jump of [false,true]){
      assert(p.clock<180);
    }
    assert.deepEqual(events,['line','finish']);assert.equal(p.crashes,0);
-   if(nyc)assert(p.taxis>=9&&p.buses===4&&p.benches>=8&&p.trams===0);
+   if(sthlm){
+     assert.equal(p.trams,6);assert.equal(p.buses,4);assert(p.benches>=3);
+     assert(goals(p)[0]&&goals(p)[1]);
+   }else if(nyc)assert(p.taxis>=9&&p.buses===4&&p.benches>=8&&p.trams===0);
    else assert.equal(p.trams,7);
    check(p);
-   console.log(city,{assist,go,taxis:p.taxis,buses:p.buses,benches:p.benches,grinds:p.grinds,points:p.points,seconds:p.finishTime.toFixed(2),crashes:p.crashes});
+   console.log(city,{assist,go,trams:p.trams,taxis:p.taxis,buses:p.buses,benches:p.benches,grinds:p.grinds,points:p.points,seconds:p.finishTime.toFixed(2),crashes:p.crashes});
+ }
+ if(sthlm){
+   for(const ramp of ramps.filter(r=>r.roof)){
+     const start=ramp.s-ramp.len-4;
+     const p=makeRun(false);Object.assign(p,{s:start,x:ramp.x,y:ground(start,ramp.x),v:18});
+     while(p.s<ramp.s+30)tick(p,{},STEP);
+     assert.equal(p.roofs,1);assert.equal(p.crashes,0);assert(!p.air);
+   }
+   for(const o of traffic.filter(o=>o.along)){
+     for(const speed of [{go:true},{brake:true},{}]){
+       const s=o.s-38,p=makeRun(false);
+       Object.assign(p,{s,x:o.x,y:ground(s,o.x),v:18});
+       let bottom=Infinity;
+       while(p.s<o.s+12){
+         tick(p,speed,STEP);
+         if(Math.abs(vehicle(o,p).s-p.s)<5.14)bottom=Math.min(bottom,p.y-height(p.s)-o.h);
+       }
+       assert(bottom>.4);assert.equal(p.crashes,0);assert.equal(p.trams,1);
+     }
+   }
+   console.log('Stockholm roof drops and clearance over all oncoming trams passed at three speeds.');
  }
  for(let n=0;n<12;n++){
    const rand=rng(131+n),p=makeRun(n%2===0);

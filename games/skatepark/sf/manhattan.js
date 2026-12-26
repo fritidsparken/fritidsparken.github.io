@@ -1,6 +1,6 @@
 // Northbound: the garment district, Broadway, the theatre district, and a continuous six-block park.
-import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,tile,geo} from './mesh.js?v=ny2';
-import {BLOCK,END,height,turn,center,names,clamp,ease,rng,parkStart,walls,hasRoof} from './course.js?v=ny2';
+import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,tile,geo} from './mesh.js?v=sto1';
+import {BLOCK,END,height,turn,center,names,clamp,ease,rng,parkStart,walls,hasRoof} from './course.js?v=sto1';
 const T=window.THREE;
 const iron=0x203337,brass=0xb68a51,sand=0xc6aa88,amber=0xf5a017;
 const trim=[0x944f39,0xd4c59f,0x405672,0xb38755,0xd3c4b8,0x283c4c];

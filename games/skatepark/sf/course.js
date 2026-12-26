@@ -1,16 +1,17 @@
 // Distances and elevations are metres. Forward is world -Z. One set of surfaces serves the renderer and simulation.
 // Each course is a standalone URL. No second city, textures or GPU context stays resident after switching.
-export const nyc=new URLSearchParams(globalThis.location?.search||'').get('bana')==='manhattan';
-export const BLOCK=120, COUNT=nyc?16:14, END=BLOCK*COUNT, STEP=1/120, EDGE=10.4;
-export const parkStart=nyc?1200:Infinity;
+const route=new URLSearchParams(globalThis.location?.search||'').get('bana');
+export const nyc=route==='manhattan',sthlm=route==='stockholm';
+export const BLOCK=120, COUNT=sthlm?22:nyc?16:14, END=BLOCK*COUNT, STEP=1/120, EDGE=10.4;
+export const parkStart=sthlm?2400:nyc?1200:Infinity;
 export const FINISH=END+14, ROLLOUT=3.35;
 export const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 export const ease=x=>clamp(x)**2*(3-2*clamp(x));
 export function rng(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}
-export const names=nyc?['Flatiron','Fifth Avenue','Empire State','Bryant Park','42nd Street','Times Square','Times Square','Broadway','Seventh Avenue','Columbus Circle','Central Park','The Pond','Gapstow Bridge','The Mall','Cherry Hill','Bethesda Terrace']:['Nob Hill','Hyde Street','Russian Hill','Lombard Street','Lombard Street','Polk Street','California Street','Powell Street','Stockton Street','North Beach','Columbus Avenue','Broadway','The Embarcadero','Pier 39'];
-const grades=nyc?[.082,.041,.067,.088,.035,.073,.064,.03,.072,.054,.084,.048,.03,.039,.096,.043]:[.225,.17,.226,.173,.187,.178,.245,.21,.157,.21,.15,.13,.09,.055];
-const heights=[0], offsets=nyc?[0,0,9,12,-2,-6,9,4,0,16,5,-11,-19,7,10,-13,0]:[0,0,-8,-14,-5,9,15,12,1,1,-14,-21,-14,-4,0];
-export const hasRoof=i=>nyc?(i===3||i===8):(i===3||i===4);
+export const names=sthlm?['Odenplan','Odengatan','Sveavägen','Rådmansgatan','Hötorget','Sergels torg','Hamngatan','Kungsträdgården','Kungsträdgården','Norrmalmstorg','Humlegården','Sturegatan','Stureplan','Birger Jarlsgatan','Nybroplan','Strandvägen','Strandvägen','Djurgårdsbron','Nordiska museet','Djurgårdsvägen','Gröna Lund','Skansen']:nyc?['Flatiron','Fifth Avenue','Empire State','Bryant Park','42nd Street','Times Square','Times Square','Broadway','Seventh Avenue','Columbus Circle','Central Park','The Pond','Gapstow Bridge','The Mall','Cherry Hill','Bethesda Terrace']:['Nob Hill','Hyde Street','Russian Hill','Lombard Street','Lombard Street','Polk Street','California Street','Powell Street','Stockton Street','North Beach','Columbus Avenue','Broadway','The Embarcadero','Pier 39'];
+const grades=sthlm?[.038,.052,.09,.078,.062,.025,.048,.009,.012,.041,.046,.078,.033,.062,.011,.002,.001,0,.009,.02,.031,.013]:nyc?[.082,.041,.067,.088,.035,.073,.064,.03,.072,.054,.084,.048,.03,.039,.096,.043]:[.225,.17,.226,.173,.187,.178,.245,.21,.157,.21,.15,.13,.09,.055];
+const heights=[0], offsets=sthlm?[0,0,9,24,24,20,7,-13,-13,-18,-3,19,3,-12,-12,-1,6,9,9,21,6,-10,0]:nyc?[0,0,9,12,-2,-6,9,4,0,16,5,-11,-19,7,10,-13,0]:[0,0,-8,-14,-5,9,15,12,1,1,-14,-21,-14,-4,0];
+export const hasRoof=i=>sthlm?(i===3||i===12):nyc?(i===3||i===8):(i===3||i===4);
 // Rounded transitions leave a flat 16 m intersection and avoid a camera bump at the crest.
 const integral=v=>v<8?0:v<16?(v-8)**2/16:v-12;
 for(const g of grades) heights.push(heights.at(-1)-96*g);
@@ -24,7 +25,9 @@ export function center(s){
   const i=Math.floor(s/BLOCK),u=s-i*BLOCK;
   if(i<0||i>=COUNT)return 0;
   let c=offsets[i]+(offsets[i+1]-offsets[i])*ease((u-10)/100);
-  if(nyc){
+  if(sthlm){
+    if(i===10||i===19||i===20)c+=Math.sin((u-10)*Math.PI/50)*5.7*ease((u-8)/25)*ease((112-u)/25);
+  }else if(nyc){
     if(i===9||i>=10&&i!==13&&i!==15)c+=Math.sin((u-10)*Math.PI/50)*(i===9?9:6.5)*ease((u-8)/25)*ease((112-u)/25);
   }else if(hasRoof(i))c+=Math.sin(u*Math.PI/44)*12*ease((u-9)/22)*ease((111-u)/22);
   return c;
@@ -32,7 +35,7 @@ export function center(s){
 export function slope(s){return height(s+.5)-height(s-.5)}
 export function turn(s){return center(s+.5)-center(s-.5)}
 export function curb(s,x){
-  if(s>=parkStart)return 0;
+  if(s>=parkStart||sthlm&&s>=840&&s<=1080)return 0;
   const d=Math.abs(s-Math.round(s/BLOCK)*BLOCK);
   return .144*ease((Math.abs(x)-7.62)/.28)*ease((d-8)/2);
 }
@@ -72,9 +75,45 @@ function manhattanBlock(i,b,sign){
   if(!hasRoof(i)&&i!==9)walls.push({s:b+47,end:b+100,x:sign*11});
   for(let n=0;n<3;n++)cones.push({s:b+25+n*2.7,x:sign*4.74});
 }
+// Northbound detour through Humlegården, then Sturegatan south to the waterfront.
+// All positions are relative to the riding line. The final two blocks form a closed finish area.
+export function pedestrian(i){return i===7||i===8||i===10||i>=20}
+function stockholmBlock(i,b,sign){
+  const plaza=pedestrian(i);
+  const x=[0,3.3,0,-3.3,0,3.3,-3.3,0,3.3,0,-3.3,0,3.3,-3.3,0,3.3,0,-3.3,3.3,0,-3.3,0][i];
+  const aim=[0,-3.3,3.3,0,-3.3,0,3.3,-3.1,0,3.5,0,-3.3,0,3.3,-3.3,-1.72,1.72,0,-1.72,-3.3,3.3,0][i];
+  const launch=[38,43,33,40,37,35,42,30,38,32,42,34,41,34,32,37,34,41,33,39,32,35][i];
+  if(hasRoof(i))ramps.push({s:b+64,x:-sign*9.02,w:2.68,h:3.26,len:43,roof:true});
+  ramps.push({s:b+launch,x,w:4.48,h:1.08,len:6.5});
+  if(plaza)traffic.push({s:b+launch+9,x,type:'bench',h:.98});
+  else traffic.push({s:b+launch+9,x,type:'car',h:1.54,paint:1+(i*3+2)%7});
+  const end=i===21?99:107;
+  ramps.push({s:b+end,x:aim,w:i===0?6.3:5.25,h:1.55,len:7.6,big:true});
+  const along=[15,16,18].includes(i),tram=along||[5,6,13].includes(i),bus=[0,2,4,11].includes(i);
+  if(along)traffic.push({s:b+120,x:aim,type:'tram',along:true,h:3.37});
+  else if(bus||tram)traffic.push({s:b+120,x:aim*.72,type:bus?'bus':'tram',cross:sign,h:bus?3.26:3.37});
+  else if([1,3,12].includes(i))traffic.push({s:b+120,x:aim*.72,type:'car',cross:sign,paint:1+i%7,h:1.54});
+  else if(plaza&&i!==21)traffic.push({s:b+118,x:aim,type:'bench',h:.98});
+  if(!plaza&&i<14)traffic.push({s:b+88,x:x>=0?-3.51:3.51,type:'car',move:1,paint:1+(i*5)%7,h:1.54});
+  rails.push({s:b+launch+21,end:b+end-14,x:i%3===0?0:sign*1.94,h:.68});
+  for(const side of [-1,1]){
+    if(!hasRoof(i)||side===sign){
+      const water=i>=14&&i<18&&side===1,blossoms=(i===7||i===8)&&side===-1;
+      const a=water||blossoms?13:side===sign?18:51;
+      rails.push({s:b+a,end:b+(water||blossoms?101:a+35),x:side*(plaza?7.46:8.57),h:.78});
+    }
+    if(!plaza&&i<17&&(i<14||side===-1)){
+      for(let n=0;n<3;n++)if((i+n+side)%4!==0)
+        traffic.push({s:b+22+31*n+(i+n+side+2)%4*2,x:side*6.54,type:'car',h:1.53,park:true,paint:1+(i*3+n*5+side+1)%7});
+    }
+  }
+  if([1,2,6,9,13,18].includes(i))walls.push({s:b+44,end:b+96,x:sign*11});
+  if(i<14&&!plaza||i===19)for(let n=0;n<3;n++)cones.push({s:b+23+n*2.7,x:sign*4.74});
+}
 export const carColors=[0xf1ad20,0xa2332d,0x293f47,0xf1e8d5,0x33797b,0x274670,0x9ca5ae,0x5d3633];
 for(let i=0;i<COUNT;i++){
   const b=i*BLOCK, sign=i%2?1:-1, garden=hasRoof(i);
+  if(sthlm){stockholmBlock(i,b,sign);continue}
   if(nyc){manhattanBlock(i,b,sign);continue}
   if(garden)ramps.push({s:b+64,x:-sign*9.02,w:2.68,h:3.26,len:43,roof:true});
   if(big[i]!==null) {
@@ -114,6 +153,8 @@ function position(o,p){
   let x=o.x,s=o.s;
   const dt=p.clock-p.started.get(o);
 
+  // The head-on tram follows the rails even if the player brakes before the kicker.
+  if(o.along)s+=clamp((o.s-p.s)*.36,-12,32);
   if(o.move&&Number.isFinite(dt))s-=dt*7.7;
   return {s,x};
 }
@@ -125,8 +166,8 @@ export function makeRun(assist=true){
   lean:0,roofs:0,trams:0,cars:0,taxis:0,buses:0,benches:0,grinds:0,specials:0,slides:0,crashes:0,region:0,
   buffer:0,trick:0,done:false};
 }
-export const goals=p=>nyc?[p.taxis>=5,p.benches>=3,p.stunts>=2]:[p.trams>=3,p.grinds>=2,p.specials>=1];
-export const goalNames=nyc?['Hoppa över 5 taxibilar','Klara 3 parkbänkar','Landa 2 avancerade trick']:['Hoppa över 3 spårvagnar','Grinda på 2 räcken','Gör en special'];
+export const goals=p=>sthlm?[p.trams>=4,p.grinds>=5,p.stunts>=3]:nyc?[p.taxis>=5,p.benches>=3,p.stunts>=2]:[p.trams>=3,p.grinds>=2,p.specials>=1];
+export const goalNames=sthlm?['Flyg över 4 spårvagnar','Grinda på 5 räcken','Landa 3 avancerade trick']:nyc?['Hoppa över 5 taxibilar','Klara 3 parkbänkar','Landa 2 avancerade trick']:['Hoppa över 3 spårvagnar','Grinda på 2 räcken','Gör en special'];
 // Rotations are in revolutions, in the skater's travelling frame. The board and the body turn separately.
 export const tricks=[
  ['Ollie',150],['Kickflip',500],['Heelflip',550],['Backside 360',850],['Pacific 540',2100],
@@ -207,7 +248,7 @@ export function tick(p,k,dt,emit=()=>{}){
  }
  if(p.crossed)p.buffer=0;
  const slow=k.brake&&!p.air&&!p.wall&&!p.rail;
- const target=p.fall?5:slow?8:k.go?23:Math.min(19.2,(nyc?16.25:14.7)+Math.max(0,-slope(p.s))*20);
+ const target=p.fall?5:slow?8:k.go?23:Math.min(19.2,(sthlm?16.95:nyc?16.25:14.7)+Math.max(0,-slope(p.s))*20);
  if(p.crossed){
    p.afterLine+=dt;
    if(!p.air){p.roll+=dt;p.v*=Math.exp(-dt*1.19)}
@@ -289,8 +330,8 @@ export function tick(p,k,dt,emit=()=>{}){
      p.started.set(o,p.clock);p.delay.set(o,d/Math.max(14.5,p.v)*(long?3.55:7.4));
    }
    const pos=vehicle(o,p),ds=pos.s-p.s,dx=Math.abs(pos.x-p.x);
-   const width=bench?1.56:o.cross?(long?5.15:2.35):.98, depth=bench?.42:o.cross?1.18:2.28;
-   if((long||o.cross&&nyc)&&ds<43&&!p.near.has(o)){p.near.add(o);emit(nyc?'horn':'bell')}
+   const width=o.along?1.23:bench?1.56:o.cross?(long?5.15:2.35):.98, depth=o.along?5.12:bench?.42:o.cross?1.18:2.28;
+   if((long||o.cross&&nyc)&&ds<43&&!p.near.has(o)){p.near.add(o);emit(nyc||o.type==='bus'?'horn':'bell')}
    if(ds<p.v*.42+depth&&ds>0&&p.assist&&!p.air&&!p.inv&&!p.rail&&!p.wall&&!p.ramp&&dx<width+.15&&!long){
       lift(0);p.vy=10.5;p.air.span=1.12;
    }
@@ -301,8 +342,8 @@ export function tick(p,k,dt,emit=()=>{}){
      if(p.y>top-.05){
        if(!p.tapped.has(o)){
          p.tapped.add(o);
-         if(o.type==='tram'){p.trams++;add('Cable car',1400,.28)}
-         else if(o.type==='bus'){p.buses++;add('City bus',1450,.28)}
+         if(o.type==='tram'){p.trams++;add(sthlm?'Spårvagn 7':'Cable car',1400,.28)}
+         else if(o.type==='bus'){p.buses++;add(sthlm?'Stadsbuss':'City bus',1450,.28)}
          else if(bench){p.benches++;add('Parkbänk',600,.17)}
          else if(nyc&&o.type==='taxi'){p.taxis++;add('Yellow cab',750,.18)}
          else{p.cars++;add('Car gap',500,.16)}

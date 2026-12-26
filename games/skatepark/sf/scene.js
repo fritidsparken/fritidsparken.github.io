@@ -1,7 +1,7 @@
-import {V,group,PI,textures,shadow} from './mesh.js?v=ny2';
-import {skater} from './rider.js?v=ny2';
-import {buildCity} from './city.js?v=ny2';
-import {nyc,hasRoof,END,FINISH,ease,clamp,center,slope,height,turn,ground,traffic,vehicle,rampY,rng} from './course.js?v=ny2';
+import {V,group,PI,textures,shadow} from './mesh.js?v=sto1';
+import {skater} from './rider.js?v=sto1';
+import {buildCity} from './city.js?v=sto1';
+import {nyc,sthlm,hasRoof,END,FINISH,ease,clamp,center,slope,height,turn,ground,traffic,vehicle,rampY,rng} from './course.js?v=sto1';
 const T=window.THREE;
 function celebration(scene){
  const geo=new T.PlaneGeometry(.069,.129),rand=rng(317);
@@ -53,13 +53,13 @@ export async function build(canvas,progress){
  const mobile=matchMedia('(pointer:coarse)').matches;
  const camera=new T.PerspectiveCamera(54,1,.056,530),scene=new T.Scene();
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
- scene.background=new T.Color(0x67b0e8);scene.fog=new T.FogExp2(nyc?0xf9dfc1:0xffebce,nyc?.00597:.00688);
- const sun=new T.DirectionalLight(0xffe6c6,3.04);
+ scene.background=new T.Color(0x67b0e8);scene.fog=new T.FogExp2(sthlm?0xd4e5ef:nyc?0xf9dfc1:0xffebce,sthlm?.0055:nyc?.00597:.00688);
+ const sun=new T.DirectionalLight(sthlm?0xffead1:0xffe6c6,sthlm?2.84:3.04);
  sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048);
  Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:123});
  sun.shadow.normalBias=.021;sun.shadow.bias=-.00023;
- scene.add(sun,sun.target,new T.HemisphereLight(0xc0dbff,0xffd5b9,nyc?1.77:1.44));
- progress(7);const t=await textures(renderer,nyc);progress(31);
+ scene.add(sun,sun.target,new T.HemisphereLight(0xc0dbff,0xffd5b9,sthlm?1.81:nyc?1.77:1.44));
+ progress(7);const t=await textures(renderer,nyc,sthlm);progress(31);
  const city=await buildCity(scene,t,f=>progress(31+f*49));
  const anchor=group(scene),people=[skater(anchor,t),skater(anchor,t,true)];
  const shade=shadow(scene,t,.82,1.42,.97);
@@ -68,7 +68,7 @@ export async function build(canvas,progress){
  const rand=rng(610),leaves=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshLambertMaterial({color:0xffffff}),132);
  const tmp=new T.Object3D();
  const scatter=Array.from({length:leaves.count},(_,i)=>{
-   const x=(rand()-.5)*15.2;leaves.setColorAt(i,new T.Color([0xcb812d,0xbc973d,0xa07d32,0xc3894b][i%4]));
+   const x=(rand()-.5)*15.2;leaves.setColorAt(i,new T.Color((sthlm?[0xf8a0bd,0xf4c6bf,0xc1ba6d,0xc1d46b]:[0xcb812d,0xbc973d,0xa07d32,0xc3894b])[i%4]));
    return [x,rand()*65,.031+rand()*.044,rand()*PI]
  });
  leaves.frustumCulled=false;leaves.receiveShadow=true;scene.add(leaves);
@@ -80,7 +80,7 @@ export async function build(canvas,progress){
  }
  resize();window.addEventListener('resize',resize);
  let yaw=0,swing=0,pitch=0,bank=0,focusY=0,last=-1,curve=0;
- const vec=V(),target=V(),sunset=nyc?V(-12,39,-42):V(-35,38,-24);
+ const vec=V(),target=V(),sunset=sthlm?V(-23,37,-33):nyc?V(-12,39,-42):V(-35,38,-24);
  function draw(p,kit,mode,seconds=0){
    const s=p.s,x=center(s)+p.x,y=p.y,base=ground(s,p.x),a=p.air;
    const side=Math.sign(p.x),f=a?clamp(a.t/a.span):0,mid=Math.sin(f*PI);
@@ -141,7 +141,7 @@ export async function build(canvas,progress){
     if(o.s<s-12||o.s>s+42)continue;
     const pos=vehicle(o,p),along=s-pos.s;
     if(along<.34||along>cz+4)continue;
-    const h=o.type==='bench'?.5:o.cross?1.33:2.5,w=o.type==='bench'?1.68:o.cross?(o.type==='tram'||o.type==='bus'?5.57:2.54):1.17;
+    const h=o.along?5.3:o.type==='bench'?.5:o.cross?1.33:2.5,w=o.along?1.32:o.type==='bench'?1.68:o.cross?(o.type==='tram'||o.type==='bus'?5.57:2.54):1.17;
     const ax=x+(camX-x)*clamp(along/Math.max(.5,cz));
     const dx=Math.abs(ax-center(pos.s)-pos.x);
     if(dx<w+.56)cy=Math.max(cy,height(pos.s)+(o.h+.84)*clamp((w+.56-dx)/.56)*clamp((cz+h+1.3-along)/1.3));

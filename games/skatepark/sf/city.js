@@ -1,7 +1,8 @@
-import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,paint,geo,shadow} from './mesh.js?v=ny2';
-import {nyc,BLOCK,COUNT,END,clamp,ease,rng,names,center,height,slope,turn,ground,ramps,rampY,rails,railY,walls,cones,vehicle,traffic} from './course.js?v=ny2';
-import {manhattan} from './manhattan.js?v=ny2';
-import {vehicles} from './vehicles.js?v=ny2';
+import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,paint,geo,shadow} from './mesh.js?v=sto1';
+import {nyc,sthlm,BLOCK,COUNT,END,clamp,ease,rng,names,center,height,slope,turn,ground,ramps,rampY,rails,railY,walls,cones,vehicle,traffic} from './course.js?v=sto1';
+import {manhattan} from './manhattan.js?v=sto1';
+import {stockholm} from './stockholm.js?v=sto1';
+import {vehicles} from './vehicles.js?v=sto1';
 const T=window.THREE;
 const C=(s,x,y=0)=>V(center(s)+x,height(s)+y,-s);
 const pole=0x304044,dark=0x343338;
@@ -46,7 +47,7 @@ function materials(t){
  const concrete=diff(t.paving,0xd4c5b7);
  const decal=canvas(1024,256,(c,W,H)=>{
    c.fillStyle='#19535b';c.fillRect(0,0,W,H);c.strokeStyle='#f0b666';c.lineWidth=11;c.strokeRect(14,14,W-28,H-28);
-   c.font='900 158px sans-serif';c.fillStyle='#fce4b5';c.textAlign='center';c.fillText(nyc?'BROOKLYN   /   SKATE':'PACIFIC   /   SKATE',512,181,937);
+   c.font='900 158px sans-serif';c.fillStyle='#fce4b5';c.textAlign='center';c.fillText(sthlm?'STHLM   /   SKATE':nyc?'BROOKLYN   /   SKATE':'PACIFIC   /   SKATE',512,181,937);
  });
  const metal=diff(null,0x737576);
  const sign=canvas(256,256,(c,W,H)=>{
@@ -383,9 +384,14 @@ function skyline(scene,t,m){
  const sky=group(scene),tex=t.bay;
  // A distant panorama on a curved horizon, behind fully modelled city blocks.
  const q=strip(sky,new T.MeshBasicMaterial({map:tex,fog:false,side:T.DoubleSide,depthWrite:false}),-PI,PI,(a,i)=>{
-   return [V(330*Math.sin(a),nyc?(i?309:-128):(i?320:-170),-330*Math.cos(a)),1-Math.abs(1-((.24+a/1.76+4)%2)),i]
+   return [V(330*Math.sin(a),sthlm?(i?259:-146):nyc?(i?309:-128):(i?320:-170),-330*Math.cos(a)),1-Math.abs(1-((.24+a/(sthlm?1.46:1.76)+4)%2)),sthlm?(i?1.84:-.378):i]
  },128);
  q.renderOrder=-10;q.frustumCulled=false;
+ if(sthlm)return (p,camera)=>{
+  const waterfront=ease((p.s-1560)/151);
+  q.material.color.setRGB(.69+.31*waterfront,.775+.225*waterfront,.84+.16*waterfront);
+  sky.position.copy(camera.position);sky.position.y-=10*(1-waterfront);
+ };
  const city=group(scene),R=rng(844);
  for(let k=0;k<30;k++){
   const x=(k%2?1:-1)*(29+R()*127),s=125+R()*75,H=21+R()*53;
@@ -422,10 +428,11 @@ function skyline(scene,t,m){
 }
 export async function buildCity(scene,t,progress){
  const m=materials(t),sky=skyline(scene,t,m),cars=vehicles(scene,t),blocks=[];
+ const sto=sthlm?stockholm(scene,t,m,{C,quad,strip,surface,specials,details,flowers}):null;
  const ny=nyc?manhattan(scene,t,m,{C,quad,strip,surface,specials,roads,lamp,details,flowers}):null;
  if(ny)ny.terrace();
  for(let i=0;i<COUNT;i++){
-   const o=nyc?ny.block(i):block(i,m);scene.add(o);blocks.push(o);progress((i+1)/COUNT);
+   const o=sto?sto.block(i):nyc?ny.block(i):block(i,m);scene.add(o);blocks.push(o);progress((i+1)/COUNT);
    if(i%2===0)await new Promise(r=>setTimeout(r,0))
  }
  const c=group();
@@ -435,7 +442,7 @@ export async function buildCity(scene,t,progress){
  batch(c,true);
  const models=cones.map(o=>{const mesh=c.clone();scene.add(mesh);return [o,mesh]});
  const end=group(scene,0,height(END),-END);
- if(!nyc){
+ if(!nyc&&!sthlm){
  // The far half of the last crossing does not have a following city block.
  const apron=group(scene);surface(apron,m.asphalt,END,END+8.025,-14,14,0,5.7,4);batch(apron,true);
  // Continuous waterfront foundations, arcades and boats remain visible when the camera turns.
@@ -483,7 +490,7 @@ export async function buildCity(scene,t,progress){
  
  for(const s of [-1,1])rod(end,pole,V(10.88*s,0,-14),V(10.88*s,9.23,-14),.192);
  const banner=canvas(1536,192,(c,w,h)=>{
-   c.fillStyle='#f95524';c.fillRect(0,0,w,h);c.fillStyle='#fff2c5';c.textAlign='center';c.font='bold 129px sans-serif';c.fillText(nyc?'CENTRAL PARK    /    MÅL':'PIER 39    /    MÅL',768,141);
+   c.fillStyle=sthlm?'#0068a8':'#f95524';c.fillRect(0,0,w,h);c.fillStyle='#fff2c5';c.textAlign='center';c.font='bold 129px sans-serif';c.fillText(sthlm?'DJURGÅRDEN    /    MÅL':nyc?'CENTRAL PARK    /    MÅL':'PIER 39    /    MÅL',768,141);
    for(const x of [0,1344])for(let i=0;i<4;i++)for(let j=0;j<4;j++) if((i+j)%2)c.fillRect(x+48*i,j*48,48,48);
  });
  for(const side of [1,-1]){
@@ -491,9 +498,9 @@ export async function buildCity(scene,t,progress){
    if(side<0)sign.rotation.y=PI;
  }
  return (p,cam)=>{
-   sky(p,cam);cars(p);ny?.animate(p,cam);
+   sky(p,cam);cars(p);ny?.animate(p,cam);sto?.animate(p,cam);
    for(let i=0;i<COUNT;i++){
-     const b=blocks[i];b.visible=i*BLOCK<p.s+204&&(i+1)*BLOCK>p.s-(p.s>END?72:27);
+     const b=blocks[i];b.visible=i*BLOCK<p.s+(sthlm?251:204)&&(i+1)*BLOCK>p.s-(p.s>END?72:27);
      if(!b.visible)continue;
      const near=i*BLOCK<p.s+45;
      if(near!==b.userData.near){

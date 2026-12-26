@@ -1,5 +1,5 @@
-import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,paint} from './mesh.js?v=ny2';
-import {clamp,ease,rng} from './course.js?v=ny2';
+import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,paint} from './mesh.js?v=sto1';
+import {clamp,ease,rng} from './course.js?v=sto1';
 const T=window.THREE, {cos,sin,abs,pow}=Math;
 const rubber=0x202126, shell=mat(0x28272a,.4,.15),steel=mat(0xbcbcc0,.34,.68);
 const ring=([y,w,d,z=0],a)=>[w*sin(a),y,z+d*cos(a)];
