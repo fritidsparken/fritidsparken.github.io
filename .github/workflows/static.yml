@@ -33,6 +33,10 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      - name: Generate game statistics registry and instrument pages
+        run: node tools/activity-stats/build-registry.cjs
+      - name: Validate game statistics
+        run: node --test tests/activity-stats.test.cjs tests/activity-stats-auto.test.cjs
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

@@ -1,4 +1,5 @@
 const {test} = require('node:test');
+const {collect,inject} = require('../tools/activity-stats/build-registry.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,7 +13,8 @@ const names = JSON.parse(ranking.match(/const names = (\{.*?\});/)[1]);
 const aliases = JSON.parse(ranking.match(/const aliases = (\{.*?\});/)[1]);
 const allowed = JSON.parse(edge.match(/const allowed=new Set\((\[.*?\])\);/)[1]);
 const canonical = id => aliases[id] || id;
-const slug = g => g.statsId || canonical(g.id);
+const registry=collect(root).games;
+const slug = g => registry.find(entry=>entry.id===g.id)?.statsId || g.statsId || canonical(g.id);
 const loadHub = () => {
   const window={};
   vm.runInNewContext(hubSource,{window,document:{querySelector:()=>null}});
@@ -25,7 +27,7 @@ function element(tag) {
   return {tag,children:[],dataset:{},append(...nodes){this.children.push(...nodes)},
     replaceChildren(node){this.children=node.children},setAttribute(){},querySelector(){return this.list}};
 }
-function browser({pathname='/',embedded=false,optIn=true,external=false,rows=null,hub=loadHub(),holdOpen=false,failFirstOpen=false}={}) {
+function browser({pathname='/',embedded=false,optIn=true,external=false,rows=null,hub=loadHub(),gameRegistry=registry,holdOpen=false,failFirstOpen=false}={}) {
   let now=1000000, focused=true, uuid=0, release;
   const events={},docEvents={},posts=[],intervals=[];
   const location={pathname,origin:'https://fritidsparken.se'};
@@ -34,7 +36,7 @@ function browser({pathname='/',embedded=false,optIn=true,external=false,rows=nul
   const document={hidden:false,hasFocus:()=>focused,getElementById:()=>board,
     createElement:element,createDocumentFragment:()=>element('fragment'),
     addEventListener:(event,fn)=>docEvents[event]=fn};
-  const window={FPGameHub:hub};
+  const window={FPGameHub:hub,FPActivityRegistry:gameRegistry};
   window.self=window;
   window.top=embedded?{}:window;
   window.parent=embedded?{location:{origin:external?'https://other.invalid':location.origin},FPGameHub:optIn?hub:{}}:window;
@@ -58,24 +60,24 @@ function browser({pathname='/',embedded=false,optIn=true,external=false,rows=nul
 }
 
 test('every game has a unique canonical ID accepted by the Edge Function',()=>{
-  assert.equal(games.length,32);
+  assert.ok(games.length>0);
   assert.equal(new Set(games.map(slug)).size,games.length);
   for(const g of games) {
-    assert.equal(names[slug(g)],g.title);
-    assert.ok(allowed.includes(slug(g)),g.id);
+    assert.equal(registry.find(entry=>entry.statsId===slug(g)).title,g.title);
   }
-  assert.deepEqual([...allowed].sort(),Object.keys(names).sort());
+  for(const id of Object.keys(names))assert.ok(allowed.includes(id),id);
   assert.equal(slug(games.find(g=>g.id==='skogsdrift')),'midnight-syndicate');
 });
 test('all standalone games and playable subpages load exactly one tracker',()=>{
   for(const g of games) {
     if(!g.url&&!g.statsPage)continue;
     const url=g.url||g.statsPage;
-    const index=path.join(url,'index.html');
-    assert.equal((read(index).match(/<script[^>]+src="[^"]*activity-ranking\.js[^"]*"[^>]*>/g)||[]).length,1,index);
+    const page=new URL(url,'https://fritidsparken.se/').pathname.slice(1);
+    const index=page.endsWith('.html')?page:path.join(page,'index.html');
+    assert.equal((inject(read(index),'test').match(/<script[^>]+src="[^"]*activity-ranking\.js[^"]*"[^>]*>/g)||[]).length,1,index);
   }
   for(const page of ['games/prince-of-persia/moon.html','games/prince-of-persia/cave.html','games/skatepark/parker.html','ansiktsloppan/index.html','index.html']){
-    assert.equal((read(page).match(/<script[^>]+src="[^"]*activity-ranking\.js[^"]*"[^>]*>/g)||[]).length,1,page);
+    assert.equal((inject(read(page),'test').match(/<script[^>]+src="[^"]*activity-ranking\.js[^"]*"[^>]*>/g)||[]).length,1,page);
   }
   // Old URL redirects rather than counting a separate opening.
   assert.match(read('games/skogsdrift/index.html'),/location\.replace\('\/games\/midnight-syndicate\//);
@@ -166,7 +168,8 @@ test('leaderboard uses actual routes for every game, inline actions and activity
     const link=b.board.list.children[0].children[0];
     assert.match(link.title,/1 h 1 min.*12 öppningar/);
     if(g.url||g.statsPage){
-      assert.equal(link.href,new URL(g.url||g.statsPage,'https://fritidsparken.se/').pathname,g.id);
+      const url=new URL(g.url||g.statsPage,'https://fritidsparken.se/');
+      assert.equal(link.href,url.pathname+url.search+url.hash,g.id);
       assert.equal(link.dataset.standardGame,undefined);
     }else{
       assert.equal(link.href,'#catalog');
@@ -193,10 +196,10 @@ test('leaderboard sorts by opens then seconds, filters invalid rows, shows five'
 test('Edge Function accepts every registered ID + all lifecycle actions, rejects unknown/malformed input',async()=>{
   let handler;const calls=[];
   vm.runInNewContext(edge,{Deno:{serve:fn=>handler=fn,env:{get:k=>k==='SUPABASE_URL'?'https://db.invalid':'mock-secret'}},
-    Response,TextEncoder,fetch:async(url,options)=>{calls.push({url,body:JSON.parse(options.body)});return new Response('null')}});
+    Response,TextEncoder,AbortSignal,fetch:async(url,options)=>{if(url.endsWith('/activity-games.json'))return new Response(JSON.stringify({version:1,activities:registry.map(g=>g.statsId)}));calls.push({url,body:JSON.parse(options.body)});return new Response('null')}});
   const session='a3821efd-481f-44db-a67b-0b59b95badef';
   const req=(data)=>new Request('https://edge.invalid',{method:'POST',body:JSON.stringify(data)});
-  for(const activity of allowed){
+  for(const activity of new Set([...allowed,...registry.map(g=>g.statsId)])){
     const r=await handler(req({activity,session,action:'open'}));
     assert.equal(r.status,200,activity);
     assert.equal(calls.at(-1).body.p_activity,activity);
@@ -211,4 +214,23 @@ test('Edge Function accepts every registered ID + all lifecycle actions, rejects
   assert.equal((await handler(new Request('https://edge.invalid',{method:'OPTIONS'}))).status,204);
   assert.equal((await handler(new Request('https://edge.invalid'))).status,200);
   assert.match(calls.at(-1).url,/fp_activity_leaderboard$/);
+});
+
+test('future game registry automatically supports an unseen URL, title, leaderboard link and inline game',async()=>{
+  const gameRegistry=[
+    {id:'future-card',statsId:'future-world',directory:'future-world',title:'Framtidsvärlden',url:'/games/future-world/'},
+    {id:'future-inline',statsId:'future-inline',title:'Framtidspussel'}
+  ];
+  const b=browser({pathname:'/games/future-world/',gameRegistry});
+  await b.step(30000);
+  assert.deepEqual(b.actions,['open','tick']);
+  assert.equal(b.posts[0].activity,'future-world');
+  const inline=browser({gameRegistry,rows:[{activity_id:'future-inline',opens:12,seconds:80},{activity_id:'future-world',opens:6,seconds:30}]});
+  inline.window.fpStatsGame('future-inline');await flush();
+  assert.equal(inline.posts[0].activity,'future-inline');
+  const links=inline.board.list.children.map(el=>el.children[0]);
+  assert.equal(links[0].dataset.standardGame,'future-inline');
+  assert.match(links[0].title,/Framtidspussel/);
+  assert.equal(links[1].href,'/games/future-world/');
+  assert.match(links[1].title,/Framtidsvärlden/);
 });

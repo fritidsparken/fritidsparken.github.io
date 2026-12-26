@@ -49,3 +49,13 @@ node --test tests/activity-stats.test.cjs
 5. Kontrollera aggregerad statistik efter ett verkligt besök (inga påhittade produktionsöppningar), samt länkarna. Vid rollback återställ frontend, sedan Edge Function, sedan gamla RPC-definitionen; kolumnen kan lämnas kvar ofarligt. Ta aldrig bort befintlig statistik.
 
 Observera: den publika Edge Function är avsiktligt tillgänglig med anonym nyckel. Detta är inte manipulationssäker statistik; eventuell rate limiting, botfiltrering och separat härdning av visitor-time hör till ett senare uppdrag.
+
+## Automatisk statistik för framtida spel
+
+GitHub Pages kör nu `tools/activity-stats/build-registry.cjs` före publicering. Bygget läser spelhubbens katalog och hittar även egna spelkataloger under `games/`. Statistikregistret (JS) och en publik, validerbar lista över kanoniska spel-ID:n (`activity-games.json`) genereras automatiskt. Spelens HTML får exakt en statistikmodul och en versionerad registry-modul; omdirigeringar och rena kredit-/referenssidor registreras inte.
+
+Edge Function accepterar framtida spel från den publicerade listan via den fasta, betrodda webbplatsadressen. Ingen manuell Edge Function-deploy eller separat statistiklista behövs för nya spel. Befintliga ID:n har en bakåtkompatibel fallback; ny okänd ID:n blockeras om listan inte går att läsa. Manifestet cachas per instans i upp till en minut. Nya spel följer samma vanliga katalogstruktur: giltig spelmapp under `games/` (eller inline-modul i spelhubben). Lägg spelet i spelhubben för att använda dess titel, ikon och menyväg; även olistade spelsidor med giltig spelmapp upptäcks.
+
+Bygget kör båda regressionssviterna före uppladdning. 19 tester har godkänts, inklusive ett framtida spel utan statistiktagg, ett olistat spel, inline-spel, deduplicering, okända ID:n och felaktigt/otillgängligt manifest. Testgenererad statistik når aldrig produktionen. Totalt 32 spel och 34 HTML-sidor hittades i nuvarande katalog (inkl. start- och verktygssida).
+
+Vid produktionsaktiveringen kördes SQL-testet inuti en återställd deltransaktion i samma SQL-migrering, med rollen `service_role`. Kontrollen efteråt bekräftade noll QA-rader i statistik- och sessionstabeller, bibehållen service-only RPC-rättighet och fungerande leaderboard. Det tidigare dokumenterade staging-steget ersattes därmed av transaktionstestet utan bestående testdata.

@@ -2,6 +2,18 @@
   'use strict';
   const names = {"pingis":"Pingis Legends","monster-truck-legends":"Monster Truck Legends","construction-legends":"Construction Legends","rift-atv":"RIFT ATV","cat-escape":"Cat Escape","billiards":"Billiards","formula-legends":"Formula Legends","sky-swing":"Sky Swing – City Legends","basket-legends-3d":"Basket Legends","prince-of-persia":"The Lost World","rymdaventyret":"Rymdäventyret","blockvarlden":"Blockvärlden","skatepark":"Skatepark","downhill":"Downhill","kart-racing":"Kart Racing","minigolf":"Minigolf","strafflaggaren":"Straffläggaren","crazy-bowling":"Crazy Bowling","byggarbetsplatsen":"Byggarbetsplatsen","vattenparken":"Vattenparken","grodhoppet":"Grodhoppet","djurkliniken":"Djurkliniken","4-i-rad":"4 i rad","flygpilot":"Flygpilot","stuntcykel":"Stuntcykel","ansiktsloppan":"Ansiktsloppan","mala-online":"Färglägga","rita-steg-for-steg":"How to Draw","klippdockor":"Klippdockor","parlmonster":"Pärlmönster","julpyssel":"Julpyssel","halloweenpyssel":"Halloweenpyssel","fjallglod":"Fjällglöd","nova":"NOVA","bingo":"Tivolibingo","hemlyckan":"Hemlyckan","midnight-syndicate":"Midnight Motor Syndicate","min-matbutik":"Min matbutik","hogtryckstvatten":"Högtryckstvätten"};
   const aliases = {"kart":"kart-racing","penalty":"strafflaggaren","bowling":"crazy-bowling","construction":"byggarbetsplatsen","waterpark":"vattenparken","frog":"grodhoppet","clinic":"djurkliniken","four":"4-i-rad","plane":"flygpilot","bike":"stuntcykel","skogsdrift":"midnight-syndicate"};
+  // The Pages build generates the registry from the hub and game directories.
+  // The static names/aliases above are fallbacks for older cached/offline pages.
+  const registeredGames = Array.isArray(window.FPActivityRegistry) ? window.FPActivityRegistry : [];
+  for (const game of [...registeredGames,...(window.FPGameHub?.games || [])]) {
+    const id = game.statsId || (Object.hasOwn(aliases,game.id) ? aliases[game.id] : game.id);
+    if (typeof id !== 'string' || !/^[a-z0-9-]{1,60}$/.test(id) || typeof game.title !== 'string') continue;
+    // Prefer generated canonical IDs when a hub ID differs from its URL.
+    const canonicalId = Object.hasOwn(aliases,game.id) ? aliases[game.id] : id;
+    names[canonicalId] = game.title;
+    aliases[game.id] = canonicalId;
+    if (game.directory) aliases[game.directory] = canonicalId;
+  }
   const categories = {'Mandala':'mala-online','Rita steg-för-steg':'rita-steg-for-steg','Klippdockor':'klippdockor','Julpyssel':'julpyssel','Halloweenpyssel':'halloweenpyssel'};
   const endpoint = 'https://bglrvlswqsuahqyytvny.supabase.co/functions/v1/activity-stats';
   // The gateway validates the project's public anon JWT.
@@ -121,13 +133,14 @@
       .sort((a,b) => b.opens-a.opens || b.seconds-a.seconds)
       .slice(0,5).forEach(row => {
         const slug = row.activity_id;
-        const game = window.FPGameHub?.games.find(entry => canonical(entry.statsId || entry.id) === slug);
+        const game = registeredGames.find(entry => canonical(entry.statsId || entry.id) === slug) ||
+          window.FPGameHub?.games.find(entry => canonical(entry.statsId || entry.id) === slug);
         const gameId = game?.id;
         const item = document.createElement('li');
         const link = document.createElement('a');
         const caption = names[slug] + ' (' + formatDuration(row.seconds) + ')';
         link.title = caption + ' · ' + Number(row.opens) + ' öppningar';
-        if (game && !game.url && !game.statsPage && ['four','plane','bike'].includes(gameId)) {
+        if (game && !game.url && !game.statsPage) {
           link.href = '#catalog';
           link.dataset.standardGame = gameId;
         } else if (slug === 'ansiktsloppan') link.href = '/ansiktsloppan/';
@@ -136,7 +149,8 @@
           if (slug === 'parlmonster') link.dataset.standardPearl = '';
           else link.dataset.standardCategory = Object.keys(categories).find(key => categories[key] === slug);
         } else if (game?.url || game?.statsPage) {
-          link.href = new URL(game.url || game.statsPage, location.origin + '/').pathname;
+          const url = new URL(game.url || game.statsPage, location.origin + '/');
+          link.href = url.pathname + url.search + url.hash;
         } else link.href = '/games/' + slug + '/';
         const asset = game?.image || ({ansiktsloppan:'tool_ansiktsloppa.svg','rita-steg-for-steg':'standard/drawing-step-cover.jpg?v=rena-konturer-20261206-2'})[slug];
         const icon = document.createElement('span');

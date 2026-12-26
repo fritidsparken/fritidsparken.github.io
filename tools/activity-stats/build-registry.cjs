@@ -1,0 +1,116 @@
+'use strict';
+// Run on the Pages checkout before uploading the static artifact. The hub and
+// actual game directories are the sources of truth; no per-game stats edits.
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const crypto=require('node:crypto');
+const slugPattern=/^[a-z0-9-]{1,60}$/;
+const origin='https://fritidsparken.se';
+const TRACKER_TAG=/<script\b[^>]*\bsrc\s*=\s*["'][^"']*activity-(?:ranking|game-registry)\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script\s*>/i;
+const TRACKER=new RegExp(TRACKER_TAG.source+'(?:\\s*'+TRACKER_TAG.source+')*','gi');
+const nonPlay=/^(?:credits?|references?|readme|docs?|test(?:s|[-_].*)?|preview|license|legal|about|help|privacy)\.html$/i;
+
+function loadGames(root){
+  const window={};
+  vm.runInNewContext(fs.readFileSync(path.join(root,'js/game-hub.js'),'utf8'),{
+    window,document:{querySelector:()=>null}
+  },{timeout:1000,filename:'game-hub.js'});
+  if(!Array.isArray(window.FPGameHub?.games))throw Error('Missing FPGameHub.games');
+  return window.FPGameHub.games;
+}
+function routeInfo(value){
+  const url=new URL(value,origin+'/');
+  const match=url.pathname.match(/^\/games\/([a-z0-9-]{1,60})\/(?:[a-zA-Z0-9._-]+\.html)?$/);
+  if(url.origin!==origin||!match)throw Error('Game URL must identify a local game page: '+value);
+  return {directory:match[1],url:url.pathname+url.search+url.hash,file:url.pathname.endsWith('/')?url.pathname.slice(1)+'index.html':url.pathname.slice(1)};
+}
+function titleFrom(html,id){
+  const title=html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.replace(/\s*[|·–-]\s*Fritidsparken.*$/i,'').trim();
+  return title||id.replace(/-/g,' ');
+}
+function isRedirect(html,dir){
+  // A legacy alias is not another playable game. Conditional same-game
+  // navigation (e.g. Skatepark) is not a redirect-only page.
+  const canonical=html.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1];
+  if(!canonical)return false;
+  try {
+    const target=routeInfo(canonical);
+    return target.directory!==dir&&/(?:location\.replace\s*\(|http-equiv=["']refresh["'])/i.test(html);
+  }catch{return false;}
+}
+function collect(root){
+  const games=[],pages=new Set(['index.html','ansiktsloppan/index.html'].filter(f=>fs.existsSync(path.join(root,f))));
+  const ids=new Set(),dirs=new Set();
+  function add(g){
+    if(!slugPattern.test(g.id)||!slugPattern.test(g.statsId)||typeof g.title!=='string'||!g.title.trim())throw Error('Invalid game metadata: '+g.id);
+    if(ids.has(g.statsId))throw Error('Duplicate canonical statistics ID: '+g.statsId);
+    ids.add(g.statsId);games.push(g);
+  }
+  function addDirectory(dir){
+    if(dirs.has(dir))return;
+    dirs.add(dir);
+    // Standalone root entry and playable root-level subpages. Nested
+    // asset credits, references and QA pages are intentionally excluded.
+    for(const entry of fs.readdirSync(path.join(root,'games',dir),{withFileTypes:true})){
+      if(entry.isFile()&&entry.name.endsWith('.html')&&!nonPlay.test(entry.name))pages.add('games/'+dir+'/'+entry.name);
+    }
+  }
+  for(const g of loadGames(root)){
+    const route=g.url||g.statsPage?routeInfo(g.url||g.statsPage):null;
+    if(route&&!fs.existsSync(path.join(root,route.file)))throw Error('Missing game page: '+route.file);
+    add({id:g.id,statsId:g.statsId||route?.directory||g.id,title:g.title,
+      ...(g.url?{url:route.url}:g.statsPage?{statsPage:route.url}:{}),
+      ...(route?{directory:route.directory}:{}),...(g.image?{image:g.image}:{})});
+    if(route)addDirectory(route.directory);
+  }
+  // Also register real standalone games even if their hub card is added later.
+  for(const entry of fs.readdirSync(path.join(root,'games'),{withFileTypes:true})){
+    if(!entry.isDirectory()||dirs.has(entry.name))continue;
+    const file=path.join(root,'games',entry.name,'index.html');
+    if(!fs.existsSync(file))continue;
+    const html=fs.readFileSync(file,'utf8');
+    if(isRedirect(html,entry.name))continue;
+    if(!slugPattern.test(entry.name))throw Error('Invalid game directory: '+entry.name);
+    if(ids.has(entry.name)){
+      // Hub declares an inline module with this ID, but the game also has a
+      // playable page. Keep one canonical activity for either entry.
+      const g=games.find(g=>g.statsId===entry.name);
+      if(g.url||g.statsPage)throw Error('Conflicting game directory: '+entry.name);
+      g.directory=entry.name;g.statsPage='/games/'+entry.name+'/';
+    }else{
+      add({id:entry.name,statsId:entry.name,title:titleFrom(html,entry.name),
+        url:'/games/'+entry.name+'/',directory:entry.name});
+    }
+    addDirectory(entry.name);
+  }
+  return {games:games.sort((a,b)=>a.statsId.localeCompare(b.statsId)),pages:[...pages].sort()};
+}
+function inject(html,version){
+  const tags='<script defer src="/js/activity-game-registry.js?v='+version+'"></script>\n<script defer src="/js/activity-ranking.js?v='+version+'"></script>';
+  let inserted=false;
+  html=html.replace(TRACKER,()=>{if(inserted)return '';inserted=true;return tags;});
+  if(inserted)return html;
+  const closing=/<\/(?:head|body|html)\s*>/i;
+  return closing.test(html)?html.replace(closing,m=>tags+'\n'+m):html+'\n'+tags+'\n';
+}
+function build(root){
+  const {games,pages}=collect(root);
+  const registry='window.FPActivityRegistry='+JSON.stringify(games)+';\n';
+  const manifest=JSON.stringify({version:1,activities:games.map(g=>g.statsId)},null,2)+'\n';
+  const version=crypto.createHash('sha256').update(registry).update(fs.readFileSync(path.join(root,'js/activity-ranking.js'))).digest('hex').slice(0,16);
+  fs.writeFileSync(path.join(root,'js/activity-game-registry.js'),registry);
+  fs.writeFileSync(path.join(root,'activity-games.json'),manifest);
+  for(const file of pages){
+    const target=path.join(root,file);
+    const original=fs.readFileSync(target,'utf8');
+    const changed=inject(original,version);
+    if(changed!==original)fs.writeFileSync(target,changed);
+  }
+  return {games,pages,version};
+}
+module.exports={collect,inject,build};
+if(require.main===module){
+  const result=build(path.resolve(process.argv[2]||path.join(__dirname,'../..')));
+  console.log('Activity stats: '+result.games.length+' games, '+result.pages.length+' tracked HTML pages, '+result.version);
+}

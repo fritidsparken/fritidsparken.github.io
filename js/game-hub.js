@@ -38,7 +38,20 @@
   function stop(){if(current)window.fpStatsGame?.(null);window.FPGameNavigation?.remove();for(const g of games)window[g.module]?.destroy?.();current=null;}
   function render(){stop();const root=document.querySelector('#catalog');if(!root)return;root.innerHTML=gallery();mount();window.fpDrawWashCover?.();}
   function mount(){const root=document.querySelector('#catalog');if(!root||root.dataset.gameHubBound)return;root.dataset.gameHubBound='true';root.addEventListener('click',e=>{const game=e.target.closest('[data-game-launch]');if(game){open(game.dataset.gameLaunch);return;}if(e.target.closest('[data-game-back]')){render();document.querySelector('.games-heading')?.scrollIntoView({behavior:'smooth',block:'start'});}});}
-  function open(id){const game=games.find(g=>g.id===id);if(!game)return;if(game.url){stop();window.location.assign(game.url);return}const api=window[game.module];if(!api)return;stop();const root=document.querySelector('#catalog'),stage=root?.querySelector('#gameStage');if(!stage)return;current=id;root.querySelector('.games-heading').hidden=true;root.querySelector('.games-grid').hidden=true;stage.innerHTML=`<div class="game-running"><button class="game-back" data-game-back>← Tillbaka till spelmenyn</button>${api.gallery()}</div>`;api.start();if(!game.statsPage)window.fpStatsGame?.(game.statsId || id);window.FPGameNavigation?.mount();stage.scrollIntoView({behavior:'smooth',block:'start'});}
+  function ownsEmbeddedPage(game,stage){
+    if(game.statsPage || window.FPActivityRegistry?.some(entry=>entry.id===game.id&&entry.statsPage))return true;
+    // Future modules may launch a registered same-origin game iframe even
+    // without an explicit statsPage property. Let that frame track itself.
+    const frame=stage.querySelector?.('iframe[src]');
+    if(!frame)return false;
+    try{
+      const url=new URL(frame.src,location.href);
+      const dir=url.pathname.match(/^\/games\/([a-z0-9-]+)\//)?.[1];
+      return url.origin===location.origin && !!dir &&
+        !!window.FPActivityRegistry?.some(entry=>entry.directory===dir);
+    }catch{return false;}
+  }
+  function open(id){const game=games.find(g=>g.id===id);if(!game)return;if(game.url){stop();window.location.assign(game.url);return}const api=window[game.module];if(!api)return;stop();const root=document.querySelector('#catalog'),stage=root?.querySelector('#gameStage');if(!stage)return;current=id;root.querySelector('.games-heading').hidden=true;root.querySelector('.games-grid').hidden=true;stage.innerHTML=`<div class="game-running"><button class="game-back" data-game-back>← Tillbaka till spelmenyn</button>${api.gallery()}</div>`;api.start();if(!ownsEmbeddedPage(game,stage))window.fpStatsGame?.(game.statsId || id);window.FPGameNavigation?.mount();stage.scrollIntoView({behavior:'smooth',block:'start'});}
   window.FPGameHub={games,gallery,mount,render,open,stop,tracksEmbeddedPages:true};
   if(document.querySelector('#filters .active')?.dataset.cat==='Spel'){render();if(window.FPPendingGame){open(window.FPPendingGame);delete window.FPPendingGame;}}
 })();
