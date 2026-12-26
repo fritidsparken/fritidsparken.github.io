@@ -399,3 +399,15 @@ h1 {letter-spacing:.002em;font-size:min(7.7vw,85px);-webkit-text-stroke:0}
  #routes button{padding:5px}
  #routes{margin-bottom:4px}
 }
+@media (orientation:landscape) and (max-height:510px){
+ #panel:has(#results:not(:empty)){
+   max-height:96dvh;width:min(530px,91vw);padding:11px 18px;font-size:14px
+ }
+ #panel:has(#results:not(:empty)) #title{display:inline;margin-left:12px;font-size:20px}
+ #panel:has(#results:not(:empty)) #message{margin:5px 0 8px;line-height:1.28}
+ #results{gap:4px 12px}
+ #results div{padding:4px 0}
+ #results dd{margin:0}
+ #choices{margin-top:7px;gap:6px}
+ #choices button{min-height:40px;padding:8px 13px}
+}
