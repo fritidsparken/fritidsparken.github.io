@@ -1,5 +1,5 @@
 // Blender-authored rigid articulation. Metres, Y up, forward -Z.
-// Named pivots are shared by the exported PedalCycle clip and the responsive
+// Named pivots are driven by the responsive
 // runtime pose below, which synchronizes wheel travel and pedal contacts exactly.
 function rider(parent, model, color) {
   const source = DownhillAssets.get("rider");
@@ -11,7 +11,7 @@ function rider(parent, model, color) {
     if (!found) throw new Error("Saknad cyklistdel: " + name);
     return found;
   };
-  const body = node("Body"), frame = node("Frame"), bars = node("Handlebar");
+  const helmet = node("Helmet"), body = node("Body"), frame = node("Frame"), bars = node("Handlebar");
   const wheels = [node("RearWheel"), node("FrontWheel")];
   const cranks = [node("CrankL"), node("CrankR")];
   const limbs = ["L", "R"].map((s) => ({
@@ -25,7 +25,7 @@ function rider(parent, model, color) {
     [1.02, 1.1, .88], [1.08, 1.28, .98], [.87, .96, .92],
     [1.06, 1.08, .96], [1.02, .96, 1.02],
   ][model] || [1, 1, 1];
-  frame.scale.set(1, variant[2], variant[0]);
+  frame.scale.set(1, 1, variant[0]);
   const rear = V(0, .425, .65 * variant[0]);
   const front = V(0, .425, -.72 * variant[0]);
   const handZ = -.52 * variant[0];
@@ -55,14 +55,18 @@ function rider(parent, model, color) {
   function pose(distance, speed, lean, pitch, compress, phase, trick, pedaling) {
     const spin = trick?.p || 0, type = trick?.type || "";
     const wave = Math.sin(spin * Math.PI), extension = type === "Superman" ? wave : 0;
+
     rig.rotation.set(
-      pitch + (type === "Backflip" ? -1 : type === "Frontflip" ? 1 : 0) * spin * Math.PI * 2,
+      pitch + (type === "Backflip" ? 1 : type === "Frontflip" ? -1 : 0) * spin * Math.PI * 2,
       type === "360 spin" ? Math.PI * 2 * spin : type === "Whip" ? wave * .94 : 0,
       lean + (type === "Tabletop" ? wave * 1.14 : 0), "YXZ",
     );
     bars.rotation.y = type === "Barspin" ? spin * 2 * Math.PI : lean * .34;
     const travel = compress * .065 + Math.sin(distance * 7.5) * Math.min(.008, speed * .0004);
-    rig.position.y = -travel;
+    // Rotate aerial tricks around the combined centre of mass.
+    rig.position.set(0, -travel, 0);
+    if (type === "Backflip" || type === "Frontflip" || type === "Tabletop")
+      rig.position.add(V(0,-1,0).applyQuaternion(rig.quaternion)).add(up);
     wheels[0].position.copy(rear); wheels[1].position.copy(front);
     wheels.forEach((w) => {
       w.position.y += travel;
@@ -73,21 +77,34 @@ function rider(parent, model, color) {
     cranks.forEach((p, i) => {
       p.position.set(0, .42, 0);
       p.rotation.set(Math.PI / 2 - phase + (i ? 0 : Math.PI), 0, 0);
+
     });
-    body.position.set(lean * .06, -compress * .10 + extension * .17, pitch * .07 + extension * .40);
+    const bob = pedaling ? Math.sin(phase*2)*.018 : 0;
+    body.position.set(-lean*.18, -compress*.115 + extension*.23 + bob, .04 + extension*.86 + compress*.035);
+    body.rotation.x = -extension*.48 - compress*.052;
+    const joint = (x,y,z) => V(x,y,z).applyQuaternion(body.quaternion).add(body.position);
+    helmet.position.copy(joint(0,1.881,-.288));
+    helmet.rotation.set(-.08 - pitch*.45 - compress*.08, lean*.7, -lean*.58);
     for (const { sign: k, leg, arm } of limbs) {
       const p = phase + (k > 0 ? 0 : Math.PI);
-      const hip = V(k * .18, 1.3, .19).add(body.position);
-      const foot = V(k * .20, .42 + .15 * Math.sin(p) + extension * .55, .15 * Math.cos(p) + extension * .73);
-      const knee = hip.clone().lerp(foot, .5);
-      knee.z -= .28 * (1 - extension);
-      segment(leg[0], hip, knee); segment(leg[1], knee, foot);
-      leg[2].position.copy(knee); leg[2].rotation.set(0, 0, 0); leg[2].scale.setScalar(1);
-      leg[3].position.copy(foot); leg[3].rotation.set(-extension * .45, 0, 0); leg[3].scale.setScalar(1);
-      const shoulder = V(k * .31, 1.68, -.03).add(body.position);
-      const hand = V(k * .34, 1.23, handZ);
-      const elbow = shoulder.clone().lerp(hand, .5);
-      elbow.x += k * .09; elbow.z += .10;
+      const hip = joint(k*.115,1.267,.186);
+      const foot = V(k*.19, .485 + .15*Math.sin(p) + extension*.85, .15*Math.cos(p) + extension*1.22);
+      if (type==="One-foot kick" && k>0) foot.add(V(.72,.58,-.16).multiplyScalar(wave));
+      const knee = hip.clone().lerp(foot,.5);
+      const bend = Math.sqrt(Math.max(.003, .505**2-hip.distanceToSquared(foot)*.25));
+      knee.addScaledVector(V(k*.16, hip.z-foot.z, foot.y-hip.y).normalize(),bend*(1-extension));
+      segment(leg[0], hip, knee);
+      segment(leg[1], knee, foot);
+      leg[2].position.copy(knee);
+      leg[3].position.copy(foot);
+      leg[3].rotation.x = -extension*.68 + Math.cos(p)*.09;
+      const shoulder = joint(k*.224,1.60,-.109);
+      const hand = V(k*.355,0,0).applyAxisAngle(up,type === "Barspin" ? lean*.34 : bars.rotation.y).add(bars.position);
+      if (type === "Barspin") hand.y+=wave*.115;
+      if (type === "No-hander") hand.lerp(shoulder.clone().add(V(k*.64,.21,-.055)),wave);
+      const elbow = shoulder.clone().lerp(hand,.52);
+      const tuck=type==="No-hander" ? 1-wave : 1;
+      elbow.x+=k*(.134+.045*compress)*tuck; elbow.y-=.088*tuck; elbow.z+=.122*tuck;
       segment(arm[0], shoulder, elbow); segment(arm[1], elbow, hand);
       arm[2].position.copy(hand); arm[2].rotation.set(0, 0, 0); arm[2].scale.setScalar(1);
     }

@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#111d20" />
     <title>Downhill – mountainbike och tricks | Fritidsparken</title>
-    <link rel="stylesheet" href="style.css?v=mtb-challenge-2" />
+    <link rel="stylesheet" href="style.css?v=race-1" />
     <link rel="stylesheet" href="../ride-stick.css?v=1" />
   <link rel="stylesheet" href="../shared/control-gestures.css"><script defer src="../shared/control-gestures.js"></script><meta name="description" content="Spela Downhill gratis på Fritidsparken. Cykla mountainbike utför backar, hoppa över hinder och gör tricks i ett 3D-spel.">
 <link rel="canonical" href="https://fritidsparken.se/games/downhill/">
@@ -16,32 +16,32 @@
   <body>
     <main id="lobby">
       <header>
-        <a href="../../">← Fritidsparken</a
-        ><b>FP &nbsp;/&nbsp; TRAIL DIVISION</b>
+        <b><svg width="35" height="22" viewBox="0 0 35 22" fill="none" stroke="#ff6c29" stroke-width="4"><path d="M2 19L13 3L24 19M19 11L24 5L33 19"/></svg> TRAIL DIVISION</b>
       </header>
       <section class="setup">
-        <small>MOUNTAIN BIKE SERIES</small>
+        <small>Mountainbike &nbsp; / &nbsp; 10 leder</small>
         <h1>Downhill</h1>
-        <p class="intro">Tio långa leder. Hitta linjen och bemästra hoppen.</p>
+
         <div class="location">
+          <div class="cover" aria-hidden="true"></div><div>
           <span id="number"></span>
           <h2 id="name"></h2>
-          <div id="summary"></div>
+          <div id="summary"></div></div>
         </div>
         <div class="options">
           <label>Bana<select id="tracks"></select></label
           ><label
             >Spelläge<select id="mode">
-              <option>Downhill Race</option>
-              <option>Trick Challenge</option>
-              <option>Time Trial</option>
-              <option>Free Ride</option>
+              <option>Tävling</option>
+              <option>Trickjakt</option>
+              <option>Tidtagning</option>
+              <option>Fri åkning</option>
             </select></label
           ><label>Cykel<select id="bikes"></select></label
           ><label
             >Ramfärg<select id="color">
               <option value="#f97931">Mandarin</option>
-              <option value="#35c2aa">Turkos</option>
+              <option selected value="#05b8b2">Turkos</option>
               <option value="#eb466e">Hallon</option>
               <option value="#498dda">Kobolt</option>
               <option value="#e7dfc6">Pärlemor</option>
@@ -50,12 +50,11 @@
         </div>
         <div id="modeHint"></div>
         <div class="actions">
-          <button id="start">▶ &nbsp; Starta åket</button
+          <button id="start">Starta åket &nbsp; →</button
           ><button id="help">Så spelar du</button>
         </div>
       </section>
-      <div class="cover" aria-hidden="true"></div>
-      <aside id="credit">BANREFERENS &nbsp; / &nbsp; 01</aside>
+
     </main>
     <div id="stage" hidden>
       <div id="viewport"></div>
@@ -68,10 +67,10 @@
           <small>POÄNG</small><strong id="points">0</strong>
         </div>
         <button id="camera" aria-label="Byt kamera">Vy</button
-        ><button id="pause" aria-label="Pausa">Ⅱ</button>
+        ><button id="pause" aria-label="Pausa"><span aria-hidden="true">❚❚</span></button>
       </div>
       <div id="progress"><i></i></div>
-      <div id="raceGoal"></div>
+      <div id="raceGoal"></div><div id="arrival" hidden>I mål!</div>
       <div id="toast" role="status"></div>
       <div id="touch">
         <div class="ride-stick" role="group" aria-label="Styrspak. Dra uppåt för fart och nedåt för broms."><span></span></div>
@@ -89,15 +88,16 @@
       <small>Downhill &nbsp;/&nbsp; TRAIL DIVISION</small>
       <h2 id="title"></h2>
       <p id="message"></p>
+      <dl id="results"></dl>
       <div id="choices"></div>
     </dialog>
     <script src="../ride-stick.js?v=1"></script>
     <script src="../../js/vendor/three.min.js"></script>
-    <script src="assets.js?v=mtb-challenge-2"></script>
-    <script src="courses.js?v=mtb-challenge-2"></script>
-    <script src="world.js?v=mtb-challenge-2"></script>
-    <script src="rider.js?v=mtb-challenge-2"></script>
-    <script src="audio.js?v=mtb-challenge-2"></script>
-    <script src="game.js?v=mtb-challenge-2"></script>
+    <script src="assets.js?v=race-1"></script>
+    <script src="courses.js?v=race-1"></script>
+    <script src="world.js?v=race-1"></script>
+    <script src="rider.js?v=race-1"></script>
+    <script src="audio.js?v=race-1"></script>
+    <script src="game.js?v=race-1"></script>
   <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script></body>
 </html>

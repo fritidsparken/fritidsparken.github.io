@@ -35,139 +35,60 @@ button:focus-visible {
   outline: 2px solid #f5ba4d;
 }
 #lobby {
-  position: relative;
-  isolation: isolate;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  min-height:100svh; isolation:isolate; display:grid; align-items:center;
+  background:linear-gradient(90deg,rgba(5,13,16,.96),rgba(7,15,19,.78) 32%,transparent 68%),url(art/race.webp) 66% center /cover;
 }
-/* Keep the course artwork in a separate panel beside the controls. */
-#lobby {
-  background: #132421;
+header {position:absolute; top:max(20px,env(safe-area-inset-top)); right:4vw}
+header b, .setup small, #number, dialog small {
+  color:white; font-size:.72rem; font-weight:850; letter-spacing:.18em; text-transform:uppercase;
 }
-.cover {
-  position: absolute;
-  top: 5.5rem;
-  right: 4vw;
-  bottom: 5rem;
-  width: min(43vw, calc(100% - 650px));
-  background-size: cover;
-  background-position: center;
-  border: 1px solid #ffffff29;
-  border-radius: 14px;
-  pointer-events: none;
+header b {display:flex; align-items:center; gap:9px; text-shadow:0 2px 6px black}
+.setup {width:min(46vw,500px);margin:76px 0 34px max(5vw,env(safe-area-inset-left))}
+.setup small,#number, dialog small,.chip small {color:#ff975b}
+h1 {font:italic 1000 clamp(66px,8.2vw,102px)/1 system-ui,sans-serif; text-transform:uppercase; letter-spacing:-.08em; margin:.05em 0 .23em -.04em; transform:skewX(-6deg)}
+.location {display:flex;gap:14px;align-items:center;margin-bottom:20px}
+.cover {width:23%;aspect-ratio:1.28;border-radius:6px; background-size:cover;background-position:center;border:1px solid #fff4}
+h2 {font-size:clamp(22px,2.4vw,32px);line-height:1.1;letter-spacing:-.04em;margin:.12em 0}
+#summary,#modeHint {font-size:14px;color:#e4e6e6}
+#modeHint {margin:14px 0; min-height:20px}
+.options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.options label {font-size:12px;font-weight:650;color:#d4d7da}
+select {width:100%;margin-top:5px;border:1px solid #fff3;background:#132024eb;color:white; border-radius:7px; padding:10px;font-size:15px; font-weight:600}
+.actions {display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.actions button {border-radius:7px;background:#1a2529de}
+.actions .audio-option {background:none; border:none; color:#d5dcde; font-size:13px; padding:.45rem}
+.actions .audio-option:before {content:""; display:inline-block; width:7px; height:7px; border-radius:50%;background:#687275;margin-right:8px;vertical-align:2px}
+.actions [aria-pressed=true]:before {background:#6bf2ce}
+#choices {display:flex;flex-wrap:wrap;gap:8px}
+#start,#choices button:first-child {background:#ff6828;color:#160f0c;border:0}
+#start:hover {background:#ff8844}
+@media (max-width: 760px) and (orientation:portrait) {
+  #lobby {display:block; background:linear-gradient(transparent 8vh,#09111477 22vh,#091114 36vh),url(art/race.webp) 80% top / auto 38vh no-repeat,#091114}
+  .setup {margin:0 auto;width:91vw;padding:clamp(126px,22svh,240px) 0 max(14px,env(safe-area-inset-bottom))}
+  .setup small {text-shadow:1px 2px 4px #000}
+  h1 {font-size:16vw}
+  .location {margin-bottom:13px}
+  .cover {width:21%}
+  #summary {font-size:12px}
+  .options {gap:8px}
+  select {padding:8px;font-size:16px}
+  .actions button {padding:12px 4px;font-size:15px}
+  header b {font-size:9px}
 }
-@media (max-width: 900px) {
-  .cover {
-    position: static;
-    width: 92%;
-    height: clamp(8rem, 24vh, 15rem);
-    margin: 0 auto 1rem;
-    order: 1;
-  }
-  #credit { display: none; }
-  #lobby { justify-content: flex-start; }
-}
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1.45rem 5vw;
-  font-size: 0.78rem;
-  letter-spacing: 0.13em;
-}
-header a {
-  color: white;
-  text-decoration: none;
-  letter-spacing: 0;
-  font-weight: bold;
-  background: #192420bb;
-  padding: 0.65em 1em;
-  border-radius: 25px;
-}
-small,
-aside,
-#number,
-.chip small {
-  font-weight: 800;
-  font-size: 0.72rem;
-  letter-spacing: 0.17em;
-  color: #ffca70;
-}
-.setup {
-  width: min(670px, 95%);
-  padding: 2rem 0 3rem 5vw;
-}
-h1 {
-  font-size: clamp(4rem, 9vw, 8rem);
-  line-height: 0.87;
-  letter-spacing: -0.085em;
-  font-weight: 950;
-  font-style: italic;
-  margin: 0.18em 0;
-}
-.intro {
-  color: #e0e9de;
-}
-.location {
-  margin: 2.4em 0 1.2em;
-  border-left: 4px solid #fbb74b;
-  padding-left: 1em;
-}
-h2 {
-  margin: 0.12em 0;
-  font-size: clamp(1.6rem, 3.3vw, 2.6rem);
-  letter-spacing: -0.045em;
-}
-#summary,
-#modeHint {
-  font-size: 0.86rem;
-  color: #dee5d7;
-}
-.options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  max-width: 500px;
-}
-.options label {
-  font-size: 0.72rem;
-  color: #c6d3cc;
-  font-weight: bold;
-}
-select {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  border-radius: 9px;
-  background: #192824ec;
-  border: 1px solid #82978c7a;
-  padding: 0.65em;
-  color: white;
-  font-size: 0.96rem;
-}
-#modeHint {
-  margin: 12px 0;
-  min-height: 1.4em;
-}
-.actions,
-#choices {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-#start,
-#choices button:first-child {
-  background: #ffc251;
-  color: #1d251c;
-  border: 0;
-}
-aside {
-  position: absolute;
-  right: 4vw;
-  bottom: 4vh;
-  text-shadow: 0 1px 3px #000;
+@media (max-height: 580px) and (orientation:landscape) {
+  #lobby {display:block; background-position:65% center}
+  .setup {width:min(59vw,580px); margin:0 0 0 max(3vw,env(safe-area-inset-left));padding:60px 0 8px}
+  .setup small, .cover {display:none}
+  h1 {font-size:5.7vw;margin-bottom:9px}
+  .location {position:absolute;top:56px;left:36vw;margin:0}
+  .location h2 {font-size:19px}
+  #summary,#number {font-size:10px}
+  .options {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  select {padding:7px 4px; font-size:13px;margin-top:1px}
+  #modeHint {margin:7px 0; font-size:12px}
+  .actions {grid-template-columns:1.4fr 1.15fr .96fr .96fr;gap:3px}
+  .actions button, .actions .audio-option {padding:11px 1px;font-size:12px}
+  .actions .audio-option:before {display:none}
 }
 #stage {
   position: fixed;
@@ -225,7 +146,7 @@ aside {
 #progress i {
   display: block;
   height: 100%;
-  background: #ffc351;
+  background: #ff692c;
   width: 0;
 }
 #toast {
@@ -278,7 +199,7 @@ aside {
 }
 dialog {
   color: #f7f4e9;
-  background: #192c2b;
+  background: #111d21;
   border: 1px solid #688278;
   border-radius: 18px;
   padding: 1.6em;
@@ -306,9 +227,7 @@ dialog p {
   header {
     padding: 0.7em 4vw;
   }
-  .setup {
-    padding: 1.5rem 0 1.8rem 4vw;
-  }
+
   .location {
     margin: 1.25em 0;
   }
@@ -329,17 +248,6 @@ dialog p {
     margin: 0.6em 0;
   }
 }
-@media (max-height: 490px) {
-  .setup {
-    padding-top: 0;
-  }
-  .location {
-    margin: 0.7em 0;
-  }
-  h1 {
-    font-size: 3.4rem;
-  }
-}
 #raceGoal {
   position: absolute;
   top: 80px;
@@ -348,7 +256,7 @@ dialog p {
   border-radius: 6px;
   padding: 0.28em 0.65em;
   font-size: 0.72rem;
-  color: #ffdc98;
+  color: #ffe9d7;
   font-weight: 700;
 }
 
@@ -380,4 +288,48 @@ dialog p {
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
+}
+#hud {align-items:center;left:calc(max(8px,env(safe-area-inset-left)) + 148px)}
+#hud button,.chip {height:44px;padding:4px 12px;min-width:44px;background:#071317d9}
+.chip small {font-size:9px;font-weight:800;letter-spacing:.1em}
+#pause {font-size:12px}
+#touch button {background:#08191cce;box-shadow:0 3px 8px #0003}
+#touch [data-key=jump] {background:#ff6628;color:#180e09}
+#touch button.on {background:#fff;color:#161c20}
+#results {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#results:empty {display:none}
+#results div {border-top:1px solid #ffffff30;padding:8px 0}
+#results dt {font-size:12px;color:#b1bfbe}
+#results dd {font-size:20px;font-weight:850;margin:2px 0;font-variant-numeric:tabular-nums}
+#arrival {position:absolute;top:17%;width:100%;text-align:center;text-transform:uppercase;font:bold italic clamp(35px,8vw,86px)/1 system-ui;text-shadow:0 3px 12px #0007}
+#stage.rolling :is(#touch,#keyHint,#toast,#raceGoal,#hud button) {display:none}
+#panel {padding:20px}
+#panel #title {margin-top:8px}
+@media (max-width:680px){
+  body:has(#stage:not([hidden])) #fp-game-menu-back {font-size:0!important;padding:0!important;min-width:44px}
+  body:has(#stage:not([hidden])) #fp-game-menu-back:after {content:"⌂";font:900 24px/1 system-ui}
+  #hud {left:calc(max(8px,env(safe-area-inset-left)) + 49px);gap:3px}
+  #hud button,.chip {min-width:38px; padding:4px 6px;font-size:13px}
+  #hudName {max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #fullscreen {display:none}
+}
+#progress {top:calc(max(10px,env(safe-area-inset-top)) + 50px)}
+#raceGoal {top:calc(max(10px,env(safe-area-inset-top)) + 59px)}
+@media(max-height:500px) {#results {grid-template-columns:repeat(3,1fr)}#results dd{font-size:16px}}
+:root,button,select,#arrival {font-family:Arial,"Liberation Sans",sans-serif;line-height:1.28}
+h1 {font-family:"Arial Black",Arial,"Liberation Sans",sans-serif;letter-spacing:-.045em;-webkit-text-stroke:.025em;line-height:1.04}
+.setup small {display:block}
+.options select {display:block;height:42px;padding-block:4px}
+@media (orientation:landscape) and (max-height:580px){.options select {height:34px}.setup small {display:none}}
+h1 {letter-spacing:.002em;font-size:min(7.7vw,85px);-webkit-text-stroke:0}
+@media (orientation:portrait) and (max-width:760px){header {display:none} h1{font-size:15.5vw}}
+@media (orientation:landscape) and (max-height:580px){h1{font-size:5.3vw}header{display:none}.actions .audio-option {background:#0e161acc}}
+@media (orientation:landscape) and (min-height:581px) and (max-height:720px){
+ .setup {margin-block:62px 10px}
+ .options {gap:8px}
+ .location {margin-bottom:11px}
+ h1 {font-size:min(7vw,74px);margin-bottom:10px}
+ .cover {width:18%}
+ .options select {height:37px}
+ #modeHint {margin:9px 0}
 }

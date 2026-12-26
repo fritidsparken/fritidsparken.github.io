@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id),
   modes = [
-    "Tävla mot banans måltid.",
+    "Slå måltiden ",
     "Samla poäng och landa dina kombinationer.",
     "Slå din bästa tid på banan.",
     "Öva i din egen takt. Tiden räknas inte.",
@@ -14,6 +14,8 @@ const $ = (id) => document.getElementById(id),
     "Backflip",
     "Frontflip",
     "360 spin",
+    "No-hander",
+    "One-foot kick",
   ];
 let renderer,
   scene,
@@ -94,13 +96,11 @@ function preview() {
     (c.night ? "Kväll / natt" : "Dag");
   $("number").textContent =
     "LED " + String(c.index + 1).padStart(2, "0") + " / " + layouts.length;
-  $("credit").textContent =
-    "BANREFERENS  /  " + String(c.id + 1).padStart(2, "0");
   document.querySelector(".cover").style.backgroundImage =
     "url(ref/" + (c.id + 1) + ".webp)";
   let best = record[saveKey(c, $("mode").selectedIndex)];
   $("modeHint").textContent =
-    modes[$("mode").selectedIndex] +
+    modes[$("mode").selectedIndex] + ($("mode").selectedIndex===0 ? fmt(c.target)+"." : "") +
     (best
       ? "  Rekord " + (best.time ? fmt(best.time) : best.score + " p") + "."
       : "");
@@ -111,12 +111,16 @@ const qualityLabel = document.createElement("label");
 qualityLabel.textContent = "Grafik";
 const qualitySelect = document.createElement("select");
 qualitySelect.id = "quality";
-for (const [value, label] of [["low", "Low · Snabb"], ["medium", "Medium · Balanserad"], ["high", "High · Detaljerad"]])
+for (const [value, label] of [["low", "Snabb"], ["medium", "Balanserad"], ["high", "Detaljerad"]])
   qualitySelect.add(new Option(label, value));
 qualitySelect.value = settings.quality;
 qualitySelect.onchange = () => { settings.quality = qualitySelect.value; soft = 0; saveSettings(); resize(); };
 qualityLabel.append(qualitySelect);
 document.querySelector(".options").append(qualityLabel);
+const assist=document.createElement("label");
+assist.textContent="Styrhjälp";
+assist.innerHTML+='<select id="assist"><option value="yes">På</option><option value="no">Av</option></select>';
+document.querySelector(".options").append(assist);
 for (const [key, label] of [["music", "Musik"], ["effects", "Ljudeffekter"]]) {
   const button = document.createElement("button");
   button.className = "audio-option";
@@ -144,6 +148,7 @@ function fmt(t) {
   return Math.floor(t / 60) + ":" + (t % 60).toFixed(1).padStart(4, "0");
 }
 function dialog(title, msg, buttons) {
+  $("results").replaceChildren();
   $("title").textContent = title;
   $("message").textContent = msg;
   $("choices").replaceChildren();
@@ -161,7 +166,7 @@ function dialog(title, msg, buttons) {
 $("help").onclick = () =>
   dialog(
     "Så spelar du",
-    "Trampa med ↑ eller W. Bromsa med ↓ eller S. Styr med ← → eller A och D. På mobilen styr du med spaken. Dra uppåt för fart och nedåt för broms. Du kan hoppa och göra trick med andra tummen.\n\nHoppa med mellanslag. Ramper ger automatiska hopp. I luften gör T nästa trick. Med 1–7 väljer du trick direkt. Avsluta tricket innan hjulen tar mark. I luften behåller du riktningen från avstampet: vänster/höger finjusterar kursen och upp/ned justerar nosen. Bromsa inför skarpa svängar och sikta på landningen. Varierade trick ger mer poäng än upprepningar.\n\nC byter kamera. Esc pausar. Vid en vurpa börjar du vid senaste kontrollpunkten.",
+    "Trampa med ↑ eller W. Bromsa med ↓ eller S. Styr med ← → eller A och D. På mobilen styr du med spaken. Dra uppåt för fart och nedåt för broms. Du kan hoppa och göra trick med andra tummen.\n\nHoppa med mellanslag. Ramper ger automatiska hopp. T eller Trick hoppar och gör nästa trick. Tryck igen i luften för att kombinera. I luften väljer du trick direkt med 1–9. Prova 4 för Superman, 5 för bakåtvolt eller 8 för att släppa styret. Avsluta tricket innan hjulen tar mark. Med styrhjälp på får du hjälp att följa svängarna när du släpper styrningen. I luften kan du finjustera riktning och lutning. Bromsa inför skarpa svängar och sikta på landningen. Varierade trick ger mer poäng än upprepningar.\n\nC byter kamera. Esc pausar. Vid en vurpa börjar du vid senaste kontrollpunkten.",
     [["Tillbaka", () => {}]],
   );
 function toast(msg, d = 1.6) {
@@ -236,7 +241,7 @@ async function start() {
   } finally {
     loading = false;
     startButton.disabled = false;
-    startButton.textContent = "▶  Starta åket";
+    startButton.textContent = "Starta åket  →";
   }
   dispose();
   clearInput();
@@ -248,7 +253,7 @@ async function start() {
         powerPreference: "high-performance",
       });
       renderer.outputColorSpace = T.SRGBColorSpace;
-      renderer.toneMapping = T.ReinhardToneMapping;
+      renderer.toneMapping = T.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.0;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -294,31 +299,31 @@ async function start() {
     b: bikes[+$("bikes").value],
     pitch: 0,
     airX: 0, airZ: 0, airVX: 0, airVZ: 0, airYaw: 0, airTilt: 0, airTime: 0,
-    trickCounts: {}, groundYaw: trailYaw(0),
+    assist: $("assist").value==="yes",
+    peak: 0, longest: 0, maxChain: 0, landed: 0, tricks: 0,
+    roll: 0, entrySpeed: 0, trickCounts: {}, groundYaw: trailYaw(0),
   };
   footage = [];
   const savedGhost = run.mode === 2 ? record[saveKey(c, 2)]?.ghost : null;
   ghostData = Array.isArray(savedGhost) && savedGhost.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)) ? savedGhost : [];
   ghost = null;
   if (ghostData.length) {
-    ghost = new T.Group();
-    scene.add(ghost);
+    ghost = rider(scene,+$("bikes").value,"#74fff5").group;
     let m = new T.MeshBasicMaterial({
       color: 0x63ffe4,
       transparent: true,
       opacity: 0.36,
       depthWrite: false,
     });
-    for (let z of [-0.7, 0.7]) {
-      let o = mesh(new T.TorusGeometry(0.35, 0.045, 6, 20), m, ghost);
-      o.position.set(0, 0.4, z);
-      o.rotation.y = Math.PI / 2;
-    }
-    let o = mesh(new T.CapsuleGeometry(0.2, 0.62, 4, 8), m, ghost);
-    o.position.set(0, 1.42, 0);
-    o.rotation.x = -0.35;
+    ghost.traverse(node=>{
+      if(!node.isMesh)return;
+      if(!node.material.userData.downhillShared) node.material.dispose();
+      node.material=m;node.castShadow=false;node.receiveShadow=false;
+    });
   }
   renderer.shadowMap.autoUpdate = true;
+  $("arrival").hidden=true;
+  $("stage").classList.remove("rolling");
   state = "ride";
   view = 0;
   previous = 0;
@@ -366,7 +371,7 @@ const TRICK_SPECS = [
   {duration: .24, points: 90}, {duration: .3, points: 125},
   {duration: .32, points: 150}, {duration: .4, points: 190},
   {duration: .57, points: 300}, {duration: .55, points: 300},
-  {duration: .5, points: 260},
+  {duration: .5, points: 260}, {duration: .36, points: 170}, {duration: .34, points: 155},
 ];
 function trailYaw(s) {
   return -c.turn(s) - Math.atan((c.center(s + .25) - c.center(s - .25)) / .5);
@@ -398,7 +403,9 @@ function trick(index) {
   if (!run.air || run.trick || run.lock > 0) return;
   const i = index ?? run.next++ % tricks.length;
   if (!Number.isInteger(i) || !TRICK_SPECS[i]) return;
-  run.trick = { type: tricks[i], duration: TRICK_SPECS[i].duration, t:0, p:0, i };
+  const available=(run.vy+Math.sqrt(run.vy**2+2*GRAVITY*Math.max(0,run.y-ground(run.s,run.l))))/GRAVITY;
+  const duration=run.assist ? Math.min(TRICK_SPECS[i].duration,Math.max(.24,available*.78)) : TRICK_SPECS[i].duration;
+  run.trick = { type: tricks[i], duration, t:0, p:0, i };
   toast(tricks[i] + " · Landa rakt", .7);
 }
 function act(k, down, source) {
@@ -408,7 +415,13 @@ function act(k, down, source) {
     held.set(source, k);
     input.add(k);
     if (k === "jump") jumpBuffer = 0.13;
-    if (k === "trick") trick();
+    if (k === "trick") {
+      if(!run.air && run.lock<=0) {
+        jump(6.15 * Math.sqrt(run.b[5]));
+        jumpBuffer=0;
+      }
+      trick();
+    }
     if (k.startsWith("slot")) trick(+k.slice(4));
   } else {
     let old = held.get(source);
@@ -432,7 +445,7 @@ addEventListener("keydown", (e) => {
   if (state !== "ride") return;
   let k =
     keys[e.code] ||
-    (/^Digit[1-7]$/.test(e.code)
+    (/^Digit[1-9]$/.test(e.code)
       ? "slot" + (Number(e.code.slice(-1)) - 1)
       : null);
   if (k) {
@@ -457,6 +470,7 @@ document.querySelectorAll("[data-key]").forEach((b) => {
   };
 });
 function camera() {
+  if(state!=="ride")return;
   view = (view + 1) % 3;
   toast(["Följekamera", "Actionkamera", "Hjälmkamera"][view]);
   renderRide(1, true);
@@ -518,7 +532,33 @@ function crash(reason = "Utanför leden") {
   cameraSnap = true;
   toast(reason + " · Upp igen från flaggan!", 2.1);
 }
+// Timing and scoring end at the arch. A short, separate run-out follows.
+function arrive() {
+  clearInput();
+  state="rolling";
+  run.entrySpeed=run.v;
+  run.s=c.len;
+  $("arrival").hidden=false;
+  $("stage").classList.add("rolling");
+}
+function coast(dt) {
+  const q=run;
+  q.roll+=dt;
+  if(q.roll>.88) $("arrival").hidden=true;
+  const u=clamp(q.roll/2.65,0,1);
+  q.v=Math.min(13,q.entrySpeed)*(1-u)**1.65;
+  q.dist+=q.v*dt;
+  q.s+=q.v*dt;
+  q.l*=Math.exp(-dt*2);
+  q.lean*=Math.exp(-dt*5);
+  q.pitch=Math.atan((ground(q.s+.25,q.l)-ground(q.s-.25,q.l))*2);
+  q.y=ground(q.s,q.l);
+  q.groundYaw+=angleDifference(trailYaw(q.s),q.groundYaw)*(1-Math.exp(-dt*4));
+  sound.tick(q.v,c.surface,true,false,false);
+  if(u>=1) finish();
+}
 function finish() {
+  $("arrival").hidden=true;
   state = "finish";
   clearInput();
   sound.quiet();
@@ -558,6 +598,15 @@ function finish() {
     ["Kör igen", start],
     ["Banväljaren", leave],
   ]);
+  const stats = [["Poäng",q.score.toLocaleString("sv-SE")],["Toppfart",Math.round(q.peak*3.6)+" km/h"],
+    ["Landade trick",q.tricks],["Bästa kombo","×"+q.maxChain],["Längsta hopp",q.longest.toFixed(1).replace(".",",")+" m"],
+    ["Vurpor",q.crashes]];
+  if (q.mode===1) stats[0]=["Tid",fmt(q.t)];
+  for(const [name,value] of stats){
+    const row=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
+    dt.textContent=name; dd.textContent=value; row.append(dt,dd); $("results").append(row);
+  }
+  $("panel").scrollTop=0;
 }
 function ground(s, l) {
   let base = c.height(s, l);
@@ -580,7 +629,7 @@ function step(dt) {
           : c.surface;
   q.t += dt;
   if (jumpBuffer > 0 && !q.air && q.lock <= 0) {
-    jump(3.3 * Math.sqrt(q.b[5]));
+    jump(5.3 * Math.sqrt(q.b[5]));
     jumpBuffer = 0;
     toast("Bunny hop", 0.6);
   }
@@ -597,6 +646,10 @@ function step(dt) {
     // limited, deliberate air correction; there is no magnetic path-following.
     q.airTime += dt;
     q.airYaw -= steer * .42 * dt;
+    if (q.assist && Math.abs(steer)<.15) {
+      const yaw=trailYaw(q.s+2.5)+clamp(q.l*.16,-.22,.22);
+      q.airYaw+=clamp(angleDifference(yaw,q.airYaw),-1.6*dt,1.6*dt);
+    }
     const speed = Math.hypot(q.airVX, q.airVZ) * Math.exp(-.06 * dt);
     q.airVX = -Math.sin(q.airYaw) * speed;
     q.airVZ = -Math.cos(q.airYaw) * speed;
@@ -607,7 +660,7 @@ function step(dt) {
     q.s = projected.s;
     q.l = projected.l;
     q.v = speed;
-    q.airTilt = clamp(q.airTilt + (ped - br) * .85 * dt, -.45, .45);
+    q.airTilt = clamp(q.airTilt + (ped - br) * (q.assist ? .24:.85) * dt, -.45, .45);
     q.lean = mix(q.lean, -steer * .22, 1 - Math.exp(-dt * 6));
   } else {
     q.v = clamp(q.v + dt * (1.5 + ped * 4.5 - slope * 10 - br * 15 * b[4]
@@ -615,11 +668,21 @@ function step(dt) {
     const curvature = (c.center(q.s + 1) - 2 * c.center(q.s) + c.center(q.s - 1)) / metric ** 3;
     const drift = clamp(-(curvature + (c.turn(q.s + .5) - c.turn(q.s - .5)) / metric)
       * q.v * q.v * .3 / (grip * b[3]), -6, 6);
-    q.side = mix(q.side, steer * (2.6 + q.v * .13) * Math.min(1,q.v/3) + drift,
+    const ahead=c.events.find(f=>f.s>q.s && f.s-q.s<16 && "grjo".includes(f.type));
+    const safeLine=ahead?.type==="o" ? .75 : 0;
+    if(q.assist && ahead && ahead.type!=="o"){
+      // Scrub speed on approach to steep lips, leaving full manual control without assist.
+      const bend=Math.abs(angleDifference(trailYaw(ahead.s+10),trailYaw(ahead.s)));
+      const limit=clamp(15-bend*9,10,15)+(ahead.s-q.s)*.43;
+      if(q.v>limit)q.v=Math.max(limit,q.v-14*dt);
+    }
+    const recenter = q.assist && Math.abs(steer)<.12 && !c.fork(q.s)
+      ? clamp((safeLine-q.l)*1.65,-2.8,2.8) : 0;
+    q.side = mix(q.side, recenter + steer * (2.6 + q.v * .13) * Math.min(1,q.v/3) + drift*(q.assist ? .19:1),
       1 - Math.exp(-dt * 7 * grip));
     q.l += q.side * dt;
     q.s = Math.min(c.len, q.s + dt * q.v / metric);
-    q.lean = mix(q.lean, -steer * .36, 1 - Math.exp(-dt * 6));
+    q.lean = mix(q.lean, clamp(-steer * .36 + drift*.065,-.54,.54), 1 - Math.exp(-dt * 6));
     q.phase += ped ? q.v * .42 * dt : 0;
     q.groundYaw = (q.groundYaw ?? trailYaw(q.s)) + angleDifference(trailYaw(q.s) - q.side * .04, q.groundYaw ?? trailYaw(q.s)) * (1 - Math.exp(-dt * 10));
   }
@@ -630,7 +693,9 @@ function step(dt) {
       // depends on approach speed and ramp angle, with a hard child-friendly cap.
       const rampGrade = Math.max(.08, (c.height(e.s - .05, q.l) - c.height(e.s - 4,q.l)) / 4);
       const impulse = clamp(1.5 + q.v * rampGrade * .6 + (e.type === "g" ? 1 : 0), 2.4, 5.2);
-      jump(impulse * Math.sqrt(b[5]), false);
+      const downGrade=(c.base(e.s+6)-c.base(e.s))/6;
+      const assisted=clamp(4.65+Math.min(0,downGrade)*q.v*.78,-1.2,5.1);
+      jump(q.assist ? assisted : impulse * Math.sqrt(b[5]), false);
       q.auto = true;
     }
     if (old < e.s && q.s >= e.s && e.type === "o" && Math.abs(q.l + .8) < .74 && !q.air && q.v > 7) {
@@ -654,15 +719,16 @@ function step(dt) {
         q.trick = null;
       }
     }
-    if (q.vy < 0 && q.y <= h && !c.gap(q.s)) {
+    if (q.vy < q.v*slope && q.y <= h && !c.gap(q.s)) {
       const landingEdge = Math.min(Math.abs(q.l) - c.half(q.s),
         c.fork(q.s) > 0 ? Math.abs(q.l - c.fork(q.s)) - 1.5 : Infinity);
       if (landingEdge > .65) { crash("Landningen hamnade utanför stigen"); return; }
       const headingError = Math.abs(angleDifference(q.airYaw, trailYaw(q.s)));
       const impact = Math.max(0, q.v * slope - q.vy);
       const pitchError = Math.abs(q.pitch - Math.atan(slope));
-      if (q.trick || headingError > .65 || pitchError > .85 || impact > 17) {
-        crash(q.trick ? "Tricket var inte färdigt" : headingError > .65 ? "Landa i banans riktning" : pitchError > .85 ? "Räta upp cykeln före landningen" : "För hård landning – bromsa före hoppet");
+      const headingLimit=q.assist ? .9:.65, pitchLimit=q.assist?1.18:.85;
+      if (q.trick || headingError > headingLimit || pitchError > pitchLimit || impact > (q.assist?24:17)) {
+        crash(q.trick ? "Tricket var inte färdigt" : headingError > headingLimit ? "Landa i banans riktning" : pitchError > pitchLimit ? "Räta upp cykeln före landningen" : "För hård landning – bromsa före hoppet");
         return;
       }
       q.groundYaw = q.airYaw;
@@ -676,6 +742,10 @@ function step(dt) {
       q.vy = 0;
       let pts = Math.round(Math.min(q.airDistance, 20) * 2 + (q.combo || 0) + (headingError < .2 ? 30 : 10));
       q.score += pts;
+      q.landed++;
+      q.longest=Math.max(q.longest,q.airDistance);
+      q.tricks+=q.chain;
+      q.maxChain=Math.max(q.maxChain,q.chain);
       toast(
         (q.chain ? "Kombination ×" + q.chain : headingError < .2 ? "Perfekt landning" : "Fin landning") + "  +" + pts,
       );
@@ -714,7 +784,7 @@ function step(dt) {
     footage.push([+q.s.toFixed(2), +q.l.toFixed(2), +q.y.toFixed(2)]);
   if (ghost) {
     let point = ghostData[Math.floor(q.t * 5)];
-    ghost.visible = !!point;
+    ghost.visible = !!point && Math.abs(point[0]-q.s)>.95;
     if (point) {
       const [gx, gz] = c.place(c.center(point[0]) + point[1], point[0]);
       ghost.position.set(gx, point[2], gz);
@@ -729,7 +799,8 @@ function step(dt) {
     1 - Math.exp(-dt * 8),
   );
   sound.tick(q.v, mat, br, ped, q.air);
-  if (q.s >= c.len && !q.air) finish();
+  q.peak=Math.max(q.peak,q.v);
+  if (q.s >= c.len && !q.air) arrive();
 }
 function renderRide(dt, snap = false) {
   snap = snap || cameraSnap;
@@ -753,7 +824,7 @@ function renderRide(dt, snap = false) {
     dir = -Math.atan(c.center(s + 0.5) - c.center(s - 0.5)),
     a = snap ? 1 : 1 - Math.exp(-dt * 9);
   let [wx, wz] = q.air ? [q.airX, q.airZ] : c.place(x, s);
-  const surfaceOffset = c.feature(s)?.type === "b" ? .09 : .06;
+  const surfaceOffset = ["b","r","w"].includes(c.feature(s)?.type) ? .095 : .055;
   mount.group.position.set(wx, y + surfaceOffset, wz);
   mount.group.rotation.y = q.air ? q.airYaw : (q.groundYaw ?? dir - c.turn(s) - q.side * 0.04);
   mount.pose(
@@ -766,12 +837,13 @@ function renderRide(dt, snap = false) {
     q.trick,
     input.has("pedal") || stick.y > 0,
   );
-  mount.group.visible = view !== 2;
-  let back = view === 2 ? -0.35 : view === 1 ? 3.8 : 6.8 + q.v * 0.045 + (q.air ? 0.8 : 0),
-    alt = view === 2 ? 1.96 : view === 1 ? 1.8 : 3.15,
+  const rolling=q.roll>0;
+  mount.group.visible = rolling || view !== 2;
+  let back = view === 2 ? -0.35 : view === 1 ? (cam.aspect<.82?4.1:3.85) : 4.65 + q.v * 0.034 + (q.air ? 0.8 : 0),
+    alt = view === 2 ? 1.96 : view === 1 ? 1.76 : 2.14,
     lag = s - back / Math.sqrt(1 + Math.tan(dir) ** 2),
     px =
-      c.center(lag) + q.l * 0.86 + (view === 1 ? 0.74 : 0),
+      c.center(lag) + q.l * 0.86 + (view === 1 ? (cam.aspect<.82 ? .69:1.28) : .36),
     pz = -lag;
   let py = Math.max(y + alt, ground(lag, px - c.center(lag)) + alt * 0.83),
     lead = view === 2 ? 9 : 4.8 + q.v * 0.12 + (q.air ? 2 : 0);
@@ -781,6 +853,14 @@ function renderRide(dt, snap = false) {
     // Follow the takeoff heading so spins cannot rotate the camera or hide touchdown.
     cameraPos = [wx + Math.sin(q.airYaw) * back, wz + Math.cos(q.airYaw) * back];
     look = [wx - Math.sin(q.airYaw) * lead, wz - Math.cos(q.airYaw) * lead];
+  }
+  // Sweep from the rider to the chase camera so a crest cannot obscure a landing.
+  if(view!==2){
+    for(let i=1;i<=5;i++){
+      const u=i/5, x=mix(wx,cameraPos[0],u), z=mix(wz,cameraPos[1],u);
+      const foot=c.project(x,z,mix(s,lag,u));
+      if(!c.gap(foot.s)) py=Math.max(py,y+1+(ground(foot.s,foot.l)+.42-y-1)/u);
+    }
   }
   cam.position.lerp(V(cameraPos[0], py, cameraPos[1]), a);
   aim.lerp(
@@ -793,11 +873,20 @@ function renderRide(dt, snap = false) {
   );
   // Keep the horizon stable through spins and hard landings.
   cam.up.set(0, 1, 0);
-  const targetFov = view === 2 ? 67 : 59 + clamp(q.v / 26, 0, 1) * 5;
+  const targetFov = view === 2 ? 67 : (cam.aspect < .85 ? 62 : 52) + clamp(q.v / 26, 0, 1) * 5;
   cam.fov = snap ? targetFov : mix(cam.fov, targetFov, 1 - Math.exp(-dt * 3));
   cam.updateProjectionMatrix();
-  cam.lookAt(aim);
-  env.update(x, y, s, cam, dt);
+  if (rolling && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const arc=ease(clamp(q.roll/2.4,0,1)), angle=q.groundYaw+arc*2.35;
+    const dist=cam.aspect<.86?5.25:3.95;
+    const focus=V(wx,y+1.06,wz);
+    cam.position.lerp(V(wx+Math.sin(angle)*dist,y+1.98-.77*arc,wz+Math.cos(angle)*dist),arc);
+    aim.lerp(focus,arc);
+  }
+  const focusBias = rolling || view===2 ? 0 : (cam.aspect<.85 ? .82 : .48);
+  cam.lookAt(aim.clone().lerp(V(wx,y+1.15,wz),focusBias));
+  if (!rolling && view!==2 && !matchMedia("(prefers-reduced-motion: reduce)").matches) cam.rotateZ(-.046*q.lean);
+  env.update(x, y, s, cam, dt, q);
   renderer.render(scene, cam);
   hudTime += dt;
   if (!snap && hudTime < 0.08) return;
@@ -810,6 +899,13 @@ function renderRide(dt, snap = false) {
 }
 function loop(now) {
   frame = requestAnimationFrame(loop);
+  if(state==="rolling"){
+    const dt=clamp((now-previous)/1000,0,.12);
+    previous=now;
+    coast(dt);
+    renderRide(dt,true);
+    return;
+  }
   if (state !== "ride") {
     previous = 0;
     return;
