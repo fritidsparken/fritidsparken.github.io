@@ -15,7 +15,7 @@ def check(page):
       sound.tick=()=>{}; sound.land=()=>{};
       Element.prototype.animate=()=>{};
     }''')
-    assert page.locator('#tracks').count()==0
+    assert page.locator('#routes button').count()==3
     controls=page.evaluate('''async()=>{
       const initial={...run};
       function speed(brake=false){
@@ -54,49 +54,54 @@ def check(page):
     print(controls,flush=True)
     assert controls['denied'] and controls['pad'][0]>.25 and controls["pad"][1]==1 and controls["pad"][2]>controls["coast"]+4
     assert all(n<.01 and .3<h<.7 and f>.98 and v>controls['coast']+4 and b<1 for n,h,f,v,b in controls["measurements"])
-    for mode in range(4):
-        results=page.evaluate('''async mode=>{
-          $("mode").selectedIndex=mode;
-          $("assist").value="yes";
+    for route in ["london","glacier","forest"]:
+        page.evaluate("id=>chooseRoute(id)",route)
+        assert page.evaluate('c.theme') == route
+        for mode in range(4):
+            results=page.evaluate('''async mode=>{
+              $("mode").selectedIndex=mode;
+              $("assist").value="yes";
+              await start();
+              const initial={...run}, results=[];
+              for(let bike=0;bike<bikes.length;bike++){
+                clearInput(); input.add("pedal");state="ride";
+                footage=[]; run={...initial,b:bikes[bike]};
+                for(let i=0;i<90*180 && state==="ride" && run.crashes<2;i++)step(FIXED_STEP);
+                const time=run.t;
+                const crossed=state==="rolling" && !$("panel").open;
+                for(let i=0;i<250 && state==="rolling";i++)coast(FIXED_STEP);
+                const ok=crossed && state==="finish" && run.t===time && $("panel").open &&
+                  $("results").children.length===6 && run.s>c.len && run.crashes===0 && run.landed===c.events.filter(e=>e.type==="j").length;
+                results.push([bike,ok,time.toFixed(2),run.crashes,Math.round(run.s)]);
+                $("panel").close();
+              }
+              return results;
+            }''',mode)
+            print(route,mode,results,flush=True)
+            assert all(r[1] for r in results), (mode,results)
+        tricks=page.evaluate('''async()=>{
+          const results=[];
+          $("mode").selectedIndex=0;
           await start();
-          const initial={...run}, results=[];
-          for(let bike=0;bike<bikes.length;bike++){
-            clearInput(); input.add("pedal");state="ride";
-            footage=[]; run={...initial,b:bikes[bike]};
-            for(let i=0;i<90*180 && state==="ride" && run.crashes<2;i++)step(FIXED_STEP);
-            const time=run.t;
-            const crossed=state==="rolling" && !$("panel").open;
-            for(let i=0;i<250 && state==="rolling";i++)coast(FIXED_STEP);
-            const ok=crossed && state==="finish" && run.t===time && $("panel").open &&
-              $("results").children.length===6 && run.s>c.len && run.crashes===0;
-            results.push([bike,ok,time.toFixed(2),run.crashes,Math.round(run.s)]);
-            $("panel").close();
+          const initial={...run};
+          for(let n=0;n<tricks.length;n++){
+            clearInput();run={...initial,trickCounts:{},next:n};
+            act("trick",true,"KeyT");act("trick",false,"KeyT");
+            const name=run.trick.type;
+            for(let i=0;i<100;i++){
+              step(FIXED_STEP);
+              if(i%5===0) renderRide(.04,true);
+            }
+            results.push([name,run.tricks,run.crashes,run.score]);
           }
-          return results;
-        }''',mode)
-        print(mode,results,flush=True)
-        assert all(r[1] for r in results), (mode,results)
-    tricks=page.evaluate('''async()=>{
-      const results=[];
-      for(let n=0;n<tricks.length;n++){
-        $("bikes").value=n%bikes.length;
-        await start();run.next=n;
-        act("trick",true,"KeyT");act("trick",false,"KeyT");
-        const name=run.trick.type;
-        for(let i=0;i<100;i++){
-          step(FIXED_STEP);
-          if(i%5===0) renderRide(.04,true);
-        }
-        results.push([name,run.tricks,run.crashes,run.score]);
-      }
-      return results
-    }''')
-    print(tricks,flush=True)
-    assert len(tricks)==9 and all(t[1]==1 and t[2]==0 and t[3]>0 for t in tricks)
-    assert page.evaluate('''async()=>{
-      $("mode").selectedIndex=2;await start();
-      step(FIXED_STEP);return ghostData.length>10 && ghost?.children.length>0;
-    }''')
+          return results
+        }''')
+        print(tricks,flush=True)
+        assert len(tricks)==9 and all(t[1]==1 and t[2]==0 and t[3]>0 for t in tricks)
+        assert page.evaluate('''async()=>{
+          $("mode").selectedIndex=2;await start();
+          step(FIXED_STEP);return ghostData.length>10 && ghost?.children.length>0;
+        }''')
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),args=["--enable-unsafe-swiftshader","--use-angle=swiftshader"])

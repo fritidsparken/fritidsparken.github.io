@@ -80,10 +80,32 @@ try {
 const input = new Set(),
   held = new Map();
 bikes.forEach((b, i) => $("bikes").add(new Option(b[0], i)));
-function preview() {
-  c = course();
-  $("name").textContent = c.name;
-  $("summary").textContent="1 440 m  ·  210 m fallhöjd  ·  15 hopp";
+function cover(path){return 'url("art/'+path+'.webp")'}
+let routeID="london";
+try{
+  const id=new URLSearchParams(location.search).get("bana")||localStorage.getItem("fp-downhill-route");
+  if(destinations.some(d=>d.id===id))routeID=id;
+}catch{}
+function chooseRoute(id){
+  routeID=id;
+  try {localStorage.setItem("fp-downhill-route",id)}catch{}
+  preview();
+}
+for(const option of destinations){
+  const button=document.createElement("button");
+  button.textContent=option.name;
+  button.dataset.route=option.id;
+  button.onclick=()=>chooseRoute(option.id);
+  $("routes").append(button);
+}
+function preview(){
+  c=course(routeID);
+  const option=destinations.find(o=>o.id===routeID);
+  for(const button of $("routes").children)button.setAttribute("aria-pressed",button.dataset.route===routeID);
+  $("lobby").style.setProperty("--hero",cover(option.photo));
+  $("name").textContent=option.label;
+  const drop=Math.round(c.base(0)-c.base(c.len));
+  $("summary").textContent=c.len.toLocaleString("sv-SE")+" m  ·  "+drop+" m fallhöjd  ·  "+c.events.filter(e=>e.type==="j").length+" hopp";
   let best = record[saveKey(c, $("mode").selectedIndex)];
   $("modeHint").textContent =
     modes[$("mode").selectedIndex] + ($("mode").selectedIndex===0 ? fmt(c.target)+"." : "") +
@@ -193,6 +215,7 @@ function dispose() {
           });
         }
       o.shadow?.map?.dispose();
+      o.userData.mirror?.dispose();
       if (o.isInstancedMesh) o.dispose();
     });
     gs.forEach((g) => g.dispose());
@@ -234,7 +257,7 @@ async function start() {
   }
   dispose();
   clearInput();
-  c = course();
+  c = course(routeID);
   try {
     if (!renderer) {
       renderer = new T.WebGLRenderer({
@@ -580,6 +603,7 @@ function finish() {
   if (q.mode !== 3 && win) msg += "\nNytt personligt rekord!";
   dialog("I mål!", c.name + "\n" + msg, [
     ["Kör igen", start],
+    ["Nästa bana",()=>{chooseRoute(destinations[(destinations.findIndex(d=>d.id===routeID)+1)%destinations.length].id);start()}],
     ["Till menyn", leave],
   ]);
   const stats = [["Poäng",q.score.toLocaleString("sv-SE")],["Toppfart",Math.round(q.peak*3.6)+" km/h"],
@@ -605,7 +629,7 @@ function step(dt) {
     ped = br>.03?0:Math.max(Number(input.has("pedal")),stick.y,forestControl.y),
     steer = clamp(Number(input.has("right")) - Number(input.has("left")) + stick.x + forestControl.x, -1, 1),
     e = c.feature(q.s),
-    mat =
+    mat = c.deck?.(q.s) ? "trä" :
       e?.type === "i"
         ? "is"
         : e && ["b", "r"].includes(e.type)
@@ -624,7 +648,7 @@ function step(dt) {
   let dx = (c.center(q.s + 0.4) - c.center(q.s - 0.4)) / 0.8,
     metric = Math.hypot(1, dx),
     slope = (ground(q.s + 0.25, q.l) - ground(q.s - 0.25, q.l)) / 0.5 / metric;
-  let grip = ({jord:1, grus:.82, lera:.65, snö:.72, is:.39, trä:.98}[mat] || 1) * b[2];
+  let grip = ({jord:1, grus:.86, asfalt:1.13, lera:.65, snö:.72, is:.39, trä:.98}[mat] || 1) * b[2];
   const old = q.s;
   if (q.air) {
     // Momentum is world-space and independent of center()/turn(). Steering is a

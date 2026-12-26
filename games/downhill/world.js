@@ -147,10 +147,13 @@ function world(scene,c){
   const quality=document.getElementById("quality").value;
   const low=quality==="low",high=quality==="high",r=rng(83121),root=new T.Group();
   scene.add(root);
-  const light=forestLight, direction=V(...light.sun),unit=direction.clone().normalize();
+  const city=c.theme==="london",snow=c.theme==="glacier",tour=city||snow;
+  const light=city?{sun:[-19,28,-27],sky:0xb8d6ff,bounce:0xffdfb8,sunColor:0xffdfac,irradiance:4.7,ambient:1.55,haze:.0055}
+    :snow?{sun:[-31,25,-20],sky:0xc2dcff,bounce:0xffe6cc,sunColor:0xffebc3,irradiance:4.0,ambient:1.55,haze:.0062}:forestLight;
+  const direction=V(...light.sun),unit=direction.clone().normalize();
   scene.environment=forestReflections();
   scene.background=new T.Color(0xd9d8bd);
-  scene.fog=new T.FogExp2(0xc2c5b2,light.haze);
+  scene.fog=new T.FogExp2(city?0xead8bb:snow?0xbdd7e8:0xc2c5b2,light.haze);
   const sun=new T.DirectionalLight(light.sunColor,light.irradiance);
   root.add(sun,sun.target,new T.HemisphereLight(light.sky,light.bounce,light.ambient));
   const fill=new T.DirectionalLight(0xffeed9,.71);
@@ -160,6 +163,20 @@ function world(scene,c){
   Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:96});
   sun.shadow.normalBias=.021;sun.shadow.bias=-.00022;
   const pbr=(color,opts={})=>new T.MeshStandardMaterial({color,roughness:.88,envMapIntensity:.35,...opts});
+  const chunks=[],maxRange=low?60:high?110:86;
+  let tourUpdate=null;
+  const log=new T.CylinderGeometry(.83,1,1,9), logMat=pbr(0x92745c);
+  const orange=pbr(0xf96518);
+  function ridge(s,l){
+    const e=Math.max(0,Math.abs(l)-c.half(s)),k=Math.sign(l);
+    return c.height(s,clamp(l,-c.half(s),c.half(s)))+
+      ease(clamp(e/2,0,1))*(.36*Math.sin(l*2.09+s*.3)+.19*Math.sin(s*.81+l)+.25*Math.sin(l*.72-s*.58))+
+      Math.min(7,e)*(.18+.21*Math.sin(s*.057+k*1.76)+.14*Math.sin(s*.15+l*.12))+
+      Math.max(0,e-9)*.26;
+  }
+  if(tour){
+    tourUpdate=buildTour({scene,c,root,low,high,r,pbr,light});
+  }else{
   const bark=pbr(0xc9ae91,{map:artMap("bark"),normalMap:artMap("bark-n",true),vertexColors:true});
   const needles=pbr(0xc5d5b9,{map:artMap("spruce"),side:T.DoubleSide,alphaTest:.39,vertexColors:true});
   // Keep the chase camera clear on crests. Only thin out the needles in the
@@ -175,19 +192,13 @@ function world(scene,c){
   };
   const stone=pbr(0xc7c8c0,{map:artMap("cliff"),normalMap:artMap("cliff-n",true),vertexColors:true});
   const plant=pbr(0xb9c890,{side:T.DoubleSide,vertexColors:true});
+  plant.userData.foliage=true;
   const floor=pbr(0xb5c6a9,{map:artMap("humus"),vertexColors:true});
   const trail=pbr(0xffe6d3,{map:artMap("stig"),vertexColors:true});
   floor.bumpMap=floor.map;floor.bumpScale=.036;
   trail.bumpMap=trail.map;trail.bumpScale=.022;
-  function ridge(s,l){
-    const e=Math.max(0,Math.abs(l)-c.half(s)),k=Math.sign(l);
-    return c.height(s,clamp(l,-c.half(s),c.half(s)))+
-      ease(clamp(e/2,0,1))*(.36*Math.sin(l*2.09+s*.3)+.19*Math.sin(s*.81+l)+.25*Math.sin(l*.72-s*.58))+
-      Math.min(7,e)*(.18+.21*Math.sin(s*.057+k*1.76)+.14*Math.sin(s*.15+l*.12))+
-      Math.max(0,e-9)*.26;
-  }
   function edge(s,k){return k*(c.half(s)+.078*Math.sin(s*3.1+k)+.065*Math.sin(s*1.5-k))}
-  const chunks=[];
+
   function terrain(start,k){
     const geo=new ForestMesh(),offsets=[0,.18,.44,.77,1.25,1.89,2.7,3.8,5.3,7,9,12,16,21,28,36];
     const n=k?offsets.length:13;
@@ -206,9 +217,9 @@ function world(scene,c){
   }
   const variants=[6,25,48].map(v=>conifer(v)),farVariant=conifer(7,true),ferns=understory(true),grass=understory(false);
   const rocks=[forestStone(1),forestStone(4)],dummy=new T.Object3D();
-  const log=new T.CylinderGeometry(.83,1,1,9), logMat=pbr(0x92745c,{map:bark.map});
-  const flags=new T.BoxGeometry(1,1,1),orange=pbr(0xf96518),iron=pbr(0x25221f);
-  const maxRange=low?60:high?110:86;
+  logMat.map=bark.map;
+  const flags=new T.BoxGeometry(1,1,1);
+
   for(let start=-32;start<c.len+64;start+=32){
     const items=new Map(),objects=[terrain(start,-1),terrain(start,0),terrain(start,1)];
     function add(g,m,x,y,z,sx,sy,sz,a=0,b=0,d=0){
@@ -259,6 +270,8 @@ function world(scene,c){
     }
     chunks.push({objects,s:start+16});
   }
+  }
+  const gateWidth=city?3.5:2.55;
   // Shadowed sunlight and soft aerial perspective. Light columns are oriented parallel to the sun.
   const gateCanvas=document.createElement("canvas");
   gateCanvas.width=768;gateCanvas.height=112;
@@ -270,11 +283,12 @@ function world(scene,c){
   const cloth=new T.CanvasTexture(gateCanvas);cloth.colorSpace=T.SRGBColorSpace;
   const s=c.len,x=c.center(s),y=c.base(s);
   for(const k of [-1,1]){
-    const post=mesh(log,logMat,root);post.position.set(x+2.55*k,y+1.94,-s);post.scale.set(.108,4.76,.108);
-    const pad=mesh(log,orange,root);pad.position.set(x+2.55*k,y+.8,-s);pad.scale.set(.166,1.8,.166);
+    const post=mesh(log,logMat,root);post.position.set(x+gateWidth*k,y+1.94,-s);post.scale.set(.108,4.76,.108);
+    const pad=mesh(log,orange,root);pad.position.set(x+gateWidth*k,y+.8,-s);pad.scale.set(.166,1.8,.166);
   }
-  const banner=mesh(new T.PlaneGeometry(5.2,.78),new T.MeshBasicMaterial({map:cloth}),root);
+  const banner=mesh(new T.PlaneGeometry(gateWidth*2+.1,.78),new T.MeshBasicMaterial({map:cloth}),root);
   banner.position.set(x,y+3.89,-s);
+  if(!tour){
   const shafts=new ForestMesh();
   for(let i=0;i<210;i++){
     const s=r()*c.len,l=(r()-.47)*21,origin=V(c.center(s)+l,ridge(s,l)-1.9,-s);
@@ -294,6 +308,7 @@ function world(scene,c){
         gl_FragColor=vec4(1.,.79,.45,.155*amount);}`
   });
   root.add(new T.Mesh(shafts.build(),mist));
+  }
   const contactCanvas=document.createElement("canvas");contactCanvas.width=contactCanvas.height=96;
   const ctx=contactCanvas.getContext("2d"),gradient=ctx.createRadialGradient(48,48,1,48,48,48);
   gradient.addColorStop(0,"#000d");gradient.addColorStop(.4,"#0006");gradient.addColorStop(1,"#0000");
@@ -304,13 +319,14 @@ function world(scene,c){
   let emitted=0,totalDust=0;
   const dustG=new T.BufferGeometry();
   dustG.setAttribute("position",new T.BufferAttribute(positions,3));
-  const dust=new T.Points(dustG,new T.PointsMaterial({color:0xe9b881,transparent:true,opacity:.39,size:.05,depthWrite:false}));
+  const dust=new T.Points(dustG,new T.PointsMaterial({color:city?0xc6d8ed:0xe9b881,transparent:true,opacity:city?.22:.39,size:city?.028:.05,depthWrite:false}));
   dust.frustumCulled=false;root.add(dust);
-  return {ridge,update(x,y,s,cam,elapsed,q,wheelbase){
+  return {ridge:tour?c.height:ridge,update(x,y,s,cam,elapsed,q,wheelbase){
+    if(tourUpdate)tourUpdate(s,cam,q);
     for(const chunk of chunks){
       const d=chunk.s-s;
       for(const o of chunk.objects){
-        const foliage=o.material===plant;
+        const foliage=o.material.userData.foliage;
         o.visible=d>=(q.roll>0?-maxRange:-28) && d<=(foliage?(low?29:51):maxRange);
         o.castShadow=!low && o.userData.shadow===true && d<60 && d>=-36;
       }

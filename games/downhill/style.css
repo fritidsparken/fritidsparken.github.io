@@ -36,7 +36,7 @@ button:focus-visible {
 }
 #lobby {
   min-height:100svh; isolation:isolate; display:grid; align-items:center;
-  background:linear-gradient(90deg,rgba(5,13,16,.96),rgba(7,15,19,.78) 32%,transparent 68%),url(art/skog.webp) 66% center /cover;
+  background:linear-gradient(90deg,rgba(5,13,16,.96),rgba(7,15,19,.78) 32%,transparent 68%),var(--hero) 66% center /cover;
 }
 header {position:absolute; top:max(20px,env(safe-area-inset-top)); right:4vw}
 header b, .setup small, #number, dialog small {
@@ -63,7 +63,7 @@ select {width:100%;margin-top:5px;border:1px solid #fff3;background:#132024eb;co
 #start,#choices button:first-child {background:#ff6828;color:#160f0c;border:0}
 #start:hover {background:#ff8844}
 @media (max-width: 760px) and (orientation:portrait) {
-  #lobby {display:block; background:linear-gradient(transparent 8vh,#09111477 22vh,#091114 36vh),url(art/skog.webp) 80% top / auto 38vh no-repeat,#091114}
+  #lobby {display:block; background:linear-gradient(transparent 8vh,#09111477 22vh,#091114 36vh),var(--hero) 80% top / auto 38vh no-repeat,#091114}
   .setup {margin:0 auto;width:91vw;padding:clamp(126px,22svh,240px) 0 max(14px,env(safe-area-inset-bottom))}
   .setup small {text-shadow:1px 2px 4px #000}
   h1 {font-size:16vw}
@@ -361,3 +361,41 @@ h1 {letter-spacing:.002em;font-size:min(7.7vw,85px);-webkit-text-stroke:0}
  #lobby .location {border:0;padding:0}
 }
 @media (max-width:360px){.chip strong {font-size:11px} #hudName {max-width:51px}}
+#routes {display:flex;gap:6px;margin:0 0 15px}
+#routes button{flex:1;background:#0b1b22cf;border:1px solid #e1eaef4d;font-size:15px;padding:12px 4px;border-radius:7px}
+#routes button[aria-pressed=true]{color:#10202a;background:#fff9ed;border-color:#fff9ed}
+#lobby #name{font-size:17px;letter-spacing:-.02em;line-height:1.2;margin-bottom:5px}
+@media (orientation:portrait) and (max-width:760px){
+ #lobby{background-size:cover,auto 37svh;background-position:center,75% top}
+ #lobby #name{font-size:15px}#routes{margin:0 0 12px}#routes button{font-size:14px;padding-block:10px}
+ .setup{padding-top:17svh}
+}
+@media (orientation:landscape) and (max-height:580px){
+ #routes{margin:0 0 8px}#routes button{font-size:13px;padding:7px 3px}
+ #lobby #name{font-size:12px;max-width:33vw}
+ .location{left:34vw;top:56px}#modeHint{margin:3px 0}
+ .setup{padding-top:52px} .options{gap:4px} #tilt{padding:6px}
+ .actions button {padding:8px 3px}
+}
+@media (orientation:portrait) and (max-height:730px){
+ .setup{padding-top:14svh}
+ .setup small{display:none}
+ h1{font-size:min(14vw,55px);margin-bottom:8px}
+ #routes,.location{margin-bottom:9px}
+ .options{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+ .options label,.options label:first-child{grid-column:span 2}
+ .options label:nth-child(n+4){grid-column:span 3}
+ .options select{font-size:13px;padding:4px;height:36px}
+ #modeHint{margin:7px 0}
+ .tiltBox{gap:7px}
+ #tilt{padding:9px}#tiltHint{font-size:12px}
+}
+@media (orientation:landscape) and (max-height:360px){
+ .options select{height:30px}
+ .actions .audio-option{font-size:11px;padding:4px 2px}
+ h1{margin-bottom:4px}
+ #lobby #name{font-size:10px}
+ .setup{width:63vw}
+ #routes button{padding:5px}
+ #routes{margin-bottom:4px}
+}

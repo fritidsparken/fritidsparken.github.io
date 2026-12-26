@@ -71,13 +71,13 @@ const sound = (() => {
     let t = ctx.currentTime;
     tires.gain.setTargetAtTime(air ? 0 : Math.min(0.08, v * 0.0025), t, 0.06);
     filter.frequency.value =
-      ({ jord: 610, grus: 1200, trä: 340, lera: 450, snö: 830, is: 1750 }[s] ||
+      ({ asfalt: 465, jord: 610, grus: 1200, trä: 340, lera: 450, snö: 830, is: 1750 }[s] ||
         700) + (brake ? 800 : 0);
     if (t > click && v > 2) {
       note(brake ? 620 : pedal ? 116 : 210, 0.027, 0.026, "triangle");
       click = t + (pedal ? 0.32 : 1.2 / Math.max(3, v));
     }
-    if (settings.effects && t > bird && v < 22) {
+    if (settings.effects && t > bird && v < 22 && s !== "asfalt") {
       // Original synthesized two-note birdsong; no downloaded samples.
       note(1750 + 150 * Math.sin(beat), 0.17, 0.022, "sine", 2450);
       bird = t + 8 + (beat % 4);
