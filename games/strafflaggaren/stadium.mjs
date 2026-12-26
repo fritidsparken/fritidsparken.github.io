@@ -1,4 +1,4 @@
-import {photo} from './surfaces.mjs?v=nord-20261224-2';
+import {photo} from './surfaces.mjs?v=nord-review-20261226-1';
 // All stadium coordinates are in metres. The near goal line is z=0.
 const W=30,L=60, TAU=Math.PI*2;
 function seeded(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};}
@@ -21,7 +21,7 @@ function pitch(T,group,renderer){
     ctx.putImageData(pixels,0,0);
   },false);
   normal.wrapS=normal.wrapT=T.RepeatWrapping;normal.repeat.copy(tile.repeat);
-  const m=new T.MeshStandardMaterial({map:tile,color:0x98c9b9,normalMap:normal,normalScale:new T.Vector2(.33,.33),roughness:1});
+  const m=new T.MeshStandardMaterial({map:tile,color:0x87b6a5,normalMap:normal,normalScale:new T.Vector2(.24,.24),roughness:1});
   // Positions, rather than texture UVs, keep the mowing bands fixed on the field.
   m.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 fpField;\n'+s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nfpField=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -339,7 +339,7 @@ const weather=[
   {top:'#4d92cb',horizon:'#d8e2de',fog:'#c4d1c6',sun:'#ffda9b',sky:'#d9e7f2',ground:'#a6a386',direction:[-16,16,10],intensity:2.65,ambient:1.23,exposure:1.03,night:0},
   {top:'#797d9d',horizon:'#f4bc92',fog:'#dbc0aa',sun:'#ffcc94',sky:'#ead7d2',ground:'#ac9a84',direction:[-19,12,8],intensity:2.55,ambient:1.32,exposure:1.04,night:0},
   {top:'#273d66',horizon:'#9aaaca',fog:'#8f9fb4',sun:'#ffefdb',sky:'#e0eafa',ground:'#969a88',direction:[-17,22,12],intensity:2.9,ambient:1.48,exposure:1.05,night:.81},
-  {top:'#101729',horizon:'#28364c',fog:'#4c5363',sun:'#fff3de',sky:'#cfdaeb',ground:'#92927d',direction:[-14,22,10],intensity:3.25,ambient:1.43,exposure:1.04,night:1}
+  {top:'#101729',horizon:'#28364c',fog:'#4c5363',sun:'#fff3de',sky:'#cfdaeb',ground:'#92927d',direction:[-14,22,10],intensity:2.85,ambient:.87,exposure:1.00,night:1}
 ];
 
 function reflectionSky(T,opts){
@@ -398,7 +398,7 @@ export function createStadium(T,scene,renderer){
     scene.background=new T.Color(opts.horizon);scene.fog=new T.Fog(opts.fog,50,index<2?148:136);
     hemi.color.set(opts.sky);hemi.groundColor.set(opts.ground);hemi.intensity=opts.ambient;
     sun.color.set(opts.sun);sun.position.set(...opts.direction).add(sun.target.position);sun.intensity=opts.intensity;
-    fill.intensity=index>1?.49:.36;rim.intensity=index>1?1.38:.42;front.intensity=index>1?.32:.15;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=opts.exposure;
+    fill.intensity=index>1?.49:.36;rim.intensity=index===3?1.15:index>1?1.38:.42;front.intensity=index>1?.32:.15;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=opts.exposure;
   }
   function update(t,state){
     const current=arenas[active];if(!current)return;

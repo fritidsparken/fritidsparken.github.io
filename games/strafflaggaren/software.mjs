@@ -1,5 +1,5 @@
-import {createSoftwareActors} from './software-players.mjs?v=nord-20261224-2';
-import {createSoftwareStadium} from './software-stadium.mjs?v=nord-20261224-2';
+import {createSoftwareActors} from './software-players.mjs?v=nord-review-20261226-1';
+import {createSoftwareStadium} from './software-stadium.mjs?v=nord-review-20261226-1';
 
 // The fallback projects the same rig, ball and goal as WebGL.
 export function softwareRenderer(T){

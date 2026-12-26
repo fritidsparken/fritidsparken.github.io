@@ -13,6 +13,10 @@ for(const tx of [-3,-1,0,1,3])for(const ty of [.4,1.3,2.1])for(let t=0;t<2.6;t+=
    const p=new T.Vector3(0,-.09,0);limb.hand.localToWorld(p);
    const target=pose.parts[4+i*6+2];
    assert.ok(p.distanceTo(new T.Vector3(target.x,target.y,target.z))<1e-5,'Glove collider differs from rig');
+   for(const [key,local] of [['a',[0,-.033,-.006]],['b',[0,-.148,-.013]]]){
+     const endpoint=limb.hand.localToWorld(new T.Vector3(...local)),c=target[key];
+     assert.ok(endpoint.distanceTo(new T.Vector3(c.x,c.y,c.z))<1e-5,'Capsule endpoint differs from glove rig');
+   }
  }
  checked++;
 }

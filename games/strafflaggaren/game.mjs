@@ -1,6 +1,6 @@
-import {clamp,winner,launch,step,swipe,keeperPose} from './physics.mjs?v=nord-20261224-2';
-import {arenaAudio} from './audio.mjs?v=nord-20261224-2';
-import {createWorld} from './scene.mjs?v=nord-20261224-2';
+import {clamp,winner,launch,step,swipe,keeperPose} from './physics.mjs?v=nord-review-20261226-1';
+import {arenaAudio} from './audio.mjs?v=nord-review-20261226-1';
+import {createWorld} from './scene.mjs?v=nord-review-20261226-1';
 const $=s=>document.querySelector(s), overlay=$('#overlay'),KEY='fp-strafflaggaren-v1';
 let data={wins:0,xp:0,ball:0,kit:0,gloves:0,net:0,arena:2,record:0,completed:[],tutorial:false,sound:true};
 let storedDifficulty;
@@ -131,8 +131,14 @@ try{world=createWorld($('#world'));const canvas=world.renderer.domElement;canvas
    state.keeper.startX=keeperX;
  }
 
- if(state.phase==='run'){state.clock+=dt;const stride=state.clock>=.509?1:state.clock>=.238?0:-1;if(stride!==stepIndex){audio('step',.6);stepIndex=stride;}if(state.clock>=.65){state.ball=launch(shot.x,shot.y,shot.speed,shot.spin);state.phase='flight';state.clock=0;audio('kick',state.power/29);}}
- if(state.phase==='flight'||state.phase==='result'){const b=state.ball;const slow=state.phase==='flight'&&decisive()&&b.z<2&&b.z>-.3&&!matchMedia('(prefers-reduced-motion: reduce)').matches;acc+=dt*(slow?.48:1);while(acc>=1/240){acc-=1/240;if(aiActed)state.keeper.time+=1/240;if(state.phase==='flight'&&state.role==='shoot'&&!aiActed&&b.age>[.24,.17,.115,.075][difficulty]){const t=Math.max(0,(b.z-.48)/Math.max(1,-b.vz)),error=[1.15,.65,.3,.16][difficulty];dive(b.x+b.vx*t+(Math.random()-.5)*error*2,b.y+b.vy*t-4.905*t*t+(Math.random()-.5)*error);}
+ let launched=false,flightDt=dt;
+ if(state.phase==='run'){state.clock+=dt;const stride=state.clock>=.509?1:state.clock>=.238?0:-1;if(stride!==stepIndex){audio('step',.6);stepIndex=stride;}if(state.clock>=.65){
+   flightDt=Math.max(0,state.clock-.65);state.ball=launch(shot.x,shot.y,shot.speed,shot.spin);state.phase='flight';state.clock=0;launched=true;
+   // Guarantee a rendered and recorded impact pose before the ball advances.
+   recording.push({time:elapsed,ball:{...state.ball},keeper:{...state.keeper}});lastFrameTime=elapsed;
+   audio('kick',state.power/29);
+ }}
+ if(state.phase==='flight'||state.phase==='result'){const b=state.ball;const slow=state.phase==='flight'&&decisive()&&b.z<2&&b.z>-.3&&!matchMedia('(prefers-reduced-motion: reduce)').matches;acc+=flightDt*(slow?.48:1);while(!launched&&acc>=1/240){acc-=1/240;if(aiActed)state.keeper.time+=1/240;if(state.phase==='flight'&&state.role==='shoot'&&!aiActed&&b.age>[.24,.17,.115,.075][difficulty]){const t=Math.max(0,(b.z-.48)/Math.max(1,-b.vz)),error=[1.15,.65,.3,.16][difficulty];dive(b.x+b.vx*t+(Math.random()-.5)*error*2,b.y+b.vy*t-4.905*t*t+(Math.random()-.5)*error);}
  const oldBounce=b.bounce;step(b,1/240,keeperPose(state.keeper).parts);if(oldBounce!==b.bounce)audio('bounce',clamp(Math.abs(b.vy)/5,.12,.82),b.x/4);}
  if(stepIndex===1&&b.age>=.475){audio('step',.5);stepIndex=2;}
  if(aiActed&&!landingSound&&state.keeper.time>.78){audio('land',.7,state.keeper.tx/4);landingSound=true;}

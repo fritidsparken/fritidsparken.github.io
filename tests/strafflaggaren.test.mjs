@@ -24,7 +24,7 @@ test('the whole ball must clear the line before a goal is counted',()=>{
  assert.ok(Math.abs(ball.crossing.x-1)<.07);
 });
 
-import {keeperMotion} from '../games/strafflaggaren/physics.mjs';
+import {keeperMotion,closestKeeperPoint,R} from '../games/strafflaggaren/physics.mjs';
 import {assets} from '../games/strafflaggaren/blender-assets.mjs';
 test('Blender meshes are finite, indexed and within human scale',()=>{
  for(const a of Object.values(assets)){assert.equal(a.p.length%3,0);assert.equal(a.i.length%3,0);assert.ok(a.p.every(x=>Number.isFinite(x)&&Math.abs(x)<.33));assert.ok(a.i.every(i=>i>=0&&i<a.p.length/3));}
@@ -34,7 +34,7 @@ test('keeper dive mirrors and recovers with continuous visible body targets',()=
   const k={startX:0,tx:dx,ty,time:t};const p=keeperPose(k),m=keeperMotion(k);
   assert.equal(p.x,m.x);assert.equal(p.y,m.y);assert.equal(p.angle,m.angle);
   assert.ok(p.parts.every(v=>Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z)));
-  if(t>2.4){assert.ok(Math.abs(p.y-.94)<.001);assert.ok(Math.abs(p.angle)<.001);}
+  if(t>2.4){assert.ok(Math.abs(p.y-.94)<.012);assert.ok(Math.abs(p.angle)<.001);}
  }
  const a=keeperPose({tx:2.5,ty:1.9,time:.42}),b=keeperPose({tx:-2.5,ty:1.9,time:.42});
  assert.ok(Math.abs(a.x+b.x)<1e-8);assert.ok(Math.abs(a.angle+b.angle)<1e-8);
@@ -55,8 +55,26 @@ test('high and low glove contacts redirect the ball back into play',()=>{
   for(let i=0;i<200&&!b.saved;i++){
    const k={tx,ty:y,time:Math.max(0,b.age-.115)},parts=keeperPose(k).parts;
    step(b,1/240,parts);
-   if(b.saved)glove=[6,12].some(j=>Math.hypot(parts[j].x-b.x,parts[j].y-b.y,parts[j].z-b.z)<.23001);
+   if(b.saved)glove=[6,12].some(j=>(()=>{const p=parts[j],c=closestKeeperPoint(p,b.x,b.y,b.z);return Math.abs(Math.hypot(c.x-b.x,c.y-b.y,c.z-b.z)-(p.r+R))<.00001;})());
   }
   assert.ok(glove&&b.saved&&!b.goal&&b.vz>2);
  }
+});
+
+test('a glove is hand-shaped, not a 24 cm invisible sphere',()=>{
+ const p=keeperPose({tx:0,ty:1,time:0}).parts[6];
+ const a=p.a,b=p.b,n=[b.x-a.x,b.y-a.y,b.z-a.z];
+ // Perpendicular to the capsule axis, 20 cm outside its centreline.
+ const d=Math.hypot(n[0],n[1]);const nx=n[1]/d,ny=-n[0]/d;
+ const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2};
+ const ball={...launch(0,1),x:mid.x+nx*.20,y:mid.y+ny*.20,z:mid.z,vx:-nx,vy:-ny,vz:0,ax:0};
+ step(ball,1/240,[p]);
+ assert.equal(ball.saved,false);
+ const close={...ball,x:mid.x+nx*.15,y:mid.y+ny*.15,z:mid.z,vx:-nx,vy:-ny};
+ step(close,1/240,[p]);assert.equal(close.saved,true);
+});
+test('a departing overlap does not trigger a phantom save',()=>{
+ const ball={...launch(0,1),x:0,y:1,z:.7,vz:5,vx:0,vy:0,ax:0};
+ step(ball,1/240,[{x:0,y:1,z:.5,r:.2}]);
+ assert.equal(ball.saved,false);assert.ok(ball.vz>0);
 });

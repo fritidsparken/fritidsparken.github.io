@@ -1,7 +1,7 @@
-import {softwareRenderer} from './software.mjs?v=nord-20261224-2';
-import {keeperPose} from './physics.mjs?v=nord-20261224-2';
-import {createStadium} from './stadium.mjs?v=nord-20261224-2';
-import {createPlayers,createMatchBall} from './players.mjs?v=nord-20261224-2';
+import {softwareRenderer} from './software.mjs?v=nord-review-20261226-1';
+import {keeperPose} from './physics.mjs?v=nord-review-20261226-1';
+import {createStadium} from './stadium.mjs?v=nord-review-20261226-1';
+import {createPlayers,createMatchBall} from './players.mjs?v=nord-review-20261226-1';
 
 const T=window.THREE;
 const smooth=(rate,dt)=>1-Math.exp(-rate*dt);
@@ -72,7 +72,7 @@ export function createWorld(host){
   renderer.toneMappingExposure=1.04;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   host.append(renderer.domElement);
   const stadium=createStadium(T,scene,renderer),net=goal(scene);
-  const {animate,kit,gloves,kicker}=createPlayers(T,scene),{ball,ballMat}=createMatchBall(T,scene);
+  const {animate,kit,gloves,kicker,keeper}=createPlayers(T,scene),{ball,ballMat}=createMatchBall(T,scene);
   if(!renderer.isSoftware&&!scene.environment){
     // Linear radiance includes the bright sky above the pitch and a warm sun patch.
     const w=64,h=32,radiance=new Float32Array(w*h*4);
@@ -95,7 +95,8 @@ export function createWorld(host){
     mesh.rotation.x=-Math.PI/2;scene.add(mesh);return mesh;
   }
   const ballShadow=contact(.46,.38),keeperShadow=contact(1.15,.7),kickerShadow=contact(.8,.64);
-  const footShadows=kicker.sides.map(()=>contact(.32,.44));
+  const footActors=[...kicker.sides,...keeper.sides];
+  const footShadows=footActors.map(()=>contact(.32,.44));
   const anklePoint=new T.Vector3();
   const target=new T.Mesh(new T.RingGeometry(.09,.12,32),new T.MeshBasicMaterial({color:0xf3ffb5,side:T.DoubleSide,transparent:true,opacity:.88}));
   target.name='Penalty aim';scene.add(target);target.visible=false;
@@ -135,11 +136,11 @@ export function createWorld(host){
     ball.position.set(b?.x??0,b?.y??.11,b?.z??11);
     if(b){ball.rotation.x+=b.vz*dt/.11;ball.rotation.z-=b.vx*dt/.11;}else ball.rotation.set(0,0,0);
     ballShadow.position.set(ball.position.x,.025,ball.position.z);ballShadow.material.opacity=.88/(1+ball.position.y*1.5);ballShadow.scale.setScalar(1+ball.position.y*.5);
-    keeperShadow.position.set(pose.x,.026,.48);keeperShadow.scale.set(1+.85*Math.abs(pose.angle),1,1);keeperShadow.material.opacity=.8/(.6+pose.y);
+    keeperShadow.position.set(pose.x,.026,.48);keeperShadow.scale.set(1+.85*Math.abs(pose.angle),1,1);keeperShadow.material.opacity=.54/(.6+pose.y);
     animate(state,pose,dt,time);
-    for(const [i,limb] of kicker.sides.entries()){
+    for(const [i,limb] of footActors.entries()){
       limb.ankle.getWorldPosition(anklePoint);
-      footShadows[i].position.set(anklePoint.x,.016,anklePoint.z-.045);
+      footShadows[i].position.set(anklePoint.x,.016,anklePoint.z+(i<kicker.sides.length?-.045:.045));
       footShadows[i].material.opacity=.8*Math.max(0,1-(anklePoint.y-.09)*5);
     }
     kickerShadow.position.set(kicker.root.position.x,.019,kicker.root.position.z);stadium.update(time,state);net.update(b,dt,state.power);

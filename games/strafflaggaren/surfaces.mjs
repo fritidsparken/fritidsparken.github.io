@@ -3,7 +3,7 @@ const pool=new Map();
 export function photo(T,name,rect=[0,0,1,1],draw){
  const c=document.createElement('canvas'),g=c.getContext('2d');
  c.width=name==='stands'?2172:draw?1280:640;c.height=name==='stands'?724:640;
- g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+ g.fillStyle=name==='stands'?'#243750':'#fff';g.fillRect(0,0,c.width,c.height);
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  if(typeof Image!=='undefined'){
   let a=pool.get(name);

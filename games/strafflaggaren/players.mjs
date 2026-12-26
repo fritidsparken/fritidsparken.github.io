@@ -1,7 +1,7 @@
-import {kitData} from './kit.mjs?v=nord-20261224-2';
-import {photo} from './surfaces.mjs?v=nord-20261224-2';
-import {assets} from './blender-assets.mjs?v=nord-20261224-2';
-import {keeperMotion} from './physics.mjs?v=nord-20261224-2';
+import {kitData} from './kit.mjs?v=nord-review-20261226-1';
+import {photo} from './surfaces.mjs?v=nord-review-20261226-1';
+import {assets} from './blender-assets.mjs?v=nord-review-20261226-1';
+import {keeperMotion} from './physics.mjs?v=nord-review-20261226-1';
 // Bind-pose surfaces are stored together by material. Adjacent rings blend across
 // elbow, knee and hip joints without opening gaps when the animation bends them.
 const clamp01 = x => Math.min(1, Math.max(0, x));
@@ -112,6 +112,12 @@ function human(T,scene,keeper,materials) {
       if(shirt&&y<.18){
         const share=smooth((y-.02)/.16);
         d.joints.push(index.get(hip),index.get(spine),0,0);d.weights.push(1-share,share,0,0);
+      }else if(!shirt&&y>-.17&&Math.abs(x)<.052){
+        // The saddle is shared by both legs. Blend across its centre instead
+        // of switching the entire influence at x=0 when the knees separate.
+        const right=(s>0?1:0)+(smooth((x+.052)/.104)-(s>0?1:0))*smooth((y+.17)/.035);
+        d.joints.push(index.get(hip),index.get(sides[0].thigh),index.get(sides[1].thigh),0);
+        d.weights.push(1-w,w*(1-right),w*right,0);
       }else{
         d.joints.push(index.get(parent),index.get(arm),0,0);d.weights.push(1-w,w,0,0);
       }
@@ -125,7 +131,8 @@ function human(T,scene,keeper,materials) {
   }
   const {kit,red,shorts,keeperShorts,skin,hair,sole,boot,socks,gloves,trim,eyes,lips,white}=materials;
   const shirt=keeper?red:kit, pant=keeper?keeperShorts:shorts,sock=keeper?materials.sleeve:socks;
-  surface(spine,trim,[[.345,.101,.082],[.361,.093,.076],[.375,.084,.071],[.378,.078,.068]],36);
+  // Follow the tailored collar opening, not a tube buried below the shirt.
+  surface(spine,trim,[[.361,.095,.075],[.372,.087,.071],[.379,.080,.067],[.380,.076,.064]],36);
   surface(neck,skin,[[-.093,.085,.081],[-.045,.074,.066],[.014,.06,.062],[.059,.064,.071],[.087,.072,.076]],32);
   sculpt(head,materials.face,assets.head);
   for(const s of [-1,1]) oval(head,skin,s*.089,.047,.003,.014,.032,.016);
@@ -195,6 +202,7 @@ function human(T,scene,keeper,materials) {
       normal.normalize();for(const i of ids)normals.setXYZ(i,normal.x,normal.y,normal.z);
     }
     const mesh=new T.SkinnedMesh(geo,material);
+    mesh.name=Object.keys(materials).find(key=>materials[key]===material)||'actor surface';
     mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;turn.add(mesh);mesh.bind(skeleton,new T.Matrix4());
   }
   const badge=new T.Mesh(new T.CircleGeometry(.024,24),trim);

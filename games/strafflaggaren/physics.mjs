@@ -1,3 +1,4 @@
+import {assets} from './blender-assets.mjs?v=nord-review-20261226-1';
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const R=.11, HALF=3.66, HEIGHT=2.44;
 export function winner(a,b){
@@ -17,6 +18,13 @@ export function launch(x,y,speed=22,spin=0){
 // A single deterministic motion drives the render rig and collision volumes.
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
+// The actual exported shoe silhouette, plus the six studs used by the rig.
+// Project it onto the pitch normal rather than estimating with two centre points.
+const shoePoints=[...Object.values({boot:assets.boot,sole:assets.sole}).flatMap(a=>{
+ const pts=[];for(let i=0;i<a.p.length;i+=3)pts.push(a.p.slice(i,i+3));return pts;
+})];
+const studCentres=[-.042,.042].flatMap(x=>[-.13,-.067,.035].map(z=>[x,-.074,z]));
+
 export function keeperMotion(k){
  const t=Math.max(0,k.time||0),start=k.startX??0,dx=k.tx-start,dir=Math.sign(dx)||1;
  const ramp=(a,b)=>ease((t-a)/(b-a)),clock=k.idleClock||0;
@@ -51,21 +59,33 @@ export function keeperMotion(k){
  });
  const spine=-.32-.28*set+.24*flight-.18*load,head=.30-.2*flight;
  // Solve the root height from the lowest boot stud, wrist or fingertip.
- let floor=0;
+ // The hip/saddle is a wide contact surface when the keeper rolls onto
+ // the side; include its support in addition to the hand and boot.
+ let floor=.078*Math.cos(angle)+Math.hypot(.205*Math.sin(angle),.105*Math.cos(angle));
  for(let i=0;i<2;i++){
    const a=limbs[i],s=i?1:-1;
    const check=(v,r)=>{floor=Math.max(floor,r+v[0]*Math.sin(angle)-v[1]*Math.cos(angle))};
    const leg=v=>add([s*.104,-.018,0],rotate(v,a.thigh));
    const shin=v=>leg(add([0,-.424,0],rotate(v,a.knee)));
-   for(const z of [-.14,.04])check(shin(add([0,-.408,0],rotate([0,-.073,z],a.ankle))),.016);
+   const ankle=v=>shin(add([0,-.408,0],rotate(v,a.ankle)));
+   const base=ankle([0,0,0]),project=v=>v[0]*Math.sin(angle)-v[1]*Math.cos(angle);
+   const zero=project(base),axis=[0,1,2].map(j=>project(ankle([0,1,2].map(i=>i===j?1:0)))-zero);
+   const support=v=>zero+v[0]*axis[0]+v[1]*axis[1]+v[2]*axis[2];
+   for(const v of shoePoints)floor=Math.max(floor,support(v));
+   for(const v of studCentres)floor=Math.max(floor,support(v)+.017);
+
    check(shin([0,0,0]),.071);
+   check(leg([0,-.17,0]),.108);
    const elbow=v=>add([s*.202,.279,0],rotate(add([0,-.275,0],rotate(v,a.elbow)),a.upper));
    const arm=v=>add([0,.12,0],rotate(elbow(v),[spine,0,0]));
    check(arm([0,0,0]),.062); check(arm([0,-.245,0]),.05);
    check(arm(add([0,-.245,.008],rotate([0,-.165,0],a.hand))),.043);
  }
  const height=mix(y+.12*load,stand,rise);
- return {x,y:Math.max(height,floor),angle,spine,head,limbs};
+ // During the push-up, remove vertical drift but keep clearance for the
+ // cloth and body. Airborne poses keep the original dive trajectory.
+ const recovery=ramp(1.16,1.42)*(1-ramp(2.12,2.32));
+ return {x,y:Math.max(mix(height,Math.min(height,Math.max(height-.045,floor+.021)),recovery),floor+.003),angle,spine,head,limbs};
 }
 // Three Euler XYZ: vector is rotated around Z, Y, then X.
 function rotate(v,r){let [x,y,z]=v;const [a,b,c]=r;let co=Math.cos(c),si=Math.sin(c);[x,y]=[x*co-y*si,x*si+y*co];co=Math.cos(b);si=Math.sin(b);[x,z]=[x*co+z*si,-x*si+z*co];co=Math.cos(a);si=Math.sin(a);[y,z]=[y*co-z*si,y*si+z*co];return [x,y,z];}
@@ -80,12 +100,23 @@ export function keeperPose(k){
    const arm=v=>torso(add([s*.202,.279,0],rotate(v,a.upper)));
    const fore=v=>arm(add([0,-.275,0],rotate(v,a.elbow)));
    const glove=v=>fore(add([0,-.245,.008],rotate(v,a.hand)));
-   parts.push(world(arm([0,-.13,0]),.11),world(fore([0,-.1,0]),.09),world(glove([0,-.09,0]),.12));
+   // The old 12 cm sphere projected far beyond the palm. A capsule follows
+   // the actual hand axis, so a ball cannot rebound in visibly empty air.
+   const palm=world(glove([0,-.09,0]),.055);
+   palm.a=world(glove([0,-.033,-.006]),0);
+   palm.b=world(glove([0,-.148,-.013]),0);
+   parts.push(world(arm([0,-.13,0]),.11),world(fore([0,-.1,0]),.09),palm);
    const leg=v=>add([s*.104,-.018,0],rotate(v,a.thigh));
    const shin=v=>leg(add([0,-.424,0],rotate(v,a.knee)));
    parts.push(world(leg([0,-.20,0]),.12),world(shin([0,-.16,0]),.09),world(shin([0,-.39,0]),.085));
  }
  return {x:m.x,y:m.y,angle:m.angle,parts};
+}
+export function closestKeeperPoint(p,x,y,z){
+ if(!p.a||!p.b)return p;
+ const a=p.a,b=p.b,dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+ const u=clamp(((x-a.x)*dx+(y-a.y)*dy+(z-a.z)*dz)/(dx*dx+dy*dy+dz*dz||1),0,1);
+ return {x:a.x+dx*u,y:a.y+dy*u,z:a.z+dz*u};
 }
 function reflect(b,nx,ny,nz,restitution){const dot=b.vx*nx+b.vy*ny+b.vz*nz;if(dot<0){b.vx-=(1+restitution)*dot*nx;b.vy-=(1+restitution)*dot*ny;b.vz-=(1+restitution)*dot*nz;}}
 export function step(b,dt,parts=[]){
@@ -93,7 +124,14 @@ export function step(b,dt,parts=[]){
  if(b.y<R){b.y=R;if(b.vy<-.4){b.bounce=(b.bounce||0)+1;b.vy=-b.vy*.53;}else b.vy=0;b.vx*=Math.pow(.45,dt);b.vz*=Math.pow(.6,dt);}
  for(const side of [-1,1])if(b.y<HEIGHT+.06){const dx=b.x-side*HALF,dz=b.z,d=Math.hypot(dx,dz),r=R+.065;if(d<r&&d>0){reflect(b,dx/d,0,dz/d,.76);b.x=side*HALF+dx/d*r;b.z=dz/d*r;b.hit='post';b.ax=0;}}
  if(Math.abs(b.x)<HALF+.06){const dy=b.y-HEIGHT,dz=b.z,d=Math.hypot(dy,dz),r=R+.065;if(d<r&&d>0){reflect(b,0,dy/d,dz/d,.73);b.y=HEIGHT+dy/d*r;b.z=dz/d*r;b.hit='bar';b.ax=0;}}
- if(!b.saved&&!b.goal)for(const p of parts){const dx=b.x-p.x,dy=b.y-p.y,dz=b.z-p.z,d=Math.hypot(dx,dy,dz);if(d<p.r+R&&d>0){b.saved=true;b.ax=0;reflect(b,dx/d,dy/d,dz/d,.64);b.z=p.z+dz/d*(p.r+R);b.x=p.x+dx/d*(p.r+R);b.y=p.y+dy/d*(p.r+R);break;}}
+ if(!b.saved&&!b.goal)for(const p of parts){
+   const c=closestKeeperPoint(p,b.x,b.y,b.z),dx=b.x-c.x,dy=b.y-c.y,dz=b.z-c.z,d=Math.hypot(dx,dy,dz);
+   // Ignore a departing overlap rather than counting a save with no impulse.
+   if(d<p.r+R&&d>0&&b.vx*dx+b.vy*dy+b.vz*dz<0){
+     b.saved=true;b.ax=0;reflect(b,dx/d,dy/d,dz/d,.64);
+     b.z=c.z+dz/d*(p.r+R);b.x=c.x+dx/d*(p.r+R);b.y=c.y+dy/d*(p.r+R);break;
+   }
+ }
  if(!b.goal&&prevZ>=-R&&b.z< -R){
    const u=(-R-prevZ)/(b.z-prevZ), x=prevX+(b.x-prevX)*u, y=prevY+(b.y-prevY)*u;
    if(Math.abs(x)<HALF-R&&y<HEIGHT-R){b.goal=true;b.crossing={x,y};}

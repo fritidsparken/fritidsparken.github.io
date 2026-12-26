@@ -1,4 +1,4 @@
-import {photo} from './surfaces.mjs?v=nord-20261224-2';
+import {photo} from './surfaces.mjs?v=nord-review-20261226-1';
 // Camera-projected arena layer for devices without WebGL. Players, ball and the
 // near net are drawn separately so they remain interactive between scenery renders.
 const tau=Math.PI*2;
