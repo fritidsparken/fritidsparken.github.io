@@ -162,6 +162,17 @@ function world(scene,c){
   const pbr=(color,opts={})=>new T.MeshStandardMaterial({color,roughness:.88,envMapIntensity:.35,...opts});
   const bark=pbr(0xc9ae91,{map:artMap("bark"),normalMap:artMap("bark-n",true),vertexColors:true});
   const needles=pbr(0xc5d5b9,{map:artMap("spruce"),side:T.DoubleSide,alphaTest:.39,vertexColors:true});
+  // Keep the chase camera clear on crests. Only thin out the needles in the
+  // near sightline. Their shadows and the rest of the crown remain in place.
+  needles.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <alphatest_fragment>",`
+      float clearance=length(vViewPosition.xy*vec2(1.,.73));
+      float lens=smoothstep(.86,1.8,clearance);
+      float beyond=smoothstep(5.5,8.,vViewPosition.z);
+      diffuseColor.a*=max(lens,beyond);
+      #include <alphatest_fragment>
+    `);
+  };
   const stone=pbr(0xc7c8c0,{map:artMap("cliff"),normalMap:artMap("cliff-n",true),vertexColors:true});
   const plant=pbr(0xb9c890,{side:T.DoubleSide,vertexColors:true});
   const floor=pbr(0xb5c6a9,{map:artMap("humus"),vertexColors:true});
