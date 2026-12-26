@@ -79,25 +79,11 @@ try {
 } catch {}
 const input = new Set(),
   held = new Map();
-layouts.forEach((l, i) =>
-  $("tracks").add(new Option(String(i + 1).padStart(2, "0") + " · " + l[0], i)),
-);
 bikes.forEach((b, i) => $("bikes").add(new Option(b[0], i)));
 function preview() {
-  c = course(+$("tracks").value);
+  c = course();
   $("name").textContent = c.name;
-  $("summary").textContent =
-    c.tag +
-    "  ·  " +
-    Math.round(c.len) +
-    " m  ·  " +
-    c.surface +
-    "  ·  " +
-    (c.night ? "Kväll / natt" : "Dag");
-  $("number").textContent =
-    "LED " + String(c.index + 1).padStart(2, "0") + " / " + layouts.length;
-  document.querySelector(".cover").style.backgroundImage =
-    "url(ref/" + (c.id + 1) + ".webp)";
+  $("summary").textContent="1 440 m  ·  210 m fallhöjd  ·  15 hopp";
   let best = record[saveKey(c, $("mode").selectedIndex)];
   $("modeHint").textContent =
     modes[$("mode").selectedIndex] + ($("mode").selectedIndex===0 ? fmt(c.target)+"." : "") +
@@ -105,7 +91,7 @@ function preview() {
       ? "  Rekord " + (best.time ? fmt(best.time) : best.score + " p") + "."
       : "");
 }
-$("tracks").onchange = $("mode").onchange = preview;
+$("mode").onchange = preview;
 preview();
 const qualityLabel = document.createElement("label");
 qualityLabel.textContent = "Grafik";
@@ -143,7 +129,7 @@ if (document.documentElement.requestFullscreen) {
   $("hud").insertBefore(button, $("pause"));
 }
 // Legacy short-route records stay intact; their times/ghosts are not comparable.
-function saveKey(track, mode) { return "long-v2:" + track.id + "-" + mode; }
+function saveKey(track, mode) { return "forest:" + track.id + "-" + mode; }
 function fmt(t) {
   return Math.floor(t / 60) + ":" + (t % 60).toFixed(1).padStart(4, "0");
 }
@@ -166,7 +152,7 @@ function dialog(title, msg, buttons) {
 $("help").onclick = () =>
   dialog(
     "Så spelar du",
-    "Trampa med ↑ eller W. Bromsa med ↓ eller S. Styr med ← → eller A och D. På mobilen styr du med spaken. Dra uppåt för fart och nedåt för broms. Du kan hoppa och göra trick med andra tummen.\n\nHoppa med mellanslag. Ramper ger automatiska hopp. T eller Trick hoppar och gör nästa trick. Tryck igen i luften för att kombinera. I luften väljer du trick direkt med 1–9. Prova 4 för Superman, 5 för bakåtvolt eller 8 för att släppa styret. Avsluta tricket innan hjulen tar mark. Med styrhjälp på får du hjälp att följa svängarna när du släpper styrningen. I luften kan du finjustera riktning och lutning. Bromsa inför skarpa svängar och sikta på landningen. Varierade trick ger mer poäng än upprepningar.\n\nC byter kamera. Esc pausar. Vid en vurpa börjar du vid senaste kontrollpunkten.",
+    "För styrspaken framåt för att trampa snabbare, även på en handkontroll. Vill du gasa genom att luta mobilen? Slå på Lutning i menyn. Håll mobilen bekvämt när du startar och luta överkanten bort från dig. Du kan nollställa läget i pausmenyn.\n\nPå tangentbordet trampar du med ↑ eller W. Bromsa med ↓ eller S. Styr med ← → eller A och D. På mobilen styr du med spaken. Dra uppåt för fart och nedåt för broms. Du kan hoppa och göra trick med andra tummen.\n\nHoppa med mellanslag. Ramper ger automatiska hopp. T eller Trick hoppar och gör nästa trick. Tryck igen i luften för att kombinera. I luften väljer du trick direkt med 1–9. Prova 4 för Superman, 5 för bakåtvolt eller 8 för att släppa styret. Avsluta tricket innan hjulen tar mark. Med styrhjälp på får du hjälp att följa svängarna när du släpper styrningen. I luften kan du finjustera riktning och lutning. Bromsa inför skarpa svängar och sikta på landningen. Varierade trick ger mer poäng än upprepningar.\n\nC byter kamera. Esc pausar. Vid en vurpa börjar du vid senaste kontrollpunkten.",
     [["Tillbaka", () => {}]],
   );
 function toast(msg, d = 1.6) {
@@ -182,6 +168,7 @@ function toast(msg, d = 1.6) {
 }
 const stick = createRideStick(document.querySelector(".ride-stick"));
 function clearInput() {
+  forestControl.release();
   stick.reset();
   jumpBuffer = 0;
   input.clear();
@@ -195,6 +182,7 @@ function dispose() {
       ms = new Set(),
       tx = new Set();
     scene.traverse((o) => {
+      if (o.userData.numberMap) tx.add(o.userData.numberMap);
       if (o.geometry && !o.geometry.userData?.downhillShared) gs.add(o.geometry);
       if (o.material)
         for (let m of [].concat(o.material)) {
@@ -227,6 +215,7 @@ function leave() {
 async function start() {
   if (loading) return;
   loading = true;
+  forestControl.zero();
   const startButton = $("start");
   startButton.disabled = true;
   startButton.textContent = "Laddar 3D-världen…";
@@ -245,7 +234,7 @@ async function start() {
   }
   dispose();
   clearInput();
-  c = course(+$("tracks").value);
+  c = course();
   try {
     if (!renderer) {
       renderer = new T.WebGLRenderer({
@@ -254,7 +243,7 @@ async function start() {
       });
       renderer.outputColorSpace = T.SRGBColorSpace;
       renderer.toneMapping = T.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.0;
+      renderer.toneMappingExposure = 1.04;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = T.PCFSoftShadowMap;
       $("viewport").append(renderer.domElement);
@@ -348,7 +337,7 @@ async function start() {
             ? "Rekord " + best.score + " p"
             : "Landa trick för poäng"
           : "Utforska fritt";
-  toast(matchMedia("(pointer: coarse)").matches ? "Spak uppåt: fart · Nedåt: broms" : c.name + " · Kör!", 3);
+  toast(forestControl.enabled ? "Luta framåt för fart" : matchMedia("(pointer: coarse)").matches ? "Spak uppåt: fart · Nedåt: broms" : c.name + " · Kör!", 3);
   renderRide(1, true);
   frame = requestAnimationFrame(loop);
 }
@@ -486,14 +475,16 @@ function pause() {
     c.name + " · " + Math.round((run.s / c.len) * 100) + " % av banan",
     [
       ["Fortsätt", resume],
+      ...(forestControl.enabled?[["Nollställ lutning",()=>{forestControl.zero();resume()}]]:[]),
       [settings.music ? "Musik av" : "Musik på", () => { settings.music = !settings.music; saveSettings(); resume(); }],
       [settings.effects ? "Ljudeffekter av" : "Ljudeffekter på", () => { settings.effects = !settings.effects; saveSettings(); resume(); }],
       ["Börja om", start],
-      ["Banväljaren", leave],
+      ["Till menyn", leave],
     ],
   );
 }
 function resume() {
+  forestControl.release();
   state = "ride";
   previous = 0;
   sound.init();
@@ -588,15 +579,8 @@ function finish() {
         : " · Försök slå måltiden nästa gång.";
   if (q.mode !== 3 && win) msg += "\nNytt personligt rekord!";
   dialog("I mål!", c.name + "\n" + msg, [
-    [
-      "Nästa bana",
-      () => {
-        $("tracks").value = (c.index + 1) % layouts.length;
-        start();
-      },
-    ],
     ["Kör igen", start],
-    ["Banväljaren", leave],
+    ["Till menyn", leave],
   ]);
   const stats = [["Poäng",q.score.toLocaleString("sv-SE")],["Toppfart",Math.round(q.peak*3.6)+" km/h"],
     ["Landade trick",q.tricks],["Bästa kombo","×"+q.maxChain],["Längsta hopp",q.longest.toFixed(1).replace(".",",")+" m"],
@@ -617,9 +601,9 @@ function ground(s, l) {
 function step(dt) {
   let q = run,
     b = q.b,
-    br = Math.max(Number(input.has("brake")), -stick.y),
-    ped = Math.max(Number(input.has("pedal")), stick.y),
-    steer = clamp(Number(input.has("right")) - Number(input.has("left")) + stick.x, -1, 1),
+    br = Math.max(Number(input.has("brake")), -stick.y,-forestControl.y),
+    ped = br>.03?0:Math.max(Number(input.has("pedal")),stick.y,forestControl.y),
+    steer = clamp(Number(input.has("right")) - Number(input.has("left")) + stick.x + forestControl.x, -1, 1),
     e = c.feature(q.s),
     mat =
       e?.type === "i"
@@ -628,6 +612,7 @@ function step(dt) {
           ? "trä"
           : c.surface;
   q.t += dt;
+  q.power=ped;
   if (jumpBuffer > 0 && !q.air && q.lock <= 0) {
     jump(5.3 * Math.sqrt(q.b[5]));
     jumpBuffer = 0;
@@ -663,8 +648,8 @@ function step(dt) {
     q.airTilt = clamp(q.airTilt + (ped - br) * (q.assist ? .24:.85) * dt, -.45, .45);
     q.lean = mix(q.lean, -steer * .22, 1 - Math.exp(-dt * 6));
   } else {
-    q.v = clamp(q.v + dt * (1.5 + ped * 4.5 - slope * 10 - br * 15 * b[4]
-      - q.v * q.v * (mat === "lera" ? .028 : .018)), br ? 0 : 2.2, 22 * b[1]);
+    q.v = clamp(q.v + dt * (.38 + ped * 8.6*b[1] - slope * 9.81 - br * 18 * b[4]
+      - q.v * q.v * .0165), br ? 0 : 2.8, 24 * b[1]);
     const curvature = (c.center(q.s + 1) - 2 * c.center(q.s) + c.center(q.s - 1)) / metric ** 3;
     const drift = clamp(-(curvature + (c.turn(q.s + .5) - c.turn(q.s - .5)) / metric)
       * q.v * q.v * .3 / (grip * b[3]), -6, 6);
@@ -673,7 +658,7 @@ function step(dt) {
     if(q.assist && ahead && ahead.type!=="o"){
       // Scrub speed on approach to steep lips, leaving full manual control without assist.
       const bend=Math.abs(angleDifference(trailYaw(ahead.s+10),trailYaw(ahead.s)));
-      const limit=clamp(15-bend*9,10,15)+(ahead.s-q.s)*.43;
+      const limit=clamp(21-bend*14,13,21)+(ahead.s-q.s)*.5;
       if(q.v>limit)q.v=Math.max(limit,q.v-14*dt);
     }
     const recenter = q.assist && Math.abs(steer)<.12 && !c.fork(q.s)
@@ -683,7 +668,7 @@ function step(dt) {
     q.l += q.side * dt;
     q.s = Math.min(c.len, q.s + dt * q.v / metric);
     q.lean = mix(q.lean, clamp(-steer * .36 + drift*.065,-.54,.54), 1 - Math.exp(-dt * 6));
-    q.phase += ped ? q.v * .42 * dt : 0;
+    q.phase += ped>.035 ? Math.min(10.3, q.v * .56) * dt : 0;
     q.groundYaw = (q.groundYaw ?? trailYaw(q.s)) + angleDifference(trailYaw(q.s) - q.side * .04, q.groundYaw ?? trailYaw(q.s)) * (1 - Math.exp(-dt * 10));
   }
   q.dist += q.v * dt;
@@ -722,7 +707,7 @@ function step(dt) {
     if (q.vy < q.v*slope && q.y <= h && !c.gap(q.s)) {
       const landingEdge = Math.min(Math.abs(q.l) - c.half(q.s),
         c.fork(q.s) > 0 ? Math.abs(q.l - c.fork(q.s)) - 1.5 : Infinity);
-      if (landingEdge > .65) { crash("Landningen hamnade utanför stigen"); return; }
+      if (landingEdge > .46) { crash("Landningen hamnade utanför stigen"); return; }
       const headingError = Math.abs(angleDifference(q.airYaw, trailYaw(q.s)));
       const impact = Math.max(0, q.v * slope - q.vy);
       const pitchError = Math.abs(q.pitch - Math.atan(slope));
@@ -762,7 +747,7 @@ function step(dt) {
   );
   if (edge > 0 && !q.air) {
     q.v = Math.max(2, q.v - 5 * dt);
-    if (edge > 1.25 * b[3]) {
+    if (edge > .42 * b[3]) {
       crash();
       return;
     }
@@ -824,7 +809,17 @@ function renderRide(dt, snap = false) {
     dir = -Math.atan(c.center(s + 0.5) - c.center(s - 0.5)),
     a = snap ? 1 : 1 - Math.exp(-dt * 9);
   let [wx, wz] = q.air ? [q.airX, q.airZ] : c.place(x, s);
-  const surfaceOffset = ["b","r","w"].includes(c.feature(s)?.type) ? .095 : .055;
+  let surfaceOffset = .005;
+  if (!q.air){
+    const heading=q.groundYaw??dir, wheelbase=mount.wheelbase;
+    const axle=d=>{
+      const t=s+d*Math.cos(heading);
+      return ground(t,x-d*Math.sin(heading)-c.center(t));
+    };
+    const rear=axle(-.65*wheelbase), front=axle(.72*wheelbase);
+    q.pitch=Math.atan2(front-rear,1.37*wheelbase);
+    surfaceOffset+=mix(rear,front,.65/1.37)-y+.425*(1-Math.cos(q.lean));
+  }
   mount.group.position.set(wx, y + surfaceOffset, wz);
   mount.group.rotation.y = q.air ? q.airYaw : (q.groundYaw ?? dir - c.turn(s) - q.side * 0.04);
   mount.pose(
@@ -835,12 +830,12 @@ function renderRide(dt, snap = false) {
     q.compression,
     q.phase,
     q.trick,
-    input.has("pedal") || stick.y > 0,
+    q.power>.04,
   );
   const rolling=q.roll>0;
   mount.group.visible = rolling || view !== 2;
-  let back = view === 2 ? -0.35 : view === 1 ? (cam.aspect<.82?4.1:3.85) : 4.65 + q.v * 0.034 + (q.air ? 0.8 : 0),
-    alt = view === 2 ? 1.96 : view === 1 ? 1.76 : 2.14,
+  let back = view === 2 ? -0.35 : view === 1 ? (cam.aspect<.82?4.1:3.85) : 4.72 + q.v * 0.013 + (q.air ? 0.8 : 0),
+    alt = view === 2 ? 1.96 : view === 1 ? 1.75 : 2.01,
     lag = s - back / Math.sqrt(1 + Math.tan(dir) ** 2),
     px =
       c.center(lag) + q.l * 0.86 + (view === 1 ? (cam.aspect<.82 ? .69:1.28) : .36),
@@ -873,7 +868,7 @@ function renderRide(dt, snap = false) {
   );
   // Keep the horizon stable through spins and hard landings.
   cam.up.set(0, 1, 0);
-  const targetFov = view === 2 ? 67 : (cam.aspect < .85 ? 62 : 52) + clamp(q.v / 26, 0, 1) * 5;
+  const targetFov = view === 2 ? 67 : (cam.aspect < .85 ? 62 : 52) + clamp((q.v-5)/20,0,1)*9;
   cam.fov = snap ? targetFov : mix(cam.fov, targetFov, 1 - Math.exp(-dt * 3));
   cam.updateProjectionMatrix();
   if (rolling && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -886,7 +881,7 @@ function renderRide(dt, snap = false) {
   const focusBias = rolling || view===2 ? 0 : (cam.aspect<.85 ? .82 : .48);
   cam.lookAt(aim.clone().lerp(V(wx,y+1.15,wz),focusBias));
   if (!rolling && view!==2 && !matchMedia("(prefers-reduced-motion: reduce)").matches) cam.rotateZ(-.046*q.lean);
-  env.update(x, y, s, cam, dt, q);
+  env.update(x, y, s, cam, dt, q, mount.wheelbase);
   renderer.render(scene, cam);
   hudTime += dt;
   if (!snap && hudTime < 0.08) return;
@@ -894,12 +889,14 @@ function renderRide(dt, snap = false) {
   $("hudName").textContent = c.name;
   $("time").textContent = q.mode === 3 ? "Fri åkning" : fmt(q.t);
   $("speed").textContent = Math.round(q.v * 3.6);
+  document.querySelector("#power i").style.transform="scaleX("+(q.power||0)+")";
   $("points").textContent = q.score;
   document.querySelector("#progress i").style.width = (s / c.len) * 100 + "%";
 }
 function loop(now) {
   frame = requestAnimationFrame(loop);
   if(state==="rolling"){
+    renderer.shadowMap.autoUpdate=true;
     const dt=clamp((now-previous)/1000,0,.12);
     previous=now;
     coast(dt);
@@ -929,6 +926,7 @@ function loop(now) {
     shadowTime = 0;
   }
   let dt = Math.min(elapsed, 0.12);
+  forestControl.poll(dt);
   acc += dt;
   while (acc >= FIXED_STEP && state === "ride") {
     previousRun = { ...run };

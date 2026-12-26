@@ -13,6 +13,7 @@ function rider(parent, model, color) {
   };
   const helmet = node("Helmet"), body = node("Body"), frame = node("Frame"), bars = node("Handlebar");
   const wheels = [node("RearWheel"), node("FrontWheel")];
+  const pedals = [node("PedalL"),node("PedalR")];
   const cranks = [node("CrankL"), node("CrankR")];
   const limbs = ["L", "R"].map((s) => ({
     sign: s === "L" ? -1 : 1,
@@ -30,6 +31,38 @@ function rider(parent, model, color) {
   const front = V(0, .425, -.72 * variant[0]);
   const handZ = -.52 * variant[0];
   bars.position.set(0, 1.23, handZ);
+  // Raised woven panels and the printed race number follow the actual folds in the mesh.
+  const number=document.createElement("canvas");number.width=384;number.height=256;
+  const ink=number.getContext("2d");
+  ink.fillStyle="#fff";ink.font="900 italic 224px Arial";ink.textAlign="center";ink.fillText("17",185,205);
+  const print=new T.CanvasTexture(number);
+  const fabrics=new Map();
+  rig.traverse(o=>{
+    if(!o.isMesh || !["Flame","Kevlar","Padding"].includes(o.material.name))return;
+    const source=o.material;
+    const back=o.parent===body && source.name==="Flame";
+    const key=source.name+(back?"17":"");
+    if(!fabrics.has(key)){
+      const mat=source.clone();
+      mat.userData.downhillShared=false;
+      mat.userData.print=print;
+      mat.onBeforeCompile=shader=>{
+        shader.uniforms.numberMap={value:print};
+        shader.vertexShader="varying vec3 kitP;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nkitP=position;");
+        shader.fragmentShader="varying vec3 kitP;uniform sampler2D numberMap;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+          vec3 pos=kitP;
+          float weave=fract(sin(dot(floor(pos*320.),vec3(73.19,7.85,43.19)))*7432.12);
+          diffuseColor.rgb*=.85+.22*weave+.059*sin(pos.y*112.+sin(pos.x*36.)*1.6);
+          ${back?`vec2 uvKit=vec2(pos.x/.33+.5,(pos.y-1.42)/.24);
+          if(pos.z>-.01 && uvKit.x>0. && uvKit.x<1. && uvKit.y>0. && uvKit.y<1.)
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.887,.80),texture2D(numberMap,uvKit).a*.97);`:""}
+        `);
+      };
+      mat.customProgramCacheKey=()=>key;
+      fabrics.set(key,mat);
+    }
+    o.material=fabrics.get(key);
+  });
   const recolored = new Map();
   frame.traverse((o) => {
     if (!o.isMesh) return;
@@ -80,8 +113,14 @@ function rider(parent, model, color) {
 
     });
     const bob = pedaling ? Math.sin(phase*2)*.018 : 0;
+    const tuckSpeed=clamp(speed/25,0,1);
+    const crouch=.11*tuckSpeed+.025+(pedaling ? .045:0);
     body.position.set(-lean*.18, -compress*.115 + extension*.23 + bob, .04 + extension*.86 + compress*.035);
-    body.rotation.x = -extension*.48 - compress*.052;
+    body.rotation.x = -extension*.48 - compress*.052 - crouch;
+    body.position.z+=crouch*1.19;
+    body.position.y-=crouch*.49;
+    body.rotation.z=lean*.12;
+    body.position.x+=lean*.145;
     const joint = (x,y,z) => V(x,y,z).applyQuaternion(body.quaternion).add(body.position);
     helmet.position.copy(joint(0,1.881,-.288));
     helmet.rotation.set(-.08 - pitch*.45 - compress*.08, lean*.7, -lean*.58);
@@ -90,6 +129,9 @@ function rider(parent, model, color) {
       const hip = joint(k*.115,1.267,.186);
       const foot = V(k*.19, .485 + .15*Math.sin(p) + extension*.85, .15*Math.cos(p) + extension*1.22);
       if (type==="One-foot kick" && k>0) foot.add(V(.72,.58,-.16).multiplyScalar(wave));
+      const pedal=pedals[k<0?0:1];
+      pedal.position.set(.19*k,.42+.15*Math.sin(p),.15*Math.cos(p));
+      pedal.rotation.x=Math.cos(p)*.09;
       const knee = hip.clone().lerp(foot,.5);
       const bend = Math.sqrt(Math.max(.003, .505**2-hip.distanceToSquared(foot)*.25));
       knee.addScaledVector(V(k*.16, hip.z-foot.z, foot.y-hip.y).normalize(),bend*(1-extension));
@@ -104,11 +146,12 @@ function rider(parent, model, color) {
       if (type === "No-hander") hand.lerp(shoulder.clone().add(V(k*.64,.21,-.055)),wave);
       const elbow = shoulder.clone().lerp(hand,.52);
       const tuck=type==="No-hander" ? 1-wave : 1;
-      elbow.x+=k*(.134+.045*compress)*tuck; elbow.y-=.088*tuck; elbow.z+=.122*tuck;
+      elbow.x+=k*(.17+.045*compress)*tuck; elbow.y-=.031*tuck; elbow.z+=.122*tuck;
       segment(arm[0], shoulder, elbow); segment(arm[1], elbow, hand);
       arm[2].position.copy(hand); arm[2].rotation.set(0, 0, 0); arm[2].scale.setScalar(1);
     }
   }
   pose(0, 0, 0, 0, 0, 0, null, false);
-  return { group, pose };
+  group.userData.numberMap=print;
+  return { group, pose, wheelbase:variant[0] };
 }

@@ -19,12 +19,12 @@ rim=mat('Anodized','414851',.26,.8)
 silver=mat('Titanium','ccd4d6',.26,.82)
 paint=mat('FramePaint','07b4ae',.24,.32)
 fork=mat('Kashima','ffaf37',.24,.68)
-jersey=mat('Flame','fc520b')
-shell=mat('Lacquer','ff5508',.22,.19)
+jersey=mat('Flame','e93513')
+shell=mat('Lacquer','fc3609',.22,.19)
 lens=mat('Mirror','ffa114',.12,.72)
 white=mat('Print','fff4d8')
-cloth=mat('Kevlar','20222a',.91)
-panel=mat('Padding','373c42',.87)
+cloth=mat('Kevlar','27282d',.91)
+panel=mat('Padding','36373a',.87)
 parts={}
 def part(name):
     global verts,faces,slots
@@ -47,7 +47,8 @@ def loft(data,m,n=24,wrinkle=0):
         row=[]
         for a in angles(n):
             s=1+wrinkle*(sin(7*a+i*.6)+.5*sin(5*a-i))
-            row.append((xr*cos(a)*s,y,z+zr*sin(a)*s))
+            fold=wrinkle*(.58*sin(a*3+2*i)+.6*cos(a*5+i))
+            row.append((xr*cos(a)*s,y+fold*.46,z+zr*sin(a)*s))
         rows.append(row)
     stitch(rows,m)
 def bulb(p,r,m,n=12,h=8):
@@ -103,6 +104,14 @@ tube((0,1.18,-.422),(0,1.20,-.52),.028,black)
 path([(.102,.53,0),(.102,.51,.65),(.102,.34,.68),(.102,.27,.54),(.102,.31,0)],.008,rim)
 tube((.074,.42,0),(.103,.42,0),.105,rim,28)
 tube((-.13,.42,0),(.13,.42,0),.043,black)
+for i in [-1,1]:
+    tube((.055*i,.82,.133),(.077*i,.82,.133),.016,silver)
+    tube((.055*i,.485,.013),(.074*i,.485,.013),.018,silver)
+    tube((.084*i,.788,-.577),(.084*i,.804,-.570),.037,black)
+    tube((.082*i,.432,-.717),(.082*i,.465,-.704),.039,paint)
+    path([(.064*i,.777,.134),(.055*i,.905,-.21),(.039*i,.99,-.46)],.004,rubber)
+path([(.103,.425,.65),(.144,.33,.711),(.14,.269,.53)],.013,black)
+tube((.099,.28,.54),(.14,.28,.54),.036,rim,14)
 part('Handlebar')
 for k in [-1,1]:
     path([(0,-.03,0),(.16*k,-.03,0),(.215*k,0,.005),(.43*k,0,0)],.016,black)
@@ -114,7 +123,10 @@ for k,side in [(-1,'L'),(1,'R')]:
     part('Crank'+side)
     tube((k*.127,0,0),(k*.127,.15,0),.021,rim)
     tube((k*.127,.15,0),(k*.24,.15,0),.014,silver)
-    block((k*.19,.15,0),.053,.014,.055,black)
+
+    part('Pedal'+side)
+    block((0,0,0),.059,.014,.061,black)
+    for i in [-1,1]: tube((i*.04,.013,-.053),(i*.04,.013,.053),.005,silver,6)
     part('RearWheel' if k<0 else 'FrontWheel')
     hoop(0,.381,.036,rubber,80,12,1.18)
     hoop(0,.344,.019,black,64,8,1.45)
@@ -122,6 +134,9 @@ for k,side in [(-1,'L'),(1,'R')]:
         for t in [-1,1]:
             b=a+t*.017
             block((t*(.014 if i%2 else .025),.416*cos(b),.416*sin(b)),.012,.009,.013,rubber,b)
+    for i,a in enumerate(angles(58)):
+        for t in [-1,1]:
+            block((t*.034,.403*cos(a),.403*sin(a)),.007,.009,.011,rubber,a)
     for i,a in enumerate(angles(28)):
         t=(-1)**i
         tube((t*.052,.035*cos(a+.35),.035*sin(a+.35)),(0,.346*cos(a),.346*sin(a)),.0024,rim,5)
@@ -145,11 +160,9 @@ loft([(1.245,.19,.175,.162),(1.284,.186,.2,.18),(1.303,.18,.196,.185),
  (1.392,.139,.191,.184),(1.416,.125,.186,.17),(1.465,.074,.203,.18),
  (1.515,.025,.225,.191),(1.559,-.038,.246,.191),(1.60,-.095,.256,.186),
  (1.645,-.132,.247,.165),(1.692,-.158,.205,.135),(1.727,-.188,.122,.115),
- (1.74,-.20,.072,.076)],lambda i,j:cloth if i<2 or i==6 or (i<12 and (j<3 or 13<=j<19 or j>28)) else jersey,32,.018)
+ (1.74,-.20,.072,.076)],lambda i,j:cloth if i<1 or i>=12 or (i<12 and (j<3 or 13<=j<19 or j>28)) else jersey,32,.027)
 tube((0,1.65,-.18),(0,1.817,-.26),.108,black,20)
-# Back race marking 17 in warm white
-for x,y,w,h in [(-.061,1.545,.018,.076),(.037,1.61,.055,.013),(.074,1.54,.017,.068)]:
-    path([(x,y-h,.199-1.11*(y-h-1.51)),(x,y+h,.199-1.11*(y+h-1.51))],w,white)
+# Jersey graphic follows the cloth surface using the Three.js fabric shader.
 # Helmet, goggle strap, chin guard, visor and exhaust vents
 part('Helmet')
 bulb((0,0,0),(.173,.179,.197),shell,32,20)
@@ -168,18 +181,24 @@ for k in [-1,1]:
     for i in [0,1]:
         a=.27+i*.47
         path([(k*sin(a)*.172*cos(t),.178*cos(a)*cos(t),.196*sin(t)) for t in [1.21,.99,.74,.5,.25,.0,-.35]],.018 if i==0 else .012,black)
-    for i in range(3):
-        a=.25+i*.27
+    for i in range(2):
+        a=.81+i*.16
         bulb((k*.174*sin(a),-.023,.199*cos(a)),(.012,.012,.008),white,8,4)
 for k,side in [(-1,'L'),(1,'R')]:
     # Limb sections use a unit longitudinal axis, fitted at runtime to joint endpoints.
     for name,radii,colors in [
-        ('UpperArm',[.045,.094,.099,.098,.089,.092,.084,.085,.092,.073,.04],[jersey]*3+[cloth,white,cloth,white,cloth,cloth,cloth]),
-        ('Forearm',[.045,.084,.085,.082,.08,.072,.067,.06,.054,.054,.036],[cloth]*3+[jersey]*5+[black,black]),
+        ('UpperArm',[.045,.094,.099,.098,.089,.092,.084,.085,.092,.073,.04],[cloth]*4+[jersey,white,cloth,cloth,cloth,cloth]),
+        ('Forearm',[.045,.084,.085,.082,.08,.072,.067,.06,.054,.054,.036],[cloth]*4+[jersey]*2+[cloth]*2+[black,black]),
         ('Thigh',[.06,.116,.127,.118,.112,.106,.10,.098,.094,.094,.063],[cloth]*5+[panel,cloth,cloth,cloth,black]),
         ('Shin',[.05,.092,.091,.085,.085,.078,.073,.066,.059,.058,.046],[black]*3+[panel,cloth,cloth,cloth,cloth,black,black])]:
         part(name+side)
-        loft([((i-5)*.123,0,r,r*1.08) for i,r in enumerate(radii)],lambda i,j:colors[i],16,.039)
+        sections=[]
+        for i,r in enumerate(radii):
+            if i:
+                mid=(radii[i-1]+r)*.5*(1.042 if i%2 else .953)
+                sections.append(((i-5.5)*.123,0,mid,mid*1.08))
+            sections.append(((i-5)*.123,0,r,r*1.08))
+        loft(sections,lambda i,j:colors[i//2],20,.051)
     part('Knee'+side)
     bulb((0,0,-.022),(.096,.117,.105),black)
     bulb((0,0,-.072),(.078,.087,.063),panel)
@@ -211,4 +230,4 @@ for name,(verts,faces,slots) in parts.items():
     bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
     bm.to_mesh(me)
     bm.free()
-bpy.ops.export_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../art/race.glb'),export_format='GLB',export_animations=False)
+bpy.ops.export_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../art/forest.glb'),export_format='GLB',export_animations=False)

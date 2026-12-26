@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#111d20" />
     <title>Downhill – mountainbike och tricks | Fritidsparken</title>
-    <link rel="stylesheet" href="style.css?v=race-1" />
+    <link rel="stylesheet" href="style.css?v=forest-1" />
     <link rel="stylesheet" href="../ride-stick.css?v=1" />
   <link rel="stylesheet" href="../shared/control-gestures.css"><script defer src="../shared/control-gestures.js"></script><meta name="description" content="Spela Downhill gratis på Fritidsparken. Cykla mountainbike utför backar, hoppa över hinder och gör tricks i ett 3D-spel.">
 <link rel="canonical" href="https://fritidsparken.se/games/downhill/">
@@ -16,21 +16,20 @@
   <body>
     <main id="lobby">
       <header>
-        <b><svg width="35" height="22" viewBox="0 0 35 22" fill="none" stroke="#ff6c29" stroke-width="4"><path d="M2 19L13 3L24 19M19 11L24 5L33 19"/></svg> TRAIL DIVISION</b>
+        <b><svg width="35" height="22" viewBox="0 0 35 22" fill="none" stroke="#ff6c29" stroke-width="4"><path d="M2 19L13 3L24 19M19 11L24 5L33 19"/></svg> FOREST SERIES</b>
       </header>
       <section class="setup">
-        <small>Mountainbike &nbsp; / &nbsp; 10 leder</small>
+        <small>Mountainbike &nbsp; / &nbsp; Skogsleden</small>
         <h1>Downhill</h1>
 
         <div class="location">
-          <div class="cover" aria-hidden="true"></div><div>
-          <span id="number"></span>
+          <div>
+
           <h2 id="name"></h2>
           <div id="summary"></div></div>
         </div>
         <div class="options">
-          <label>Bana<select id="tracks"></select></label
-          ><label
+          <label
             >Spelläge<select id="mode">
               <option>Tävling</option>
               <option>Trickjakt</option>
@@ -49,6 +48,7 @@
           >
         </div>
         <div id="modeHint"></div>
+        <div class="tiltBox"><button id="tilt" aria-pressed="false">Lutning av</button><span id="tiltHint">Aktivera för att gasa genom att luta mobilen framåt.</span></div>
         <div class="actions">
           <button id="start">Starta åket &nbsp; →</button
           ><button id="help">Så spelar du</button>
@@ -70,7 +70,7 @@
         ><button id="pause" aria-label="Pausa"><span aria-hidden="true">❚❚</span></button>
       </div>
       <div id="progress"><i></i></div>
-      <div id="raceGoal"></div><div id="arrival" hidden>I mål!</div>
+      <div id="raceGoal"></div><div id="power"><span>Fart</span><i></i></div><div id="arrival" hidden>I mål!</div>
       <div id="toast" role="status"></div>
       <div id="touch">
         <div class="ride-stick" role="group" aria-label="Styrspak. Dra uppåt för fart och nedåt för broms."><span></span></div>
@@ -85,7 +85,7 @@
       </div>
     </div>
     <dialog id="panel">
-      <small>Downhill &nbsp;/&nbsp; TRAIL DIVISION</small>
+      <small>Downhill &nbsp;/&nbsp; FOREST SERIES</small>
       <h2 id="title"></h2>
       <p id="message"></p>
       <dl id="results"></dl>
@@ -93,11 +93,12 @@
     </dialog>
     <script src="../ride-stick.js?v=1"></script>
     <script src="../../js/vendor/three.min.js"></script>
-    <script src="assets.js?v=race-1"></script>
-    <script src="courses.js?v=race-1"></script>
-    <script src="world.js?v=race-1"></script>
-    <script src="rider.js?v=race-1"></script>
-    <script src="audio.js?v=race-1"></script>
-    <script src="game.js?v=race-1"></script>
+    <script src="assets.js?v=forest-1"></script>
+    <script src="courses.js?v=forest-1"></script>
+    <script src="world.js?v=forest-1"></script>
+    <script src="rider.js?v=forest-1"></script>
+    <script src="audio.js?v=forest-1"></script>
+    <script src="controls.js?v=forest-1"></script>
+    <script src="game.js?v=forest-1"></script>
   <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script></body>
 </html>

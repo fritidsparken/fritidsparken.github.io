@@ -36,7 +36,7 @@ button:focus-visible {
 }
 #lobby {
   min-height:100svh; isolation:isolate; display:grid; align-items:center;
-  background:linear-gradient(90deg,rgba(5,13,16,.96),rgba(7,15,19,.78) 32%,transparent 68%),url(art/race.webp) 66% center /cover;
+  background:linear-gradient(90deg,rgba(5,13,16,.96),rgba(7,15,19,.78) 32%,transparent 68%),url(art/skog.webp) 66% center /cover;
 }
 header {position:absolute; top:max(20px,env(safe-area-inset-top)); right:4vw}
 header b, .setup small, #number, dialog small {
@@ -63,7 +63,7 @@ select {width:100%;margin-top:5px;border:1px solid #fff3;background:#132024eb;co
 #start,#choices button:first-child {background:#ff6828;color:#160f0c;border:0}
 #start:hover {background:#ff8844}
 @media (max-width: 760px) and (orientation:portrait) {
-  #lobby {display:block; background:linear-gradient(transparent 8vh,#09111477 22vh,#091114 36vh),url(art/race.webp) 80% top / auto 38vh no-repeat,#091114}
+  #lobby {display:block; background:linear-gradient(transparent 8vh,#09111477 22vh,#091114 36vh),url(art/skog.webp) 80% top / auto 38vh no-repeat,#091114}
   .setup {margin:0 auto;width:91vw;padding:clamp(126px,22svh,240px) 0 max(14px,env(safe-area-inset-bottom))}
   .setup small {text-shadow:1px 2px 4px #000}
   h1 {font-size:16vw}
@@ -333,3 +333,31 @@ h1 {letter-spacing:.002em;font-size:min(7.7vw,85px);-webkit-text-stroke:0}
  .options select {height:37px}
  #modeHint {margin:9px 0}
 }
+#lobby .location {border-left:3px solid #ff6933;padding-left:14px}
+#name {margin-top:0}
+.options {grid-template-columns:repeat(6,minmax(0,1fr))}
+.options label {grid-column:span 2}
+.options label:nth-child(n+4){grid-column:span 3}
+.tiltBox {display:flex;align-items:center;gap:12px;margin:12px 0 16px}
+#tilt {flex:none;padding:10px 15px;font-size:14px;background:#1a2529de}
+#tilt[aria-pressed=true]{color:#102f28;background:#7deaca}
+#tiltHint {font-size:13px;color:#ddd;line-height:1.35}
+#power {position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 59px);right:max(15px,env(safe-area-inset-right));width:82px;height:20px;overflow:hidden;border-radius:4px;background:#10181fc9}
+#power span {position:absolute;z-index:1;left:8px;top:4px;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;font-weight:bold}
+#power i {display:block;width:100%;height:100%;background:#da5421;transform-origin:left;transform:scaleX(0)}
+.rolling #power {display:none}
+@media (max-width:760px) and (orientation:portrait){
+ .options{grid-template-columns:1fr 1fr}
+ .options label,.options label:nth-child(n+4){grid-column:span 1}
+ .options label:first-child{grid-column:span 2}
+ .options select {height:38px}
+ #lobby{background-position:center,79% top}
+ .tiltBox {margin:9px 0}
+ .setup {padding-top:19svh}
+}
+@media (orientation:landscape) and (max-height:580px){
+ .tiltBox {margin:4px 0 8px}#tilt {font-size:12px;padding:8px}#tiltHint {font-size:12px}
+ #modeHint {min-height:0;margin:6px 0}
+ #lobby .location {border:0;padding:0}
+}
+@media (max-width:360px){.chip strong {font-size:11px} #hudName {max-width:51px}}
