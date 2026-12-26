@@ -1,38 +1,104 @@
 (() => {
   'use strict';
-  const names = {"pingis":"Pingis Legends","monster-truck-legends":"Monster Truck Legends","construction-legends":"Construction Legends","rift-atv":"RIFT ATV","cat-escape":"Cat Escape","billiards":"Billiards","formula-legends":"Formula Legends","sky-swing":"Sky Swing – City Legends","basket-legends-3d":"Basket Legends","prince-of-persia":"The Lost World","rymdaventyret":"Rymdäventyret","blockvarlden":"Blockvärlden","skatepark":"Skatepark","downhill":"Downhill","kart-racing":"Kart Racing","minigolf":"Minigolf","strafflaggaren":"Straffläggaren","crazy-bowling":"Crazy Bowling","byggarbetsplatsen":"Byggarbetsplatsen","vattenparken":"Vattenparken","grodhoppet":"Grodhoppet","djurkliniken":"Djurkliniken","4-i-rad":"4 i rad","flygpilot":"Flygpilot","stuntcykel":"Stuntcykel","ansiktsloppan":"Ansiktsloppan","mala-online":"Färglägga","rita-steg-for-steg":"How to Draw","klippdockor":"Klippdockor","parlmonster":"Pärlmönster","julpyssel":"Julpyssel","halloweenpyssel":"Halloweenpyssel"};
-  const aliases = {"kart":"kart-racing","penalty":"strafflaggaren","bowling":"crazy-bowling","construction":"byggarbetsplatsen","waterpark":"vattenparken","frog":"grodhoppet","clinic":"djurkliniken","four":"4-i-rad","plane":"flygpilot","bike":"stuntcykel"};
+  const names = {"pingis":"Pingis Legends","monster-truck-legends":"Monster Truck Legends","construction-legends":"Construction Legends","rift-atv":"RIFT ATV","cat-escape":"Cat Escape","billiards":"Billiards","formula-legends":"Formula Legends","sky-swing":"Sky Swing – City Legends","basket-legends-3d":"Basket Legends","prince-of-persia":"The Lost World","rymdaventyret":"Rymdäventyret","blockvarlden":"Blockvärlden","skatepark":"Skatepark","downhill":"Downhill","kart-racing":"Kart Racing","minigolf":"Minigolf","strafflaggaren":"Straffläggaren","crazy-bowling":"Crazy Bowling","byggarbetsplatsen":"Byggarbetsplatsen","vattenparken":"Vattenparken","grodhoppet":"Grodhoppet","djurkliniken":"Djurkliniken","4-i-rad":"4 i rad","flygpilot":"Flygpilot","stuntcykel":"Stuntcykel","ansiktsloppan":"Ansiktsloppan","mala-online":"Färglägga","rita-steg-for-steg":"How to Draw","klippdockor":"Klippdockor","parlmonster":"Pärlmönster","julpyssel":"Julpyssel","halloweenpyssel":"Halloweenpyssel","fjallglod":"Fjällglöd","nova":"NOVA","bingo":"Tivolibingo","hemlyckan":"Hemlyckan","midnight-syndicate":"Midnight Motor Syndicate","min-matbutik":"Min matbutik","hogtryckstvatten":"Högtryckstvätten"};
+  const aliases = {"kart":"kart-racing","penalty":"strafflaggaren","bowling":"crazy-bowling","construction":"byggarbetsplatsen","waterpark":"vattenparken","frog":"grodhoppet","clinic":"djurkliniken","four":"4-i-rad","plane":"flygpilot","bike":"stuntcykel","skogsdrift":"midnight-syndicate"};
   const categories = {'Mandala':'mala-online','Rita steg-för-steg':'rita-steg-for-steg','Klippdockor':'klippdockor','Julpyssel':'julpyssel','Halloweenpyssel':'halloweenpyssel'};
   const endpoint = 'https://bglrvlswqsuahqyytvny.supabase.co/functions/v1/activity-stats';
   // The gateway validates the project's public anon JWT.
   const headers = {Authorization:'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJnbHJ2bHN3cXN1YWhxeXl0dm55Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1NjIxNDAsImV4cCI6MjEwOTEzODE0MH0.up5SnyIovOqOuORFWLwS6Q0mBNDEFNSkjhPBgmxhbY8','Content-Type':'application/json'};
   const path = location.pathname.split('/').filter(Boolean);
   const standalone = path[0]==='games' ? path[1] : path[0]==='ansiktsloppan' ? 'ansiktsloppan' : null;
-  let inlineGame=null, visit=null, lastInput=Date.now(), lastTick=0, wasActive=false;
+  const canonical = id => Object.hasOwn(aliases,id) ? aliases[id] : id;
+  // Embedded standalone games own their telemetry only when the parent hub opts in.
+  // Never count an external embed, and keep compatibility with cached older hubs.
+  let trackingAllowed = window.self === window.top;
+  if (!trackingAllowed && standalone && path[0] === 'games') {
+    try {
+      trackingAllowed = window.parent.location.origin === location.origin &&
+        window.parent.FPGameHub?.tracksEmbeddedPages === true;
+    } catch { /* Cross-origin frame. */ }
+  }
+  let inlineGame=null, visit=null, lastInput=Date.now();
   function current() {
-    if (standalone) return standalone;
-    if (inlineGame) return aliases[inlineGame] || inlineGame;
+    if (standalone) return canonical(standalone);
+    if (inlineGame) return canonical(inlineGame);
     if (typeof funTool!=='undefined' && funTool==='ansiktsloppa') return 'ansiktsloppan';
     if (typeof pearlPage!=='undefined' && pearlPage) return 'parlmonster';
     return typeof category==='string' ? categories[category] : null;
   }
-  window.fpStatsGame = id => {inlineGame=id; sync();};
+  window.fpStatsGame = id => {inlineGame=id; lastInput=Date.now(); sync();};
+
+  // Serialize events per visit. In particular, a slow open must not be overtaken by a tick.
+  // No persistent identifiers or offline storage; delivery at unload is best-effort.
   function send(v,action) {
-    fetch(endpoint,{method:'POST',headers,body:JSON.stringify({activity:v.id,session:v.session,action}),keepalive:true}).catch(()=>{});
+    const request = async action => {
+      try {
+        const response = await fetch(endpoint,{method:'POST',headers,
+          body:JSON.stringify({activity:v.id,session:v.session,action}),keepalive:true});
+        return response.ok;
+      } catch { return false; }
+    };
+    const deliver = async () => {
+      if (action==='open') {
+        v.opened=await request('open');
+      } else if ((action==='tick' || action==='resume') && !v.opened) {
+        // Retry an unconfirmed opening with the same idempotent session. Never
+        // invent elapsed time while the network was down.
+        v.opened=await request('open');
+        if (v.opened) v.needsResume=!(await request('resume'));
+      } else if (action==='tick' && v.needsResume) {
+        v.needsResume=!(await request('resume'));
+      } else {
+        const ok=await request(action);
+        if (action==='resume') v.needsResume=!ok;
+      }
+    };
+    const previous = v.pending;
+    const pending = previous ? previous.then(deliver) : deliver();
+    v.pending = pending;
+    pending.finally(() => { if (v.pending === pending) v.pending=null; });
   }
-  function sync() {
-    if(window.self!==window.top) return;
-    const id=current(), now=Date.now(), active=!document.hidden && document.hasFocus() && now-lastInput<90000;
-    if(visit && visit.id!==id){if(wasActive)send(visit,'stop');visit=null;}
-    if(id && names[id] && active && !visit){visit={id,session:crypto.randomUUID()};send(visit,'open');lastTick=now;}
-    if(visit && wasActive && !active){send(visit,'tick');}
-    if(active && !wasActive)lastTick=now;
-    if(visit && active && now-lastTick>=30000){send(visit,'tick');lastTick=now;}
-    wasActive=active;
+  function finish() {
+    if (!visit) return;
+    send(visit,'stop');
+    visit=null;
   }
-  for(const event of ['keydown','pointerdown','pointermove','touchstart','focus']) addEventListener(event,()=>{lastInput=Date.now();},{passive:true});
-  document.addEventListener('visibilitychange',sync);
-  addEventListener('pagehide',()=>{if(visit && wasActive)send(visit,'stop');visit=null;wasActive=false;});
+  function sync(forceInactive=false) {
+    if (!trackingAllowed) return;
+    const id=current(), now=Date.now();
+    const active=!forceInactive && !document.hidden && document.hasFocus() && now-lastInput<90000;
+    if (visit && visit.id!==id) finish();
+    if (id && Object.hasOwn(names,id) && active && !visit) {
+      // Older/insecure browser contexts must not break gameplay.
+      if (typeof globalThis.crypto?.randomUUID !== 'function') return;
+      visit={id,session:crypto.randomUUID(),active:true,lastTick:now,pending:null,opened:false,needsResume:false};
+      send(visit,'open');
+      return;
+    }
+    if (!visit) return;
+    if (visit.active && !active) {
+      send(visit,'pause');
+      visit.active=false;
+    } else if (!visit.active && active) {
+      // Resume resets the server clock without incrementing openings.
+      send(visit,'resume');
+      visit.active=true;
+      visit.lastTick=now;
+    } else if (active && now-visit.lastTick>=30000) {
+      send(visit,'tick');
+      visit.lastTick=now;
+    }
+  }
+  for(const event of ['keydown','pointerdown','pointermove','touchstart','focus']) {
+    addEventListener(event,()=>{lastInput=Date.now();if (!visit || !visit.active) sync();},{passive:true});
+  }
+  addEventListener('blur',()=>sync(true));
+  document.addEventListener('visibilitychange',()=>{
+    if (!document.hidden) lastInput=Date.now();
+    sync();
+  });
+  addEventListener('pagehide',finish);
+  addEventListener('pageshow',()=>{lastInput=Date.now();sync();});
   setInterval(sync,1000);sync();
   const board=document.getElementById('fp-ranking');
   if(!board)return;
@@ -49,17 +115,19 @@
   }
   function render(rows) {
     const items = document.createDocumentFragment();
-    rows.filter(row => Object.hasOwn(names, row.activity_id))
+    rows.filter(row => row && Object.hasOwn(names, row.activity_id) &&
+      Number.isFinite(Number(row.opens)) && Number(row.opens)>=0 &&
+      Number.isFinite(Number(row.seconds)) && Number(row.seconds)>=0)
       .sort((a,b) => b.opens-a.opens || b.seconds-a.seconds)
       .slice(0,5).forEach(row => {
         const slug = row.activity_id;
-        const gameId = Object.keys(aliases).find(id => aliases[id] === slug) || slug;
-        const game = window.FPGameHub?.games.find(entry => entry.id === gameId);
+        const game = window.FPGameHub?.games.find(entry => canonical(entry.statsId || entry.id) === slug);
+        const gameId = game?.id;
         const item = document.createElement('li');
         const link = document.createElement('a');
         const caption = names[slug] + ' (' + formatDuration(row.seconds) + ')';
-        link.title = caption;
-        if (game && ['four','plane','bike'].includes(gameId)) {
+        link.title = caption + ' · ' + Number(row.opens) + ' öppningar';
+        if (game && !game.url && !game.statsPage && ['four','plane','bike'].includes(gameId)) {
           link.href = '#catalog';
           link.dataset.standardGame = gameId;
         } else if (slug === 'ansiktsloppan') link.href = '/ansiktsloppan/';
@@ -67,6 +135,8 @@
           link.href = '#catalog';
           if (slug === 'parlmonster') link.dataset.standardPearl = '';
           else link.dataset.standardCategory = Object.keys(categories).find(key => categories[key] === slug);
+        } else if (game?.url || game?.statsPage) {
+          link.href = new URL(game.url || game.statsPage, location.origin + '/').pathname;
         } else link.href = '/games/' + slug + '/';
         const asset = game?.image || ({ansiktsloppan:'tool_ansiktsloppa.svg','rita-steg-for-steg':'standard/drawing-step-cover.jpg?v=rena-konturer-20261206-2'})[slug];
         const icon = document.createElement('span');
@@ -89,7 +159,10 @@
   async function refresh() {
     try {
       const response = await fetch(endpoint,{headers});
-      if (response.ok) render(await response.json());
+      if (response.ok) {
+        const rows=await response.json();
+        if (Array.isArray(rows)) render(rows);
+      }
     } catch { /* Keep the last available icons during a network interruption. */ }
   }
   refresh();
