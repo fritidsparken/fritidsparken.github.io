@@ -17,7 +17,6 @@
     cup: '<path d="M6 3h12v5c0 9-12 9-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v5m-5 1h10"/>',
     home: '<path d="m2 11 10-9 10 9M5 9v12h5v-6h4v6h5V9"/>',
     star: '<path d="m12 2 3.2 6.5 7.2 1-5.2 5 1.2 7.1L12 18.3l-6.4 3.3 1.2-7.1-5.2-5 7.2-1Z"/>',
-    calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/>',
     play: '<path d="M4 4c0-1.7 1-2.1 2.5-1.4l14 8a1.6 1.6 0 0 1 0 2.8l-14 8C5 22.1 4 21.7 4 20Z"/>',
     next: '<path d="m9 5 7 7-7 7"/>',
     prev: '<path d="m15 5-7 7 7 7"/>'
@@ -34,8 +33,7 @@
   ];
   const navButton = ([key, label, action]) => button(action,label,
     icon(key)+(key==='friends'?icon('heart'):'')+`<span>${label}</span>`+icon('next'),'park-link link-'+key);
-  const dec = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',month:'numeric'}).format(new Date())==='12';
-  const sixth = dec ? ['calendar','Julkalender','data-park-calendar'] : ['star','Färglägga','data-standard-category="Mandala"'];
+  const coloring = ['star','Färglägga','data-standard-category="Mandala"'];
   header.insertAdjacentHTML('afterbegin',`
     <a class="park-brand" href="/" data-standard-category="Alla">${icon('play')}${icon('game')}<span>Fritidsparken<small>.se</small></span></a>`);
   const lastBrand = header.querySelector('.std-plugg') || header.querySelector('.park-brand');
@@ -69,7 +67,7 @@
       <p>Spel · Pyssel · Aktiviteter · Tid tillsammans</p>
       <button type="button" class="park-primary" data-standard-category="Spel">${icon('play')} Utforska spelen</button>
     </section>
-    <nav class="park-tiles" aria-label="Genvägar">${[...links,sixth].map(navButton).join('')}</nav>
+    <nav class="park-tiles" aria-label="Genvägar">${[...links,coloring].map(navButton).join('')}</nav>
     <div class="park-layout">
       ${shelf('latest','Nya spel')}
       ${shelf('popular','Populära spel')}
@@ -222,7 +220,6 @@
       section.focus({preventScroll:true});
       section.scrollIntoView({block:'start',behavior:motion()});
     }
-    if(e.target.closest('[data-park-calendar]'))window.dispatchEvent(new Event('fp:advent-preview-request'));
   });
   function sync(atHome,category){
     const active=body.matches('.fp-neon,.fp-v2');

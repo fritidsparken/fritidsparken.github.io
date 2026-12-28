@@ -266,7 +266,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)stopSeasona
 const seasonChoices = [
   ["standard","Standard",""],
   ["neon","Neon","🌌"],
-  ["standard-v2","Standard v2","🎮"],
+  ["standard-v2","Lekfull","🎮"],
   ["christmas","Jul","🎄"],
   ["halloween","Halloween","🎃"]
 ];
