@@ -111,6 +111,8 @@ function build(root){
 }
 module.exports={collect,inject,build};
 if(require.main===module){
-  const result=build(path.resolve(process.argv[2]||path.join(__dirname,'../..')));
+  const root=path.resolve(process.argv[2]||path.join(__dirname,'../..'));
+  const result=build(root);
+  require('../game-releases.cjs').build(root,result.games);
   console.log('Activity stats: '+result.games.length+' games, '+result.pages.length+' tracked HTML pages, '+result.version);
 }

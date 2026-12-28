@@ -69,7 +69,7 @@
     </section>
     <nav class="park-tiles" aria-label="Genvägar">${[...links,coloring].map(navButton).join('')}</nav>
     <div class="park-layout">
-      ${shelf('latest','Nya spel')}
+      ${shelf('latest','Spelnyheter')}
       ${shelf('popular','Populära spel')}
       <section class="fp-board" id="fp-board" aria-label="Topplistor"></section>
       <section class="park-time" id="park-time" tabindex="-1">
@@ -183,7 +183,7 @@
         card.type='button';
         card.dataset.standardGame=game.id;
         card.className='park-game-card';
-        if(name==='latest'&&i<5)card.dataset.new='Nytt';
+        if(name==='latest'&&i<5)card.dataset.new=game.graphicsUpdate?'Ny grafik':'Nytt';
         const img=new Image();
         img.loading='lazy';
         img.decoding='async';
