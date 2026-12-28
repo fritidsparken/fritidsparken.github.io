@@ -178,12 +178,12 @@
       if(signature===last)return;
       last=signature;
       const focused=track.contains(document.activeElement)?document.activeElement.dataset.standardGame:null;
-      const cards=games.map((game,i)=>{
+      const cards=games.map(game=>{
         const card=document.createElement('button');
         card.type='button';
         card.dataset.standardGame=game.id;
         card.className='park-game-card';
-        if(name==='latest'&&i<5)card.dataset.new=game.graphicsUpdate?'Ny grafik':'Nytt';
+
         const img=new Image();
         img.loading='lazy';
         img.decoding='async';
@@ -192,6 +192,7 @@
         const title=document.createElement('span');
         title.textContent=game.title;
         card.append(img,title);
+        card.insertAdjacentHTML('beforeend',hub.releaseBadge(game));
         return card;
       });
       track.replaceChildren(...cards);
@@ -202,7 +203,7 @@
   const latest=deck('latest'),popular=deck('popular');
   function populate(){
     if(!body.matches('.fp-neon,.fp-v2'))return;
-    if(body.matches('.fp-v2'))latest(hub.games.slice(0,15));
+    latest(hub.games.slice(0,15));
     const ranked=new Map(hub.games.map(g=>[g.statsId||g.id,g]));
     const hits=(window.FPRankingRows||[]).filter(row=>row.opens>0).map(row=>ranked.get(row.activity_id)).filter(Boolean);
     const fallback=['blockvarlden','formula-legends','basket-legends-3d','rymdaventyret','downhill','skatepark','kart','minigolf','nova','fjallglod','bingo','prince-of-persia'].map(get).filter(Boolean);

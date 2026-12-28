@@ -69,6 +69,15 @@ test('a later update leads the real gallery once and leaves other launch routes 
   const hub=load();
   assert.equal(hub.games[0].graphicsUpdate,true);
   assert.equal(hub.games[1].graphicsUpdate,false);
+  assert.equal(hub.releaseLabel(hub.games[0]),'Ny grafik');
+  assert.equal(hub.releaseLabel(hub.games[1]),'Nytt');
+  assert.match(hub.releaseBadge(hub.games[0]),/data-release="graphics">Ny grafik<\/span>/);
+  assert.match(hub.releaseBadge(hub.games[1]),/data-release="new">Nytt<\/span>/);
+  assert.equal(hub.releaseBadge({id:'older-game'}),'');
+  assert.equal(hub.releaseLabel(before.find(g=>g.id==='pingis')),'Nytt');
+  assert.equal(hub.releaseLabel(before.find(g=>g.id==='sky-swing')),'Ny grafik');
+  assert.match(hub.gallery(),/data-release="graphics">Ny grafik<\/span>/);
+  assert.match(hub.gallery(),/data-release="new">Nytt<\/span>/);
   const key=g=>[g.id,g.url,g.module,g.statsId];
   assert.deepEqual(Array.from(hub.games,key),[key(last),...Array.from(before.slice(0,-1),key)]);
   assert.equal(hub.gallery().match(/data-game-launch="([^"]+)"/)[1],last.id);
