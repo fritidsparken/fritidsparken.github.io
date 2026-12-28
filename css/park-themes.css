@@ -78,7 +78,7 @@ body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .std-plugg:any-lin
 .fp-v2 .park-brand .park-game {width:1.7em;height:1.42em;stroke:#0c62d9;fill:#fff;filter:drop-shadow(0 2px 0 #fff) drop-shadow(0 2px 2px #03247a)}
 .fp-v2 .park-brand .park-play,.fp-neon .park-brand .park-game,
 .fp-neon .link-home,.fp-v2 .park-nav .link-cup,.fp-neon .park-link .park-heart,
-.fp-v2 .park-link .park-friends,.park-nav .park-next,.fp-v2 .park-tiles .park-next,
+.park-nav .park-next,.fp-v2 .park-tiles .park-next,
 .fp-neon .park-tiles .park-link:last-child {display:none}
 :is(.fp-neon,.fp-v2) .park-nav {display:flex;align-items:center;justify-content:space-evenly;flex:1;gap:4px}
 .park-link {display:flex;align-items:center;justify-content:center;gap:.6em;border:0;background:none;color:inherit;font-weight:850;font-size:clamp(13px,1.02vw,19px);white-space:nowrap;min-height:44px}
@@ -484,7 +484,7 @@ body.std-design.fp-neon .std-panel {border:1px solid var(--line);box-shadow:none
 }
 body.std-design.fp-neon .std-inspiration button {background:#5140c6}
 
-/* Approved 3D game category artwork, shared by every theme.
+/* 3D category artwork, shared by every theme.
    Brand marks and compact shelf decorations retain their existing graphics. */
 .fp-category-neon {display:none}
 body.fp-neon .fp-category-neon {display:inline}
@@ -493,7 +493,7 @@ body.fp-neon .fp-category-light {display:none}
   width:2.5em;height:2.5em;transform:none;
   filter:drop-shadow(0 2px 3px #26417b44);
 }
-.fp-neon .park-tiles :is(.link-game,.link-craft,.link-cup) {
+.fp-neon .park-tiles .park-link {
   flex-direction:column;justify-content:center;align-items:center;gap:0;
   background:radial-gradient(ellipse at 50% 35%,#164e83 0%,#17254b 38%,#080d23 88%);
 }
@@ -501,15 +501,17 @@ body.fp-neon .fp-category-light {display:none}
   display:block;width:clamp(47px,5.6vw,90px);height:clamp(47px,5.6vw,90px);
   filter:drop-shadow(0 0 5px #00d9ff55);
 }
-.park-tiles .fp-category-art {overflow:visible}
-.park-tiles .fp-category-motion {
+.park-link .fp-category-art {overflow:visible}
+.park-link .fp-category-motion {
   transform-box:view-box;transform-origin:center;
-  animation:fp-category-game-float 2.8s ease-in-out infinite;
+  animation:fp-category-float 2.8s ease-in-out infinite;
 }
-@keyframes fp-category-game-float {
+.park-link:nth-child(even) .fp-category-motion {animation-delay:-1.1s}
+.park-nav .fp-category-motion {animation-duration:3.4s}
+@keyframes fp-category-float {
   0%,100% {transform:translateY(3px) rotate(-8deg) scale(.93)}
   50% {transform:translateY(-5px) rotate(8deg) scale(.93)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .park-tiles .fp-category-motion {animation:none}
+  .park-link .fp-category-motion {animation:none}
 }
