@@ -11,10 +11,11 @@
         <path d="M6 4H2v2a6 6 0 0 0 6 6m10-8h4v2a6 6 0 0 1-6 6M12 15v4m-5 2h10"/>
         <path fill="currentColor" d="M6 2h12v5c0 11-12 11-12 0Z"/>
         <path d="m12 4 1 2.2 2.4.3-1.7 1.7.4 2.4-2.1-1.1-2.1 1.1.4-2.4-1.7-1.7 2.4-.3Z" stroke="none" fill="#fff5c3"/>
-      </svg>Topplistor</h2>
+      </svg><span>Vad lägger vi mest tid på?</span></h2>
+      <p class="fp-board-period">Totalt de senaste 30 dagarna</p>
       <div class="fp-board-sort" role="group" aria-label="Sortera topplistan">
-        <button type="button" aria-pressed="true" data-metric="opens">Mest spelade</button>
-        <button type="button" aria-pressed="false" data-metric="seconds">Längst speltid</button>
+        <button type="button" aria-pressed="true" data-metric="seconds">Mest tid</button>
+        <button type="button" aria-pressed="false" data-metric="opens">Flest öppningar</button>
       </div>
     </div>
     <ol></ol>
@@ -22,9 +23,11 @@
   const status = panel.querySelector('.fp-board-status');
   const list = panel.querySelector('ol');
   const buttons = panel.querySelectorAll('[data-metric]');
-  let rows = [], rankingLink, byTime = false;
+  const heading = panel.querySelector('h2 span');
+  let rows = [], rankingLink, byTime = true;
 
   function render() {
+    heading.textContent = byTime ? 'Vad lägger vi mest tid på?' : 'Vad öppnar vi oftast?';
     const ordered = byTime ? [...rows].sort((a,b) => b.seconds-a.seconds || b.opens-a.opens) : rows;
     const focused = list.contains(document.activeElement) && document.activeElement.dataset.activity;
     const items = ordered.slice(0,5).map((row, i) => {
@@ -39,9 +42,11 @@
       name.textContent = title;
       const value = document.createElement('span');
       value.className = 'fp-board-value';
-      value.textContent = byTime ? duration : Number(row.opens).toLocaleString('sv-SE');
+      const opens = Number(row.opens);
+      value.textContent = byTime ? duration.replace(' h', ' tim')
+        : opens.toLocaleString('sv-SE') + (opens === 1 ? ' öppning' : ' öppningar');
       link.dataset.activity = row.activity_id;
-      link.setAttribute('aria-label', (i + 1) + '. ' + link.title);
+      link.setAttribute('aria-label', (i + 1) + '. ' + title + ', ' + value.textContent);
       link.append(position, icon, name, value);
       item.append(link);
       return item;

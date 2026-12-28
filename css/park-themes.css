@@ -103,9 +103,9 @@ body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .std-plugg:any-lin
 .fp-v2 .park-nav .park-link:is(.active,:hover) {background:linear-gradient(#a644ff,#5110de);color:#fff;border-color:#fff;box-shadow:0 3px 8px #2b138e75,inset 0 0 7px #fff5}
 .fp-v2 .park-nav .park-link:is(.active,:hover) svg {color:inherit}
 body.std-design:is(.fp-v2,.fp-neon) .std-header .std-controls {margin:0;order:3;flex:none}
-body.std-design:is(.fp-v2,.fp-neon) .std-topbar .fp-visitor-tools {margin:0;order:2;min-width:0;flex:0 1 15%}
+body.std-design:is(.fp-v2,.fp-neon) .std-topbar .fp-visitor-tools {margin:0;order:2;min-width:0;flex:0 1 auto}
 body.std-design:is(.fp-v2,.fp-neon) .std-header .std-topbar .fp-visitor-tools .std-header-search {
-  display:flex;justify-content:flex-start;align-items:center;flex:1;gap:10px;overflow:hidden;
+  display:flex;justify-content:center;align-items:center;flex:none;gap:10px;overflow:hidden;
   font-size:clamp(13px,.95vw,17px);font-weight:650;padding:0 14px;min-width:42px;width:auto;min-height:42px;height:42px;
   border-radius:99px;white-space:nowrap
 }
@@ -118,6 +118,16 @@ body.std-design:is(.fp-v2,.fp-neon) .std-controls #seasonPicker {background:#115
 body.std-design.fp-neon .std-controls #seasonPicker {background:#11132e;border:1.5px solid #cfacff;box-shadow:0 0 10px #7029fa75}
 .std-controls #seasonPicker svg {width:26px;height:26px}
 
+/* Keep the same visitor controls as Standard and make space beside both brands. */
+@media(min-width:881px){
+  :is(.fp-neon,.fp-v2) .park-nav .link-friends {display:none}
+}
+:is(.fp-neon,.fp-v2) .fp-visitor-time, :is(.fp-neon,.fp-v2) .fp-visitor-time > div {min-width:0}
+:is(.fp-neon,.fp-v2) .fp-visitor-time strong {white-space:normal;text-wrap:balance}
+@media(max-width:1510px){
+  body.std-design:is(.fp-v2,.fp-neon) .std-header .std-topbar .fp-visitor-tools .std-header-search {width:42px;padding:0}
+  .fp-neon .std-header-search::after,.fp-v2 .std-header-search::after {display:none}
+}
 /* Wide banners and their real controls */
 .park-feature,.park-welcome {position:relative;margin-inline:calc(-1 * var(--gutter));color:white;overflow:hidden;isolation:isolate}
 .fp-neon .park-welcome,.fp-v2 .park-feature {display:none}
@@ -249,7 +259,7 @@ body.std-design :is(.park-game-card,.park-track button):focus-visible {outline-o
 .fp-v2 .park-pages button[aria-pressed=true]::after {background:#7c1af6;width:11px}
 .one-page .park-arrow,.one-page .park-pages {display:none}
 
-/* The real visitor clock and like button live in the together panel. */
+/* Together card mirrors the header total. */
 .park-time,.park-tip {
   isolation:isolate;position:relative;display:flex;flex-direction:column;justify-content:space-evenly;gap:10px;overflow:hidden;align-items:start;
   padding:clamp(14px,1.3vw,24px);min-height:174px;border:1px solid #8476c5;border-radius:21px;color:#fff;
@@ -261,12 +271,10 @@ body.std-design :is(.park-game-card,.park-track button):focus-visible {outline-o
 .park-time .park-heart {color:#ff3572;stroke:#fff;stroke-width:1.3}
 .fp-neon .park-time .park-heart,.fp-v2 .park-time .park-friends {display:none}
 .park-tip .park-star {fill:none}
-.park-counters {display:flex;align-items:center;gap:6px}
-.park-counters #fpVisitorTime,.park-counters #fpSiteLike {color:#fff;border:1px solid #ffffff3b;background:#130b375c;min-height:42px}
-.park-counters #fpVisitorTime {padding:4px 9px}
-.park-counters #fpVisitorTime :is(span,small) {display:none}
-.park-counters #fpVisitorTime strong {font-family:inherit;font-weight:850;font-size:14px;white-space:normal;line-height:1.1}
-.park-counters #fpSiteLike {font-size:14px;flex-direction:row;padding:5px 8px}
+.park-time .park-total {
+  padding:8px 10px;border-radius:12px;border:1px solid #ffffff3b;background:#130b375c;
+  font-size:15px;font-weight:850;font-variant-numeric:tabular-nums;
+}
 .park-more {min-height:38px;gap:7px;padding:.5em 1.25em}
 .park-more svg {width:1.1em}
 .fp-v2 .park-time {
@@ -274,9 +282,7 @@ body.std-design :is(.park-game-card,.park-track button):focus-visible {outline-o
   background:linear-gradient(105deg,#ffdfed 4%,#eed0ffdf 38%,transparent 63%),url(../assets/park-themes/friends.webp) right bottom / auto 100% no-repeat,#deb4ff;
 }
 .fp-v2 .park-time h2 {color:#40127a;text-shadow:0 2px 2px #fff}
-.fp-v2 .park-counters {align-items:start;gap:4px;flex-direction:column}
-.fp-v2 .park-counters #fpVisitorTime,.fp-v2 .park-counters #fpSiteLike {background:#fff9;color:#3a1669;min-height:32px}
-.fp-v2 .park-counters #fpSiteLike svg {color:#ed1b6c}
+.fp-v2 .park-total {background:#fff9;color:#3a1669}
 .fp-v2 .park-time .park-more {font-size:14px;padding:.48em .94em;line-height:1}
 :is(.fp-neon,.fp-v2) .park-all {display:flex;margin:30px 0 12px}
 .park-all,.park-time {scroll-margin-top:14px}
@@ -293,9 +299,6 @@ body.std-design.fp-neon .std-panel {border:1px solid var(--line);box-shadow:none
 }
 
 /* Smaller screens keep the search and theme controls in the first row. */
-@media(max-width:1330px){
-  :is(.fp-neon,.fp-v2) .std-header-search::after {content:"Sök"}
-}
 @media(max-width:1210px){
   body.std-design.fp-v2 {--gutter:3vw}
   .fp-v2 .park-tiles {width:90%}
@@ -310,25 +313,25 @@ body.std-design.fp-neon .std-panel {border:1px solid var(--line);box-shadow:none
 @media(max-width:1090px){
   body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar {padding-inline:12px;gap:7px!important}
   .park-nav .park-link,.fp-v2 .park-nav .park-link {padding:.42em .42em;gap:.28em}
-  body.std-design:is(.fp-v2,.fp-neon) .std-topbar .fp-visitor-tools {flex:none}
-  body.std-design:is(.fp-v2,.fp-neon) .std-header .std-topbar .fp-visitor-tools .std-header-search {justify-content:center;flex:none;width:42px;padding:0}
-  .fp-neon .std-header-search::after,.fp-v2 .std-header-search::after {display:none}
   .fp-v2 .park-tiles {width:96%}
   .fp-v2 .park-tiles .park-link {border-width:3px}
   .fp-v2 .park-latest .park-track {--per-page:3}
   .fp-v2 .park-popular .park-track {--per-page:4}
   .fp-neon .park-story {max-width:49%}
   .fp-neon .park-actions button {padding:.64em 1.3em}
-  .park-counters #fpVisitorTime strong {font-size:12px}
   .park-tip {background-size:cover}
   .fp-neon .park-tiles .park-link {min-height:84px;font-size:16px}
 }
-@media(max-width:940px){
+@media(min-width:881px) and (max-width:1020px){
   :is(.fp-neon,.fp-v2) .park-brand {font-size:17px}
   body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .std-plugg:any-link {font-size:14px}
   .park-nav .park-link,.fp-v2 .park-nav .park-link {font-size:12px;padding:.4em .32em;gap:.25em}
   .fp-neon .park-nav .park-ico {width:1.3em;height:1.3em}
   .fp-v2 .park-nav .link-home {display:none}
+  .fp-neon .park-nav .link-cup span {display:none}
+  .fp-neon .park-nav .link-cup .park-cup {width:24px;height:24px}
+}
+@media(max-width:940px){
   .fp-v2 .park-welcome {min-height:24vw}
   .fp-v2 .park-welcome .park-primary {font-size:15px;min-height:37px;padding:.48em .92em}
   .fp-v2 .park-welcome p {font-size:13px}
@@ -354,10 +357,13 @@ body.std-design.fp-neon .std-panel {border:1px solid var(--line);box-shadow:none
 @media(max-width:880px){
   body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar {padding:6px 14px;min-height:55px;gap:9px!important}
   :is(.fp-neon,.fp-v2) .park-nav {display:none}
-  :is(.fp-neon,.fp-v2) .park-brand {font-size:clamp(18px,3.55vw,27px)}
-  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .std-plugg:any-link {margin-right:auto;font-size:clamp(16px,2.95vw,23px)}
+  :is(.fp-neon,.fp-v2) .park-brand {font-size:clamp(16px,2.7vw,24px)}
+  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .std-plugg:any-link {margin-right:auto;font-size:clamp(14px,2.28vw,20px)}
   .fp-v2 .park-nav .link-home {display:flex}
   body.std-design:is(.fp-neon,.fp-v2).std-browsing .std-header .std-topbar {flex-wrap:wrap}
+  body.std-design:is(.fp-neon,.fp-v2).std-browsing .std-header .std-topbar .fp-visitor-tools {
+    min-width:0;flex:1 1 0;justify-content:flex-end
+  }
   :is(.fp-neon,.fp-v2).std-browsing .park-nav {display:flex;order:4;flex:1 0 100%;justify-content:start;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
   .std-browsing .park-nav .park-link {flex:none;min-height:38px}
   .park-story p {max-width:28ch}
@@ -412,24 +418,27 @@ body.std-design.fp-neon .std-panel {border:1px solid var(--line);box-shadow:none
   .fp-v2 .park-time {background-size:auto,auto 118%}
   .fp-neon .park-tip {background-size:auto,auto 116%}
   .fp-v2 .park-time,.fp-neon .park-time,.fp-neon .park-tip {padding:18px}
-  .park-counters #fpVisitorTime strong {font-size:14px}
-  .fp-v2 .park-counters #fpVisitorTime strong {max-width:17ch}
   body.std-design:is(.fp-neon,.fp-v2) main.wrap .std-categories {grid-template-columns:repeat(3,minmax(0,1fr));padding:8px;gap:6px}
   body.std-design:is(.fp-neon,.fp-v2) main.wrap .std-categories >button {min-height:90px}
   .park-all {flex-wrap:wrap}
 }
-@media(max-width:510px){
-  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar {gap:clamp(4px,1.5vw,8px)!important;padding:5px 2vw}
+@media(max-width:700px){
+  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar {gap:clamp(3px,.85vw,6px)!important;padding:5px 1.4vw}
   body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > :is(.park-brand,.std-plugg):any-link {
-    flex-direction:column;justify-content:center;align-items:center;font-size:clamp(11.5px,3.55vw,17px);
+    flex-direction:column;justify-content:center;align-items:center;font-size:clamp(10px,2.28vw,15px);
     min-height:46px;line-height:1.1;gap:2px;letter-spacing:-.035em;margin:0;
   }
-  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .std-plugg:any-link {padding-inline:2vw;margin-right:auto}
+  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .std-plugg:any-link {padding-inline:1vw 0;margin-right:auto}
   body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .std-plugg:any-link img {width:24px;height:24px}
   .park-brand .park-ico,.fp-v2 .park-brand .park-game {width:31px;height:24px}
   .fp-v2 .park-brand,.fp-v2 .std-topbar .std-plugg {text-shadow:0 1px 2px #142995;-webkit-text-stroke:.14em #1743ac}
   .fp-v2 .park-brand span {transform:none}
   .park-brand small {font-size:1em}
+  body.std-design:is(.fp-neon,.fp-v2) .std-topbar .fp-visitor-tools {gap:3px}
+  :is(.fp-neon,.fp-v2) .fp-visitor-time {text-align:center;padding:4px 1vw}
+  :is(.fp-neon,.fp-v2) .fp-visitor-time :is(small,strong) {white-space:normal;text-wrap:balance;letter-spacing:0;text-transform:none}
+}
+@media(max-width:510px){
   .park-feature {min-height:299px;padding:16px 5.2% 46px}
   .park-feature>.park-arrow {bottom:9px}
   .park-feature .park-pages {left:5%;bottom:12px}
@@ -457,8 +466,14 @@ body.std-design.fp-neon .std-panel {border:1px solid var(--line);box-shadow:none
   .fp-neon .park-game-card {aspect-ratio:1.34}
   .park-heading h2 {font-size:clamp(16px,4.65vw,20px)}
   .park-all h2 {font-size:18px}
-  .fp-v2 .park-counters #fpVisitorTime strong {max-width:14ch}
   .fp-v2 .park-time {background-size:auto,auto 94%}
+}
+@media(max-width:439px){
+  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .std-plugg:any-link {font-size:0;min-width:32px;gap:0}
+  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .std-plugg:any-link img {width:27px;height:27px}
+}
+@media(max-width:359px){
+  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar > .park-brand:any-link {font-size:0;gap:0}
 }
 @media(max-width:370px){
   body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar {padding:5px 1.5vw;gap:1.2vw!important}

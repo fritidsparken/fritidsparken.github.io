@@ -30,13 +30,14 @@
   min-height:180px;
   box-shadow:0 6px 16px #03081652,inset 0 0 15px #8eacff12;
 }
-.fp-board .fp-board-head {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+.fp-board .fp-board-head {display:grid;gap:4px}
 .fp-board h2 {
   display:flex;align-items:center;gap:8px;
-  margin:0;color:inherit;font-size:clamp(20px,1.5vw,26px);
+  margin:0;color:inherit;font-size:clamp(17px,6.1cqw,24px);
   font-weight:900;letter-spacing:-.035em;line-height:1.15;
 }
-.fp-board h2 svg {order:1;color:#ffad09;filter:drop-shadow(0 1px 0 #b96200)}
+.fp-board .fp-board-period {margin:0 0 4px;color:inherit;opacity:.8;font:600 clamp(12px,4cqw,14px)/1.3 system-ui}
+.fp-board h2 svg {flex:none;width:1.15em;height:1.15em;order:1;color:#ffad09;filter:drop-shadow(0 1px 0 #b96200)}
 .fp-neon .fp-board h2 svg {order:0;color:#ffca28;filter:drop-shadow(0 0 6px #ffb81259)}
 .fp-board .fp-board-sort {display:flex;gap:6px;flex:auto}
 .fp-board button {
@@ -95,7 +96,13 @@ body.std-design .fp-board :is(a,button):focus-visible,.fp-board:focus-visible {o
   .fp-board .fp-board-sort {flex:none}
   .fp-board .fp-board-sort button {font-size:13px}
 }
-@container (max-width:260px) {
+@container (max-width:445px) {
+  .fp-board li a {column-gap:6px}
+  .fp-board li a::after {display:none}
+  .fp-board .fp-board-name {white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  .fp-board .fp-board-value {font-size:12px}
+}
+@container (max-width:280px) {
   .fp-board .ranking-icon {display:none}
   .fp-board .fp-board-sort {flex-wrap:wrap}
 }

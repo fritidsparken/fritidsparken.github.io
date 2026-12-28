@@ -37,7 +37,7 @@
     categoryIcon(key)+`<span>${label}</span>`+icon('next'),'park-link link-'+key);
   const coloring = ['star','Färglägga','data-standard-category="Mandala"'];
   header.insertAdjacentHTML('afterbegin',`
-    <a class="park-brand" href="/" data-standard-category="Alla">${icon('play')}${icon('game')}<span>Fritidsparken<small>.se</small></span></a>`);
+    <a class="park-brand" aria-label="Fritidsparken.se" href="/" data-standard-category="Alla">${icon('play')}${icon('game')}<span>Fritidsparken<small>.se</small></span></a>`);
   const lastBrand = header.querySelector('.std-plugg') || header.querySelector('.park-brand');
   lastBrand.insertAdjacentHTML('afterend',`
     <nav class="park-nav" aria-label="Huvudmeny">${[['home','Hem','data-standard-category="Alla"'],...links].map(navButton).join('')}</nav>`);
@@ -76,7 +76,7 @@
       <section class="fp-board" id="fp-board" aria-label="Topplistor"></section>
       <section class="park-time" id="park-time" tabindex="-1">
         <h2>${icon('friends')} Tid tillsammans ${icon('heart')}</h2>
-        <div class="park-counters"></div>
+        <strong class="park-total"></strong>
         <button type="button" class="park-more" data-standard-category="Rast">Hitta lekar ${icon('next')}</button>
       </section>
       <section class="park-tip">
@@ -91,6 +91,15 @@
   all.tabIndex=-1;
   all.innerHTML='<h2>Alla aktiviteter</h2>';
   categories.parentElement.before(portal,all);
+  // The shared clock and like button stay in the header, even while browsing.
+  // Only mirror the displayed text here. No second clock or network request.
+  const source=header.querySelector('#fpVisitorTime strong');
+  const total=portal.querySelector('.park-total');
+  if(source){
+    const showTotal=()=>{total.textContent=source.textContent;};
+    showTotal();
+    new MutationObserver(showTotal).observe(source,{childList:true,characterData:true,subtree:true});
+  }
   const search=header.querySelector('.std-header-search');
   const searchPanel=document.querySelector('.std-search-panel');
   document.addEventListener('click',e=>{
@@ -226,13 +235,6 @@
   });
   function sync(atHome,category){
     const active=body.matches('.fp-neon,.fp-v2');
-    const counters=portal.querySelector('.park-counters');
-    for(const id of ['fpVisitorTime','fpSiteLike']){
-      const el=document.getElementById(id);
-      if(!el)continue;
-      if(active && el.parentElement!==counters)counters.append(el);
-      if(!active && el.parentElement===counters)search.before(el);
-    }
     if(!active){if(info.open)info.close();return;}
     header.querySelector('.link-home').classList.toggle('active',atHome);
     header.querySelector('.link-leaf').classList.toggle('active',!atHome&&!['Spel','Pyssel','Alla'].includes(category));
