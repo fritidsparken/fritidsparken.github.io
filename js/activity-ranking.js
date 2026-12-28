@@ -125,59 +125,73 @@
     const rest = minutes % 60;
     return Math.floor(minutes / 60) + ' h' + (rest ? ' ' + rest + ' min' : '');
   }
+  // The dropdown and the optional home panel share icons, routes and inline game actions.
+  function rankingLink(row) {
+    const slug = row.activity_id;
+    const game = registeredGames.find(entry => canonical(entry.statsId || entry.id) === slug) ||
+      window.FPGameHub?.games.find(entry => canonical(entry.statsId || entry.id) === slug);
+    const gameId = game?.id;
+    const link = document.createElement('a');
+    const duration = formatDuration(row.seconds);
+    const caption = names[slug] + ' (' + duration + ')';
+    link.title = caption + ' · ' + Number(row.opens) + ' öppningar';
+    if (game && !game.url && !game.statsPage) {
+      link.href = '#catalog';
+      link.dataset.standardGame = gameId;
+    } else if (slug === 'ansiktsloppan') link.href = '/ansiktsloppan/';
+    else if (symbols[slug]) {
+      link.href = '#catalog';
+      if (slug === 'parlmonster') link.dataset.standardPearl = '';
+      else link.dataset.standardCategory = Object.keys(categories).find(key => categories[key] === slug);
+    } else if (game?.url || game?.statsPage) {
+      const url = new URL(game.url || game.statsPage, location.origin + '/');
+      link.href = url.pathname + url.search + url.hash;
+    } else link.href = '/games/' + slug + '/';
+    const asset = game?.image || ({ansiktsloppan:'tool_ansiktsloppa.svg','rita-steg-for-steg':'standard/drawing-step-cover.jpg?v=rena-konturer-20261206-2'})[slug];
+    const icon = document.createElement('span');
+    icon.className = 'ranking-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    if (asset) {
+      const image = document.createElement('img');
+      image.src = '/assets/' + asset;
+      image.alt = '';
+      icon.append(image);
+    } else icon.textContent = symbols[slug] || '🎮';
+    return {link, icon, caption, title: names[slug], duration};
+  }
   function render(rows) {
     const items = document.createDocumentFragment();
-    rows.filter(row => row && Object.hasOwn(names, row.activity_id) &&
+    const ranked = rows.filter(row => row && Object.hasOwn(names, row.activity_id) &&
       Number.isFinite(Number(row.opens)) && Number(row.opens)>=0 &&
       Number.isFinite(Number(row.seconds)) && Number(row.seconds)>=0)
-      .sort((a,b) => b.opens-a.opens || b.seconds-a.seconds)
-      .slice(0,5).forEach(row => {
-        const slug = row.activity_id;
-        const game = registeredGames.find(entry => canonical(entry.statsId || entry.id) === slug) ||
-          window.FPGameHub?.games.find(entry => canonical(entry.statsId || entry.id) === slug);
-        const gameId = game?.id;
-        const item = document.createElement('li');
-        const link = document.createElement('a');
-        const caption = names[slug] + ' (' + formatDuration(row.seconds) + ')';
-        link.title = caption + ' · ' + Number(row.opens) + ' öppningar';
-        if (game && !game.url && !game.statsPage) {
-          link.href = '#catalog';
-          link.dataset.standardGame = gameId;
-        } else if (slug === 'ansiktsloppan') link.href = '/ansiktsloppan/';
-        else if (symbols[slug]) {
-          link.href = '#catalog';
-          if (slug === 'parlmonster') link.dataset.standardPearl = '';
-          else link.dataset.standardCategory = Object.keys(categories).find(key => categories[key] === slug);
-        } else if (game?.url || game?.statsPage) {
-          const url = new URL(game.url || game.statsPage, location.origin + '/');
-          link.href = url.pathname + url.search + url.hash;
-        } else link.href = '/games/' + slug + '/';
-        const asset = game?.image || ({ansiktsloppan:'tool_ansiktsloppa.svg','rita-steg-for-steg':'standard/drawing-step-cover.jpg?v=rena-konturer-20261206-2'})[slug];
-        const icon = document.createElement('span');
-        icon.className = 'ranking-icon';
-        icon.setAttribute('aria-hidden', 'true');
-        if (asset) {
-          const image = document.createElement('img');
-          image.src = '/assets/' + asset;
-          image.alt = '';
-          icon.append(image);
-        } else icon.textContent = symbols[slug] || '🎮';
-        const label = document.createElement('span');
-        label.textContent = caption;
-        link.append(icon, label);
-        item.append(link);
-        items.append(item);
-      });
+      .sort((a,b) => b.opens-a.opens || b.seconds-a.seconds);
+    ranked.slice(0,5).forEach(row => {
+      const {link, icon, caption} = rankingLink(row);
+      const item = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = caption;
+      link.append(icon, label);
+      item.append(link);
+      items.append(item);
+    });
     list.replaceChildren(items);
+    window.FPThemeRanking?.update(ranked, rankingLink);
   }
+  let refreshing = false;
   async function refresh() {
+    if (refreshing) return;
+    refreshing = true;
     try {
       const response = await fetch(endpoint,{headers});
-      if (response.ok) {
-        const rows=await response.json();
-        if (Array.isArray(rows)) render(rows);
-      }
-    } catch { /* Keep the last available icons during a network interruption. */ }
+      const rows = response.ok ? await response.json() : null;
+      if (Array.isArray(rows)) render(rows);
+      else window.FPThemeRanking?.unavailable(refresh);
+    } catch {
+      // Keep the last available icons during a network interruption.
+      window.FPThemeRanking?.unavailable(refresh);
+    } finally {
+      refreshing = false;
+    }
   }
   refresh();
   setInterval(() => { if (!document.hidden) refresh(); },60000);

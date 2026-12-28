@@ -179,6 +179,7 @@
     const atHome=category==='Alla'&&!q&&!pearlPage&&!browseAll;
     document.body.classList.toggle('std-home',atHome);document.body.classList.toggle('std-browsing',!atHome);
     home.hidden=!atHome;results.hidden=atHome;
+    window.FPParkHome?.sync(atHome,category);
     const categoryLinks = document.querySelectorAll(
       '.std-header [data-standard-category], .std-categories [data-standard-category]'
     );
@@ -255,7 +256,11 @@
     searchInput.value=entry.get('q');search();
   }
   const requestedSeason=entry.get('season');
-  if(['standard','christmas','halloween'].includes(requestedSeason)){
+  if(['standard','christmas','halloween','neon','standard-v2'].includes(requestedSeason)){
+    // A theme link applies once. Later choices must survive reloading this page.
+    const url=new URL(location.href);
+    url.searchParams.delete('season');
+    history.replaceState(history.state,'',url);
     document.getElementById('seasonPicker').click();
     document.querySelector(`[data-season-action="${requestedSeason}"]`)?.click();
   }

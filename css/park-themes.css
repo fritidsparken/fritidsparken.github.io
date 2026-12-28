@@ -1,0 +1,455 @@
+/* The picker must work in portrait, including in the original site header. */
+body.std-design .std-header .std-controls #seasonPicker {display:grid!important}
+body.std-design #seasonMenu:not([hidden]) {display:grid!important;overflow-y:auto;overscroll-behavior:contain}
+body.std-design #seasonMenu button {min-height:44px;font-size:16px}
+body.std-design #seasonMenu button[aria-pressed=true]::after {content:"✓";margin-left:auto}
+@media (max-width:480px) and (orientation:portrait) {
+  body.std-design.christmas .std-topbar > .std-plugg {font-size:0!important;gap:0!important}
+  body.std-design:not(.fp-v2,.fp-neon) .std-plugg img {width:24px;height:24px}
+  body.std-design:is(.halloween,.christmas) .std-controls {gap:1px}
+  body.std-design:is(.halloween,.christmas) .std-controls #halloweenSound {flex-basis:28px;width:28px;min-width:28px}
+}
+@media(max-width:375px) and (orientation:portrait) {
+  body.std-design:not(.fp-v2,.fp-neon) .std-topbar > .std-plugg {font-size:0!important;gap:0!important}
+  body.std-design.christmas > .std-header .std-topbar > .std-brand {font-size:0!important;gap:0!important}
+  body.std-design.christmas .std-topbar .fp-visitor-time {line-height:1}
+}
+@media(max-width:540px){
+  body.std-design .std-section-heading {flex-wrap:wrap}
+  body.std-design .std-section-heading h2 {min-width:0;overflow-wrap:anywhere}
+}
+body.std-design:not(.halloween,.christmas) .std-controls #seasonPicker {color:white}
+.park-brand,.park-nav,.park-landing,.park-all {display:none}
+body.std-design.fp-neon {
+  --bg:#050818;--paper:#0e1730;--ink:#f7f9ff;--muted:#c0cceb;--mint:#1f2c51;--green:#99ceff;
+  --line:#334979;--header:#040819;--tile-tint:#101836;--tile-mix:89%;--shadow:0 6px 20px #0004;
+  --gutter:clamp(16px,2.4vw,46px);
+  background:radial-gradient(ellipse at 60% 0,#1d1b452b,transparent 58%),var(--bg);
+}
+body.std-design.fp-v2 {
+  --bg:#edf3ff;--paper:#fff;--ink:#10163e;--muted:#384577;--mint:#eee9ff;--green:#6427cd;
+  --line:#dadeff;--header:#4badff;--shadow:0 6px 16px #232b8a23;
+  --gutter:clamp(16px,6.6vw,120px);
+  background:radial-gradient(ellipse at 0% 29%,#dde3ff,transparent 28%),radial-gradient(ellipse at 100% 20%,#eadbff,transparent 32%),var(--bg);
+}
+body.std-design:is(.fp-neon,.fp-v2) {color:var(--ink)}
+body.std-design:is(.fp-neon,.fp-v2) :focus-visible {outline:3px solid #feae29;outline-offset:3px}
+body.std-design:is(.fp-neon,.fp-v2) :is(.std-hero,.std-brand,.std-plugg,.std-games),
+body.std-design:is(.fp-neon,.fp-v2) .std-controls #theme {display:none!important}
+body.std-design:is(.fp-neon,.fp-v2) main.wrap {width:100%;margin:0 auto;padding:0 var(--gutter) 32px;max-width:1920px}
+body.std-design:is(.fp-neon,.fp-v2).std-home .park-landing {display:block}
+body.std-design:is(.fp-neon,.fp-v2).std-browsing :is(.park-all,.std-categories) {display:none}
+body.std-design:is(.fp-neon,.fp-v2).std-browsing .std-header .std-search-panel:not([hidden]) {
+  position:relative;inset:auto;margin:0 auto;width:min(760px,100%);border-radius:16px
+}
+body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar {
+  display:flex;flex-flow:row nowrap;justify-content:space-between;align-items:center;
+  gap:clamp(6px,1vw,18px)!important;padding:6px clamp(12px,2.6vw,48px);
+  background:transparent;box-shadow:none;max-width:1920px;min-height:60px;
+}
+body.std-design:is(.fp-neon,.fp-v2) .std-topbar::before {display:none}
+body.std-design.fp-neon .std-header {background:linear-gradient(90deg,#030613,#0b1027 75%,#060819);border-bottom:1px solid #2b3a5a}
+body.std-design.fp-v2 .std-header {background:linear-gradient(160deg,#2c9afa,#65bcff 63%,#96d4ff);box-shadow:0 3px 12px #163c9d35}
+.park-ico {width:1.28em;height:1.28em;flex:none;vertical-align:middle}
+.park-play,.park-heart,.park-star {fill:currentColor}
+body.std-design .std-header .park-brand {color:#fff;text-decoration:none}
+:is(.fp-neon,.fp-v2) .park-brand {
+  display:flex;align-items:center;gap:.32em;font-size:clamp(22px,2.16vw,40px);
+  line-height:1;font-weight:950;letter-spacing:-.04em;white-space:nowrap;flex:none
+}
+.park-brand small {font-size:.77em}
+.fp-neon .park-brand .park-play {fill:none;stroke-width:2.5;filter:drop-shadow(0 0 2px #08ceff) drop-shadow(0 0 5px #007bff)}
+.fp-v2 .park-brand {font-size:clamp(23px,2.4vw,44px);text-shadow:0 3px 0 #092688,0 5px 5px #00238580;-webkit-text-stroke:.13em #1743ac;paint-order:stroke fill}
+.fp-v2 .park-brand span {transform:skew(-6deg) rotate(-1deg)}
+.fp-v2 .park-brand .park-game {width:1.7em;height:1.42em;stroke:#0c62d9;fill:#fff;filter:drop-shadow(0 2px 0 #fff) drop-shadow(0 2px 2px #03247a)}
+.fp-v2 .park-brand .park-play,.fp-neon .park-brand .park-game,
+.fp-neon .link-home,.fp-v2 .park-nav .link-cup,.fp-neon .park-link .park-heart,
+.fp-v2 .park-link .park-friends,.park-nav .park-next,.fp-v2 .park-tiles .park-next,
+.fp-neon .park-tiles .park-link:last-child {display:none}
+:is(.fp-neon,.fp-v2) .park-nav {display:flex;align-items:center;justify-content:space-evenly;flex:1;gap:4px}
+.park-link {display:flex;align-items:center;justify-content:center;gap:.6em;border:0;background:none;color:inherit;font-weight:850;font-size:clamp(13px,1.02vw,19px);white-space:nowrap;min-height:44px}
+.park-nav .park-link {padding:.42em .76em;position:relative}
+.fp-neon .park-nav .park-link {color:#f5f6ff}
+.fp-neon .park-nav .park-ico {width:1.6em;height:1.6em}
+.fp-neon .park-nav .link-cup .park-cup {color:#ffcb33}
+.fp-neon .park-nav :is(.active,.featured,.park-link:hover) {text-shadow:0 0 10px #8f7aff}
+.fp-neon .park-nav :is(.active,.featured,.park-link:hover)::after {
+  content:"";height:4px;position:absolute;inset:auto 0 -7px;border-radius:4px;
+  background:#fff;box-shadow:0 0 4px 1px #7cb4ff,0 0 11px 2px #4f26ff,0 0 20px #d026ff;
+}
+.fp-v2 .park-nav {gap:clamp(5px,.72vw,12px);justify-content:center}
+.fp-v2 .park-nav .park-link,.fp-v2 .std-header-search {
+  border-radius:99px;color:#0c143b;background:linear-gradient(#fff,#e3e7ff);
+  border:2px solid #fff9;box-shadow:0 3px 7px #1037924a,inset 0 0 6px #fff;
+}
+.fp-v2 .park-nav .park-link {padding:.45em 1em;font-weight:950;gap:.4em}
+.fp-v2 .park-nav .park-game {color:#1077e8}
+.fp-v2 .park-nav .park-craft,.fp-v2 .park-nav .park-heart {color:#ed086b}
+.fp-v2 .park-nav .park-leaf {color:#128b27}
+.fp-v2 .park-nav .park-link:is(.active,:hover) {background:linear-gradient(#a644ff,#5110de);color:#fff;border-color:#fff;box-shadow:0 3px 8px #2b138e75,inset 0 0 7px #fff5}
+.fp-v2 .park-nav .park-link:is(.active,:hover) svg {color:inherit}
+body.std-design:is(.fp-v2,.fp-neon) .std-header .std-controls {margin:0;order:3;flex:none}
+body.std-design:is(.fp-v2,.fp-neon) .std-topbar .fp-visitor-tools {margin:0;order:2;min-width:0;flex:0 1 17%}
+body.std-design:is(.fp-v2,.fp-neon) .std-header .std-topbar .fp-visitor-tools .std-header-search {
+  display:flex;justify-content:flex-start;align-items:center;flex:1;gap:10px;overflow:hidden;
+  font-size:clamp(13px,.95vw,17px);font-weight:650;padding:0 14px;min-width:42px;width:auto;min-height:42px;height:42px;
+  border-radius:99px;white-space:nowrap
+}
+body.std-design.fp-neon .std-header-search {border:1.5px solid #5b71a3;background:linear-gradient(110deg,#0b1129,#172544)}
+body.std-design.fp-v2 .std-header-search {background:#fff;color:#3b4b83}
+:is(.fp-neon,.fp-v2) .std-header-search::after {content:"Sök spel, pyssel …";text-overflow:ellipsis;overflow:hidden}
+body.std-design:is(.fp-v2,.fp-neon) .std-header-search svg {width:21px;height:21px;flex:none}
+body.std-design:is(.fp-v2,.fp-neon) .std-header .std-search-panel:not([hidden]) {display:block;z-index:40}
+body.std-design:is(.fp-v2,.fp-neon) .std-controls #seasonPicker {background:#1150cb;color:#fff;border:1.5px solid #fff9;border-radius:50%;box-shadow:0 3px 7px #1037924a}
+body.std-design.fp-neon .std-controls #seasonPicker {background:#11132e;border:1.5px solid #cfacff;box-shadow:0 0 10px #7029fa75}
+.std-controls #seasonPicker svg {width:26px;height:26px}
+
+/* Wide banners and their real controls */
+.park-feature,.park-welcome {position:relative;margin-inline:calc(-1 * var(--gutter));color:white;overflow:hidden;isolation:isolate}
+.fp-neon .park-welcome,.fp-v2 .park-feature {display:none}
+.park-feature {
+  display:grid;align-items:center;min-height:clamp(283px,18.3vw,366px);padding:16px 7.6% 27px;
+  background:#070b20;border-radius:0 0 clamp(22px,3vw,58px) clamp(22px,3vw,58px);box-shadow:0 12px 30px #03041750;
+}
+.park-scene {position:absolute;inset:0 0 0 30%;z-index:-2;background-size:cover;background-position:center 47%}
+.park-scene.ski {inset:0;background-image:url(../assets/park-themes/ski.webp);background-position:53% 10%}
+.park-feature::before {position:absolute;content:"";inset:0;z-index:-1;background:linear-gradient(90deg,#020619e6,#020619ac 23%,#04092600 49%),linear-gradient(0deg,#02061e52,transparent 38%)}
+.park-feature:has(.park-scene:not(.ski))::before {background:linear-gradient(90deg,#050922 22%,#050922ee 30%,transparent 65%)}
+.park-story {max-width:38%;text-shadow:0 2px 5px #0009}
+.park-sticker {display:inline-flex;align-items:center;gap:.45em;color:white;background:#583e298c;border:1px solid #ffdc7f55;border-radius:30px;padding:3px 11px;text-transform:uppercase;letter-spacing:.035em;font-weight:900;font-size:clamp(12px,.85vw,16px)}
+.park-sticker svg {color:#ffd643;width:1.17em;height:1.17em}
+.park-story h1 {margin:6px 0 0;font-weight:950;line-height:1;letter-spacing:-.045em;font-size:clamp(42px,3.8vw,78px);transform:skew(-12deg) scaleX(1.09);transform-origin:left bottom}
+.park-story h1 small {font-weight:850;display:block;font-size:.55em;margin-top:3px;letter-spacing:-.025em}
+.park-story p,.park-tip p {margin:10px 0 16px;font-weight:650;line-height:1.24;font-size:clamp(15px,1.05vw,19px);color:inherit;max-width:34ch}
+.park-actions,.park-primary,.park-more {display:flex;align-items:center;gap:clamp(10px,1vw,18px)}
+.park-primary,.park-more,[data-park-info] {
+  justify-content:center;border-radius:20px;min-height:44px;font-size:clamp(16px,1.22vw,22px);font-weight:900;line-height:1.1;
+  background:linear-gradient(120deg,#6027b3,#122383);color:#fff;border:2px solid white;
+  padding:.62em 1.75em;box-shadow:-3px 0 10px 1px #a20dff,3px 0 10px 1px #0066ff,inset 0 0 10px #8454ff;
+}
+.park-primary .park-play {width:1.1em;height:1.1em}
+.park-more,[data-park-info] {border:1.5px solid #d5d9ffbd;box-shadow:inset 0 0 10px #c7d7ff40;background:#02072c80;font-size:clamp(14px,1vw,18px);font-weight:800}
+.park-info {width:min(420px,90vw);border-radius:24px;padding:26px;color:#fff;background:linear-gradient(125deg,#222050,#071029);border:1px solid #95a7ff;box-shadow:0 18px 80px #04061ddd}
+.park-info::backdrop {background:#020518bf}
+.park-info h2 {margin:4px 0}
+.park-info p {color:#e5e9ff}
+.park-info form {float:right}
+.park-info form button {width:42px;height:42px;border-radius:50%;background:#0003;border:1px solid #ffffff50;font-size:24px}
+.park-arrow {position:absolute;top:50%;transform:translateY(-50%);z-index:1;display:grid;place-items:center;padding:0;width:clamp(38px,3.2vw,58px);aspect-ratio:1;border:1px solid #9faeff42;border-radius:50%;color:white;background:#060a1de8;box-shadow:0 2px 10px #0002}
+.park-arrow .park-ico {width:55%;height:55%;stroke-width:2.7}
+.park-arrow[data-step="-1"] {left:1%}
+.park-arrow[data-step="1"] {right:1%}
+.park-pages {display:flex;justify-content:center}
+.park-feature .park-pages {position:absolute;bottom:2px;left:50%;transform:translateX(-50%)}
+.park-pages button {padding:0;background:none;border:0;width:27px;height:26px;display:grid;place-items:center}
+.park-pages button::after {content:"";width:9px;height:9px;border-radius:8px;background:#ffffffa8;box-shadow:0 1px 3px #01041688}
+.park-pages button[aria-pressed=true]::after {background:#fff;width:21px;box-shadow:0 0 6px #6a80ff}
+.park-welcome {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  background:#40a9ff url(../assets/park-themes/park.webp) center 40% / cover no-repeat;
+  min-height:min(22.7vw,436px);padding:1.1vw 0 4vw;
+}
+.park-welcome h1,.park-welcome p {margin:0;font-weight:950;text-shadow:0 3px 1px #072d9e,0 4px 8px #102e88;line-height:1.07;letter-spacing:-.035em;color:#fff}
+.park-welcome h1 {font-size:min(3.1vw,60px);-webkit-text-stroke:.12em #1651bd;paint-order:stroke fill}
+.park-welcome strong {display:block;font-weight:950;color:#ffdf36;letter-spacing:-.045em;font-size:1.4em;transform:rotate(-2deg);-webkit-text-stroke:.13em #1242ac;paint-order:stroke fill;text-shadow:0 3px #ec5023,0 5px #062f96,0 7px 10px #183175}
+.park-welcome p {margin:1vw 0 1.2vw;font-size:min(1.28vw,24px);text-shadow:0 2px 3px #00287d,0 0 7px #005ca7;letter-spacing:-.015em}
+.fp-v2 :is(.park-primary,.park-more) {color:white;background:linear-gradient(#ac44ff,#6918ed 65%,#6011db);box-shadow:0 4px 0 #49309563,0 6px 13px #242b8c5c,inset 0 1px 6px #fff9;border:3px solid #fff;border-radius:99px}
+.fp-v2 .park-welcome .park-primary {font-size:clamp(16px,1.45vw,28px);padding:.6em 1.45em;text-shadow:0 2px 3px #3c158a}
+
+/* The five illustrated shortcuts and the six raised pastel tabs. */
+.park-tiles {display:grid;position:relative;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(7px,.8vw,16px);margin:clamp(14px,1.3vw,26px) 0}
+.park-tiles .park-link {position:relative;overflow:hidden;border-radius:clamp(16px,1.6vw,32px);font-size:clamp(16px,1.52vw,28px);font-weight:950;letter-spacing:-.03em;line-height:1.04}
+.fp-neon .park-tiles .park-link {
+  min-height:clamp(100px,7.8vw,158px);align-items:end;padding:0 6px .52em;color:white;text-shadow:0 2px 6px #000,0 1px 5px #000;
+  border:1.5px solid var(--edge);
+  background:linear-gradient(transparent 46%,#04031a99 84%,#04031abb),var(--art) center / cover;
+  box-shadow:inset 0 0 18px color-mix(in srgb,var(--edge),transparent 65%),0 4px 16px #01061388
+}
+.link-game {--art:url(../assets/park-themes/games.webp);--edge:#6b94ff;--tab:#e2c0ff;--shade:#7019c5}
+.link-craft {--art:url(../assets/park-themes/paint.webp);--edge:#f776ca;--tab:#ffb6dd;--shade:#e60863}
+.link-leaf {--art:url(../assets/park-themes/explore.webp);--edge:#8bcc75;--tab:#bff59a;--shade:#0b942c}
+.link-friends {--art:url(../assets/park-themes/group.webp);--edge:#bb8cff;--tab:#ffcc87;--shade:#ed7705}
+.link-cup {--art:url(../assets/park-themes/trophy.webp);--edge:#ffb833;--tab:#b0dfff;--shade:#058ce1}
+.link-calendar,.link-star {--tab:#e6c1ff;--shade:#9613cf}
+.fp-neon .park-tiles .park-link svg:not(.park-next) {display:none}
+.fp-neon .park-tiles .park-next {position:absolute;right:5%;bottom:.5em;width:1em;height:1em;stroke-width:3}
+.fp-v2 .park-tiles {grid-template-columns:repeat(6,minmax(0,1fr));width:79%;gap:5px;margin:clamp(-58px,-3.8vw,-30px) auto 15px}
+.fp-v2 .park-tiles .park-link {
+  flex-direction:column;gap:3px;min-height:clamp(76px,5.7vw,107px);padding:4px;
+  color:color-mix(in srgb,var(--shade) 40%,#070925);font-size:clamp(14px,1.2vw,24px);
+  border:4px solid #fff;background:linear-gradient(110deg,#fff9,transparent 58%,#fff5),var(--tab);
+  box-shadow:0 4px 0 #c6bfe866,0 6px 12px #29139b33,inset 0 2px 14px #ffffffe0;
+}
+.fp-v2 .park-tiles .park-ico {color:var(--shade);width:2.1em;height:2.1em;filter:drop-shadow(0 1px 0 #fff) drop-shadow(0 2px 2px #452c8130);stroke-width:2.6px}
+.fp-v2 .park-tiles .park-game {transform:scaleX(1.25)}
+.fp-v2 .park-tiles .link-calendar::after {content:"🔒";position:absolute;right:7%;top:9%;font-size:.76em}
+
+/* Game shelves use the live hub. Native scrolling remains available. */
+.park-layout {display:grid;gap:clamp(12px,1vw,20px);position:relative}
+.park-layout>* {min-width:0}
+.fp-neon .park-layout {grid-template-columns:repeat(3,minmax(0,1fr))}
+.fp-neon .park-popular {grid-column:1/-1}
+.fp-neon .park-latest,.fp-v2 .park-tip {display:none}
+.fp-v2 .park-layout {grid-template-columns:minmax(0,1fr) clamp(293px,23vw,420px);grid-template-areas:"latest board" "popular time"}
+.fp-v2 .park-latest {grid-area:latest}
+.fp-v2 .park-popular {grid-area:popular}
+.fp-v2 .fp-board {grid-area:board}
+.fp-v2 .park-time {grid-area:time}
+.park-heading,.park-all {align-items:center;justify-content:space-between;gap:10px}
+.park-heading {display:flex;margin-bottom:10px}
+.park-heading h2,.park-all h2,.park-time h2,.park-tip h2 {display:flex;align-items:center;gap:.45em;font-size:clamp(21px,1.64vw,32px);line-height:1.14;margin:0;font-weight:950;letter-spacing:-.035em;color:inherit}
+.park-heading button,.park-all a {display:inline-flex;align-items:center;gap:6px;border:none;background:none;min-height:36px;font-size:clamp(13px,.94vw,17px);font-weight:800;padding:0}
+.park-heading button svg {width:1em}
+.fp-neon .park-heading .park-star,.park-latest .park-heading .park-star,.fp-v2 .park-popular .park-game {display:none}
+.fp-neon .park-heading .park-game,.fp-neon :is(.park-tip,.park-time) h2 svg {filter:drop-shadow(0 0 4px #713cff)}
+.fp-v2 .park-heading .park-game {order:1;color:#25348b}
+.fp-v2 .park-heading .park-star {color:#ffd328;stroke:#e78b12;stroke-width:1.5px}
+.fp-v2 .park-shelf {border-radius:26px;padding:10px clamp(10px,1vw,20px) 12px;background:linear-gradient(160deg,#fff,#f8f6ffba);box-shadow:var(--shadow);border:2px solid #fff9}
+.park-deck {position:relative}
+.park-track {
+  --per-page:6;--gap:clamp(7px,.7vw,13px);
+  position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% + var(--gap)) / var(--per-page) - var(--gap));
+  gap:var(--gap);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px
+}
+.park-track::-webkit-scrollbar {display:none}
+.park-game-card {
+  position:relative;isolation:isolate;display:flex;align-items:end;justify-content:center;text-align:center;padding:0 4% 4%;
+  min-width:0;aspect-ratio:1.8;background:#183670;border:1.5px solid #9db0e3;border-radius:clamp(13px,1.18vw,22px);
+  scroll-snap-align:start;overflow:hidden;color:#fff;text-shadow:0 2px 4px black,0 1px 5px black;
+  font-size:clamp(16px,1.26vw,25px);line-height:1.05;font-weight:950;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere
+}
+.park-game-card img,.park-game-card::after {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.park-game-card::after {content:"";z-index:-1;background:linear-gradient(transparent 36%,#05071c25 53%,#040723b5 95%)}
+.park-game-card[data-new]::before {content:attr(data-new);position:absolute;top:6%;right:5%;padding:3px 7px;border-radius:50px;border:2px solid white;color:white;background:#f50764;font-size:clamp(11px,.88vw,16px);text-shadow:0 1px 2px #720f56;box-shadow:0 2px 5px #0a072b50}
+body.std-design :is(.park-game-card,.park-track button):focus-visible {outline-offset:-4px}
+.park-deck .park-arrow {width:clamp(34px,2.7vw,48px)}
+.park-deck .park-arrow[data-step="-1"] {left:calc(-1 * var(--gutter) + 2px)}
+.park-deck .park-arrow[data-step="1"] {right:calc(-1 * var(--gutter) + 2px)}
+.fp-neon .park-track {margin-inline:9px}
+.fp-v2 .park-game-card {border:2px solid white;box-shadow:0 3px 4px #20276342;aspect-ratio:1.32;font-size:clamp(14px,1.02vw,20px);padding-bottom:6%}
+.fp-v2 .park-latest .park-track {--per-page:5;--gap:6px}
+.fp-v2 .park-latest .park-game-card {aspect-ratio:1.11;font-size:clamp(17px,1.38vw,26px)}
+.fp-v2 .park-deck .park-arrow {background:#fff;color:#342088;border:none}
+.fp-v2 .park-deck .park-arrow[data-step="-1"] {left:-19px}
+.fp-v2 .park-deck .park-arrow[data-step="1"] {right:-19px}
+.fp-v2 .park-pages {margin:1px 0 -7px}
+.fp-v2 .park-pages button::after {background:#c9cdea;box-shadow:none}
+.fp-v2 .park-pages button[aria-pressed=true]::after {background:#7c1af6;width:11px}
+.one-page .park-arrow,.one-page .park-pages {display:none}
+
+/* The real visitor clock and like button live in the together panel. */
+.park-time,.park-tip {
+  isolation:isolate;position:relative;display:flex;flex-direction:column;justify-content:space-evenly;gap:10px;overflow:hidden;align-items:start;
+  padding:clamp(14px,1.3vw,24px);min-height:174px;border:1px solid #8476c5;border-radius:21px;color:#fff;
+  background:linear-gradient(90deg,#0d0e35f5 4%,#221343b8 45%,transparent 80%),url(../assets/park-themes/sunset.webp) center 46% / cover
+}
+.park-tip {background:linear-gradient(90deg,#141b50 6%,#232658d4 43%,transparent 80%),url(../assets/park-themes/fox.webp) right 46% / 78% auto no-repeat,#131a50}
+.park-tip p {margin:0;width:52%}
+.park-time h2,.park-tip h2 {font-size:clamp(20px,1.45vw,27px);text-shadow:0 1px 4px #130a4d}
+.park-time .park-heart {color:#ff3572;stroke:#fff;stroke-width:1.3}
+.fp-neon .park-time .park-heart,.fp-v2 .park-time .park-friends {display:none}
+.park-tip .park-star {fill:none}
+.park-counters {display:flex;align-items:center;gap:6px}
+.park-counters #fpVisitorTime,.park-counters #fpSiteLike {color:#fff;border:1px solid #ffffff3b;background:#130b375c;min-height:42px}
+.park-counters #fpVisitorTime {padding:4px 9px}
+.park-counters #fpVisitorTime :is(span,small) {display:none}
+.park-counters #fpVisitorTime strong {font-family:inherit;font-weight:850;font-size:14px;white-space:normal;line-height:1.1}
+.park-counters #fpSiteLike {font-size:14px;flex-direction:row;padding:5px 8px}
+.park-more {min-height:38px;gap:7px;padding:.5em 1.25em}
+.park-more svg {width:1.1em}
+.fp-v2 .park-time {
+  border-radius:26px;box-shadow:var(--shadow);border:4px solid white;color:#161747;
+  background:linear-gradient(105deg,#ffdfed 4%,#eed0ffdf 38%,transparent 63%),url(../assets/park-themes/friends.webp) right bottom / auto 100% no-repeat,#deb4ff;
+}
+.fp-v2 .park-time h2 {color:#40127a;text-shadow:0 2px 2px #fff}
+.fp-v2 .park-counters {align-items:start;gap:4px;flex-direction:column}
+.fp-v2 .park-counters #fpVisitorTime,.fp-v2 .park-counters #fpSiteLike {background:#fff9;color:#3a1669;min-height:32px}
+.fp-v2 .park-counters #fpSiteLike svg {color:#ed1b6c}
+.fp-v2 .park-time .park-more {font-size:14px;padding:.48em .94em;line-height:1}
+:is(.fp-neon,.fp-v2) .park-all {display:flex;margin:30px 0 12px}
+.park-all,.park-time {scroll-margin-top:14px}
+.park-all a {color:var(--green)}
+body.std-design.fp-neon .std-categories>:is(button,a[data-origami-link]) {color:var(--ink);border:1px solid #34426c}
+body.std-design.fp-neon :is(.primary,.filter.active,.mandala-type.active,.std-results-heading button) {background:#5140c6;color:white}
+body.std-design.fp-neon .std-panel {border:1px solid var(--line);box-shadow:none}
+@media (hover:hover) {
+  .park-link,.park-arrow,.park-primary,.park-more,.park-game-card img {transition:transform .18s,filter .18s}
+  .park-tiles .park-link:hover {transform:translateY(-3px);filter:brightness(1.06)}
+  .park-game-card:hover img {transform:scale(1.07)}
+  :is(.park-more,.park-primary,.park-arrow,[data-park-info]):hover {filter:brightness(1.24)}
+  .park-heading button:hover,.park-all a:hover {text-decoration:underline}
+}
+
+/* Smaller screens keep the search and theme controls in the first row. */
+@media(max-width:1210px){
+  body.std-design.fp-v2 {--gutter:3vw}
+  .fp-v2 .park-tiles {width:90%}
+  .park-nav .park-link,.fp-v2 .park-nav .park-link {padding:.45em .7em;gap:.45em}
+  .fp-v2 .park-latest .park-track {--per-page:4}
+  .fp-v2 .park-popular .park-track {--per-page:5}
+  .fp-neon .park-track {--per-page:5}
+  .park-story {max-width:43%}
+  .park-story h1 {font-size:clamp(35px,3.8vw,46px)}
+  .fp-neon .park-tiles .park-next {display:none}
+}
+@media(max-width:1090px){
+  body.std-design:is(.fp-v2,.fp-neon) .std-topbar .fp-visitor-tools {flex:none}
+  body.std-design:is(.fp-v2,.fp-neon) .std-header .std-topbar .fp-visitor-tools .std-header-search {justify-content:center;flex:none;width:42px;padding:0}
+  .fp-neon .std-header-search::after,.fp-v2 .std-header-search::after {display:none}
+  .fp-v2 .park-tiles {width:96%}
+  .fp-v2 .park-tiles .park-link {border-width:3px}
+  .fp-v2 .park-latest .park-track {--per-page:3}
+  .fp-v2 .park-popular .park-track {--per-page:4}
+  .fp-neon .park-story {max-width:49%}
+  .fp-neon .park-actions button {padding:.64em 1.3em}
+  .park-counters #fpVisitorTime strong {font-size:12px}
+  .park-tip {background-size:cover}
+  .fp-neon .park-tiles .park-link {min-height:84px;font-size:16px}
+}
+@media(max-width:940px){
+  .park-nav .park-link,.fp-v2 .park-nav .park-link {font-size:12px;padding:.4em .65em;gap:.25em}
+  .fp-v2 .park-nav .link-home {display:none}
+  .fp-v2 .park-welcome {min-height:24vw}
+  .fp-v2 .park-welcome .park-primary {font-size:15px;min-height:37px;padding:.48em .92em}
+  .fp-v2 .park-welcome p {font-size:13px}
+  .fp-v2 .park-tiles {width:100%;margin-top:-26px}
+  .fp-v2 .park-tiles .park-link {font-size:13px;white-space:normal;min-height:74px;padding:4px 2px}
+  .fp-v2 .park-layout,.fp-neon .park-layout {grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:none}
+  .fp-v2 .park-layout>* {grid-area:auto}
+  .fp-v2 .park-latest,.fp-v2 .park-popular,.fp-neon .fp-board {grid-column:1/-1}
+  .fp-v2 .park-latest .park-track {--per-page:5}
+  .fp-v2 .park-popular .park-track {--per-page:5}
+  .fp-neon .park-track {--per-page:4}
+  .fp-neon .park-game-card {aspect-ratio:1.55}
+  .park-deck .park-arrow[data-step="-1"] {left:-15px}
+  .park-deck .park-arrow[data-step="1"] {right:-15px}
+  .fp-neon .park-story {max-width:54%}
+  .park-feature {padding-inline:8.5%;min-height:260px}
+  .park-scene.ski {background-position:45% 0}
+  .park-feature::before {background:linear-gradient(90deg,#020619e6,#0206199e 36%,transparent 63%)}
+  .fp-neon .park-tiles .park-link {font-size:15px;white-space:normal;min-height:88px}
+  .park-tip {background-size:auto,76% auto}
+  .fp-v2 .park-time {background-size:auto,90% auto}
+}
+@media(max-width:880px){
+  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar {padding:6px 14px;min-height:55px;gap:9px!important}
+  :is(.fp-neon,.fp-v2) .park-nav {display:none}
+  :is(.fp-neon,.fp-v2) .park-brand {margin-right:auto;font-size:clamp(21px,4.7vw,27px)}
+  .fp-v2 .park-nav .link-home {display:flex}
+  body.std-design:is(.fp-neon,.fp-v2).std-browsing .std-header .std-topbar {flex-wrap:wrap}
+  :is(.fp-neon,.fp-v2).std-browsing .park-nav {display:flex;order:4;flex:1 0 100%;justify-content:start;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+  .std-browsing .park-nav .park-link {flex:none;min-height:38px}
+  .park-story p {max-width:28ch}
+  .fp-neon .park-story {max-width:66%}
+  .park-scene.ski {background-position:39% 0}
+  .fp-neon .park-tiles .park-link {font-size:14px;min-height:78px}
+  .fp-v2 .park-tiles .park-link {font-size:13px}
+  .fp-v2 .park-welcome {min-height:27vw;background-size:112% auto}
+  .fp-v2 .park-welcome h1 {font-size:3.3vw}
+  .fp-v2 .park-welcome p {font-size:12px}
+  .fp-v2 .park-latest .park-track,.fp-v2 .park-popular .park-track {--per-page:4}
+  body.std-design:is(.fp-neon,.fp-v2) main.wrap .std-categories {grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .park-heading h2,.park-all h2 {font-size:20px}
+}
+@media(max-width:680px){
+  body.std-design.fp-v2,body.std-design.fp-neon {--gutter:14px}
+  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar {padding:5px 12px}
+  body.std-design:is(.fp-v2,.fp-neon) .std-header .std-topbar .fp-visitor-tools .std-header-search,
+  body.std-design:is(.fp-v2,.fp-neon) .std-controls #seasonPicker {height:40px!important;width:40px!important;min-width:40px!important;flex-basis:40px!important}
+  .park-feature {min-height:265px;padding:14px 7% 32px;border-radius:0 0 24px 24px;align-items:end}
+  .park-feature::before {background:linear-gradient(90deg,#060921c9,transparent 72%),linear-gradient(0deg,#020721ef,transparent 88%)}
+  .park-feature:has(.park-scene:not(.ski))::before {background:linear-gradient(90deg,#050922 10%,#050922c4 35%,transparent 76%),linear-gradient(0deg,#020721ec,transparent 80%)}
+  .park-scene.ski {background-position:37% top}
+  .fp-neon .park-story {max-width:80%}
+  .park-story h1 {font-size:34px}
+  .park-story p {font-size:14px;margin:9px 0 13px;width:75%;max-width:30ch}
+  .park-feature>.park-arrow {top:auto;bottom:8px;transform:none;width:35px}
+  .park-feature>.park-arrow[data-step="-1"] {left:auto;right:57px}
+  .park-feature>.park-arrow[data-step="1"] {right:14px}
+  .park-feature .park-pages {left:6.5%;bottom:3px;transform:none}
+  .fp-v2 .park-welcome {min-height:217px;padding:12px 0 39px;background-size:auto 100%;background-position:center top}
+  .fp-v2 .park-welcome h1 {font-size:4vw}
+  .fp-v2 .park-welcome p {max-width:24ch;margin:9px 0}
+  .fp-v2 .park-tiles {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:-22px}
+  .fp-v2 .park-tiles .park-link {min-height:72px;font-size:14px}
+  .fp-neon .park-tiles {grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+  .fp-neon .park-tiles .park-link {grid-column:span 2;font-size:15px;padding-bottom:6px;min-height:clamp(74px,17vw,89px)}
+  .fp-neon .park-tiles :is(.link-friends,.link-cup) {grid-column:span 3}
+  .fp-neon .park-tiles .park-link {background-position:center,center 0;background-size:auto,auto 89%;background-repeat:no-repeat;background-color:#080c1e}
+  .fp-neon .park-layout,.fp-v2 .park-layout {grid-template-columns:minmax(0,1fr)}
+  .fp-neon .park-track,.fp-v2 .park-latest .park-track,.fp-v2 .park-popular .park-track {--per-page:3}
+  .fp-v2 .park-shelf {border-radius:19px;padding:6px 9px 11px}
+  .fp-v2 .park-deck .park-arrow[data-step="-1"] {left:-18px}
+  .fp-v2 .park-deck .park-arrow[data-step="1"] {right:-18px}
+  .fp-neon .park-track {margin-inline:2px}
+  .fp-neon .park-deck .park-arrow[data-step="-1"] {left:-12px}
+  .fp-neon .park-deck .park-arrow[data-step="1"] {right:-12px}
+  .park-heading {gap:4px;margin-bottom:6px}
+  .park-heading h2,.park-all h2 {font-size:19px;gap:6px}
+  .fp-neon .park-heading h2 svg {display:none}
+  .park-heading button,.park-all a {font-size:12px;gap:2px}
+  .fp-v2 .park-time {background-size:auto,auto 118%}
+  .fp-neon .park-tip {background-size:auto,auto 116%}
+  .fp-v2 .park-time,.fp-neon .park-time,.fp-neon .park-tip {padding:18px}
+  .park-counters #fpVisitorTime strong {font-size:14px}
+  .fp-v2 .park-counters #fpVisitorTime strong {max-width:17ch}
+  body.std-design:is(.fp-neon,.fp-v2) main.wrap .std-categories {grid-template-columns:repeat(3,minmax(0,1fr));padding:8px;gap:6px}
+  body.std-design:is(.fp-neon,.fp-v2) main.wrap .std-categories >button {min-height:90px}
+  .park-all {flex-wrap:wrap}
+}
+@media(max-width:510px){
+  .park-feature {min-height:299px;padding:16px 5.2% 46px}
+  .park-feature>.park-arrow {bottom:9px}
+  .park-feature .park-pages {left:5%;bottom:12px}
+  .park-scene.ski {background-position:43% 0;background-size:auto 84%;background-repeat:no-repeat}
+  .park-feature::before {background:linear-gradient(90deg,#050620c7 0%,transparent 75%),linear-gradient(0deg,#050924 8%,#050924f5 15%,#05092490 36%,transparent 70%)}
+  .park-scene:not(.ski) {background-position:center 25%}
+  .park-story h1 {font-size:clamp(30px,8.5vw,39px);transform:skew(-10deg)}
+  .park-story p {width:100%;max-width:27ch}
+  .fp-neon .park-story {max-width:100%}
+  .park-sticker {font-size:11px}
+  .fp-neon .park-actions button {padding:.65em 1.18em}
+  .fp-v2 .park-welcome {
+    min-height:235px;justify-content:end;padding:0 0 36px;background-size:151% auto;background-position:center top;
+    background-repeat:no-repeat;background-color:#3599f9;
+  }
+  .fp-v2 .park-welcome::after {
+    content:"";position:absolute;inset:0;z-index:-1;
+    background:linear-gradient(0deg,#3b9dfc 0%,#3b9dfc calc(100% - 35.4vw),transparent calc(100% - 17vw))
+  }
+  .fp-v2 .park-welcome h1 {font-size:clamp(23px,6.1vw,30px);margin-top:19vw}
+  .fp-v2 .park-welcome p {font-size:13px;max-width:none;line-height:1.3;margin:10px 0 11px}
+  .fp-v2 .park-welcome .park-primary {min-height:44px;font-size:16px}
+  .fp-v2 .park-tiles .park-link {font-size:clamp(12px,3.5vw,15px)}
+  .fp-v2 .park-popular .park-track,.fp-v2 .park-latest .park-track,.fp-neon .park-track {--per-page:2}
+  .fp-neon .park-game-card {aspect-ratio:1.34}
+  .park-heading h2 {font-size:clamp(16px,4.65vw,20px)}
+  .park-all h2 {font-size:18px}
+  .fp-v2 .park-counters #fpVisitorTime strong {max-width:14ch}
+  .fp-v2 .park-time {background-size:auto,auto 94%}
+}
+@media(max-width:370px){
+  body.std-design:is(.fp-neon,.fp-v2) .std-header .std-topbar {padding:5px 8px;gap:6px!important}
+  :is(.fp-neon,.fp-v2) .park-brand {font-size:19px}
+  .fp-v2 .park-tiles .park-link {font-size:12px}
+  .fp-neon .park-tiles .park-link {font-size:14px}
+  .park-heading button {font-size:11px}
+  .park-all a img {display:none}
+  .park-all a {font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .park-link,.park-arrow,.park-primary,.park-more,.park-game-card img {transition:none}
+}
+@media(max-width:600px) {
+  :is(.fp-neon,.fp-v2).std-browsing .park-nav {
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;overflow:visible
+  }
+  :is(.fp-neon,.fp-v2).std-browsing .park-nav .park-link {
+    min-width:0;flex-direction:column;white-space:normal;height:56px;padding:3px 1px;
+    font-size:clamp(10px,2.7vw,13px);line-height:1.04;gap:3px;letter-spacing:-.03em;border-radius:13px;
+  }
+  .fp-v2.std-browsing .park-nav .park-link {border-width:1px}
+  .fp-neon .park-nav :is(.active,.featured,.park-link:hover)::after {bottom:-3px}
+  .std-browsing .park-nav .park-link span {min-height:2.08em;display:grid;align-content:center}
+}
+body.std-design.fp-neon .std-inspiration button {background:#5140c6}
