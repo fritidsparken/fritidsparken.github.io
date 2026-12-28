@@ -489,19 +489,19 @@ body.std-design.fp-neon .std-inspiration button {background:#5140c6}
 .fp-category-neon {display:none}
 body.fp-neon .fp-category-neon {display:inline}
 body.fp-neon .fp-category-light {display:none}
-.fp-v2 .park-tiles .link-game .fp-game-category-art {
+.fp-v2 .park-tiles .park-link .fp-category-art {
   width:2.5em;height:2.5em;transform:none;
   filter:drop-shadow(0 2px 3px #26417b44);
 }
-.fp-neon .park-tiles .link-game {
+.fp-neon .park-tiles :is(.link-game,.link-craft,.link-cup) {
   flex-direction:column;justify-content:center;align-items:center;gap:0;
   background:radial-gradient(ellipse at 50% 35%,#164e83 0%,#17254b 38%,#080d23 88%);
 }
-.fp-neon .park-tiles .park-link.link-game .fp-game-category-art {
+.fp-neon .park-tiles .park-link svg.fp-category-art {
   display:block;width:clamp(47px,5.6vw,90px);height:clamp(47px,5.6vw,90px);
   filter:drop-shadow(0 0 5px #00d9ff55);
 }
-.park-tiles .fp-game-category-art {overflow:visible}
+.park-tiles .fp-category-art {overflow:visible}
 .park-tiles .fp-category-motion {
   transform-box:view-box;transform-origin:center;
   animation:fp-category-game-float 2.8s ease-in-out infinite;

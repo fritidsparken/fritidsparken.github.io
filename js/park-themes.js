@@ -31,8 +31,10 @@
     ['friends', 'Tid tillsammans', 'data-park-target="park-time"'],
     ['cup', 'Topplistor', 'data-park-target="fp-board"']
   ];
+  const categoryArt = {game:'spel',craft:'pyssel',cup:'topplistan'};
+  const categoryIcon = key => categoryArt[key] ? `<svg class="park-ico park-${key} fp-category-art" aria-hidden="true" viewBox="0 0 100 100"><g class="fp-category-motion"><image class="fp-category-light" href="./assets/category-icons/${categoryArt[key]}-light.webp" width="100" height="100"/><image class="fp-category-neon" href="./assets/category-icons/${categoryArt[key]}-neon.webp" width="100" height="100"/></g></svg>` : icon(key);
   const navButton = ([key, label, action]) => button(action,label,
-    (key==='game'?'<svg class="park-ico park-game fp-game-category-art" aria-hidden="true" viewBox="0 0 100 100"><g class="fp-category-motion"><image class="fp-category-light" href="./assets/category-icons/spel-light.webp" width="100" height="100"/><image class="fp-category-neon" href="./assets/category-icons/spel-neon.webp" width="100" height="100"/></g></svg>':icon(key))+(key==='friends'?icon('heart'):'')+`<span>${label}</span>`+icon('next'),'park-link link-'+key);
+    categoryIcon(key)+(key==='friends'?icon('heart'):'')+`<span>${label}</span>`+icon('next'),'park-link link-'+key);
   const coloring = ['star','Färglägga','data-standard-category="Mandala"'];
   header.insertAdjacentHTML('afterbegin',`
     <a class="park-brand" href="/" data-standard-category="Alla">${icon('play')}${icon('game')}<span>Fritidsparken<small>.se</small></span></a>`);
