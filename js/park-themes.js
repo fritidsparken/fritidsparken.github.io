@@ -37,7 +37,9 @@
   const dec = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',month:'numeric'}).format(new Date())==='12';
   const sixth = dec ? ['calendar','Julkalender','data-park-calendar'] : ['star','Färglägga','data-standard-category="Mandala"'];
   header.insertAdjacentHTML('afterbegin',`
-    <a class="park-brand" href="/" data-standard-category="Alla">${icon('play')}${icon('game')}<span>Fritidsparken<small>.se</small></span></a>
+    <a class="park-brand" href="/" data-standard-category="Alla">${icon('play')}${icon('game')}<span>Fritidsparken<small>.se</small></span></a>`);
+  const lastBrand = header.querySelector('.std-plugg') || header.querySelector('.park-brand');
+  lastBrand.insertAdjacentHTML('afterend',`
     <nav class="park-nav" aria-label="Huvudmeny">${[['home','Hem','data-standard-category="Alla"'],...links].map(navButton).join('')}</nav>`);
   const portal = document.createElement('div');
   portal.className='park-landing';
@@ -87,7 +89,7 @@
   all.className='park-all';
   all.id='park-all';
   all.tabIndex=-1;
-  all.innerHTML='<h2>Alla aktiviteter</h2><a href="https://pluggparken.se/"><img src="./assets/pluggparken-icon.svg" width="26" height="26" alt="">Pluggparken.se ↗</a>';
+  all.innerHTML='<h2>Alla aktiviteter</h2>';
   categories.parentElement.before(portal,all);
   const search=header.querySelector('.std-header-search');
   const searchPanel=document.querySelector('.std-search-panel');

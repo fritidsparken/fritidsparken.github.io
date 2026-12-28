@@ -11,7 +11,7 @@ const categories=[
 ["Roliga snacks","food",[
 ["Popcorn","🍿"],["Pommes frites","🍟"],["Hamburgare","🍔"],["Tårta","🎂"],["Marshmallow","🍡"],["Kaka","🍪"],["Chokladkaka","🍫"],["Munk med strössel","🍩"],["Citron","🍋"],["Vattenmelon","🍉"]]],
 ["Magiska motiv","magic",[
-["Enhörning","🦄"],["Drakunge","🐲"],["Sjöjungfru","🧜"],["Trollstav","🪄"],["Sagoslott","🏰"],["Regnbågsmoln","🌈"],["Magisk svamp","🍄"],["Älva","🧚"],["Robotmonster","🤖"],["Slime","🟢"]]],
+["Enhörning","🦄"],["Drakunge","🐲"],["Sjöjungfru","🧜"],["Trollstav","🪄"],["Sagoslott","🏰"],["Regnbågsmoln","☁️"],["Magisk svamp","🍄"],["Älva","🧚"],["Robotmonster","🤖"],["Slime","🟢"]]],
 ["Havets djur","sea",[
 ["Bläckfisk","🐙"],["Manet","🪼"],["Sjöstjärna","⭐"],["Krabba","🦀"],["Haj","🦈"],["Sjöhäst","🐠"],["Val","🐳"],["Tropisk fisk","🐠"],["Säl","🦭"],["Korall","🪸"]]],
 ["Fordon och fart","vehicle",[
