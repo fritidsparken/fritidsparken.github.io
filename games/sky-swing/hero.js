@@ -136,8 +136,8 @@ async function createHero(){
  weave.x+=.5*mod(floor(weave.y),2.);
  float mesh=1.-smoothstep(.18,.44,length(fract(weave)-.5));
  cloth*=1.-fine*mesh*(.09+.18*armor);
- // Collar occlusion, curved panel edges and more matte knee and forearm guards.
- cloth*=1.-.39*exp(-abs(y-1.501)*19.-x*5.7);
+ // Neck shading, curved panel edges and more matte knee and forearm guards.
+ cloth*=1.-.18*exp(-abs(y-1.54)*28.-x*5.7);
  cloth*=1.-.23*armor;
  float metal=sat(mark+trim);
  float padding=sat(panel);
@@ -184,35 +184,6 @@ async function createHero(){
  }`,fragmentShader:'uniform float wet,night;void main(){gl_FragColor=vec4(.05,.07,.10,.41*(1.-wet*.76)*(1.-night*.7));}'});
  const cast=new T.SkinnedMesh(geo,castMat);cast.bind(body.skeleton,body.bindMatrix);cast.frustumCulled=false;body.add(cast);
 
- const cloth=new T.ShaderMaterial({side:T.DoubleSide,uniforms:colors,
- vertexShader:`
- varying vec3 normalW,world;varying vec2 v;
- void main(){
-  normalW=mat3(modelMatrix)*normal;v=uv;
-  world=(modelMatrix*vec4(position,1.)).xyz;
-  gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
- }`,
- fragmentShader:outdoor+`
- varying vec3 normalW,world;varying vec2 v;uniform vec3 gold;
- void main(){
-  vec3 n=normalize(normalW)*(gl_FrontFacing?1.:-1.);
-  float key=shadowAt(world,n)*max(0.,dot(ray,n));
-  float border=1.-smoothstep(.018,.066,min(v.x,1.-v.x));
-  float rib=sin(v.x*25.+v.y*2.);
-  float piping=1.-smoothstep(.02,.04,abs(v.y-.076));
-  vec3 col=gold*(.17+.74*lightAt(n,key,.62)+.15*night)*(.96-.19*border+.045*cos(v.x*12.56));
-  col*=.96+.054*rib-.31*piping;
-  col+=gold*(.27*night+.19*border)+vec3(1.,.76,.36)*.32*piping;
-  col+=.14*gold*pow(1.-abs(clamp(dot(n,normalize(cameraPosition-world)),-1.,1.)),3.);
-  col+=sunColor*key*pow(max(0.,dot(n,normalize(ray+normalize(cameraPosition-world)))),20.)*.11;
-  gl_FragColor=vec4(col,1.);
- }`});
- const tails=[];
- for(let j=0;j<2;j++){
-  const collar=new T.Mesh(new T.TorusGeometry(.105+j*.006,.032,12,48),cloth);
-  collar.position.set(0,.40+j*.042,-.01);collar.rotation.set(Math.PI/2+.24,j*.1,j*.11);collar.position.y-=.206;chest.add(collar);
-  const g=new T.PlaneGeometry(1,1,4,22),mesh=new T.Mesh(g,cloth);mesh.frustumCulled=false;mesh.layers.enable(2);mesh.position.y=-.206;chest.add(mesh);tails.push(scarfSolver(g,j,chest))
- }
  function dress(i){let [,a,b,c]=suits[i];for(let [k,v] of Object.entries({base:a,gold:b,light:c}))colors[k].value.set(v).convertLinearToSRGB()}
  dress(settings.suit);
  let stride=0,look=0,sitWeight=0,bank=0;
@@ -268,7 +239,6 @@ async function createHero(){
    turn(elbow,ex+tuck*.86,0,0);turn(hand,grip?.4:-.06,0,s*.035)
   }
   pivot.updateMatrixWorld(true);
-  for(const update of tails)update(dt,h,menu);
   return limbs[+(rope?.side===1)].hand.localToWorld(V(.05*(rope?.side||-1),-.045,.0))
  }
  return {pose,dress,pivot}

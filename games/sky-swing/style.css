@@ -10,7 +10,7 @@ button{display:flex;align-items:center;justify-content:center;gap:.56em;transiti
 button:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 svg{width:1.16em;height:1.16em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 button:active{transform:scale(.94)}button:disabled{opacity:.6;cursor:default}
-#load{background:linear-gradient(0deg,#0e0e2b 4%,transparent 89%),url(cover.webp) center/cover;display:flex;align-items:center;justify-content:end;flex-direction:column;gap:12px;padding-bottom:7vh}
+#load{background:linear-gradient(0deg,#0e0e2b 4%,transparent 89%),url(cover.webp?v=6) center/cover;display:flex;align-items:center;justify-content:end;flex-direction:column;gap:12px;padding-bottom:7vh}
 #load div{font:italic 900 clamp(40px,10vw,118px)/1 Arial;letter-spacing:-.08em}#load b{color:var(--gold)}
 #load span{color:var(--sky)}#load a{font-size:15px}
 #home{background:linear-gradient(96deg,#090824eb 0,#100d2e99 30%,transparent 62%),linear-gradient(0deg,#0b0b29a8,transparent 21%);animation:fade .45s}
