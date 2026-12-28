@@ -21,14 +21,17 @@ const ambient=new T.HemisphereLight(0xfffaff,0xb6b8ff,1.35),sun=new T.Directiona
 scene.add(ambient,sun);
 const themes=[
  ['Soluppgång',0x5684ae,0xffd5a5,0xc0ad9e,0xffc183,0x8994ac,.29,.07],
- ['Klar dag',0x3886c7,0xf6ebd9,0xc3ced4,0xffedcf,0xaec1e2,1.04,0],
+ ['Klar dag',0x2279cb,0xffe6c6,0xb0ccdf,0xffedcf,0xaec1e2,1.04,0],
  ['Solnedgång',0x5c6286,0xffb489,0xc59483,0xffa364,0x8981a1,.20,.30],
- ['Neonnatt',0x071329,0x595675,0x3c465e,0x73a8ef,0x444867,.42,1]
+ ['Neonnatt',0x060d27,0x854d86,0x313e6a,0x73a8ef,0x424e76,.42,1]
 ];
-const U={bays:{value:baysTex},grain:{value:grainTex},blocks:{value:null},quality:{value:settings.quality},texelSize:{value:0},clock:{value:0},cloud:{value:skyTex},ray:{value:V()},fog:{value:0},wet:{value:0},night:{value:0},reflection:{value:1},shadeTex:{value:null},shadowMat:{value:new T.Matrix4()},shadowOn:{value:0}};
+const U={
+ mirrorMap:{value:null},mirrorVP:{value:new T.Matrix4()},mirrorOn:{value:0},mirrorPass:{value:0},planeY:{value:0},
+ travel:{value:V()},emissiveMap:{value:null},
+ bays:{value:baysTex},grain:{value:grainTex},blocks:{value:null},quality:{value:settings.quality},texelSize:{value:0},clock:{value:0},cloud:{value:skyTex},ray:{value:V()},fog:{value:0},wet:{value:0},night:{value:0},reflection:{value:1},shadeTex:{value:null},shadowMat:{value:new T.Matrix4()},shadowOn:{value:0}};
 for(let k of ['topColor','horizon','haze','sunColor','shade'])U[k]={value:new T.Color()};
 const sky=new T.Mesh(new T.SphereGeometry(4100,40,26),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:U,
- vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
  fragmentShader:outdoor+'varying vec3 dir;void main(){gl_FragColor=vec4(skyColor(normalize(dir)),1.);}'}));
 sky.renderOrder=10;scene.add(sky);
 const cityMat=new T.ShaderMaterial({uniforms:U,
@@ -61,8 +64,8 @@ screen.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:po
  if(quality>0.){
   vec3 bloom=vec3(0.);
   for(int i=0;i<8;i++){if(quality<1.5&&i==4)break;float a=float(i)*2.39996;vec2 q=vec2(cos(a),sin(a))*pixel*(float(i)+1.)*1.52;
-   vec3 tap=texture2D(tex,st+q).rgb;bloom+=max(tap-.81,0.);}
-  c+=bloom*.049;
+   vec3 tap=texture2D(tex,st+q).rgb;bloom+=max(tap-.69,0.)*smoothstep(.72,.99,max(tap.r,max(tap.g,tap.b)));}
+  c+=bloom*.081;
   if(quality>1.5&&sunUV.z>.0){
     vec2 dir=sunUV.xy-st;float shafts=0.;
     for(int j=0;j<7;j++){
@@ -81,11 +84,6 @@ screen.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:po
  c=(c-.4)*1.045+.40;
  c*=1.025-.26*r;
  c+=.007*(noise(gl_FragCoord.xy)-.5);
- if(wet>.5){
- vec2 a=vec2(st.x*126.+st.y*17.,st.y*14.+t*12.);
- float drop=noise(floor(a));
- float line=abs(fract(a.x)-.5)/max(fwidth(a.x),.001);
- c+=vec3(.65,.83,1.)*step(.88,drop)*(1.-smoothstep(.0,.91,line))*pow(fract(a.y),2.)*.38;}
  gl_FragColor=vec4(c,1.);}` })));
 let shadowAngle=-1,shadows,shadowCam=new T.OrthographicCamera(-2180,2180,1630,-1630,1,5600),depthMat=new T.MeshBasicMaterial({side:T.DoubleSide});
 function environment(){
@@ -123,10 +121,13 @@ function resize(){
  if(target.samples!==aa){target.dispose();target.samples=aa}
  post.pixel.value.set(1/w,1/h);post.quality.value=q;
 }
+let weather;
 function draw(speed,ms){
  let light=U.ray.value.clone().multiplyScalar(2600).add(camera.position).project(camera);
  post.sunUV.value.set(.5+.5*light.x,.5+.5*light.y,light.z<1?(1-U.night.value)*(1-U.wet.value):0);
  U.clock.value=time;sky.position.copy(camera.position);post.speed.value=smooth(24,56,speed);
+ if(!weather){U.emissiveMap.value=officeLights();weather=createWeather()}
+ weather();
  renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(screen,ortho);
  avg=lerp(avg,ms,.055);
  if(++samples%110===0){

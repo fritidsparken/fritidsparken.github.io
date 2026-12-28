@@ -56,7 +56,7 @@ class Batch{
    let j=(i+1)%profile.length;
    this.quad(base[i],base[j],top[j],top[i],col,mode,Math.max(1,Math.round(base[i].distanceTo(base[j])/(mode==3||mode==19?3.05:3.52))),Math.max(1,Math.round(h/3.45)),Math.floor(x+z+i*17))
   }
-  if(b){for(let i=0;i<8;i+=2)this.quad(top[i],top[i+1],top[(i+2)%8],V(x,y+h,z),roof,5)}
+  if(b){for(let i=0;i<8;i+=2)this.quad(top[i],top[i+1],top[(i+2)%8],V(x,y+h,z),roof,mode===23?23:5)}
   else this.quad(...top,mode===0||mode===6?col:roof,(mode>0&&mode<5)||mode>=17?5:mode)
  }
  beam(a,b,w,c,mode=0){
@@ -112,6 +112,42 @@ function sign(x,y,z,w){
  c.font='bold 21px sans-serif';c.fillStyle='white';c.fillText('★    C I T Y    L I G H T S    ★',256,187);
  let tex=new T.CanvasTexture(can);tex.colorSpace=T.SRGBColorSpace;
  let m=new T.Mesh(new T.PlaneGeometry(w,w*.4375),new T.MeshBasicMaterial({map:tex}));m.position.set(x,y,z);scene.add(m);m.userData.ad=true;signs.push(m)
+}
+// Tapered ribs and illuminated mullions sit against the existing stepped crown.
+// The same lot always gets the same profile, without advancing the course RNG.
+function swingTowerRibs(x,z,w,d,y,h,cut,tint){
+ const count=3+Math.floor(detailSeed(z+12,x)*4);
+ for(const side of [-1,1])for(const axis of [0,1]){
+  const half=(axis?d:w)*.5-cut;
+  const point=(along,rise,out)=>axis?V(x+side*(w*.5+out),y+rise,z+along):V(x+along,y+rise,z+side*(d*.5+out));
+  for(let i=0;i<=count;i++){
+   const off=half*(2*i/count-1);
+   const shift=off*(.83+.14*detailSeed(z,x));
+   F.beam(point(off,0,.12),point(shift,h,.12),.29,0x939fa8,15);
+   if(i===0||i===count||i*2===count)
+    F.beam(point(off,.09,.29),point(shift,h-.1,.29),.105,tint,14)
+  }
+  F.beam(point(-half,h*.86,.07),point(half,h*.86,.07),.19,0x404963,15)
+ }
+}
+// A distant shoreline closes the horizon beyond the playable islands.
+function skylineBanks(){
+ for(const side of [-1,1]){
+  const batch=new Batch();
+  batch.slab(0,-4,side*1480,5420,7,410,0x566a7c);
+  for(let i=-49;i<=49;i++){
+   const r=detailSeed(i,side+9),x=i*54,z=side*(1360+245*r);
+   const w=30+22*r, h=32+Math.pow(detailSeed(i,side*27),2)*195+104*Math.pow(Math.sin(i*.27+.9),6);
+   const tint=r>.5?0x476483:0x70849b;
+   batch.slab(x,2,z,w,h-4,49,tint,3);
+   batch.slab(x,2,side*(1316+r*27),54.1,10+detailSeed(i,side)*37,70,0x677a89,2);
+   if(h>119){
+    batch.slab(x,h-2,z,w*.76,h*.09,36,tint,4);
+    if(r>.57)batch.slab(x,h*1.09-2,z,2,h*.2,2,0x61748d)
+   }
+  }
+  const bank=batch.finish();bank.layers.disable(1);bank.renderOrder=3
+ }
 }
 function tower(x,z,w,d,H,style){
  const older=style<3,tint=pick(older?stone:glass),edge=pick([0x474543,0x696660,0x889399,0xbca897]),light=pick(neon),
@@ -170,6 +206,17 @@ function tower(x,z,w,d,H,style){
    }
    B.slab(x,top-1.1,z,w+.34,.23,d+.34,0x474643,0,b);
   }
+  if(!older&&top-y>25&&r>.24){
+   // Slim fins overlap the joints on the outside of glass bays.
+   for(const side of [-1,1]){
+    const len=(w-2*b)*.5;
+    for(const dir of [-1,1]){
+     const X=x+dir*len;
+     F.slab(X,y,z+side*(d*.5+.15),.62,top-y,.37,0x657484,15);
+     F.slab(X,y+.38,z+side*(d*.5+.37),.14,top-y-.93,.12,light,14)
+    }
+   }
+  }
   if(i===0&&older){
    for(let q=6;q<top-2;q+=(top-y)/Math.max(1,Math.round((top-y)/3.45))*4)F.slab(x,q,z,w+.4,.26,d+.4,edge,0,b);
    let X=x+w*.19,Z=z+d*.5+.67;
@@ -188,6 +235,7 @@ function tower(x,z,w,d,H,style){
   for(let n=0;n<3;n++){
    const k=[.69,.55,.44][n],y=H+n*height/3;
    B.slab(x,y,z,w*k,height/3,d*k,col,4,b*k);
+   swingTowerRibs(x,z,w*k,d*k,y,height/3,b*k,light);
    B.slab(x,y+height/3-.31,z,w*k+.09,.23,d*k+.09,light,14,b*k);
    addBuilding(x,z,w*k,d*k,y,y+height/3,b*k)
   }
@@ -267,8 +315,13 @@ async function build(){
  }
  B=new Batch();B.slab(0,0,28,12,142,13,0xbab5a8,4,2.6);addBuilding(0,28,12,13,0,142,2.6);
  for(let y of [122,133,138,141.6])B.slab(0,y,28,12.4,.4,13.4,0x84bccc,14,2.7);
- for(let n=0;n<3;n++)B.slab(0,142+n*.015,28,11-n, .013,12-n,n===1?0xffba39:0x5a5d60,n===1?6:0,2);
- B.finish();
+ for(let n=0;n<3;n++)B.slab(0,142+n*.015,28,11-n, .013,12-n,n===1?0xffba39:0x5a5d60,n===1?6:n===2?23:0,2,0x566779);
+ // Inset perimeter lamps sit below the pad markings and the foot shadow.
+ for(const side of [-1,1])for(let n=0;n<6;n++){
+  const X=side*(.6+n*.45);
+  B.slab(X,142.02,21.82,.38,.032,.12,n===5?0xffaf3f:0x61edff,6)
+ }
+ B.finish();skylineBanks();
  const saved=seed;
  for(const bridge of bridges)suspension(bridge);
  await districts();seed=saved;distantBlocks();

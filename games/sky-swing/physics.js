@@ -222,7 +222,7 @@ function simulate(dt){
 }
 function frameCamera(dt,menu){
  if(menu){
-  const a=-.087+Math.sin(time*.16)*.097;
+  const a=-.294+Math.sin(time*.16)*.097;
   camera.position.copy(spawn).add(V(3.44*Math.sin(a),1.86+.11*Math.sin(time*.36),3.44*Math.cos(a)));
   const portrait=1-smooth(.5,.91,camera.aspect);
   camera.fov=44+portrait*5;

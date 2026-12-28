@@ -25,21 +25,22 @@ async function createHero(){
   if(parent){b.position.sub(parent.rest);parent.add(b)}
   b.rest=V(x,y,z);return b
  }
- const root=bone(null,0,.97),spine=bone(root,0,1.10),head=bone(spine,0,1.56,-.02);
+ const root=bone(null,0,.97),spine=bone(root,0,1.10),chest=bone(spine,0,1.306),head=bone(chest,0,1.56,-.02);
  for(const s of [-1,1]){
   const thigh=bone(root,s*.096,.947,.014),knee=bone(thigh,s*.12,.52,-.015),foot=bone(knee,s*.15,.12,.008),
-  arm=bone(spine,.21*s,1.413),elbow=bone(arm,.45*s,1.237),hand=bone(elbow,.66*s,1.079,-.006);
+  arm=bone(chest,.21*s,1.413),elbow=bone(arm,.45*s,1.237),hand=bone(elbow,.66*s,1.079,-.006);
   limbs.push({s,thigh,knee,foot,arm,elbow,hand})
  }
  let weights=[],ids=[];
  for(let i=0;i<pos.length;i+=3){
   let x=Math.abs(pos[i]),y=pos[i+1], l=limbs[+(pos[i]>0)], t=(x-.215)*.8+(1.413-y)*.6;
   let a=root,b=spine,r=smooth(1,1.28,y);
-  if(y>1.515){a=spine;b=head;r=smooth(1.515,1.635,y)}
+  if(y>1.515){a=chest;b=head;r=smooth(1.515,1.635,y)}
   else if(x>.193&&y>1.096||x>.39&&y>.85){
-   a=spine;b=l.arm;r=smooth(.178,.274,x);
+   a=chest;b=l.arm;r=smooth(.178,.274,x);
    if(t>.21){a=l.arm;b=l.elbow;r=smooth(.225,.37,t)}
    if(t>.48){a=l.elbow;b=l.hand;r=smooth(.51,.605,t)}
+  }else if(y>1.28){a=spine;b=chest;r=smooth(1.28,1.405,y)
   }else if(y<1.01){
    b=l.thigh;r=1-smooth(.83,1.01,y);
    if(y<.64){a=l.thigh;b=l.knee;r=1-smooth(.44,.60,y)}
@@ -144,12 +145,22 @@ async function createHero(){
  c*=1.-.56*sat(seam);
  if(y<.028)c=vec3(.065,.074,.09)*(.8+.55*step(.48,fract(45.*z+abs(x-.1)*18.)));
  float sun=max(0.,dot(N,ray))*shadowAt(world,N);
- vec3 H=normalize(ray+E);
+
  float edge=pow(1.-sat(dot(N,E)),3.);
- float glint=pow(max(0.,dot(N,H)),mix(19.,76.,metal));
+ float roughness=mix(.69,.31,metal)-.16*wet*(1.-metal)-.10*sat(armor);
+ vec3 spec=ggx(N,E,ray,c,roughness,metal*.73);
+ vec3 R=reflect(-E,N);
+ vec3 studio=mix(shade*.38,horizon,smoothstep(-.4,.85,R.y));
+ float kicker=pow(sat(dot(R,normalize(vec3(-.72,.38,-.54)))),8.);
+ studio+=vec3(.29,.64,.94)*kicker*(.6+night);
+
  float cover=mix(.13,1.,sat(.32+world.y*.008));
  vec3 col=c*(lightAt(N,sun,cover)+.091+.18*night);
- col+=sunColor*sun*(.23+metal*.26)*glint;
+ col*=1.-metal*.20;
+ col+=sqrt(min(vec3(1.),spec*sun*sunColor))*(.72-.4*night-.23*wet);
+ col+=studio*mix(vec3(.086+.11*wet),c*.41,metal)*(.35+edge);
+ col+=vec3(.08,.27,.54)*edge*(.5+night)+light*sat(glow)*.13;
+ col+=vec3(1.,.57,.18)*metal*night*.21;
  col+=(haze*.18+sunColor*sun*.19+vec3(.26,.32,.44)*night)*edge;
  col+=shade*pow(max(0.,N.y),4.)*.093;
  col=mix(col,light*(1.+night*.3),sat(glow));
@@ -191,14 +202,16 @@ async function createHero(){
   float piping=1.-smoothstep(.02,.04,abs(v.y-.076));
   vec3 col=gold*(.17+.74*lightAt(n,key,.62)+.15*night)*(.96-.19*border+.045*cos(v.x*12.56));
   col*=.96+.054*rib-.31*piping;
+  col+=gold*(.27*night+.19*border)+vec3(1.,.76,.36)*.32*piping;
+  col+=.14*gold*pow(1.-abs(clamp(dot(n,normalize(cameraPosition-world)),-1.,1.)),3.);
   col+=sunColor*key*pow(max(0.,dot(n,normalize(ray+normalize(cameraPosition-world)))),20.)*.11;
   gl_FragColor=vec4(col,1.);
  }`});
- let tails=[];
+ const tails=[];
  for(let j=0;j<2;j++){
   const collar=new T.Mesh(new T.TorusGeometry(.105+j*.006,.032,12,48),cloth);
-  collar.position.set(0,.40+j*.042,-.01);collar.rotation.set(Math.PI/2+.24,j*.1,j*.11);spine.add(collar);
-  const g=new T.PlaneGeometry(1,1,4,22),mesh=new T.Mesh(g,cloth);mesh.frustumCulled=false;spine.add(mesh);tails.push(g)
+  collar.position.set(0,.40+j*.042,-.01);collar.rotation.set(Math.PI/2+.24,j*.1,j*.11);collar.position.y-=.206;chest.add(collar);
+  const g=new T.PlaneGeometry(1,1,4,22),mesh=new T.Mesh(g,cloth);mesh.frustumCulled=false;mesh.layers.enable(2);mesh.position.y=-.206;chest.add(mesh);tails.push(scarfSolver(g,j,chest))
  }
  function dress(i){let [,a,b,c]=suits[i];for(let [k,v] of Object.entries({base:a,gold:b,light:c}))colors[k].value.set(v).convertLinearToSRGB()}
  dress(settings.suit);
@@ -219,7 +232,9 @@ async function createHero(){
   pivot.rotation.set(look-(spin&&style!==1?Math.PI*2*(1-spin):0),angle+(spin&&style?Math.PI*2*(1-spin):0),bank,'YXZ');
   function turn(b,x=0,y=0,z=0){b.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ')),damp)}
   turn(spine,-.044-.32*run-.52*crouch-.27*tuck+.014*Math.cos(time*2.7),.17*run*Math.sin(stride)+(menu?.17:rope?.22*rope.side:fall?.25*wind:0),-.04+bank*.26);
-  turn(head,menu?-.125+.038*Math.cos(time*.7):fall?.49:.16,menu?.16+.22*Math.sin(time*.66):-.17*run*Math.sin(stride),.03);
+  const reach=rope?rope.side*tension:0;
+  turn(chest,-.10*crouch+.025*Math.sin(time*2.7),.12*reach-.09*bank+.08*run*Math.sin(stride),.12*reach-.16*bank);
+  turn(head,menu?-.125+.038*Math.cos(time*.7):rope?.24+.38*swing.y:fall?.49:.16,menu?.16+.22*Math.sin(time*.66):-.17*run*Math.sin(stride)-.29*reach,.03-.13*bank);
   pivot.updateMatrixWorld(true);
   for(const l of limbs){
    const {s,thigh,knee,arm,elbow,hand,foot}=l,cycle=Math.sin(stride)*s,raised=cycle>0?cycle:0;
@@ -240,11 +255,11 @@ async function createHero(){
    if(grip){
     let shoulder=arm.getWorldPosition(V()),aim=rope.at.clone().sub(shoulder).normalize();
     if(rope.pull||tension>.84){
-     const center=spine.localToWorld(V(0,.313,0));
+     const center=chest.localToWorld(V(0,.107,0));
      const gripPoint=rope.at.clone().sub(center).setLength(.57).add(center);
      aim=gripPoint.sub(shoulder).normalize();
     }
-    const dir=aim.applyQuaternion(spine.getWorldQuaternion(new T.Quaternion()).invert());
+    const dir=aim.applyQuaternion(chest.getWorldQuaternion(new T.Quaternion()).invert());
     arm.quaternion.slerp(new T.Quaternion().setFromUnitVectors(V(.8*s,-.6,0),dir),damp);ex=.08;
    }else{
     const q=new T.Quaternion().setFromAxisAngle(V(1,0,0),ax).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),s*(az+.47*crouch+.48*tuck)));
@@ -252,17 +267,8 @@ async function createHero(){
    }
    turn(elbow,ex+tuck*.86,0,0);turn(hand,grip?.4:-.06,0,s*.035)
   }
-  tails.forEach((g,j)=>{
-   const a=g.attributes.position;
-   for(let i=0;i<a.count;i++){
-    let t=Math.floor(i/5)/22,u=(i%5-2)/4,w=t*(j?.76:1.06),wave=time*(4+speed*.073)-w*7+j*1.66;
-    const drift=(menu?.72:ground?.36:.25)+smooth(180,620,p.y)*(.24+.09*Math.sin(time*6));
-    a.setXYZ(i,.039+drift*w+Math.sin(wave)*w*.126+u*.122,
-     .428+(.09*j-.07)*t+.105*w*Math.cos(wave)+u*.076*Math.sin(wave*1.5)-w*(menu?.24:ground?.49:.08),
-     .07+w*(menu?.57:ground?.57:.94)+.024*Math.cos(u*6+wave));
-   }a.needsUpdate=true;g.computeVertexNormals()
-  });
   pivot.updateMatrixWorld(true);
+  for(const update of tails)update(dt,h,menu);
   return limbs[+(rope?.side===1)].hand.localToWorld(V(.05*(rope?.side||-1),-.045,.0))
  }
  return {pose,dress,pivot}

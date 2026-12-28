@@ -5,6 +5,7 @@ const outdoor = `
  uniform float night,wet,clock,fog,reflection,quality,shadowOn,texelSize;
  uniform sampler2D cloud,shadeTex,blocks;
  uniform mat4 shadowMat;
+ uniform float mirrorPass;
  float hash(vec2 p){
   vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
   a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
@@ -18,7 +19,8 @@ const outdoor = `
   vec3 white=mix(vec3(1.,.992,.973),sunColor,.28+.44*(1.-ray.y));
   c=mix(c,white*(1.-night*.78),clouds);
   if(night>.8)c+=vec3(.76,.86,1.)*step(.998,hash(floor(uv*750.)))*y*(1.-smoothstep(.89,.995,y));
-  c=mix(c,haze,.68*wet+.26*fog);
+  c=mix(c,haze,(.48*wet+.19*fog)*(.77+.23*clouds));
+  c=mix(mix(horizon,haze,.58+.35*wet),c,smoothstep(.0,.105,y));
   c+=(sunColor*.51+vec3(.04,.1,.19))*(.54*exp(-s*4.)+.7*exp(-s*19.))*(1.-wet*.9);
   c+=vec3(1.,1.,.77)*(1.-smoothstep(.017,.020,s))*(1.-wet)*(1.-night);
   return c;
@@ -42,12 +44,50 @@ const outdoor = `
   float diffuse=(.57+.43*max(n.y,0.))*(.68+.32*openness);
   return sqrt(bounce*diffuse+sunColor*sunColor*(sun*(1.-.94*night)*(1.-wet*.86)*1.79));
  }
+
+ // Cook–Torrance BRDF. Colours arrive from the existing display-space palettes.
+ vec3 ggx(vec3 n,vec3 v,vec3 l,vec3 albedo,float rough,float metal){
+  vec3 h=normalize(v+l);
+  float nv=max(.001,dot(n,v)),nl=max(.001,dot(n,l)),nh=sat(dot(n,h));
+  float a=max(.06,rough*rough),a2=a*a;
+  float t=nh*nh*(a2-1.)+1.;
+  float distribution=a2/(3.141593*t*t);
+  float visibility=.5/max(.001,nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
+  vec3 f0=mix(vec3(.04),albedo*albedo,metal);
+  return distribution*visibility*mix(f0,vec3(1.),pow(1.-sat(dot(v,h)),5.));
+ }
  vec3 aerial(vec3 col,float dist,vec3 dir){
-  float scatter=pow(max(dot(ray,dir),0.),4.);
+  float scatter=pow(sat(dot(ray,dir)),4.);
   vec3 air=mix(haze,horizon,scatter*.79);
-  float falloff=mix(.00104,.00049,smoothstep(120.,600.,cameraPosition.y))+fog*.0045+wet*.0024+scatter*.0004;
-  float opacity=1.-exp(-max(0.,dist-6.)*falloff);
-  return mix(col,air,opacity);
+  float falloff=mix(.00117,.00049,smoothstep(120.,600.,cameraPosition.y))+scatter*.0004;
+  float optical=max(0.,dist-6.)*falloff;
+  float weather=fog*.0047+wet*.00175;
+  if(weather>0.){
+   float span=min(560.,dist),density=0.,illum=0.;
+   // Integrate layered mist and light visibility along the actual sight line.
+   int taps=quality<.5||mirrorPass>.5?1:quality<1.5?3:quality<2.5?5:7;
+   for(int i=0;i<7;i++){
+    if(i>=taps)break;
+    vec3 p=cameraPosition+dir*(float(i)+.5)*span/float(taps);
+    float billow=.76+.24*sin(.027*p.x+.019*p.z+.35*clock)*cos(.051*p.y-.022*p.z);
+    float mass=billow*(.37+1.48*exp(-max(0.,p.y)/96.));
+    float light=1.;
+    if(taps>1&&shadowOn>.5){
+     vec3 q=(shadowMat*vec4(p,1.)).xyz*.5+.5;
+     light=step(q.z-.0004,texture2D(shadeTex,q.xy).x);
+    }
+    illum+=mass*light;density+=mass;
+   }
+   float sunlit=illum/max(.001,density);
+   float depth=weather*span*density/float(taps);
+   vec3 tint=mix(haze*.77,horizon,sunlit*(.21+.53*scatter));
+   tint=mix(tint,haze,smoothstep(230.,920.,dist)*.89);
+   tint+=sunColor*sunlit*scatter*.29*(1.-night);
+   air=mix(air,tint,depth/max(.001,depth+optical));optical+=depth;
+  }
+  vec3 horizonBand=mix(horizon,haze,.58+.35*wet);
+  air=mix(air,horizonBand,smoothstep(760.,2350.,dist));
+  return mix(col,air,1.-exp(-optical));
  }
 `;
 
@@ -75,7 +115,17 @@ function districtMap(){
 }
 const architecture = `
  varying vec3 P,N,C;varying vec2 st;varying float kind;
- uniform sampler2D bays,grain;
+ uniform sampler2D bays,grain,emissiveMap,mirrorMap;
+ uniform mat4 mirrorVP;
+ uniform float planeY,mirrorOn;
+ vec3 planar(vec3 fallback,vec2 warp,float weight){
+  if(mirrorOn<.5||abs(P.y-planeY)>.012)return fallback;
+  vec4 q=mirrorVP*vec4(P,1.);
+  vec2 uv=q.xy/q.w*.5+.5+warp;
+  vec2 inset=min(uv,1.-uv);
+  float edge=smoothstep(.0,.045,min(inset.x,inset.y));
+  return mix(fallback,texture2D(mirrorMap,uv).rgb,weight*edge);
+ }
  float stripe(float x,float w){float f=min(.28,fwidth(x)*.56+.004);return 1.-smoothstep(w-f,w+f,abs(x));}
  vec4 plot(vec2 at){vec4 tex=texture2D(blocks,at/vec2(4096.,2048.)+.5);
   tex.r=tex.r*255.+mod(floor(tex.g*255.+.5),4.)*256.;
@@ -92,7 +142,7 @@ const architecture = `
   vec3 dome=mix(horizon,topColor,sat(d.y*1.53))*(.77+.22*sat(d.y));
   vec3 ground=mix(vec3(.19,.21,.24),haze,.12)*(1.-night*.47);
   vec3 env=mix(ground,dome,smoothstep(-.09,.21,d.y));
-  if(reflection<.5||quality<.5||dist>275.)return env;
+  if(mirrorPass>.5||reflection<.5||quality<.5||dist>275.)return env;
   vec3 start=origin+n*1.8;
   float t=5.,back=2.;
   for(int i=0;i<8;i++){
@@ -138,7 +188,8 @@ const architecture = `
   #else
   vec3 tile=texture2D(bays,coord).rgb;
   #endif
-  vec3 wall=C*tile.r*1.23*lighting;
+  vec3 wall=C*tile.r*1.19*lighting;
+  vec3 rooms=texture2D(emissiveMap,(st+offset*7.)/16.).rgb;
   float glass=tile.g;
   if(glass>.015){
    float rnd=hash(cell),r2=hash(cell+17.);
@@ -153,12 +204,20 @@ const architecture = `
    float office=hash(vec2(floor(cell.x*.27),cell.y+floor(P.x*.02+P.z*.018)));
    float on=smoothstep(.985-.36*night,1.-.31*night,mix(rnd,office,.48*night));
    vec3 bulb=mix(vec3(1.,.69,.40),vec3(.64,.83,1.),step(.69,r2));
-   pane+=bulb*on*(.16+.75*night)*(.72+.46*tile.r);
+   pane=mix(pane,pane*vec3(.69,.90,1.08)+vec3(.003,.026,.057),(.32+.45*sat(R.y+.31))*(1.-night));
+   pane*=1.-night*.32;
+   pane+=bulb*on*(.13+.39*night)*(.76+.41*tile.r);
+   pane+=rooms*(.055+.89*night+.11*wet);
+   if(quality>1.5&&dist<120.&&mirrorPass<.5){
+    vec3 spec=ggx(n,-D,ray,vec3(.11,.18,.28),.25+.13*rnd,.13);
+    pane+=sunColor*sqrt(min(vec3(.31),spec*direct))*(1.-night)*(1.-wet*.9);
+   }
    wall=mix(wall,pane*tile.b,min(1.,glass*1.24));
   }
   return wall;
  }
  vec3 street(vec3 D,float dist,vec3 daylight,float grit){
+  if(dist>400.)return C*daylight;
   vec2 a=abs(mod(P.xz+42.,84.)-42.);
   float lane=min(a.x,a.y),along=max(a.x,a.y);
   if(kind>21.5){lane=abs(abs(P.z)-252.);along=22.+mod(P.x,12.5);}
@@ -192,9 +251,10 @@ const architecture = `
    float ripple=texture2D(grain,vec2(P.x+P.z,P.x-P.z)*vec2(.44,.07)).r-.5;
    R.y+=.19*(grit-.5);
    R.xz+=.115*vec2(ripple,grit-.5);
-   vec3 world=cityReflection(P,R,vec3(0.,1.,0.),dist);
+   vec3 world=mirrorOn>.5&&abs(P.y-planeY)<.012?haze:cityReflection(P,R,vec3(0.,1.,0.),dist);
    float pool=smoothstep(.22,.80,dust+.34*ripple);
-   float sheen=sat(.30+pool*.34-abs(D.y)*.39);
+   world=planar(world,vec2(ripple*.012,(grit-.5)*.043),.93);
+   float sheen=sat(.13+pool*.31-abs(D.y)*.19);
    c=mix(c*.78,world,wet*sheen);
    float streak=exp(-abs(lane-5.8+.28*ripple)*1.3);
    c+=vec3(.79,.52,.24)*night*wet*streak*pool*(.21+lamp);
@@ -202,15 +262,37 @@ const architecture = `
   return c;
  }
  void main(){
+
   vec3 D=P-cameraPosition;float dist=length(D);D/=max(dist,.001);
   vec3 n=normalize(N);
+  if(mirrorPass>.5){
+   vec3 tint=lightAt(n,max(0.,dot(n,ray)),.62);
+   vec3 mirrored=C*tint;
+   if(kind>.5&&(kind<4.5||(kind>16.5&&kind<20.5)))mirrored=facade(n,D,dist,tint,0.);
+   if(abs(kind-6.)<.5||abs(kind-14.)<.5)mirrored=C*(.84+night);
+   gl_FragColor=vec4(mix(mirrored,haze,1.-exp(-dist*(.0011+.0017*fog))),1.);
+   return;
+  }
   float incidence=max(0.,dot(n,ray));
   float sun=incidence>0.?shadowAt(P,n)*incidence:0.;
   float openness=smoothstep(-12.,125.,P.y);
   vec3 lighting=lightAt(n,sun,openness);
   vec3 col=C*lighting;
   float rough=texture2D(grain,P.xz*.084+P.yy*.077).r;
-  if(kind>21.5){
+  if(kind>22.5){
+   // Brushed titanium launch deck, segmented seams and recessed guide lights.
+   vec2 panel=abs(fract(P.xz*vec2(.72,.5))-.5);
+   float line=smoothstep(.491,.499,max(panel.x,panel.y));
+   float rivet=1.-smoothstep(.012,.019,length(panel-.455));
+   col=C*lighting*(.76+.32*rough+.11*hash(floor(P.xz*vec2(.72,.5))));
+   col+=sqrt(min(vec3(.3),ggx(n,-D,ray,C,.46,.54)*sun))*(1.-night);
+   if(wet>.5&&reflection>.5){
+    float pool=smoothstep(.23,.72,texture2D(grain,P.xz*.23).r);
+    vec3 world=planar(cityReflection(P,reflect(D,n),n,dist),.021*(texture2D(grain,P.xz*.61).rg-.5),1.);
+    col=mix(col*.76,world,.18+.31*pool);
+   }
+   col*=1.-.56*line-.42*rivet;
+  }else if(kind>21.5){
    col=street(D,dist,lighting,rough);
   }else if(kind>20.5){
    col=C*(.4+1.9*smoothstep(.70,.87,sin(clock*4.)));
@@ -235,7 +317,7 @@ const architecture = `
    vec3 R=reflect(D,wave);R.y=max(.003,R.y);
    float fres=.19+.71*pow(1.-sat(-dot(wave,D)),3.);
    vec3 world=skyColor(R);
-   if(reflection>.5&&quality>.5){
+   if(reflection>.5&&quality>.5&&mirrorOn<.5){
     vec3 mirrored=cityReflection(vec3(P.x,.4,P.z),R,vec3(0.,1.,0.),dist*.29);
     world=mix(world,mirrored,.56);
     float side=sign(P.x),t=(side*252.-P.z)/(R.z+.00001);
@@ -247,6 +329,7 @@ const architecture = `
       world=mix(world,side>0.?vec3(.48,.21,.14):vec3(.17,.28,.37),.68)+night*vec3(.4,.22,.11);
     }
    }
+   world=planar(world,ripple*vec2(.031,.085),.95);
    col=mix(C*lighting*(.84+.4*ripple.y),world,fres*reflection);
    col+=vec3(.11,.35,.37)*(.36+.25*sin(P.x*.063+P.z*.031))*exp(-dist*.003)*(1.-night);
    col+=vec3(.87,.41,.13)*exp(-abs(abs(P.z)-252.+ripple.x*26.)*.046)*night*reflection*.45;
@@ -272,9 +355,11 @@ const architecture = `
   }else if(kind>12.5&&kind<13.5){
    col=mix(C*lighting,vec3(.88,.82,.71)*lighting,.70*step(.50,fract(st.x*4.)));
   }else if(kind>13.5&&kind<14.5){
-   col=mix(C*lighting*.6,C*night+.11,night)+vec3(.013);
+   col=C*(lighting*.57+.12+night*1.14)+vec3(.013);
   }else if(kind>14.5&&kind<15.5){
-   col+=sunColor*pow(max(0.,dot(reflect(D,n),ray)),26.)*sun*.72;
+   col*=.91;
+   col+=sqrt(min(vec3(.72),ggx(n,-D,ray,C,.46-.14*wet,.66)*sun))*sunColor*(1.-night);
+   col+=haze*.18*pow(1.-sat(dot(n,-D)),3.);
    if(abs(abs(P.z)-252.)<16.&&abs(P.x)>675.&&abs(P.x)<1092.)col+=C*night*.31;
   }else if(kind>15.5&&kind<16.5){
    float phase=mod(clock*11.3+42.*abs(n.z)+42.,84.)-42.;

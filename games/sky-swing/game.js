@@ -121,7 +121,7 @@ function panel(key){
   let lock=i>1&&settings.wins.length<[0,0,1,3,6][i];
   return row('<i class="swatch" style="background:linear-gradient(45deg,'+a+' 52%,'+b+' 52%)"></i>'+name,'suit'+i,lock?'Klara '+[0,0,1,3,6][i]+' utmaningar':settings.suit===i?'Vald ✓':'Välj',settings.suit===i,lock)
  }).join('');break;
- case 'sky':t='Välj miljö';content=themes.map(([n],i)=>row(n,'env'+i,i===settings.env?'✓':'',i===settings.env)).join('')+toggles([['rain','Regn och våta gator'],['mist','Dimma'],['reflect','Reflektioner']]);break;
+ case 'sky':t='Välj miljö';content=row('Neonregn','storm','Regn + dimma',settings.env===3&&settings.rain&&settings.mist&&settings.reflect)+themes.map(([n],i)=>row(n,'env'+i,i===settings.env?'✓':'',i===settings.env)).join('')+toggles([['rain','Regn och våta gator'],['mist','Dimma'],['reflect','Reflektioner']]);break;
  case 'settings':t='Inställningar';content=['Låg','Medium','Hög','Ultra'].map((n,i)=>row(n,'level'+i,settings.quality===i?'✓':'',settings.quality===i)).join('')+toggles([['sound','Ljud'],['music','Musik'],['assist','Banhjälp']])+row('Helskärm','full','⛶');break;
  case 'controls':t='Kontroller';content=(touch?[['Stadskarta','Tryck på minikartan'],['Rör dig','Vänster spak'],['Vrid kameran','Svep till höger'],['Svinga','Håll Svinga'],['Sprint eller dyk','Håll Dyk'],['Dra mot huset','Dra'],['Lufttrick','Trick'],['Hoppa','Hopp']]:[['Rör dig','W A S D'],['Kamera','Dra med musen eller piltangenter'],['Svinga','Håll vänster musknapp eller F'],['Hoppa','Mellanslag'],['Sprint eller dyk','Skift'],['Dra mot huset','E'],['Lufttrick','Q'],['Börja om','R'],['Stadskarta','M'],['Paus','Esc']]).map(([a,b])=>'<p>'+a+'<span>'+b+'</span></p>').join('')+'<div class="info">Släpp på väg upp för att flyga vidare. Håll kvar för att automatiskt byta fäste. Spring mot en vägg för att klättra och hoppa för att skjuta ifrån. Stå still vid en kant för att sätta dig.</div>';break;
  case 'records':t='Rekord';content='<p>Högsta fart <span>'+(r.speed||0)+' km/h</span></p><p>Trick Mode <span>'+(r.tricks0||0)+' poäng</span></p><p>Utmaningar <span>'+settings.wins.length+' / '+missions.length+'</span></p>'+courses.map(([name],i)=>'<p>'+name+'<span>'+(r['race'+i]?fmt(r['race'+i]):'–')+'</span></p>').join('');break;
@@ -159,6 +159,7 @@ async function action(key){
    else{let d=document.documentElement;await (d.requestFullscreen||d.webkitRequestFullscreen).call(d)}
   }catch{dialog.innerHTML='<header><h2>Helskärm</h2><button data-act="close">×</button></header><div class="info">Webbläsaren tillåter inte helskärm här. På iPhone kan du välja Dela och Lägg till på hemskärmen i Safari.</div>';if(!page&&mode==='play'){mode='pause';clearKeys();returnPage='pause'}page='full';visible()}return;
  default:
+  if(key==='storm'){Object.assign(settings,{env:3,rain:true,mist:true,reflect:true});environment()}
   if(key.startsWith('level')){settings.quality=n;scale=1;resize();environment()}
   if(key.startsWith('suit')){settings.suit=n;hero.dress(n)}
   if(key.startsWith('env')){settings.env=n;environment()}
