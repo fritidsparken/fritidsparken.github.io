@@ -13,6 +13,7 @@ test('new standalone, inline and unlisted games are discovered and instrumented 
   try{
     put('js/game-hub.js',"window.FPGameHub={games:[{id:'brand-new-card',title:'Nytt spel',url:'./games/brand-new/'},{id:'inline-new',title:'Nytt pussel',module:'NewModule'}]};");
     put('js/activity-ranking.js','// tracking');
+    put('js/visitor-time.js','// site time');
     put('index.html','<html><head></head><body></body></html>');
     put('games/brand-new/index.html','<html><head><title>Nytt spel</title></head><body>game</body></html>');
     put('games/brand-new/level2.html','<html><body>level</body></html>');
@@ -29,10 +30,11 @@ test('new standalone, inline and unlisted games are discovered and instrumented 
       const html=read(file);
       assert.equal((html.match(/activity-game-registry\.js\?/g)||[]).length,1);
       assert.equal((html.match(/activity-ranking\.js\?/g)||[]).length,1);
+      assert.equal((html.match(/visitor-time\.js\?/g)||[]).length,1);
       assert.ok(html.indexOf('activity-game-registry.js')<html.indexOf('activity-ranking.js'));
       assert.equal(inject(html,result.version),html);
     }
-    for(const file of ['games/brand-new/credits.html','games/old-alias/index.html'])assert.doesNotMatch(read(file),/activity-ranking/);
+    for(const file of ['games/brand-new/credits.html','games/old-alias/index.html'])assert.doesNotMatch(read(file),/activity-ranking|visitor-time/);
     const snapshot=read('games/brand-new/index.html');
     build(root);assert.equal(read('games/brand-new/index.html'),snapshot);
   }finally{fs.rmSync(root,{recursive:true,force:true})}
@@ -73,4 +75,75 @@ test('manifest failure and invalid manifests fail closed while known games keep 
     assert.equal((await e.post('nova')).status,200);
     assert.deepEqual(e.writes.map(w=>w.p_activity),['nova']);
   }
+});
+
+test('all Pages entries keep one current visitor timer, including legacy and duplicate tags',()=>{
+  const root=path.join(__dirname,'..');
+  const pages=collect(root).pages;
+  const legacy='<script src="./js/visitor-time.js?v=old"></script><script src="/other.js"></script><script defer src="../../js/visitor-time.js"></script>';
+  const cases=pages.map(file=>[file,fs.readFileSync(path.join(root,file),'utf8')]);
+  cases.push(['legacy',legacy]);
+  for(const [file,source] of cases){
+    const html=inject(source,'clock2');
+    assert.equal((html.match(/<script\b[^>]*\ssrc=["'][^"']*visitor-time\.js[^"']*["']/gi)||[]).length,1,file);
+    assert.ok(html.includes('/js/visitor-time.js?v=clock2'),file);
+    assert.equal(inject(html,'clock2'),html,file);
+    if(file==='legacy')assert.ok(html.startsWith('<script src="/js/visitor-time.js?v=clock2"></script><script src="/other.js">'));
+  }
+});
+
+const timerSource=fs.readFileSync(path.join(__dirname,'../js/visitor-time.js'),'utf8');
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+function gameTimer({frame=false,hidden=false,storage=new Map(),initial=1000000,pathname='/games/fjallglod/'}={}){
+  const requests=[],listeners={},timers=new Map();
+  let time=initial,seq=0;
+  const window={};
+  window.self=window;window.top=frame?{}:window;
+  const addEventListener=(key,fn)=>{(listeners[key]??=[]).push(fn)};
+  const document={hidden,addEventListener,querySelector:()=>null,getElementById:()=>null};
+  const store={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+  const context=vm.createContext({window,location:{pathname},document,navigator:{},AbortSignal,addEventListener,
+    crypto:{randomUUID:()=>String(initial)},localStorage:store,sessionStorage:store,Date:{now:()=>time},
+    setTimeout:(fn,delay)=>{timers.set(++seq,{fn,at:time+delay});return seq},
+    clearTimeout:id=>timers.delete(id),
+    fetch:async(url,options)=>{
+      requests.push([url.split('/').pop(),JSON.parse(options.body).p_session,time]);
+      return {ok:true,json:async()=>120};
+    }});
+  const load=()=>vm.runInContext(timerSource,context);
+  load();
+  return {requests,timers,load,document,
+    async fire(event){for(const f of listeners[event]||[])f();await settle()},
+    async advance(ms){
+      const end=time+ms;
+      await settle();
+      for(const [id,t] of timers){
+        if(t.at>end)break;
+        time=t.at;timers.delete(id);t.fn();await settle();
+      }
+      time=end;
+    }};
+}
+test('visible games tick once per period; hidden pages, duplicate tags and embedded games do not double count',async()=>{
+  for(const game of ['fjallglod','billiards','hemlyckan','midnight-syndicate']){
+    const t=gameTimer({pathname:'/games/'+game+'/'});
+    t.load();await t.fire('pageshow');await t.advance(30000);
+    assert.deepEqual(t.requests.map(r=>r[0]),['fp_tick','fp_tick'],game);
+    t.document.hidden=true;await t.fire('visibilitychange');await t.advance(60000);
+    assert.equal(t.requests.length,2);
+    t.document.hidden=false;await t.fire('visibilitychange');await t.fire('pageshow');
+    assert.equal(t.requests.length,3);
+    await t.fire('pagehide');assert.equal(t.timers.size,0);
+  }
+  for(const options of [{frame:true},{hidden:true}]){
+    const t=gameTimer(options);await t.advance(60000);
+    assert.equal(t.requests.length,0);assert.equal(t.timers.size,0);
+  }
+});
+test('navigating after 20 seconds preserves the same tab clock and session',async()=>{
+  const storage=new Map();
+  const first=gameTimer({storage});await first.advance(20000);await first.fire('pagehide');
+  const next=gameTimer({initial:1020000,storage,pathname:'/games/hemlyckan/'});
+  await next.advance(9999);assert.equal(next.requests.length,0);
+  await next.advance(1);assert.deepEqual(next.requests,[['fp_tick',first.requests[0][1],1030000]]);
 });

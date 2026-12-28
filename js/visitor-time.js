@@ -1,7 +1,23 @@
 /* Shared active visitor time and site likes. */
 (()=>{'use strict';
+// A game in an iframe reports its own activity, but its parent owns site time.
+if (window.self !== window.top || window.fpVisitorTimeStarted) return;
+window.fpVisitorTimeStarted = true;
+const gamePage = /^\/(games\/|ansiktsloppan(?:\/|$))/.test(location.pathname);
 const url='https://bglrvlswqsuahqyytvny.supabase.co/rest/v1/rpc/',key='sb_publishable_6IU6ykRQuyEQ6KuVUFd6pg_RCE-83Gw';
-let total=null,session=crypto.randomUUID(),timer=null,busy=false;try{const k='fp-time-session-'+Math.floor(Date.now()/86400000);session=localStorage.getItem(k)||session;localStorage.setItem(k,session);}catch{}const channel='fp-time-leader';
+const channel = 'fp-time-leader';
+const period = 30000;
+const lastTickKey = 'fp-time-last-tick';
+let total = null, timer = null, busy = false, lastTick = 0;
+let session = globalThis.crypto?.randomUUID?.();
+try {
+  const key = 'fp-time-session-' + Math.floor(Date.now()/86400000);
+  const existing = localStorage.getItem(key);
+  if (existing) {
+    session = existing;
+    lastTick = Number(sessionStorage.getItem(lastTickKey)) || 0;
+  } else if (session) localStorage.setItem(key,session);
+} catch { /* A page-local session still works without browser storage. */ }
 function mount() {
   const search = document.querySelector('.fp-visitor-tools .std-header-search');
   if (!search) return;
@@ -136,10 +152,55 @@ async function addSiteLike() {
   }
 }
 
-async function tick(){if(document.hidden||busy)return;busy=true;try{if(navigator.locks){await navigator.locks.request(channel,{ifAvailable:true},async lock=>{if(lock)await rpc('fp_tick',{p_session:session});});}else await rpc('fp_tick',{p_session:session});}catch{const el=document.getElementById('fpVisitorTime');if(el)el.title='Tidsmätaren är inte tillgänglig just nu.';}finally{busy=false;}}
-function start(){clearInterval(timer);if(!document.hidden){tick();timer=setInterval(tick,30000);}}
-document.addEventListener('visibilitychange',start);addEventListener('pageshow',start);addEventListener('pagehide',()=>clearInterval(timer));
-new MutationObserver(mount).observe(document.body,{childList:true,subtree:true});mount();rpc('fp_read_time').catch(()=>{});start();
+async function tick() {
+  if (document.hidden || busy || !session) return;
+  busy = true;
+  async function send() {
+    if (document.hidden) return;
+    const sentAt = Date.now();
+    await rpc('fp_tick', {p_session:session});
+    lastTick = sentAt;
+    try { sessionStorage.setItem(lastTickKey,String(sentAt)); } catch {}
+  }
+  try {
+    if (navigator.locks) {
+      await navigator.locks.request(channel,{ifAvailable:true},lock => lock && send());
+    } else await send();
+  } catch {
+    const el = document.getElementById('fpVisitorTime');
+    if (el) el.title = 'Tidsmätaren är inte tillgänglig just nu.';
+  } finally { busy = false; }
+}
+function stop() {
+  clearTimeout(timer);
+  timer = null;
+}
+function pulse() {
+  timer = null;
+  if (document.hidden) return;
+  timer = setTimeout(pulse,period);
+  tick();
+}
+function start() {
+  if (document.hidden) return stop();
+  if (timer !== null || !session) return;
+  // Continue the same 30-second interval across page changes in this tab.
+  const elapsed = Date.now() - lastTick;
+  if (lastTick && elapsed >= 0 && elapsed < period) {
+    timer = setTimeout(pulse,period - elapsed);
+  } else pulse();
+}
+document.addEventListener('visibilitychange',start);
+addEventListener('pageshow',start);
+addEventListener('pagehide',stop);
+start();
+
+// Game pages need only a heartbeat. Avoid observing their changing DOM or
+// fetching likes and header totals that are never displayed there.
+if (gamePage) return;
+new MutationObserver(mount).observe(document.body,{childList:true,subtree:true});
+mount();
+rpc('fp_read_time').catch(()=>{});
 document.addEventListener('visibilitychange', refreshSiteLike);
 addEventListener('pageshow', event => { if (event.persisted) refreshSiteLike(); });
 refreshSiteLike();

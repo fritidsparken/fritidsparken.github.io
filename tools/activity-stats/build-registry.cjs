@@ -9,6 +9,7 @@ const slugPattern=/^[a-z0-9-]{1,60}$/;
 const origin='https://fritidsparken.se';
 const TRACKER_TAG=/<script\b[^>]*\bsrc\s*=\s*["'][^"']*activity-(?:ranking|game-registry)\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script\s*>/i;
 const TRACKER=new RegExp(TRACKER_TAG.source+'(?:\\s*'+TRACKER_TAG.source+')*','gi');
+const VISITOR=/<script\b[^>]*?\s+src\s*=\s*["'](?:\.{1,2}\/|\/)*(?:js\/)?visitor-time\.js(?:[?#][^"']*)?["'][^>]*>\s*<\/script\s*>/gi;
 const nonPlay=/^(?:credits?|references?|readme|docs?|test(?:s|[-_].*)?|preview|license|legal|about|help|privacy)\.html$/i;
 
 function loadGames(root){
@@ -87,7 +88,17 @@ function collect(root){
   return {games:games.sort((a,b)=>a.statsId.localeCompare(b.statsId)),pages:[...pages].sort()};
 }
 function inject(html,version){
-  const tags='<script defer src="/js/activity-game-registry.js?v='+version+'"></script>\n<script defer src="/js/activity-ranking.js?v='+version+'"></script>';
+  // Keep the home page's synchronous counter before the theme scripts.
+  // New standalone pages can safely start the timer after parsing.
+  const visitor='/js/visitor-time.js?v='+version;
+  let hasVisitor=false;
+  html=html.replace(VISITOR,tag=>{
+    if(hasVisitor)return '';
+    hasVisitor=true;
+    return tag.replace(/(\ssrc\s*=\s*["'])[^"']*/i,'$1'+visitor);
+  });
+  const tags='<script defer src="/js/activity-game-registry.js?v='+version+'"></script>\n<script defer src="/js/activity-ranking.js?v='+version+'"></script>'+
+    (hasVisitor?'':'\n<script defer src="'+visitor+'"></script>');
   let inserted=false;
   html=html.replace(TRACKER,()=>{if(inserted)return '';inserted=true;return tags;});
   if(inserted)return html;
@@ -98,13 +109,17 @@ function build(root){
   const {games,pages}=collect(root);
   const registry='window.FPActivityRegistry='+JSON.stringify(games)+';\n';
   const manifest=JSON.stringify({version:1,activities:games.map(g=>g.statsId)},null,2)+'\n';
-  const version=crypto.createHash('sha256').update(registry).update(fs.readFileSync(path.join(root,'js/activity-ranking.js'))).digest('hex').slice(0,16);
+  const version=crypto.createHash('sha256').update(registry)
+    .update(fs.readFileSync(path.join(root,'js/activity-ranking.js')))
+    .update(fs.readFileSync(path.join(root,'js/visitor-time.js')))
+    .digest('hex').slice(0,16);
   fs.writeFileSync(path.join(root,'js/activity-game-registry.js'),registry);
   fs.writeFileSync(path.join(root,'activity-games.json'),manifest);
   for(const file of pages){
     const target=path.join(root,file);
     const original=fs.readFileSync(target,'utf8');
     const changed=inject(original,version);
+    if((changed.match(VISITOR)||[]).length!==1)throw Error('Missing or duplicate visitor timer: '+file);
     if(changed!==original)fs.writeFileSync(target,changed);
   }
   return {games,pages,version};
