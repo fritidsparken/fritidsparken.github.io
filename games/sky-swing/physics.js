@@ -1,23 +1,26 @@
-const input={keys:{},joyX:0,joyY:0,swing:false,jump:false,trick:false,pull:false,shift:false};
+const input={lookX:0,lookY:0,keys:{},joyX:0,joyY:0,swing:false,jump:false,trick:false,pull:false,shift:false};
 const held=k=>input.keys[k]||false;
 let h,yaw=0,pitch=0,orbit=0,camDist=5,camTilt=.26,camRoll=0,lastTurn=0,cameraYaw=0,camFocus=V(),slow=0;
 function reset(){
- h={p:spawn.clone(),v:V(),face:0,ground:true,rope:null,spin:0,style:0,wall:null,land:0,sit:false,dive:false,idle:0,delay:0,hang:0,side:1,coyote:.12,steps:0};
+ h={p:spawn.clone(),v:V(),face:0,ground:true,rope:null,spin:0,style:0,wall:null,land:0,sit:false,dive:false,idle:0,delay:0,hang:0,side:1,coyote:.12,phase:0,climbPhase:0,crest:0,lid:null};
  yaw=cameraYaw=pitch=orbit=0;camRoll=0;camTilt=.32;camDist=4.75;camFocus.copy(h.p).y+=1.17;
 }
 function clearKeys(){
- Object.assign(input,{keys:{},joyX:0,joyY:0,swing:false,jump:false,trick:false,pull:false,shift:false});
+ Object.assign(input,{lookX:0,lookY:0,keys:{},joyX:0,joyY:0,swing:false,jump:false,trick:false,pull:false,shift:false});
  if(h)h.rope=null
 }
+function centerView(){
+ yaw=h.face;pitch=0;orbit=0;camRoll=0;
+}
 function steer(dx,dy){
- yaw-=dx*.0046;pitch=clamp(pitch+dy*.0037,-.9,1.05);orbit=2.3
+ yaw-=dx*.0054;pitch=clamp(pitch+dy*.0044,-1.12,1.02);orbit=2.3
 }
 function anchor(p,dir,pull=false){
  let candidates=[],from=p.clone();from.y+=1.37;
  const limit=pull?166:134,seen=new Set();
  cableAnchor(from,dir,pull,limit,candidates);
  near(from,limit,b=>{
-  if(b.deck)return;
+  if(b.deck||b.tip)return;
   if(seen.has(b)||b.h<from.y+5)return;seen.add(b);
   let dx=b.x-p.x,dz=b.z-p.z,along=dx*dir.x+dz*dir.z,across=dx*dir.z-dz*dir.x;
   if(along<6||along>limit+24)return;
@@ -69,9 +72,12 @@ function onLand(v){
  if(session.combo>0)bankCombo(v);
  h.spin=0;h.hang=0
 }
+function stepLength(speed){return 1.48+smooth(2.4,8.4,speed)*2.65}
 function simulate(dt){
  let {p,v}=h,k=input,old=p.clone(),was=h.ground;
+ h.crest=Math.max(0,h.crest-dt);
  h.delay-=dt;h.land=Math.max(0,h.land-dt);
+ if(k.lookX||k.lookY)steer(k.lookX*dt*510,k.lookY*dt*365);
  const x=+held('KeyD')-held('KeyA')+k.joyX,z=+held('KeyW')-held('KeyS')+k.joyY,
   run=held('ShiftLeft')||held('ShiftRight')||k.shift,grabbing=k.swing||held('KeyF'),
   move=forward(yaw).multiplyScalar(z).addScaledVector(right(yaw),x).clampLength(0,1),moving=move.length()>.05;
@@ -108,9 +114,8 @@ function simulate(dt){
  k.jump=k.trick=k.pull=false;
  if(h.spin>0){h.spin=Math.max(0,h.spin-dt/.63);if(!h.spin)trick(h.style)}
  if(h.ground){
-  let s=run?16:8,drag=1-Math.exp(-dt*(run&&v.length()>18?2:11));
+  let s=run?8.4:2.35,drag=1-Math.exp(-dt*(run&&v.length()>18?2:11));
   v.x=lerp(v.x,move.x*s,drag);v.z=lerp(v.z,move.z*s,drag);
-  if(moving){h.steps+=dt*s;if(h.steps>2.45){h.steps=0;sfx('step')}}
  }else{
   const side=right(yaw),lateral=v.dot(side);
   if(moving){
@@ -192,9 +197,27 @@ function simulate(dt){
   }
  }
  near(p,3,b=>{
-  if(b.deck||!contains(b,p,.313)||p.y+1.79<b.y)return;
+  if(b.deck||p.y+1.79<b.y)return;
+  // Ease the climber away from the barrel before the head reaches the eave.
+  if(b.cover&&p.y>b.h-2.55){
+   const f=smooth(-2.55,-1.85,p.y-b.h);
+   b={...b,w:lerp(b.w,b.cover.w,f),d:lerp(b.d,b.cover.d,f),b:lerp(b.b,b.cover.b,f)}
+  }
+  if(!contains(b,p,.313))return;
+  if(b.tip){
+   // Stand on the highest point under the shoe, following both slopes
+   // continuously. Keep the space below the projecting rim accessible.
+   if(old.y>=b.y-.48||p.y>=b.y-.32){
+    const top=lidHeight(b,p,.165);
+    if(was&&v.y<=0&&Math.abs(old.y-lidHeight(b,old,.165))<.09)p.y=top;
+    if(top>floor){floor=top;deck=b}
+   }
+   return
+  }
   if(old.y+1.79<=b.y&&b.y>0&&v.y>0){p.y=b.y-1.791;v.y=0;return}
-  if(old.y>=b.h-.5||p.y>=b.h-.32){
+  // Finish the last step under control instead of launching off the lip.
+  const crest=h.wall&&v.y>0&&old.y<b.h&&(grabbing||move.dot(h.wall)<-.08);
+  if(!crest&&(old.y>=b.h-.5||p.y>=b.h-.32)){
    if(b.h>floor){floor=b.h;deck=b}return
   }
   const X=p.x-b.x,Z=p.z-b.z,dx=b.w+.31-Math.abs(X),dz=b.d+.31-Math.abs(Z),diag=(dx+dz-b.b-.182)*.7071;
@@ -203,18 +226,38 @@ function simulate(dt){
   p.addScaledVector(n,Math.max(0,depth)+.0001);
   if(v.dot(n)<0)v.addScaledVector(n,-v.dot(n));
   if((moving&&move.dot(n)<-.08)||grabbing||k.pull){
-   if(b.h-p.y<2.1&&v.y>=0){v.y=Math.max(v.y,9);v.addScaledVector(n,-1.7)}
-   else{wall=n;v.y=Math.max(v.y,run||grabbing?17:9.6);if(h.rope)release(true)}
+   wall=n;
+   const lip=b.h-p.y;h.lip=lip;
+   const climbRate=run||grabbing?4.7:1.75;
+   v.y=climbRate+22*dt;
+   if(lip<=0){
+    h.phase=0;h.crest=.19;
+    p.y=b.h;floor=b.h;deck=b;wall=null;v.y=0;v.addScaledVector(n,-2.35)
+   }
+   if(h.rope)release(true)
   }
  });
  h.wall=wall;
+ h.lid=null;
+ if(wall){
+  h.climbPhase+=Math.max(0,p.y-old.y)/1.04;
+  h.spin=0;h.dive=false
+ }
  h.ground=p.y<=floor+.012&&v.y<=0;
  if(h.ground){
+  h.lid=deck?.tip?deck:null;
+  if(was){
+   const distance=Math.hypot(p.x-old.x,p.z-old.z);
+   const length=stepLength(Math.hypot(v.x,v.z));
+   const before=Math.floor(h.phase*2);
+   h.phase+=distance/length;
+   if(Math.floor(h.phase*2)!==before&&distance>.003)sfx('step')
+  }
   p.y=floor;if(floor===-2){rescue();return}
   if(!was)onLand(v.y);v.y=0
  }
  h.idle=h.ground&&!moving&&!grabbing?h.idle+dt:0;
- h.sit=h.idle>4&&deck&&!contains(deck,p.clone().addScaledVector(forward(h.face),.48));
+ h.sit=h.idle>4&&deck&&!deck.tip&&!contains(deck,p.clone().addScaledVector(forward(h.face),.48));
  if(!h.ground)h.hang+=dt;
  let face=wall?Math.atan2(wall.x,wall.z):moving?Math.atan2(-move.x,-move.z):Math.hypot(v.x,v.z)>2?Math.atan2(-v.x,-v.z):h.face;
  h.face+=Math.atan2(Math.sin(face-h.face),Math.cos(face-h.face))*(1-Math.exp(-dt*10));
@@ -230,12 +273,13 @@ function frameCamera(dt,menu){
   camera.rotateY(Math.min(.27,camera.aspect*lerp(.172,.118,portrait)));
  }else{
   const speed=h.v.length(),fast=smooth(5,54,speed);
-  orbit=Math.max(0,orbit-dt);if(!orbit)pitch*=Math.exp(-dt*1.65);
+  orbit=Math.max(0,orbit-dt);
   let k=1-Math.exp(-dt*7);
   const a=Math.atan2(Math.sin(yaw-cameraYaw),Math.cos(yaw-cameraYaw));
-  cameraYaw+=a*(1-Math.exp(-dt*14));
-  camRoll=lerp(camRoll,clamp(-a*.16,-.076,.076),k);
-  camTilt=lerp(camTilt,clamp(.238+pitch+(h.dive?.68:clamp(-h.v.y*.013,-.27,.56))-(h.wall?.54:0),-1.08,1.27),k);
+  cameraYaw+=a*(1-Math.exp(-dt*17));
+  camRoll=lerp(camRoll,clamp(-a*.065,-.038,.038),k);
+  const autoTilt=h.wall?-.43:h.dive?.60:clamp(-h.v.y*.011,-.22,.47);
+  camTilt=lerp(camTilt,clamp(.238+pitch+autoTilt*(1-smooth(.05,.6,Math.abs(pitch))),-1.08,1.27),1-Math.exp(-dt*12));
   camera.fov=lerp(camera.fov,54+fast*17+smooth(210,630,h.p.y)*5,k);
   let d=forward(cameraYaw).multiplyScalar(-Math.cos(camTilt));d.y=Math.sin(camTilt);
   let base=h.p.clone().add(V(0,1.24,0)),focus=base.clone().addScaledVector(h.v,.012);

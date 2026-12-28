@@ -5,6 +5,8 @@ function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 const pick=a=>a[Math.floor(rnd()*a.length)],rgb=h=>new T.Color(h).convertLinearToSRGB();
 let settings={assist:true,quality:matchMedia('(pointer:coarse)').matches?1:2,env:1,rain:false,mist:false,reflect:true,suit:0,sound:true,music:true,records:{},wins:[]};
 try{Object.assign(settings,JSON.parse(localStorage.getItem('skySwing.v1')))}catch{}
+// Select the new playable character once, retaining progression and later choices.
+if(!settings.leoAvailable){settings.suit=5;settings.leoAvailable=true;save()}
 function save(){try{localStorage.setItem('skySwing.v1',JSON.stringify(settings))}catch{}}
 const renderer=new T.WebGLRenderer({canvas:$('#world'),alpha:false,antialias:false,powerPreference:'high-performance'}),
  scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.065,4900),loader=new T.TextureLoader();

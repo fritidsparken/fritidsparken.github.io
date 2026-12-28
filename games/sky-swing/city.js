@@ -19,6 +19,12 @@ function contains(b,p,m=0){
  let dx=Math.abs(p.x-b.x)-b.w,dz=Math.abs(p.z-b.z)-b.d;
  return dx<m&&dz<m&&dx+dz<1.414*m-b.b
 }
+// Horizontal sections of a tank lid are scaled copies of its octagonal rim.
+function lidHeight(b,p,radius=0){
+ const x=Math.abs(p.x-b.x),z=Math.abs(p.z-b.z);
+ const scale=Math.max((x-radius)/b.w,(z-radius)/b.d,(x+z-Math.SQRT2*radius)/(b.w+b.d-b.b));
+ return b.y+(b.h-b.y)*clamp((1-scale)/(1-b.tip),0,1)
+}
 // Convex slab intersection including chamfered corners. Used by camera and thread.
 function hit(from,dir,length,pad=0){
  let best=length,obj;
@@ -36,6 +42,23 @@ function hit(from,dir,length,pad=0){
   }else if(!cut(from.y-(b.h+b.y)/2,dir.y,(b.h-b.y)/2+pad))return;
   let width=b.w+b.d-b.b+1.414*pad;
   if(b.b&&(!cut(x+z,dir.x+dir.z,width)||!cut(x-z,dir.x-dir.z,width)))return;
+  if(b.tip){
+   // Intersect all sloped faces as well as the flat cap and bottom.
+   const rate=(1-b.tip)/(b.h-b.y);
+   function taper(value,velocity,width,margin){
+    const room=width*(1-rate*(from.y-b.y))+margin;
+    for(const side of [-1,1]){
+     const speed=velocity*side+width*rate*dir.y,remaining=room-value*side;
+     if(Math.abs(speed)<1e-7){if(remaining<0)return false}
+     else if(speed>0)hi=Math.min(hi,remaining/speed);
+     else lo=Math.max(lo,remaining/speed);
+    }
+    return hi>=lo
+   }
+   if(!taper(x,dir.x,b.w,pad)||!taper(z,dir.z,b.d,pad)||
+      !taper(x+z,dir.x+dir.z,width-1.414*pad,1.414*pad)||
+      !taper(x-z,dir.x-dir.z,width-1.414*pad,1.414*pad))return
+  }
   if(lo<best&&hi>0){best=lo;obj=b}
  });
  return obj?{dist:best,obj,at:from.clone().addScaledVector(dir,best)}:null
@@ -253,7 +276,10 @@ function tower(x,z,w,d,H,style){
   }
   B.slab(X,H+2.85,Z,6.45,.21,6.45,0x49443e,0,1.9);
   for(let u of [-2,2])for(let v of [-2,2])B.slab(X+u,H,Z+v,.38,4,.38,0x353048);
-  addBuilding(X,Z,6,6,H+3,H+9,1.78);B.slab(X,H+3,Z,6,6,6,r>.45?0x97644c:0x73584a,12,1.78);B.slab(X,H+9,Z,6.8,2,6.8,0x434844,0,2,0x574d42,.05);
+  const barrel=addBuilding(X,Z,6,6,H+3,H+9,1.78);B.slab(X,H+3,Z,6,6,6,r>.45?0x97644c:0x73584a,12,1.78);
+  const lid=addBuilding(X,Z,6.8,6.8,H+9,H+11,2);
+  lid.tip=.05;barrel.cover=lid;
+  B.slab(X,lid.y,Z,2*lid.w,lid.h-lid.y,2*lid.d,0x434844,0,lid.b,0x574d42,lid.tip);
   for(let j of [3.24,4.1,5.3,6.6,7.9,8.8])F.slab(X,H+j,Z,6.14,.104,6.14,0x393733,0,1.78)
  }else if(rnd()>.75)for(let j=0;j<3;j++)tree(x-w*.3,H,z-4+j*4);
  const count=1+Math.floor(detailSeed(z+1,x)*3);

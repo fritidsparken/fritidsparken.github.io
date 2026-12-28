@@ -1,6 +1,7 @@
 const suits=[
  ['Kite','#22224a','#ffb20a','#27fffa'],['Polarsken','#effaff','#3241d8','#00ffdc'],
- ['Vulkan','#33173d','#ff355d','#ffce46'],['Skogsvind','#08424a','#bdf450','#96fff1'],['Supernova','#532487','#ff83ec','#fdff90']
+ ['Vulkan','#33173d','#ff355d','#ffce46'],['Skogsvind','#08424a','#bdf450','#96fff1'],['Supernova','#532487','#ff83ec','#fdff90'],
+ ['Leo · Hoodie & jeans','#dd3023','#3867a1','#fff1d2']
 ];
 async function createHero(){
  const data=await (await fetch('kite.bin')).arrayBuffer(), count=new Uint32Array(data,0,1)[0],
@@ -184,28 +185,48 @@ async function createHero(){
  }`,fragmentShader:'uniform float wet,night;void main(){gl_FragColor=vec4(.05,.07,.10,.41*(1.-wet*.76)*(1.-night*.7));}'});
  const cast=new T.SkinnedMesh(geo,castMat);cast.bind(body.skeleton,body.bindMatrix);cast.frustumCulled=false;body.add(cast);
 
- function dress(i){let [,a,b,c]=suits[i];for(let [k,v] of Object.entries({base:a,gold:b,light:c}))colors[k].value.set(v).convertLinearToSRGB()}
+ const leo=makeHoodie(geo,vert,head,chest);
+ function dress(i){
+  const street=i===5;leo.show(street);
+  body.geometry=cast.geometry=street?leo.geometry:geo;
+  body.material=street?leo.material:mat;
+  let [,a,b,c]=suits[i];for(let [k,v] of Object.entries({base:a,gold:b,light:c}))colors[k].value.set(v).convertLinearToSRGB()}
  dress(settings.suit);
+ const contacts=locomotion(limbs);
  let stride=0,look=0,sitWeight=0,bank=0;
  function pose(dt,h,menu){
-  cast.visible=h.ground||menu;castMat.uniforms.level.value=h.p.y+(h.p.y===142?.085:h.p.y===0?.178:.033);
+  cast.visible=h.ground&&!h.lid||menu;castMat.uniforms.level.value=h.p.y+(h.p.y===142?.085:h.p.y===0?.178:.033);
   const {p,v,ground,wall,rope,land,spin,style,dive,sit}=h,
-    speed=Math.hypot(v.x,v.z),run=ground?clamp(speed/4,0,1):0, fall=!ground&&!rope&&!wall,
-    crouch=Math.min(1,land*4),damp=menu?1:1-Math.exp(-dt*17),angle=h.face;
+    speed=Math.hypot(v.x,v.z),run=ground?smooth(.04,1.35,speed):0, fall=!ground&&!rope&&!wall,
+    crouch=Math.min(1,Math.max(land*4,ground?.56*smooth(0,.19,h.crest):0)),damp=menu?1:1-Math.exp(-dt*17),angle=h.face;
+  const over=wall?1-smooth(.18,1.2,h.lip):0;
   const swing=rope&&rope.at.clone().sub(p).normalize(), tension=rope?clamp(rope.force/28,0,1):0;
   let tuck=spin>0?Math.sin(spin*Math.PI):0;
-  stride+=dt*(wall?11:Math.min(17,4+speed*1.5));
+  const phase=wall?h.climbPhase%1:h.phase%1,sprint=smooth(2.4,8.4,speed);
+  const stance=.5-.274*sprint,reachDist=stepLength(speed)*stance*.5;
+  stride=phase*2*Math.PI;
+  const support=phase%.5;
+  const extension=clamp(Math.abs(1-2*support/stance),0,1)*reachDist;
+  const hipDrop=run*((.045+.61*extension*extension)*(1-sprint)+sprint*(.06+.071*Math.cos(2*stride)));
+  const weightShift=wall?.05*Math.sin(stride):.027*run*Math.sin(stride);
+
   let roll=rope?-swing.x*Math.cos(angle)+swing.z*Math.sin(angle):0;
   const wind=clamp(speed/43,0,1);
   bank=lerp(bank,roll*.45+(fall?.20*wind*Math.sin(h.hang*3.1):0),damp);
-  look=lerp(look,dive?-2.51:wall?-.25:rope?.15-.57*swing.dot(forward(angle)):fall?-.51+clamp(v.y*.026,-.78,.45):0,damp);
-  sitWeight=lerp(sitWeight,+!!sit,damp);pivot.position.copy(p);pivot.position.y+=.97-.32*crouch-sitWeight*.84+run*Math.abs(Math.sin(stride))*.037;
+  look=lerp(look,dive?-2.51:wall?-.026:rope?.15-.57*swing.dot(forward(angle)):fall?-.51+clamp(v.y*.026,-.78,.45):0,damp);
+  sitWeight=lerp(sitWeight,+!!sit,damp);pivot.position.copy(p);pivot.position.y+=.97-.32*crouch-sitWeight*.84-hipDrop-(wall?.062+.023*Math.sin(stride*2):0);
+  if(wall){
+   pivot.position.addScaledVector(wall,.133-.15*over);
+   pivot.position.y-=.245*over
+  }
+  pivot.position.y+=shoeOffset(h);
+  pivot.position.addScaledVector(right(angle),weightShift);
   pivot.rotation.set(look-(spin&&style!==1?Math.PI*2*(1-spin):0),angle+(spin&&style?Math.PI*2*(1-spin):0),bank,'YXZ');
   function turn(b,x=0,y=0,z=0){b.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ')),damp)}
-  turn(spine,-.044-.32*run-.52*crouch-.27*tuck+.014*Math.cos(time*2.7),.17*run*Math.sin(stride)+(menu?.17:rope?.22*rope.side:fall?.25*wind:0),-.04+bank*.26);
+  turn(spine,-.044-run*(.06+.25*sprint)-.35*crouch-.27*tuck+(wall?-.075-.49*over:0)+.014*Math.cos(time*2.7),.19*run*Math.cos(stride)+(wall?.23*Math.cos(stride):0)+(menu?.17:rope?.22*rope.side:fall?.25*wind:0),-.018+bank*.26+(wall?.075*Math.sin(stride):.034*run*Math.sin(stride)));
   const reach=rope?rope.side*tension:0;
-  turn(chest,-.10*crouch+.025*Math.sin(time*2.7),.12*reach-.09*bank+.08*run*Math.sin(stride),.12*reach-.16*bank);
-  turn(head,menu?-.125+.038*Math.cos(time*.7):rope?.24+.38*swing.y:fall?.49:.16,menu?.16+.22*Math.sin(time*.66):-.17*run*Math.sin(stride)-.29*reach,.03-.13*bank);
+  turn(chest,-.10*crouch+.025*Math.sin(time*2.7),.12*reach-.09*bank+.038*run*Math.cos(stride),.12*reach-.16*bank);
+  turn(head,menu?-.125+.038*Math.cos(time*.7):wall?.46-.35*over:rope?.24+.38*swing.y:fall?.49:.075+.21*sprint,menu?.16+.22*Math.sin(time*.66):-.185*run*Math.cos(stride)-.29*reach,.03-.13*bank);
   pivot.updateMatrixWorld(true);
   for(const l of limbs){
    const {s,thigh,knee,arm,elbow,hand,foot}=l,cycle=Math.sin(stride)*s,raised=cycle>0?cycle:0;
@@ -239,6 +260,7 @@ async function createHero(){
    turn(elbow,ex+tuck*.86,0,0);turn(hand,grip?.4:-.06,0,s*.035)
   }
   pivot.updateMatrixWorld(true);
+  if(contacts(dt,h,menu,run,sprint,crouch,stance,reachDist,phase))pivot.updateMatrixWorld(true);
   return limbs[+(rope?.side===1)].hand.localToWorld(V(.05*(rope?.side||-1),-.045,.0))
  }
  return {pose,dress,pivot}

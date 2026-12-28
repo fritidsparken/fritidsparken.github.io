@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Sky Swing – City Legends | Fritidsparken</title>
-<meta name="description" content="Svinga dig genom staden med Kite. Tävla på tjugo banor, gör lufttrick och lås upp nya dräkter i Sky Swing på Fritidsparken.">
+<meta name="description" content="Svinga dig genom staden med Leo eller Kite. Tävla på tjugo banor, gör lufttrick och lås upp nya dräkter i Sky Swing på Fritidsparken.">
 <meta name="theme-color" content="#100e29">
 <meta property="og:image" content="https://fritidsparken.se/games/sky-swing/cover.webp?v=6">
 <link rel="canonical" href="https://fritidsparken.se/games/sky-swing/">
@@ -12,21 +12,23 @@
 <link rel="preload" href="cirrus.webp" as="image" crossorigin>
 <link rel="preload" href="bays.webp" as="image" crossorigin>
 <link rel="preload" href="grain.webp" as="image" crossorigin>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <script defer src="../../js/vendor/three.min.js"></script>
 <script defer src="lighting.js?v=5"></script>
 <script defer src="weather.js?v=5"></script>
-<script defer src="render.js?v=5"></script>
-<script defer src="hero.js?v=6"></script>
+<script defer src="render.js?v=7"></script>
+<script defer src="hoodie.js?v=7"></script>
+<script defer src="locomotion.js?v=7"></script>
+<script defer src="hero.js?v=7"></script>
 <script defer src="mobility.js?v=4"></script>
 <script defer src="street.js?v=4"></script>
-<script defer src="city.js?v=5"></script>
+<script defer src="city.js?v=7"></script>
 <script defer src="world.js?v=4"></script>
-<script defer src="physics.js?v=5"></script>
+<script defer src="physics.js?v=7"></script>
 <script defer src="audio.js?v=4"></script>
 <script defer src="challenges.js?v=4"></script>
 <script defer src="atlas.js?v=4"></script>
-<script defer src="game.js?v=5"></script>
+<script defer src="game.js?v=7"></script>
 <script defer src="../../js/activity-ranking.js?v=sky-swing-1"></script>
 <script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
 </head><body>
@@ -54,13 +56,17 @@
 <button data-act="missions"><svg><use href="#sym-star"/></svg>Utmaningar</button>
 <button data-act="tricks"><svg><use href="#sym-trick"/></svg>Trick Mode</button>
 </div>
-<div class="pair"><button data-act="suits"><svg><use href="#sym-suit"/></svg>Välj dräkt</button><button data-act="sky"><svg><use href="#sym-sun"/></svg>Välj miljö</button></div>
+<div class="pair"><button data-act="suits"><svg><use href="#sym-suit"/></svg>Välj figur</button><button data-act="sky"><svg><use href="#sym-sun"/></svg>Välj miljö</button></div>
 </main>
 <footer><button data-act="records">Rekord</button><button data-act="controls">Kontroller</button><button data-act="settings">Inställningar</button></footer>
 </div>
 <nav hidden><button data-act="sound" aria-label="Ljud"></button><button data-act="full" aria-label="Helskärm"><svg><use href="#sym-full"/></svg></button><button data-act="pause" aria-label="Pausa" hidden><svg><use href="#sym-pause"/></svg></button></nav>
 <section id="hud" hidden>
 <div id="stats"></div><div id="goal"></div><div id="toast" role="status"></div><div id="hint"></div>
+<button id="viewPad" aria-label="Kamera. Dra för att se dig omkring, tryck för att centrera." title="Vrid kameran · Tryck för att centrera (C)">
+<svg viewBox="0 0 80 80" aria-hidden="true"><path d="m35 12 5-5 5 5M35 68l5 5 5-5M12 35l-5 5 5 5M68 35l5 5-5 5"/></svg>
+<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h5l2-3h6l2 3h5v12H2z"/><circle cx="12" cy="13" r="4"/></svg></i>
+</button>
 <div id="touch">
 <div id="pad"><i></i></div>
 <button data-key="pull">Dra</button><button data-key="shift">Dyk</button>

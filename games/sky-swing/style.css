@@ -69,6 +69,7 @@ article .info{font:16px/1.53 Arial,sans-serif;margin:12px 0 18px}
  .modes button{font-size:3.74vw;height:9vh}.pair button{font-size:4.7vw}.go{font-size:7vw!important}
  footer{left:5vw;width:90vw;justify-content:space-around;gap:0}footer button{padding:0 5px}
  .touch #hint{top:120px;bottom:auto;left:calc(50% + 42px);width:max-content;max-width:calc(100vw - 124px);white-space:normal}
+ .touch #toast{top:22%;font-size:16px}
  .touch #toast:not(:empty)+#hint{display:none}
  #pad{width:98px;height:98px;left:var(--safe)}
 }
@@ -99,3 +100,20 @@ article.map{width:min(1020px,100%);height:92dvh;max-height:92vh;display:flex;fle
  .map .tools button,.map .travel button{padding:4px 7px;font-size:14px}.map .travel span{font-size:13px}
 }
 @media(max-height:500px){.map .travel{flex-wrap:nowrap;overflow-x:auto;flex-shrink:0;white-space:nowrap;touch-action:pan-x}.map .travel button{flex-shrink:0}}
+#viewPad{pointer-events:auto;position:absolute;z-index:1;right:var(--safe);bottom:var(--base);width:74px;height:74px;border-radius:50%;border:1.5px solid #fff9;background:radial-gradient(circle,#131333b8,#0b102b8c);box-shadow:0 3px 8px #03061c47,inset 0 0 0 4px #ffffff0c;touch-action:none;cursor:grab}
+#viewPad>svg{width:100%;height:100%;position:absolute;opacity:.86;stroke-width:2.6px}
+#viewPad i{width:49%;height:49%;border-radius:50%;display:grid;place-items:center;position:absolute;border:1.6px solid #adf9ff;background:#18364fe8;color:#adf9ff;box-shadow:0 2px 6px #03092670}
+#viewPad i svg{width:65%;height:65%}
+#viewPad.dragging{cursor:grabbing;border-color:var(--sky)}
+#viewPad.dragging i{color:#111128;background:var(--sky)}
+#viewPad:active{transform:none}
+.touch #viewPad{width:94px;height:94px;right:calc(var(--safe) + 10px);bottom:calc(var(--base) + 207px)}
+@media(orientation:landscape) and (max-height:520px){
+ .touch #viewPad{width:88px;height:88px;right:calc(var(--safe) + 184px);bottom:calc(var(--base) + 40px)}
+ .touch #hint{bottom:2%;max-width:38vw}
+}
+@media(orientation:landscape) and (max-width:675px){
+ .touch #viewPad{width:74px;height:74px;right:calc(var(--safe) + 6px);bottom:calc(var(--base) + 186px)}
+ .touch #hint{display:none}
+}
+@media(max-width:850px){body:not(.touch) #hint{white-space:normal;max-width:55vw}}
