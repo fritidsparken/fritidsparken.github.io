@@ -321,13 +321,20 @@
   };
  }
 
- window.renderCleanDrawingGuide = (canvas,finishedPicture) => {
-  const data = window.drawingLinePlans?.[canvas.dataset.drawingGuide];
-  if (!data) return false;
+ // The drawing school uses the same geometry on a larger, white sketchpad.
+ window.readDrawingPlan = id => {
+  const data = window.drawingLinePlans?.[id];
+  if (!data) return null;
   const [shapes,groups] = data;
   const outline = shapes.map(decodePath);
   const stages = groups.map(group => group.map(path => typeof path === 'number' ? outline[path] : decodePath(path)));
-  const lesson = {stages,finished:buildIllustration(finishedPicture,outline,stages)};
+  return {outline,stages,tracePath,illustrate:picture=>buildIllustration(picture,outline,stages)};
+ };
+
+ window.renderCleanDrawingGuide = (canvas,finishedPicture) => {
+  const plan=window.readDrawingPlan(canvas.dataset.drawingGuide);
+  if (!plan) return false;
+  const lesson = {stages:plan.stages,finished:plan.illustrate(finishedPicture)};
   const examples = canvas.dataset.drawingView === 'finished' ? [4] : [0,1,2,3,4];
   const tile = createBoard();
   const ctx = tile.getContext('2d');

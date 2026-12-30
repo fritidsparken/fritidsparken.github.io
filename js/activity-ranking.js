@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const names = {"pingis":"Pingis Legends","monster-truck-legends":"Monster Truck Legends","construction-legends":"Construction Legends","rift-atv":"RIFT ATV","cat-escape":"Cat Escape","billiards":"Billiards","formula-legends":"Formula Legends","sky-swing":"Sky Swing – City Legends","basket-legends-3d":"Basket Legends","prince-of-persia":"The Lost World","rymdaventyret":"Rymdäventyret","blockvarlden":"Blockvärlden","skatepark":"Skatepark","downhill":"Downhill","kart-racing":"Kart Racing","minigolf":"Minigolf","strafflaggaren":"Straffläggaren","crazy-bowling":"Crazy Bowling","byggarbetsplatsen":"Byggarbetsplatsen","vattenparken":"Vattenparken","grodhoppet":"Grodhoppet","djurkliniken":"Djurkliniken","4-i-rad":"4 i rad","flygpilot":"Flygpilot","stuntcykel":"Stuntcykel","ansiktsloppan":"Ansiktsloppan","mala-online":"Färglägga","rita-steg-for-steg":"How to Draw","klippdockor":"Klippdockor","parlmonster":"Pärlmönster","julpyssel":"Julpyssel","halloweenpyssel":"Halloweenpyssel","fjallglod":"Fjällglöd","nova":"NOVA","bingo":"Tivolibingo","hemlyckan":"Hemlyckan","midnight-syndicate":"Midnight Motor Syndicate","min-matbutik":"Min matbutik","hogtryckstvatten":"Högtryckstvätten"};
+  const names = {"pingis":"Pingis Legends","monster-truck-legends":"Monster Truck Legends","construction-legends":"Construction Legends","rift-atv":"RIFT ATV","cat-escape":"Cat Escape","billiards":"Billiards","formula-legends":"Formula Legends","sky-swing":"Sky Swing – City Legends","basket-legends-3d":"Basket Legends","prince-of-persia":"The Lost World","rymdaventyret":"Rymdäventyret","blockvarlden":"Blockvärlden","skatepark":"Skatepark","downhill":"Downhill","kart-racing":"Kart Racing","minigolf":"Minigolf","strafflaggaren":"Straffläggaren","crazy-bowling":"Crazy Bowling","byggarbetsplatsen":"Byggarbetsplatsen","vattenparken":"Vattenparken","grodhoppet":"Grodhoppet","djurkliniken":"Djurkliniken","4-i-rad":"4 i rad","flygpilot":"Flygpilot","stuntcykel":"Stuntcykel","ansiktsloppan":"Ansiktsloppan","mala-online":"Färglägga","rita-steg-for-steg":"Ritskolan","klippdockor":"Klippdockor","parlmonster":"Pärlmönster","julpyssel":"Julpyssel","halloweenpyssel":"Halloweenpyssel","fjallglod":"Fjällglöd","nova":"NOVA","bingo":"Tivolibingo","hemlyckan":"Hemlyckan","midnight-syndicate":"Midnight Motor Syndicate","min-matbutik":"Min matbutik","hogtryckstvatten":"Högtryckstvätten"};
   const aliases = {"kart":"kart-racing","penalty":"strafflaggaren","bowling":"crazy-bowling","construction":"byggarbetsplatsen","waterpark":"vattenparken","frog":"grodhoppet","clinic":"djurkliniken","four":"4-i-rad","plane":"flygpilot","bike":"stuntcykel","skogsdrift":"midnight-syndicate"};
   // The Pages build generates the registry from the hub and game directories.
   // The static names/aliases above are fallbacks for older cached/offline pages.
@@ -19,7 +19,9 @@
   // The gateway validates the project's public anon JWT.
   const headers = {Authorization:'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJnbHJ2bHN3cXN1YWhxeXl0dm55Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1NjIxNDAsImV4cCI6MjEwOTEzODE0MH0.up5SnyIovOqOuORFWLwS6Q0mBNDEFNSkjhPBgmxhbY8','Content-Type':'application/json'};
   const path = location.pathname.split('/').filter(Boolean);
-  const standalone = path[0]==='games' ? path[1] : path[0]==='ansiktsloppan' ? 'ansiktsloppan' : null;
+  // Ritskolan inherits the original category's statistics and history.
+  const standalone = path[0]==='games' ? path[1] : path[0]==='ansiktsloppan' ? 'ansiktsloppan'
+    : path[0]==='ritskolan' ? 'rita-steg-for-steg' : null;
   const canonical = id => Object.hasOwn(aliases,id) ? aliases[id] : id;
   // Embedded standalone games own their telemetry only when the parent hub opts in.
   // Never count an external embed, and keep compatibility with cached older hubs.
@@ -139,6 +141,7 @@
       link.href = '#catalog';
       link.dataset.standardGame = gameId;
     } else if (slug === 'ansiktsloppan') link.href = '/ansiktsloppan/';
+    else if (slug === 'rita-steg-for-steg') link.href = '/ritskolan/';
     else if (symbols[slug]) {
       link.href = '#catalog';
       if (slug === 'parlmonster') link.dataset.standardPearl = '';

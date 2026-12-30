@@ -8,7 +8,7 @@
   const legacyTop = document.querySelector('.topin');
   const controls = ['theme','seasonPicker','halloweenSound'].map(id => document.getElementById(id));
   const palettes = ['#dcf2d6','#ffe5c6','#fff0b6','#ffdeea','#d4efff','#d7f2df','#e9dfff','#e1e4ff','#ffdeeb','#d2f4ee','#e6f5da'];
-  const categories = [['Topplistan','ranking','trophy'],['Skapa','Skapa','create'],['Pyssel','Pyssel','palette'],['Färglägga','Mandala','pencils'],['Klippdockor','Klippdockor','dolls'],['How to Draw','Rita steg-för-steg','draw'],['Rastlekar','Rast','ball'],['Fritidsgympa','Fritidsgympa','gym'],['Spel','Spel','game'],['Roliga verktyg','Roliga verktyg','tools'],['Origami','origami','origami']];
+  const categories = [['Topplistan','ranking','trophy'],['Skapa','Skapa','create'],['Pyssel','Pyssel','palette'],['Färglägga','Mandala','pencils'],['Klippdockor','Klippdockor','dolls'],['Ritskolan','Rita steg-för-steg','draw'],['Rastlekar','Rast','ball'],['Fritidsgympa','Fritidsgympa','gym'],['Spel','Spel','game'],['Roliga verktyg','Roliga verktyg','tools'],['Origami','origami','origami']];
   const categoryArt = {
     trophy:'topplistan', create:'skapa', palette:'pyssel', pencils:'farglagga',
     dolls:'klippdockor', draw:'rita', ball:'rastlekar', gym:'gympa',
@@ -43,7 +43,7 @@
   const home = document.createElement('div');
   home.id = 'standardHome';home.className = 'standard-only';
   document.querySelector('.hero').after(home);
-  const categoryPanel = () => `<section class="std-categories" aria-label="Utforska kategorier">${categories.map(([label,cat,symbol],i)=>`<button type="button" ${cat==='ranking'?'data-ranking-toggle aria-controls="fp-ranking" aria-expanded="false"':`data-standard-category="${cat}"`} style="--tile:${palettes[i]};--icon-delay:-${i*.43}s;--icon-period:${2.5+(i%3)*.4}s">${icon(symbol)}<span class="std-category-label">${(label==='How to Draw'?['How to','Draw']:label.split(' ')).map(word=>`<span>${esc(word)}</span>`).join(' ')}</span></button>`).join('')}</section>`;
+  const categoryPanel = () => `<section class="std-categories" aria-label="Utforska kategorier">${categories.map(([label,cat,symbol],i)=>`<button type="button" ${cat==='ranking'?'data-ranking-toggle aria-controls="fp-ranking" aria-expanded="false"':`data-standard-category="${cat}"`} style="--tile:${palettes[i]};--icon-delay:-${i*.43}s;--icon-period:${2.5+(i%3)*.4}s">${icon(symbol)}<span class="std-category-label">${label.split(' ').map(word=>`<span>${esc(word)}</span>`).join(' ')}</span></button>`).join('')}</section>`;
   const categoryNavigation = document.createElement('div');
   categoryNavigation.innerHTML = categoryPanel();
   home.before(categoryNavigation);
@@ -110,12 +110,13 @@
     const reference = fullSizeReference || expansionReference || (m.type === 'Bilar' ? m.img.replace('-preview.webp','-reference.webp') : m.type === 'Bakverk' ? m.img.replace('bakverk-uploads-20261020/','bakverk-coloring-20261024/').replace('.webp','-reference.webp') : '');
     return `<article class="mandala-card std-color-card"${fullSizeReference ? ` data-paint-image="${esc(m.img)}"` : ""} data-color-reference="${esc(reference)}"><button class="std-color-open" type="button" aria-label="Färglägg ${esc(m.title)} online"><img src="${esc(m.preview||m.img)}" alt="${esc(m.title)}" loading="lazy" decoding="async"></button><div class="mandala-info"><span class="mandala-label">${esc(m.type)}</span><h3>${esc(m.title)}</h3><div class="mandala-links"><a href="${esc(m.pdf||m.img)}" target="_blank" rel="noopener">Skriv ut</a></div></div></article>`;
   }
+  const schoolCard=()=>activityCard('Ritskolan','Lär dig rita','./assets/standard/drawing-step-cover.jpg?v=rena-konturer-20261206-2','data-standard-category="Rita steg-för-steg"','color');
   function homeMarkup() {
     const obstacle=gymGames.find(g=>g.name==='Hinderbanan');
     const popular = [
       activityCard('Toarullefigurer','Pyssel',photo('Toarullefigurer'),'data-standard-activity="Toarullefigurer"'),
       activityCard('Pärlmönster','Pyssel',photo('Pärlmönster'),'data-standard-pearl'),
-      activityCard('How to Draw','Färglägga','./assets/standard/drawing-step-cover.jpg?v=rena-konturer-20261206-2','data-standard-category="Rita steg-för-steg"','color'),
+      schoolCard(),
       activityCard('Hinderbana','Fritidsgympa','./assets/'+obstacle.image,'data-standard-gym="'+esc(obstacle.name)+'"','move'),
       activityCard('Minifigurscen','Pyssel',photo('Minifigurscen'),'data-standard-activity="Minifigurscen"','build')
     ].join('');
@@ -128,22 +129,36 @@
   let presentedSeason = null;
   const results = document.createElement('div');results.className='std-results-heading standard-only';results.setAttribute('aria-live','polite');
   document.getElementById('catalog').before(results);
+  // Course previews are only painted on a matching search, never on page load.
+  const coursePreviews=new Map();
+  function coursePreview(a){
+    if(!coursePreviews.has(a.id)){
+      const c=document.createElement('canvas');
+      c.width=c.height=256;
+      a.paint(c,a.steps.length-1,1);
+      coursePreviews.set(a.id,c.toDataURL('image/webp',.88));
+    }
+    return coursePreviews.get(a.id);
+  }
   function renderSearch(q) {
     const matches=value=>String(value).toLocaleLowerCase('sv').includes(q);
     const act=activities.filter(a=>matches(a.join(' ')));
     const gym=gymGames.filter(g=>matches(g.name+' '+g.description));
     const season=currentSeason();
     const colors=mandalas.filter(m=>(m.type!=='Jul'||season==='christmas')&&(season!=='standard'||(!['Halloween','Jul'].includes(m.type)&&!m.types?.some(t=>['Halloween','Jul'].includes(t))))&&matches(m.title+' '+m.type));
-    const drawings=drawingAnimals.filter(a=>!['spoke','pumpa','fladdermus'].includes(a.id)&&matches('How to Draw Rita steg för steg '+a.name));
+    const school=['Ritskolan','Rita steg för steg','Rita steg-för-steg','how to draw'].some(matches);
+    const motifQuery=q.replace(/^(?:rita steg[ -]för[ -]steg|ritskolan|rita|how to draw) +/,'');
+    const extra=(window.RitKurs||[]).map(a=>({...a,name:a.id==='kurs-katt'?'Katt med känslor':a.title}));
+    const drawings=[...drawingAnimals,...extra].filter(a=>a.name.toLocaleLowerCase('sv').includes(motifQuery));
     const dolls=paperDolls.filter(m=>!matchesHoliday(m.title+' '+m.img)&&matches('Klippdockor '+m.title));
     const tools=funTools.filter(t=>matches('Roliga verktyg '+t.name+' '+t.desc));
     const games=gameItems.filter(g=>matches(g.title+' '+g.tag));
-    const count=act.filter(a=>a[1]!=='Spel').length+games.length+gym.length+colors.length+drawings.length+dolls.length+tools.length;
+    const count=act.filter(a=>a[1]!=='Spel').length+games.length+gym.length+colors.length+Number(school)+drawings.length+dolls.length+tools.length;
     results.innerHTML=`<h2>${count} ${count===1?'träff':'träffar'} för ”${esc(document.getElementById('search').value)}”</h2><button type="button" data-standard-category="Alla">Rensa sökning ×</button>`;
     const activityHtml=act.filter(a=>a[1]!=='Spel').map(a=>activityCard(a[2],a[1],photo(a[2]),a[1]==='Spel'?`data-standard-game="${a[2]==='4 i rad'?'four':a[2].startsWith('Flygpilot')?'plane':'bike'}"`:a[2]==='Pärlmönster'?'data-standard-pearl':`data-standard-activity="${esc(a[2])}"`)).join('');
     const gymHtml=gym.map(g=>activityCard(g.name,'Fritidsgympa','./assets/'+g.image,`data-standard-gym="${esc(g.name)}"`)).join('');
-    const drawingHtml=drawings.map(a=>activityCard('Rita '+a.name,'How to Draw',{motif:a,view:'finished'},`data-standard-drawing="${esc(a.id)}"`)).join('');
-    document.getElementById('catalog').innerHTML=count?`<div class="std-collection-grid">${games.map(g=>activityCard(g.title,'Spel','./assets/'+g.image,`data-standard-game="${g.id}"`,'game',g)).join('')}${activityHtml}${gymHtml}${drawingHtml}${dolls.map(m=>activityCard(m.title,'Klippdockor',m.img,'data-standard-category="Klippdockor"')).join('')}${tools.map(t=>activityCard(t.name,'Roliga verktyg','./assets/'+t.image,`data-standard-tool="${esc(t.key)}"`)).join('')}</div>${colors.length?'<h3 class="std-search-subtitle">Färgläggningsbilder</h3><div class="std-search-color-grid">'+colors.map(coloringCard).join('')+'</div>':''}`:'<p class="empty">Inga träffar ännu. Prova exempelvis katt, pärlor eller flygpilot.</p>';
+    const drawingHtml=drawings.map(a=>activityCard('Rita '+a.name,'Ritskolan',a.paint?coursePreview(a):{motif:a,view:'finished'},`data-standard-drawing="${esc(a.id)}"`)).join('');
+    document.getElementById('catalog').innerHTML=count?`<div class="std-collection-grid">${school?schoolCard():''}${games.map(g=>activityCard(g.title,'Spel','./assets/'+g.image,`data-standard-game="${g.id}"`,'game',g)).join('')}${activityHtml}${gymHtml}${drawingHtml}${dolls.map(m=>activityCard(m.title,'Klippdockor',m.img,'data-standard-category="Klippdockor"')).join('')}${tools.map(t=>activityCard(t.name,'Roliga verktyg','./assets/'+t.image,`data-standard-tool="${esc(t.key)}"`)).join('')}</div>${colors.length?'<h3 class="std-search-subtitle">Färgläggningsbilder</h3><div class="std-search-color-grid">'+colors.map(coloringCard).join('')+'</div>':''}`:'<p class="empty">Inga träffar ännu. Prova exempelvis katt, pärlor eller flygpilot.</p>';
   }
   const matchesHoliday=value=>/halloween|mini-jul|jultomte|julgran/i.test(value);
   function syncPresentation() {
@@ -190,7 +205,7 @@
     });
     document.getElementById('standardSearch').value=document.getElementById('search').value;
     if(atHome){window.FPGameHub?.stop();document.getElementById('catalog').innerHTML='';return;}
-    results.innerHTML=`<h2>${esc(pearlPage?'Pärlmönster':category==='Mandala'?'Färglägga':category==='Rita steg-för-steg'?'How to Draw':category==='Alla'?'Alla aktiviteter':category)}</h2><button type="button" data-standard-category="Alla">← Till startsidan</button>`;
+    results.innerHTML=`<h2>${esc(pearlPage?'Pärlmönster':category==='Mandala'?'Färglägga':category==='Rita steg-för-steg'?'Ritskolan':category==='Alla'?'Alla aktiviteter':category)}</h2><button type="button" data-standard-category="Alla">← Till startsidan</button>`;
     if(category==='Alla'&&q&&!pearlPage){window.FPGameHub?.stop();renderSearch(q);return;}
     if(category==='origami'){
       window.FPGameHub?.stop();
@@ -212,7 +227,8 @@
     window.scrollTo({top,behavior:reduced?'instant':'smooth'});
   }
   function navigate(cat,scroll=true){
-    category=cat;pearlPage=false;selectedPearl=null;funTool=null;activeDrawing=null;browseAll=false;
+    if(cat==='Rita steg-för-steg'){openRitSchool();return;}
+    category=cat;pearlPage=false;selectedPearl=null;funTool=null;browseAll=false;
     document.getElementById('search').value='';document.getElementById('standardSearch').value='';
     header.classList.remove('menu-open');header.querySelector('.std-menu-toggle').setAttribute('aria-expanded','false');
     drawFilters();draw();
@@ -236,7 +252,7 @@
     const activity=e.target.closest('[data-standard-activity]');if(activity){const title=activity.dataset.standardActivity;if(title==='Pärlmönster'){navigate('Pyssel',false);pearlPage=true;pearlLevel='Alla';draw();return;}if(title==='Klippdockor – färglägg och klipp ut'){navigate('Klippdockor');return;}const item=activities.find(a=>a[2]===title);if(item)open(item);return;}
     const gym=e.target.closest('[data-standard-gym]');if(gym){const g=gymGames.find(g=>g.name===gym.dataset.standardGym);if(g)open([g.emoji,'Fritidsgympa',g.name,g.description,g.minutes+' min',g.steps]);return;}
     if(e.target.closest('[data-standard-pearl]')){navigate('Pyssel',false);pearlPage=true;pearlLevel='Alla';draw();scrollToActivity(results);return;}
-    const drawing=e.target.closest('[data-standard-drawing]');if(drawing){navigate('Rita steg-för-steg',false);activeDrawing=drawing.dataset.standardDrawing;drawingStep=1;drawNow();return;}
+    const drawing=e.target.closest('[data-standard-drawing]');if(drawing){openRitSchool(drawing.dataset.standardDrawing);return;}
     const tool=e.target.closest('[data-standard-tool]');if(tool){navigate('Roliga verktyg',false);funTool=tool.dataset.standardTool;draw();return;}
     const color=e.target.closest('.std-color-open');if(color){const paint=color.closest('.mandala-card').querySelector('.fp-online-actions button');if(paint)paint.click();else navigate('Mandala');}
   });
@@ -247,6 +263,10 @@
   // Standalone activity pages submit to the site's existing search and themes.
   const entry = new URLSearchParams(location.search);
   const requestedCategory=entry.get('category');
+  // Replace old bookmarks in history so Back never loops into the lesson.
+  if(requestedCategory==='Rita steg-för-steg'||requestedCategory==='Ritskolan'){
+    openRitSchool(entry.get('motiv'),true);return;
+  }
   if (requestedCategory === 'Mandala' && entry.get('tema') === 'Spel') mandalaStyle = 'Spel';
   if(categories.some(([,cat])=>cat===requestedCategory)&&!['ranking','origami'].includes(requestedCategory)){navigate(requestedCategory,false);}
   if(entry.has('q')){

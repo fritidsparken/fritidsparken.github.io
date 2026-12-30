@@ -41,7 +41,7 @@ function isRedirect(html,dir){
   }catch{return false;}
 }
 function collect(root){
-  const games=[],pages=new Set(['index.html','ansiktsloppan/index.html'].filter(f=>fs.existsSync(path.join(root,f))));
+  const games=[],pages=new Set(['index.html','ansiktsloppan/index.html','ritskolan/index.html'].filter(f=>fs.existsSync(path.join(root,f))));
   const ids=new Set(),dirs=new Set();
   function add(g){
     if(!slugPattern.test(g.id)||!slugPattern.test(g.statsId)||typeof g.title!=='string'||!g.title.trim())throw Error('Invalid game metadata: '+g.id);

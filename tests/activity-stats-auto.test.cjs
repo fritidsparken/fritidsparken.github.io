@@ -14,6 +14,7 @@ test('new standalone, inline and unlisted games are discovered and instrumented 
     put('js/game-hub.js',"window.FPGameHub={games:[{id:'brand-new-card',title:'Nytt spel',url:'./games/brand-new/'},{id:'inline-new',title:'Nytt pussel',module:'NewModule'}]};");
     put('js/activity-ranking.js','// tracking');
     put('js/visitor-time.js','// site time');
+    put('ritskolan/index.html','<html><body></body></html>');
     put('index.html','<html><head></head><body></body></html>');
     put('games/brand-new/index.html','<html><head><title>Nytt spel</title></head><body>game</body></html>');
     put('games/brand-new/level2.html','<html><body>level</body></html>');
@@ -26,7 +27,7 @@ test('new standalone, inline and unlisted games are discovered and instrumented 
     vm.runInNewContext(read('js/activity-game-registry.js'),{window:registry});
     assert.equal(registry.FPActivityRegistry.find(g=>g.statsId==='brand-new').id,'brand-new-card');
     assert.equal(registry.FPActivityRegistry.find(g=>g.statsId==='unlisted').title,'Framtidsvärld');
-    for(const file of ['index.html','games/brand-new/index.html','games/brand-new/level2.html','games/unlisted/index.html']){
+    for(const file of ['index.html','ritskolan/index.html','games/brand-new/index.html','games/brand-new/level2.html','games/unlisted/index.html']){
       const html=read(file);
       assert.equal((html.match(/activity-game-registry\.js\?/g)||[]).length,1);
       assert.equal((html.match(/activity-ranking\.js\?/g)||[]).length,1);

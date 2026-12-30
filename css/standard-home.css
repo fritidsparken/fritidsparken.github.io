@@ -452,6 +452,13 @@ body.std-design .std-categories > :is(button,a[data-origami-link]) > span{
  body.std-design main.wrap .std-categories > :is(button,a[data-origami-link]){--fp-label-size:clamp(9px,1.5vw,14px);--fp-icon-size:clamp(44px,7vw,56px)}
 }
 
+/* Keep the single-word Ritskolan label inside the twelve-column row. */
+@media (min-width:701px) and (max-width:1100px) and (hover:hover) and (pointer:fine){
+ body.std-design .std-categories > button[data-standard-category="Rita steg-för-steg"] > .std-category-label{
+  font-size:clamp(10px,1.3vw,14px);letter-spacing:-.025em
+ }
+}
+
 /* Real category links retain the same presentation as category buttons. */
 .std-categories > a[data-origami-link]{font-family:inherit;text-decoration:none;cursor:pointer}
 .std-categories > a[data-origami-link]:focus-visible{outline:3px solid var(--green);outline-offset:3px}

@@ -12,15 +12,25 @@ window.prepareDrawingReference=(source,index)=>({
  paint(progress){this.canvas.dataset.panel=index;if(progress===1)this.canvas.dataset.complete='1';return {x:20,y:20}}
 });
 let documentForReference;
+vm.runInNewContext(fs.readFileSync('ritskolan/motiv.js','utf8'),{window});
 const registry=site.slice(site.indexOf('const drawingAnimals='),site.indexOf('function drawingGuideSprite'));
 const ids=vm.runInNewContext(registry+'drawingAnimals.map(a=>a.id)',{window});
+// Rendering the home search thumbnail and launching it must agree on ID.
 const gallery=site.slice(site.indexOf('function drawingGuideSprite('),site.indexOf('function pearlSvg('));
-// Exercise the actual dialog builder; this caught the missing a.steps.concat crash.
+const calls=[];
+const location={origin:'https://fritidsparken.se',assign:url=>calls.push(url),replace:url=>calls.push(url)};
+const home=vm.createContext({window,location,URL});
+vm.runInContext(registry+gallery,home);
+assert.equal(ids.length,63);
 for(const id of ids){
- const html=vm.runInNewContext(registry+gallery+'activeDrawing='+JSON.stringify(id)+';drawingGallery("")', {window});
- assert.ok(html.includes('role="dialog"'),id+' opens a dialog');
- assert.ok(!html.includes('undefined'),id+' has complete instructions');
+ const html=vm.runInContext('drawingGuideSprite(drawingAnimals.find(a=>a.id==='+JSON.stringify(id)+'),"finished")',home);
+ assert.ok(html.includes('data-drawing-guide="'+id+'"'),id+' has a thumbnail');
+ assert.ok(!html.includes('undefined'),id+' has a name');
+ home.openRitSchool(id);
+ assert.equal(calls.pop(),location.origin+'/ritskolan/?motiv='+encodeURIComponent(id));
 }
+home.openRitSchool(null,true);
+assert.equal(calls.pop(),location.origin+'/ritskolan/');
 vm.runInNewContext(fs.readFileSync('js/drawing-line-plans.js','utf8'),{window});
 assert.deepEqual(Object.keys(window.drawingLinePlans).sort(),[...ids].sort(),'every motif has a clean contour plan');
 for(const [id,[outline,groups]] of Object.entries(window.drawingLinePlans)){
@@ -76,7 +86,7 @@ for(const id of ids){
  }
  const close=setup(id);close.modal.remove();close.observers.forEach(o=>!o.stopped&&o.fn());assert.equal(close.frames.size,0,id+' close cancels animation');
 }
-assert.equal(ids.length,63);console.log('PASS: all 63 dialogs open; 63 motifs × 5 steps, pause gates, replay, double-click protection, and close cleanup.');
+assert.equal(ids.length,63);console.log('PASS: all 63 search thumbnails and lesson URLs; 63 motifs × 5 steps, pause gates, replay, double-click protection, and close cleanup.');
 
 // The same finished drawing is used on the guide sprite, playback, and thumbnail.
 function canvas(){

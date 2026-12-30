@@ -1,0 +1,72 @@
+/* A transparent guide under the ink, never included in the exported picture. */
+.rs-studio, .rs-dialog {color:var(--ink);font:inherit;line-height:1.35;box-sizing:border-box}
+.rs-studio *, .rs-dialog * {box-sizing:border-box}
+.rs-studio [hidden], .rs-dialog [hidden] {display:none!important}
+.rs-studio {container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:4px;width:100%;user-select:none;-webkit-user-select:none}
+.rs-board {
+  width:min(100%,var(--rs-pad, min(52svh,540px)));aspect-ratio:1;position:relative;
+  border-radius:14px;box-shadow:0 0 0 1px var(--edge),0 2px 6px #0000000c;background:#fff;overflow:hidden
+}
+.rs-pad,.rs-guide {position:absolute;inset:0;display:block;width:100%;height:100%;border:0;border-radius:0;background:transparent}
+.rs-guide {pointer-events:none;opacity:.24}
+.rs-pad {touch-action:none;cursor:crosshair;-webkit-touch-callout:none}
+.rs-dialog .rs-btn,.rs-studio .rs-btn {
+  display:inline-flex;justify-content:center;align-items:center;gap:5px;margin:0;
+  color:var(--ink);border:1px solid var(--edge);background:var(--card);border-radius:13px;
+  min-height:44px;min-width:42px;padding:5px 11px;font:inherit;font-weight:700;font-size:.94rem;
+  text-decoration:none;box-shadow:none;cursor:pointer;touch-action:manipulation;white-space:nowrap
+}
+.rs-studio .rs-btn:disabled {opacity:.45;cursor:default}
+.rs-studio .rs-btn:enabled:active,.rs-dialog .rs-btn:active {transform:translateY(1px)}
+.rs-studio .rs-tools,.rs-studio .rs-row,.rs-studio .rs-palette {display:flex;align-items:center;justify-content:center;gap:5px;width:min(100%,var(--rs-pad, min(52svh,540px)));min-width:min(100%,300px)}
+.rs-studio .rs-tools .rs-btn:not(:last-child),.rs-dialog .rs-bar .rs-btn {padding:5px}
+.rs-studio .rs-tools .rs-btn:last-child {margin-left:auto}
+.rs-studio :is(.rs-tools,.rs-row) .rs-btn[aria-pressed=true] {background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.rs-studio .rs-palette {gap:0;justify-content:space-between}
+.rs-studio .rs-palette .rs-btn,.rs-studio .rs-mix {background:none;border:none;padding:0;flex:0 1 48px;min-width:0}
+.rs-studio .rs-mix {position:relative;display:grid;place-items:center;min-height:40px;--swatch:conic-gradient(#e83531,#f9c45e,#79cd69,#438ad7,#b159db,#e83531)}
+.rs-studio .rs-mix input {position:absolute;width:100%;height:100%;inset:0;margin:0;opacity:0;cursor:pointer}
+.rs-studio .rs-mix:focus-within {outline:2px solid var(--primary);border-radius:8px}
+.rs-studio .rs-palette .rs-btn:before,.rs-studio .rs-mix:before {content:'';box-sizing:border-box;width:min(28px,8cqw);aspect-ratio:1;border:1px solid #0002;border-radius:50%;background:var(--swatch)}
+.rs-studio .rs-palette .rs-btn[aria-pressed=true]:before,.rs-studio .rs-mix.rs-picked:before {box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.rs-studio .rs-mix.rs-picked:after {content:'';width:min(20px,5cqw);aspect-ratio:1;position:absolute;border-radius:50%;background:var(--mixed);pointer-events:none}
+.rs-studio .rs-save {background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.rs-studio .rs-size {flex:1;display:flex;align-items:center;gap:4px;min-width:0;height:44px}
+.rs-studio .rs-size input {display:block;width:100%;min-width:0;height:100%;accent-color:var(--primary);margin:0;padding:0;cursor:pointer}
+.rs-studio .rs-width {width:23px;flex-shrink:0;display:flex;justify-content:center}
+.rs-studio .rs-width:after {content:'';width:var(--width);height:var(--width);border-radius:50%;background:var(--paint)}
+@container (max-width:320px) {
+  .rs-studio .rs-row .rs-btn {padding:5px 7px;font-size:.86rem}
+  .rs-studio .rs-width {display:none}
+}
+@media (orientation:landscape) and (max-height:510px) {
+  .rs-studio {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr;column-gap:8px;align-items:center}
+  .rs-studio .rs-board {grid-column:1;grid-row:1/4;max-width:100%;width:min(var(--rs-pad,58svh),100%)}
+  .rs-studio :is(.rs-tools,.rs-palette,.rs-row) {grid-column:2;display:grid;grid-template-columns:repeat(4,40px);gap:1px;min-width:0;width:auto}
+  .rs-studio :is(.rs-tools,.rs-palette,.rs-row) .rs-btn {min-width:0;min-height:40px;padding:3px;font-size:0;gap:0;margin:0}
+  .rs-studio .rs-tools .rs-btn:last-child {width:40px;margin-left:0}
+  .rs-studio .rs-row .rs-size {grid-column:span 2;height:40px}
+  .rs-studio .rs-width {display:none}
+}
+.rs-dialog {
+  position:fixed;inset:0;max-height:88dvh;overflow:auto;overscroll-behavior:contain;
+  max-width:min(94vw,600px);width:100%;margin:auto;border-radius:22px;border:1px solid var(--edge);
+  padding:0;background:var(--card);box-shadow:0 16px 70px #0003;text-align:left;
+}
+.rs-dialog::backdrop {background:#0b1c2a90}
+.rs-dialog .rs-bar,.rs-dialog .rs-actions {display:flex;align-items:center;gap:10px;justify-content:space-between}
+.rs-dialog .rs-bar {position:sticky;top:0;z-index:1;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--edge)}
+.rs-dialog .rs-heading {font-size:clamp(1.05rem,5vw,1.35rem);margin:0;font-weight:750;color:var(--ink)}
+.rs-dialog .rs-content {padding:16px;display:grid;gap:14px}
+.rs-dialog .rs-actions {flex-wrap:wrap;justify-content:center}
+.rs-dialog .rs-info,.rs-dialog .rs-tip {margin:0;color:var(--ink);font-size:1rem}
+.rs-dialog .rs-tip:not(:empty) {padding:12px;border-radius:14px;background:var(--surface);font-weight:600}
+.rs-dialog .rs-info:empty,.rs-dialog .rs-actions:empty,.rs-dialog .rs-tip:empty {display:none}
+.rs-dialog .rs-danger {color:#991838;background:#ffe8eb;border-color:#ffc2cb}
+.rs-dialog .rs-grid {display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(126px,44%),1fr))}
+.rs-dialog .rs-grid+.rs-actions {margin-top:12px}
+.rs-dialog .rs-grid .rs-btn {min-width:0;display:flex;flex-direction:column;padding:6px;gap:3px;white-space:normal;overflow-wrap:anywhere}
+.rs-dialog .rs-thumb {width:100%;aspect-ratio:1;display:block;border-radius:8px}
+.rs-dialog .rs-date {color:var(--muted);font-size:.8rem;font-weight:500}
+.rs-dialog .rs-full,.rs-dialog .rs-photo {margin:auto;display:block;max-height:55dvh;max-width:100%;width:auto;height:auto;object-fit:contain;border-radius:14px}
+.rs-dialog .rs-photo {max-height:27dvh}
