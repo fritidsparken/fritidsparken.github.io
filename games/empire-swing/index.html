@@ -4,38 +4,63 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#141f36">
-  <meta name="description" content="Gunga över New York i första person. Hitta rytmen och nå högre än Empire State Building.">
-  <title>Empire Swing – Gunga över New York | Fritidsparken</title>
+  <meta name="description" content="Gunga framför Eiffeltornet i Paris eller över New York. Välj Mila eller Leo, ta fart, hoppa och se hur många meter du flög.">
+  <title>Empire Swing – Gunga i Paris och New York | Fritidsparken</title>
   <link rel="canonical" href="https://fritidsparken.se/games/empire-swing/">
-  <meta property="og:title" content="Empire Swing – New York">
-  <meta property="og:image" content="https://fritidsparken.se/games/empire-swing/icon.webp">
+  <meta property="og:title" content="Empire Swing – Paris och New York">
+  <meta property="og:image" content="https://fritidsparken.se/games/empire-swing/icon-paris.webp">
   <meta property="og:url" content="https://fritidsparken.se/games/empire-swing/">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131e34'/%3E%3Cpath d='M7 28V24H10V19H12V9H14V6H15L16 2L17 6H18V9H20V19H22V24H25V28' fill='%23ffcb36'/%3E%3C/svg%3E">
   <link rel="preload" as="font" href="barlow-condensed.woff" crossorigin>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=paris-261231-2">
 </head>
-<body>
-  <main id="stage" aria-label="Empire Swing i New York">
-    <canvas id="game" aria-label="Utsikt från gungan över Manhattan"></canvas>
+<body data-mode="menu">
+  <section id="choose" aria-label="Välj bana och spelare">
+    <picture class="panorama">
+      <source id="smallCover" media="(max-aspect-ratio: 4/5)" srcset="paris-mila-mobile.webp">
+      <img id="cover" src="paris-mila-cover.webp" alt="" fetchpriority="high">
+    </picture>
+    <a class="return" href="/spel/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 5l-7 7 7 7M7 12h14"/></svg>Alla spel</a>
+    <div class="selection">
+      <div class="wordmark"><h1>EMPIRE <em>SWING</em></h1>
+        <svg viewBox="0 0 390 32" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M2 25Q175 0 367 3L357 0L390 5L355 15L363 10Q197 9 2 32Z"/></svg>
+      </div>
+      <div class="choices">
+        <fieldset><legend>Välj bana</legend>
+          <div class="options">
+            <button type="button" class="tile" data-map="paris" aria-pressed="true"><img src="paris-city.webp" alt=""><span>Paris</span></button>
+            <button type="button" class="tile" data-map="ny" aria-pressed="false"><img src="ny-city.webp" alt=""><span>New York</span></button>
+          </div>
+        </fieldset>
+        <fieldset><legend>Välj spelare</legend>
+          <div class="options">
+            <button type="button" class="tile player" data-person="mila" aria-pressed="true"><img src="mila.webp" alt=""><span>Mila</span></button>
+            <button type="button" class="tile player" data-person="leo" aria-pressed="false"><img src="leo.webp" alt=""><span>Leo</span></button>
+          </div>
+        </fieldset>
+        <button id="begin" class="cue"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 3.8Q6 1.7 8.3 2.8L21 10.4Q23 12 21 13.6L8.3 21.2Q6 22.3 6 20.2Z"/></svg>Börja gunga</button>
+      </div>
+    </div>
+  </section>
+  <main id="stage" aria-label="Empire Swing">
+    <canvas id="game" aria-label="Utsikt från gungan"></canvas>
     <div class="edge"></div>
     <header>
       <div class="brand">
-        <a href="/spel/" class="games-link" aria-label="Tillbaka till spelmenyn på Fritidsparken" title="Till spelmenyn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20H15v-6H9v6H3Z"/></svg>
-        </a>
+        <button class="games-link choose-again" title="Byt bana eller spelare" aria-label="Byt bana eller spelare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6H21M3 12H21M3 18H21"/></svg></button>
         <svg viewBox="0 0 64 68" class="mark" fill="currentColor" aria-hidden="true">
           <path d="M12 61L12 56H16V48H20V36H23V21H26V16H29V11H31L32 1L33 11H35V16H38V21H41V36H44V47H48V55H52V61Z"/>
           <path d="M27 25V53M32 20V54M37 25V52" stroke="#1b2b48" stroke-width="2.3"/>
           <path d="M53 4C56 10 55 18 43 33C30 48 10 55 6 49C4 46 7 39 15 31C3 40 -2 49 2 55C9 65 34 52 47 39C57 29 62 17 61 8L64 11L60 0Z" fill="#ffca34" stroke="#182642" stroke-width="1.6"/>
         </svg>
-        <div><h1>EMPIRE <em>SWING</em></h1><div class="location">NEW YORK</div></div>
+        <div><h1>EMPIRE <em>SWING</em></h1><div class="location" id="location">PARIS</div></div>
       </div>
       <div class="record">
         <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" aria-hidden="true">
           <path d="M8 5H3C3 13 5 16 11 16M24 5H29C29 13 27 16 21 16M16 20V26M10 28H22M7 3H25C25 12 23 20 16 20S7 12 7 3Z"/>
           <path d="M16 7L17 10L20 10L17.6 12L18.6 15L16 13.1L13.4 15L14.4 12L12 10L15 10Z" fill="currentColor" stroke="none"/>
         </svg>
-        <div><span class="record-label">REKORD</span><strong><span id="best">0</span> <small>m</small></strong></div>
+        <div><span class="record-label">HÖJDREKORD</span><strong><span id="best">0</span> <small>m</small></strong></div>
       </div>
     </header>
     <section class="gauge" aria-label="Höjd och hastighet">
@@ -74,7 +99,7 @@
       </div>
     </section>
     <div id="award" role="status"></div>
-    <div id="tips">Tryck på gult. Byt när gungan vänder.</div>
+    <div id="tips">Tryck på gult när gungan vänder. Hoppa när du har fart!</div>
     <section class="pad" aria-label="Styr gungan">
       <button id="back" data-d="-1" aria-keyshortcuts="ArrowDown S" aria-label="Bakåt, nedåtpil eller S">
         <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 5L14 12L24 5M4 15L14 22L24 15"/></svg>
@@ -84,25 +109,48 @@
         <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 13L14 6L24 13M4 23L14 16L24 23"/></svg>
         <span>Framåt</span><kbd>W</kbd>
       </button>
+      <button id="hop" aria-keyshortcuts="Space" aria-label="Hoppa av gungan, mellanslag">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 25C8 3 19 1 26 15M18 14l9 3 2-9M4 28h3m5 0h3m5 0h8"/></svg>
+        <span>Hoppa</span><kbd>␣</kbd>
+      </button>
+    </section>
+    <section id="film" aria-label="Drönarkamera">
+      <div class="film-label"><i></i><span id="cameraName">DRÖNARE</span></div>
+      <div class="metres">
+        <span id="measure">HOPPLÄNGD</span>
+        <strong><span id="distance">0,0</span> <small>m</small></strong>
+        <div id="longest" role="status"></div>
+      </div>
+      <a id="clip" hidden>Spara film</a>
+      <div class="actions">
+        <button id="again" class="cue">Gunga igen</button>
+        <button id="rewind">Se hoppet</button>
+        <button class="choose-again">Byt bana</button>
+      </div>
     </section>
     <div id="load">
-      <div id="loadText">Bygger Manhattan</div>
-      <div class="track"><div id="loading"></div></div>
+      <div id="loadText">Bygger Paris</div>
+      <button class="choose-again" id="tryAgain">Till menyn</button><div class="track"><div id="loading"></div></div>
     </div>
-    <noscript>Aktivera JavaScript för att spela.</noscript>
+
   </main>
+  <noscript>Aktivera JavaScript för att spela.</noscript>
   <script src="../../js/vendor/three.min.js?v=r160"></script>
-  <script src="physics.js"></script>
-  <script src="sky.js"></script>
-  <script src="city.js"></script>
-  <script src="streets.js"></script>
-  <script src="park.js"></script>
-  <script src="rider.js"></script>
-  <script src="atmosphere.js"></script>
-  <script src="effects.js"></script>
-  <script src="reflections.js"></script>
-  <script src="engine.js"></script>
-  <script src="lite.js"></script>
-  <script src="game.js"></script>
+  <script src="physics.js?v=paris-261231-2"></script>
+  <script src="sky.js?v=paris-261231-2"></script>
+  <script src="city.js?v=paris-261231-2"></script>
+  <script src="streets.js?v=paris-261231-2"></script>
+  <script src="park.js?v=paris-261231-2"></script>
+  <script src="rider.js?v=paris-261231-2"></script>
+  <script src="atmosphere.js?v=paris-261231-2"></script>
+  <script src="effects.js?v=paris-261231-2"></script>
+  <script src="reflections.js?v=paris-261231-2"></script>
+  <script src="paris.js?v=paris-261231-2"></script>
+  <script src="athlete.js?v=paris-261231-2"></script>
+  <script src="drone.js?v=paris-261231-2"></script>
+  <script src="record.js?v=paris-261231-2"></script>
+  <script src="engine.js?v=paris-261231-2"></script>
+  <script src="lite.js?v=paris-261231-2"></script>
+  <script src="game.js?v=paris-261231-2"></script>
 </body>
 </html>

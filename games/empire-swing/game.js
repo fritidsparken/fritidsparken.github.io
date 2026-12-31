@@ -1,20 +1,36 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
-const T=THREE,state=new Swing();
+const T=window.THREE,state=new Swing(),recorder=window.makeRecorder?.();
 const pad=[$('back'),$('forward')];
 const keys={ArrowUp:1,KeyW:1,ArrowDown:-1,KeyS:-1};
 const pressed=new Map();
-let sync=()=>{},pressStart=0,active=0, started=false, audio, time=0, noticeUntil=0, goal=false, best=0, saved=0, lastSaved=0;
-try {best=saved=Number(localStorage.getItem('empireSwingRecord'))||0;}catch{}
-$('best').textContent=best;
+let sync=()=>{},pressStart=0,active=0,started=false,audio,time=0,noticeUntil=0,goal=false;
+let best=0,saved=0,lastSaved=0,longJump=0,jump=null,replay=false;
+const mode=name=>{document.body.dataset.mode=name};
+const playing=()=>started&&!jump;
+const format=metres=>metres.toFixed(1).replace('.',',');
+function read(key){try{return localStorage.getItem('empireSwing'+key)}catch{return null}}
+function write(key,value){try{localStorage.setItem('empireSwing'+key,value)}catch{}}
+let map=read('Map')==='ny'?'ny':'paris',person=read('Player')==='leo'?'leo':'mila';
+let recordKey,distKey,summit;
+function select(){
+  document.querySelectorAll('[data-map],[data-person]').forEach(b=>{
+    b.setAttribute('aria-pressed',String(b.dataset.map===map||b.dataset.person===person));
+  });
+  const base=map+'-'+person;
+  $('smallCover').srcset=base+'-mobile.webp';$('cover').src=base+'-cover.webp';
+}
+document.querySelectorAll('[data-map],[data-person]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.map)map=b.dataset.map;
+  if(b.dataset.person)person=b.dataset.person;
+  select();
+});
+select();
 function save(){
-  if(best<=saved)return;
-  try {
-    best=Math.max(best,Number(localStorage.getItem('empireSwingRecord'))||0);
-    localStorage.setItem('empireSwingRecord',best);saved=best;
-  }catch{}
-  lastSaved=time;
+  if(!recordKey||best<=saved)return;
+  best=Math.max(best,Number(read(recordKey))||0);
+  write(recordKey,best);saved=best;lastSaved=time;
 }
 function notice(msg,duration=2.65){
   $('award').textContent=msg;
@@ -27,13 +43,50 @@ function event(type,value) {
     save();
   }
   if(type==='summit'&&!goal){
-    goal=true;notice('Över Empire State Building!');
+    goal=true;notice(map==='paris'?'Över Eiffeltornet!':'Över Empire State Building!');
   }
   if(type==='loop'){
     notice(value===1?'Hela vägen runt!':value+' varv',1.8);
     if(audio)audio.clink(.57);
   }
 }
+function hop(){
+  if(!playing())return;
+  releaseAll();hud();save();
+  replay=false;jump=new JumpFlight(state);
+  $('longest').textContent='';$('cameraName').textContent='DRÖNARE';
+  $('measure').textContent='HOPPLÄNGD';$('distance').textContent='0,0';
+  audio?.clink(.9);
+  mode('flight');
+  recorder?.start($('game'),map,person);
+}
+function land(){
+  mode('land');$('measure').textContent='DU FLÖG';
+  const score=Math.round(jump.total*10)/10;
+  longJump=Math.max(longJump,Number(read(distKey))||0);
+  const win=!replay&&score>longJump;
+  if(win){longJump=score;write(distKey,longJump)}
+  $('longest').textContent=win?'Nytt hopprekord!':'Hopprekord '+format(longJump)+' m';
+  audio?.clink(.33);
+}
+$('hop').addEventListener('click',hop);
+$('again').onclick=()=>{
+  if(!jump||jump.landTime<0)return;
+  sync();recorder?.reset();jump=null;goal=false;noticeUntil=0;
+  Object.assign(state,new Swing());pressed.clear();control();mode('swing');hud();
+};
+$('rewind').onclick=()=>{
+  if(!jump||jump.landTime<0)return;
+  sync();replay=true;jump.sample(0);
+  $('cameraName').textContent='REPRIS';$('longest').textContent='';
+  $('measure').textContent='HOPPLÄNGD';$('distance').textContent='0,0';
+  mode('flight');
+};
+document.querySelectorAll('.choose-again').forEach(button=>button.onclick=()=>{
+  releaseAll();recorder?.reset();started=false;audio?.ctx.close().catch(()=>{});
+  // Release the two render targets and the entire city when changing maps.
+  location.reload();
+});
 // Air, bearing and metal-chain noises vary with the speed of the swing.
 function sound(){
   const AC=window.AudioContext||window.webkitAudioContext;
@@ -70,7 +123,7 @@ function control(){
   pad.forEach(b=>b.classList.toggle('pressed',Number(b.dataset.d)===active));
 }
 function press(id,d){
-  if(!started)return;
+  if(!playing())return;
   sync();
   if(active!==d){
     try{
@@ -101,11 +154,13 @@ pad.forEach(el=>{
   for(const name of ['pointerup','pointercancel','lostpointercapture'])
     el.addEventListener(name,e=>release(e.pointerId,name==='pointerup'));
   el.addEventListener('click',e=>{
-    if(started&&e.detail===0&&!active)state.tap(+el.dataset.d);
+    if(playing()&&e.detail===0&&!active)state.tap(+el.dataset.d);
   });
   el.addEventListener('contextmenu',e=>e.preventDefault());
 });
 function key(e,down){
+  if(!playing()||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.code==='Space'){e.preventDefault();if(down&&!e.repeat)hop();return}
   const n=keys[e.code]||(['Space','Enter'].includes(e.code)?Number(e.target?.dataset?.d):0);
   if(!n||e.ctrlKey||e.altKey||e.metaKey)return;
   e.preventDefault();
@@ -125,14 +180,15 @@ function hud(){
   if(+$('height').textContent!==h)$('height').textContent=h;
   if(+$('speed').textContent!==speed)$('speed').textContent=speed;
 
-  const level=height/443,t=Math.max(0,Math.min(1,(level-.83)/.18)),mix=t*t*(3-2*t);
+  if(height>=summit&&!goal)event('summit');
+  const level=height<summit?height/summit:1+(height-summit)/(886-summit),t=Math.max(0,Math.min(1,(level-.83)/.18)),mix=t*t*(3-2*t);
   const a=1-.51*mix,b=.49*mix;
   const pct=Math.min(1,level)*a+Math.max(0,level-1)*.51;
   $('baseTower').setAttribute('transform','translate('+(30*(1-a))+' '+(215*(1-a))+') scale('+a+')');
   $('extraTower').setAttribute('opacity',mix);
   $('extraTower').setAttribute('transform','translate('+(30*(1-b))+' 0) scale('+b+')');
   $('rise2').setAttribute('transform','translate(0 '+(213*(2-Math.max(1,level)))+')');
-  $('target').textContent=mix<.5?'443 m':'886 m';
+  $('target').textContent=mix<.5?summit+' m':'886 m';
   $('reading').style.top=(100-99*pct)+'%';
   $('rise').setAttribute('transform','translate(0 '+(213*(1-Math.min(1,level)))+')');
   $('target').parentElement.style.opacity=pct>.87||mix>.05&&mix<.92?'0':'1';
@@ -172,15 +228,20 @@ async function build3D(canvas,context){
   resize();
   let total=0;
   const loading=n=>{$('loading').style.width=n+'%'};
-  const [walls,roofs,sky,empire]=await Promise.all(['walls.webp','roofs.webp','sky.webp','empire.bin'].map(async name=>{
-    const f=await loadAsset(name);loading(8+ ++total*12);return f;
+  const files={sky:'sky.webp',portrait:person+'.webp',...(map==='ny'?
+    {walls:'walls.webp',roofs:'roofs.webp',empire:'empire.bin'}:{parisWall:'paris-wall.webp'})};
+  const assets={map,person};
+  const entries=Object.entries(files);
+  await Promise.all(entries.map(async ([key,name])=>{
+    assets[key]=await loadAsset(name);loading(8+ ++total*51/entries.length);
   }));
-
-  const engine=await makeEmpireScene(r,{walls,roofs,sky,empire},limit,loading);
-  function draw(time){
-    engine.paint(time,state.a,state.pose,state.speed,aspect);
+  assets.portrait.colorSpace=T.SRGBColorSpace;
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const engine=await makeEmpireScene(r,assets,limit,loading);
+  function draw(time,jump){
+    engine.paint(time,state.a,state.pose,state.speed,aspect,'all',false,jump);
   }
-  draw(time);
+  draw(time,null);
   if(context.isContextLost()||context.getError()!==context.NO_ERROR)throw Error('WebGL initialization failed');
   r.debug.onShaderError=null;
   addEventListener('resize',resize);
@@ -202,56 +263,82 @@ async function build3D(canvas,context){
 }
 async function main(){
   let canvas=$('game'),renderer;
-  const context=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
+  const context=T&&canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
   if(context){
     try{
       renderer=await build3D(canvas,context);
     }catch(error){
       console.warn('3D',error);
+      context.getExtension('WEBGL_lose_context')?.loseContext();
       const next=canvas.cloneNode(false);canvas.replaceWith(next);canvas=next;
       renderer=null;
     }
   }
   if(!renderer){
     $('loading').style.width='47%';
-    renderer={draw:await makeLite(canvas,state)};
+    renderer={draw:await makeLite(canvas,state,map,person)};
   }
-  const draw=()=>{renderer.draw(time);hud()};
+  function draw(){
+    renderer.draw(time,jump);
+    if(jump){
+      recorder?.frame(jump);
+      $('distance').textContent=format(jump.distance);
+    }else hud();
+  }
   if(!renderer.adapt)draw();else hud();
   $('loading').style.width='100%';
   let avg=19;
   let then=performance.now(),painted=then;
-  // Decouple input timing from screen refresh. Flush a partial step before
-  // changing a player's direction, even on a throttled display.
+  // Flush partial movement before acting on a press. Switching apps pauses time.
   sync=()=>{
     const now=performance.now(),dt=(now-then)*.001;
     then=now;
     if(document.hidden||!started||dt<=0||dt>2)return;
-    time+=dt;state.step(dt,active,event);
+    time+=dt;
+    if(jump){
+      const flying=jump.landTime<0;
+      jump.sample(jump.elapsed+dt);
+      if(flying&&jump.landTime>=0)land();
+    }else state.step(dt,active,event);
   };
   function render(){
     sync();
     const delta=then-painted;
     if(!started||document.hidden||delta<6)return;
     painted=then;
-    audio?.update(state.speed);
+    audio?.update(jump?jump.velocity:state.speed);
     draw();
     avg+=.04*(Math.min(100,delta)-avg);
     renderer.adapt?.(avg,time);
   }
   function frame(){render();requestAnimationFrame(frame)}
   $('load').setAttribute('aria-hidden','true'); $('load').classList.add('done');
-  started=true;
+  started=true;mode('swing');
   requestAnimationFrame(frame);
-  // Some embedded software canvases deliver animation callbacks at 1 Hz.
-  // Limit their draw rate to 24 fps and keep physics and input responsive.
   if(!renderer.adapt)setInterval(()=>{
     if(!document.hidden&&performance.now()-painted>40)render();
   },21);
 }
-main().catch(e=>{
-  console.error(e);
-  $('loadText').textContent=/WebGL/i.test(String(e))?'Spelet behöver WebGL. Öppna länken i Safari eller Chrome med grafikacceleration aktiverad.':'Staden kunde inte laddas. Ladda om sidan för att försöka igen.';
-  $('load').className='error';
-});
+$('begin').onclick=async()=>{
+  $('begin').disabled=true;
+  const paris=map==='paris',city=paris?'Paris':'New York';
+  write('Map',map);write('Player',person);
+  recordKey=paris?'ParisRecord':'Record';distKey='Jump-'+map;summit=paris?330:443;
+  best=saved=Number(read(recordKey))||0;
+  $('best').textContent=best;
+  $('location').textContent=city.toUpperCase();
+  $('game').setAttribute('aria-label','Gunga i '+city+' med '+(person==='leo'?'Leo':'Mila'));
+  if(paris){
+    $('sil').setAttribute('d','M1 214Q11 185 15 160H12V153H16Q21 129 23 98H20V91H23L27 32H25V27H28L30 1L32 27H35V32H33L37 91H40V98H37Q39 129 44 153H48V160H45Q49 185 59 214H46Q30 144 14 214ZM24 153H36L30 104Z');
+    $('sil').setAttribute('fill-rule','evenodd');
+    $('sil').setAttribute('clip-rule','evenodd');
+  }
+  $('loadText').textContent='Bygger '+city;
+  mode('loading');
+  try{await main()}catch(e){
+    console.error(e);
+    $('loadText').textContent='Det gick inte att ladda '+city+'. Försök igen.';
+    $('load').className='error';
+  }
+};
 })();

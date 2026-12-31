@@ -102,7 +102,7 @@ window.makeReflections=function(renderer,scene,fx,skyTick) {
   }));
   water.name='Speglingar i parken';water.renderOrder=12;scene.add(water);
   const excluded=[];
-  scene.traverse(o=>{if(o.name==='Promenade'||o.name.startsWith('Asfalt,')||o.name==='Solar glow')excluded.push(o)});
+  scene.traverse(o=>{if(o.name==='Promenade'||o.name==='Les rues de Paris'||o.name.startsWith('Asfalt,')||o.name==='Solar glow')excluded.push(o)});
   const oldPos=new T.Vector3(),oldDir=new T.Vector3();let last=-20,frames=0;
   function refresh(camera,force=false) {
     const quality=fx.quality.value,time=fx.time.value;

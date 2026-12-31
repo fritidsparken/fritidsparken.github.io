@@ -1,6 +1,6 @@
 (() => {
   const games=[
-    {id:'empire-swing',graphicsUpdate:false,title:'Empire Swing',tag:'NEW YORK',type:'3D · Gunga',image:'../games/empire-swing/icon.webp',text:'Gunga över New York! Byt mellan framåt och bakåt när gungan vänder. Kan du komma högre än Empire State Building?',url:'./games/empire-swing/'},
+    {id:'empire-swing',graphicsUpdate:true,title:'Empire Swing',tag:'PARIS · NEW YORK',type:'3D · Gunga',image:'../games/empire-swing/icon-paris.webp',text:'Gunga i Paris eller New York med Mila eller Leo. Ta fart, hoppa och se ditt hopp från en drönare. Hur långt flyger du?',url:'./games/empire-swing/'},
     {id:'sky-swing',graphicsUpdate:true,title:'Sky Swing – City Legends',tag:'SVINGA DIG ÖVER STADEN',type:'3D · Superhjälte',image:'../games/sky-swing/icon-choice1-20261217.webp',text:'Följ med Kite över hustaken! Svinga dig fritt, jaga rekord på tio banor och lås upp nya dräkter med lufttrick och utmaningar.',url:'./games/sky-swing/'},
     {id:'downhill',graphicsUpdate:true,title:'Downhill',tag:'WORLD SERIES',type:'3D · Mountainbike',image:'game-icons-2026/new-downhill.webp',text:'Cykla genom London, över Alptoppens träbroar eller mellan träden i Tallpasset. Luta mobilen för att öka farten.',url:'./games/downhill/'},
     {id:'skatepark',graphicsUpdate:true,title:'Skatepark',tag:'STOCKHOLM · SF · NEW YORK',type:'3D · Skateboard',image:'../games/skatepark/sf/icon.webp',text:'Skata från Odenplan till Djurgården, hoppa över spårvagnar i San Francisco och gör volter på Manhattan. Åk tillsammans i tre skateparker!',url:'./games/skatepark/'},

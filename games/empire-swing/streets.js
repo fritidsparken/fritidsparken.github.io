@@ -366,6 +366,7 @@ window.makeStreets = function makeStreets(scene,relief,fx) {
   const bounds=new T.Sphere(new T.Vector3(),6);
   let view=null;
   function setPose(b,x,z,ang,k) {
+    if(fx.jumping&&Math.abs(x)<8&&(Math.abs(z-fx.landing)<12||Math.abs(z-fx.jumpZ)<12))return;
     const center=bounds.center.set(x,1,z);
     if(view&&!clip.intersectsSphere(bounds))return;
     const distance=view?view.distanceToSquared(center):x*x+z*z;

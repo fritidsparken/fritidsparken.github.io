@@ -6,7 +6,9 @@ window.makePark = function(scene,fx={}) {
   const lights=[],seats=[];
   const T=THREE, park=new T.Group();
   park.name="Madison Gardens"; scene.add(park);
-  let seed=78115;
+  const paris=fx.paris;
+  if(paris)park.name='Champ de Mars';
+  let seed=paris?34077:78115;
   function rnd() {seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const range=(a,b)=>a+(b-a)*rnd(), tau=2*Math.PI, {sin,cos}=Math;
   const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
@@ -127,6 +129,15 @@ window.makePark = function(scene,fx={}) {
       radial(f,side*19,z,4,4,'#211818');
     }
   }
+  if(paris){
+    for(const s of [-1,1]){
+      f.fillStyle='#748448';f.fillRect(7.5*s,-174,7.8*s,348);
+      for(let z=-173;z<174;z+=2.2){
+        line(f,7.08*s,z,7.41*s,z,.045,'#634629');
+        for(let i=0;i<18;i++)disk(f,s*range(7.55,15),range(z,z+2),range(.03,.13),'#bdc27661');
+      }
+    }
+  }
   const trees=[];
   const poleFree=(x,z)=>Math.abs(Math.abs(x)-19)>5||Math.abs(Math.abs(z)-46)>5;
   function tree(x,z,h,kind){
@@ -138,9 +149,9 @@ window.makePark = function(scene,fx={}) {
   }
   for(const side of [-1,1]) {
     for(let i=-12;i<=12;i++) {
-      let x=side*range(12.1,14.1), z=i*13.4-5+range(-1.5,1.5);
+      let x=side*(paris?17.5:range(12.1,14.1)), z=i*13.4-5+range(-1.5,1.5);
       if(side===1&&i===-1) z-=5;
-      if(poleFree(x,z)&&!inPath(x,z))tree(x,z,range(8.7,12.8),((i+12)*(side===1?3:1)+(side+1))%4);
+      if(poleFree(x,z)&&!inPath(x,z))tree(x,z,paris?range(8.3,10.4):range(8.7,12.8),((i+12)*(side===1?3:1)+(side+1))%4);
     }
     for(let i=-12;i<=12;i++) {
       const z=13*i+range(-2,2);
@@ -178,6 +189,20 @@ window.makePark = function(scene,fx={}) {
       quad([x+r1*cos(a),y,z+r1*sin(a)],[x+r1*cos(b),y,z+r1*sin(b)],
         [x+r2*cos(b),y+h,z+r2*sin(b)],[x+r2*cos(a),y+h,z+r2*sin(a)],c,l)
     }
+  }
+  if(paris) for(const side of [-1,1]){
+    for(let i=-6;i<=6;i++){
+      const z=24*i+6;
+      for(let j=0;j<20;j++){
+        const a=z+j*.88,x=side*7.77;
+        cube(x,.29,a,.73,.60,.92,'#415529');
+        for(let q=0;q<7;q++){
+          const px=side*range(8.35,9.12),pz=a+range(-.34,.34);
+          ring(px,pz,.31,.078,.10,.045,pickFlower(),5);
+        }
+      }
+    }
+    function pickFlower(){return ['#da494a','#f38685','#f8dfaa','#c16e94'][Math.floor(rnd()*4)]}
   }
   const iron='#26302b', bronze='#635543';
 
@@ -535,7 +560,7 @@ window.makePark = function(scene,fx={}) {
     // Keep details on the ground, skip these draws entirely beyond the park.
     if(camera&&camera.position){
       const {z,y}=camera.position;
-      park.visible=!(z< -182&&y<420);
+      park.visible=fx.paris||fx.jumping||!(z< -182&&y<420);
       const q=quality.value,h=Math.max(0,Math.abs(z)-174),dist=Math.hypot(y,h);
       furniture.geometry=(dist<34+q*31)?props:lowProps;
       furniture.visible=dist<155+q*36;
