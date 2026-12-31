@@ -1,0 +1,257 @@
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const T=THREE,state=new Swing();
+const pad=[$('back'),$('forward')];
+const keys={ArrowUp:1,KeyW:1,ArrowDown:-1,KeyS:-1};
+const pressed=new Map();
+let sync=()=>{},pressStart=0,active=0, started=false, audio, time=0, noticeUntil=0, goal=false, best=0, saved=0, lastSaved=0;
+try {best=saved=Number(localStorage.getItem('empireSwingRecord'))||0;}catch{}
+$('best').textContent=best;
+function save(){
+  if(best<=saved)return;
+  try {
+    best=Math.max(best,Number(localStorage.getItem('empireSwingRecord'))||0);
+    localStorage.setItem('empireSwingRecord',best);saved=best;
+  }catch{}
+  lastSaved=time;
+}
+function notice(msg,duration=2.65){
+  $('award').textContent=msg;
+  $('award').classList.add('on');
+  noticeUntil=time+duration;
+}
+function event(type,value) {
+  if(type==='turn'){
+    if(audio)audio.clink(Math.min(1,.17+value/350));
+    save();
+  }
+  if(type==='summit'&&!goal){
+    goal=true;notice('Över Empire State Building!');
+  }
+  if(type==='loop'){
+    notice(value===1?'Hela vägen runt!':value+' varv',1.8);
+    if(audio)audio.clink(.57);
+  }
+}
+// Air, bearing and metal-chain noises vary with the speed of the swing.
+function sound(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return;
+  const ctx=new AC();
+  const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples=noise.getChannelData(0);
+  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+  function air(freq,q){
+    const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),v=ctx.createGain();
+    src.buffer=noise;src.loop=true;f.type='lowpass';f.frequency.value=freq;f.Q.value=q;
+    v.gain.value=0;src.connect(f).connect(v).connect(ctx.destination);src.start(0,Math.random()*2);
+    return {f,v};
+  }
+  const low=air(155,.6),hi=air(890,.4);
+  return {ctx,update(spd){
+      const k=Math.min(spd/130,1),t=ctx.currentTime;
+      low.v.gain.setTargetAtTime(.017+.63*k,t,.12);
+      hi.v.gain.setTargetAtTime(.005+.11*k*k,t,.08);
+      hi.f.frequency.setTargetAtTime(420+k*1140,t,.08);
+    },
+    clink(level){
+      for(const dt of [0,.072]){
+        const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),v=ctx.createGain(),t=ctx.currentTime+dt;
+        s.buffer=noise;f.type='bandpass';f.frequency.value=1650+Math.random()*1450;f.Q.value=10;
+        v.gain.setValueAtTime(.22*level,t);v.gain.exponentialRampToValueAtTime(.0001,t+.21);
+        s.connect(f).connect(v).connect(ctx.destination);
+        s.start(t,Math.random());s.stop(t+.22);
+      }
+    }};
+}
+function control(){
+  active=0;
+  pressed.forEach(v=>active=v);
+  pad.forEach(b=>b.classList.toggle('pressed',Number(b.dataset.d)===active));
+}
+function press(id,d){
+  if(!started)return;
+  sync();
+  if(active!==d){
+    try{
+      if(!audio)audio=sound();
+      if(audio){if(audio.ctx.state==='suspended')audio.ctx.resume().catch(()=>{});audio.clink(.36);}
+    }catch{}
+  }
+  state.stroke=0;pressStart=time;pressed.delete(id);pressed.set(id,d);control();
+}
+function release(id,allowTap=true){
+  if(!pressed.has(id))return;
+  sync();
+  const d=pressed.get(id);
+  pressed.delete(id);control();
+  if(allowTap&&!active&&time-pressStart<.34)state.tap(d);
+}
+function releaseAll(){sync();state.stroke=0;pressed.clear();control();save()}
+pad.forEach(el=>{
+  el.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    e.preventDefault();el.setPointerCapture(e.pointerId);press(e.pointerId,+el.dataset.d);
+  });
+  el.addEventListener('pointermove',e=>{
+    if(!pressed.has(e.pointerId))return;
+    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('button[data-d]');
+    if(target&&+target.dataset.d!==pressed.get(e.pointerId))press(e.pointerId,+target.dataset.d);
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])
+    el.addEventListener(name,e=>release(e.pointerId,name==='pointerup'));
+  el.addEventListener('click',e=>{
+    if(started&&e.detail===0&&!active)state.tap(+el.dataset.d);
+  });
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+});
+function key(e,down){
+  const n=keys[e.code]||(['Space','Enter'].includes(e.code)?Number(e.target?.dataset?.d):0);
+  if(!n||e.ctrlKey||e.altKey||e.metaKey)return;
+  e.preventDefault();
+  if(!e.repeat){if(down)press(e.code,n);else release(e.code);}
+}
+addEventListener('keydown',e=>key(e,true));
+addEventListener('keyup',e=>key(e,false));
+addEventListener('blur',releaseAll);
+addEventListener('pagehide',releaseAll);
+document.addEventListener('visibilitychange',()=>{
+  sync();
+  if(document.hidden){releaseAll();audio?.ctx.suspend().catch(()=>{})}
+  else if(audio)audio.ctx.resume().catch(()=>{});
+});
+function hud(){
+  const height=state.height, h=Math.round(height),speed=Math.round(state.speed*3.6);
+  if(+$('height').textContent!==h)$('height').textContent=h;
+  if(+$('speed').textContent!==speed)$('speed').textContent=speed;
+
+  const level=height/443,t=Math.max(0,Math.min(1,(level-.83)/.18)),mix=t*t*(3-2*t);
+  const a=1-.51*mix,b=.49*mix;
+  const pct=Math.min(1,level)*a+Math.max(0,level-1)*.51;
+  $('baseTower').setAttribute('transform','translate('+(30*(1-a))+' '+(215*(1-a))+') scale('+a+')');
+  $('extraTower').setAttribute('opacity',mix);
+  $('extraTower').setAttribute('transform','translate('+(30*(1-b))+' 0) scale('+b+')');
+  $('rise2').setAttribute('transform','translate(0 '+(213*(2-Math.max(1,level)))+')');
+  $('target').textContent=mix<.5?'443 m':'886 m';
+  $('reading').style.top=(100-99*pct)+'%';
+  $('rise').setAttribute('transform','translate(0 '+(213*(1-Math.min(1,level)))+')');
+  $('target').parentElement.style.opacity=pct>.87||mix>.05&&mix<.92?'0':'1';
+  if(h>best){best=h;$('best').textContent=best}
+  if(time-lastSaved>1)save();
+  pad.forEach(b=>b.classList.toggle('cue',Number(b.dataset.d)===state.direction));
+  $('tips').style.opacity=state.running&&state.time>5.8?'0':'1';
+  if(time>noticeUntil)$('award').classList.remove('on');
+}
+async function loadAsset(name) {
+  if(name.endsWith('.bin')){
+    const res=await fetch(name);
+    if(!res.ok)throw Error('Modellen kunde inte laddas');
+    return await res.arrayBuffer();
+  }
+  const img=await new T.TextureLoader().loadAsync(name);
+  img.anisotropy=name==='sky.webp'?1:4;
+  return img;
+}
+async function build3D(canvas,context){
+  const r=new T.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
+  // A device can expose WebGL 2 but reject a material program. Stop the
+  // first paint in that case so the compatibility renderer can take over.
+  r.debug.onShaderError=(gl,program)=>{
+    throw Error('WebGL shader: '+(gl.getProgramInfoLog(program)||'link failed'));
+  };
+  const mobile=matchMedia('(pointer:coarse)').matches;
+  const constrained=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
+  const limit=constrained?1:2;
+  let aspect,step=1,lastChange=0;
+  function resize(){
+    const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);aspect=w/h;
+    const budget=constrained?950000:mobile?1360000:1840000;
+    const pixelRatio=Math.min(Math.sqrt(budget/(w*h)),devicePixelRatio||1,2.2);
+    r.setPixelRatio(Math.max(.43,pixelRatio*step));r.setSize(w,h,false);
+  }
+  resize();
+  let total=0;
+  const loading=n=>{$('loading').style.width=n+'%'};
+  const [walls,roofs,sky,empire]=await Promise.all(['walls.webp','roofs.webp','sky.webp','empire.bin'].map(async name=>{
+    const f=await loadAsset(name);loading(8+ ++total*12);return f;
+  }));
+
+  const engine=await makeEmpireScene(r,{walls,roofs,sky,empire},limit,loading);
+  function draw(time){
+    engine.paint(time,state.a,state.pose,state.speed,aspect);
+  }
+  draw(time);
+  if(context.isContextLost()||context.getError()!==context.NO_ERROR)throw Error('WebGL initialization failed');
+  r.debug.onShaderError=null;
+  addEventListener('resize',resize);
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;releaseAll()});
+  canvas.addEventListener('webglcontextrestored',()=>{
+    r.shadowMap.autoUpdate=false;
+    engine.reset();resize();started=true;
+  });
+  return {draw,adapt(sample,time){
+    if(time-lastChange<2.8)return;
+    const prev=step;
+    if(sample>26)step=Math.max(.56,step-.15);
+    else if(sample<18.3)step=Math.min(1,step+.1);
+    if(step!==prev){
+      engine.fx.quality.value=Math.min(limit,step<.70?0:step<.93?1:2);
+      resize();lastChange=time;
+    }
+  }};
+}
+async function main(){
+  let canvas=$('game'),renderer;
+  const context=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
+  if(context){
+    try{
+      renderer=await build3D(canvas,context);
+    }catch(error){
+      console.warn('3D',error);
+      const next=canvas.cloneNode(false);canvas.replaceWith(next);canvas=next;
+      renderer=null;
+    }
+  }
+  if(!renderer){
+    $('loading').style.width='47%';
+    renderer={draw:await makeLite(canvas,state)};
+  }
+  const draw=()=>{renderer.draw(time);hud()};
+  if(!renderer.adapt)draw();else hud();
+  $('loading').style.width='100%';
+  let avg=19;
+  let then=performance.now(),painted=then;
+  // Decouple input timing from screen refresh. Flush a partial step before
+  // changing a player's direction, even on a throttled display.
+  sync=()=>{
+    const now=performance.now(),dt=(now-then)*.001;
+    then=now;
+    if(document.hidden||!started||dt<=0||dt>2)return;
+    time+=dt;state.step(dt,active,event);
+  };
+  function render(){
+    sync();
+    const delta=then-painted;
+    if(!started||document.hidden||delta<6)return;
+    painted=then;
+    audio?.update(state.speed);
+    draw();
+    avg+=.04*(Math.min(100,delta)-avg);
+    renderer.adapt?.(avg,time);
+  }
+  function frame(){render();requestAnimationFrame(frame)}
+  $('load').setAttribute('aria-hidden','true'); $('load').classList.add('done');
+  started=true;
+  requestAnimationFrame(frame);
+  // Some embedded software canvases deliver animation callbacks at 1 Hz.
+  // Limit their draw rate to 24 fps and keep physics and input responsive.
+  if(!renderer.adapt)setInterval(()=>{
+    if(!document.hidden&&performance.now()-painted>40)render();
+  },21);
+}
+main().catch(e=>{
+  console.error(e);
+  $('loadText').textContent=/WebGL/i.test(String(e))?'Spelet behöver WebGL. Öppna länken i Safari eller Chrome med grafikacceleration aktiverad.':'Staden kunde inte laddas. Ladda om sidan för att försöka igen.';
+  $('load').className='error';
+});
+})();
