@@ -421,56 +421,110 @@ window.makeAthlete=function makeAthlete(scene,fx,person='leo',assets={}){
   };
   jersey.material=garment;
   const grounded=new T.Quaternion(),yaw=new T.Quaternion(),up=V(0,1,0);
-  // The landing solves both feet analytically. The same flexion curve drives
-  // hips, lower back and arms throughout the compression and recovery.
-  function pose(progress,landTime,time,speed){
-    const groundedNow=landTime>=0,t=groundedNow?landTime:0,p=groundedNow?1:clamp(progress);
-    // The leading knee lifts as the hands release. A long jump opens into
-    // a stride, sweeps the arms back, then brings the shoes under the hips.
-    const release=S(0,.22,p),gather=S(.71,.985,p),air=release*(1-gather),breath=sin(time*2.39);
-    const compress=S(0,.172,t)*(1-S(.172,.82,t)),rise=S(.39,1.18,t),salute=S(.81,1.45,t);
-    const effort=clamp(speed/80),beat=.043*sin(time*4.05)*air,flutter=.023*sin(12*time)*air;
-    const stretch=S(.13,.41,p)*(1-S(.55,.82,p));
-    const landReach=S(.46,.713,p)*(1-S(.713,.942,p));
-    const wave=salute*(.55+.45*(1-S(2.34,4.2,t)))*sin(7.7*t);
-    const settle=.104*sin(7.8*t)*S(.17,.43,t)*(1-S(.44,1.08,t));
-    const bend=.42+1.33*compress-.285*rise;
-    const reach=2*L*cos(bend*.5),stagger=.064,lateral=.116;
-    const plantedY=A+sqrt(reach*reach-stagger*stagger-lateral*lateral);
-    hips.position.set(0,mix(.997+.019*stretch,plantedY,S(.834,.994,p)),0);
-    chest.rotation.set(mix(.16*(1-release)-.26*air-.16*effort*air-.29*stretch,-.205,gather)-.56*compress+.225*rise+.008*breath+settle*.32,
-      .17*air*sin(5*p)-.094*salute+.053*wave,beat*.69-.036*salute+.018*wave,'YXZ');
+  const toe=new T.Quaternion(),across=V(1,0,0);
+  // Footprints are measured from first contact, not from the moving pelvis.
+  // A planted shoe has a constant world position while the hip passes over
+  // it. During each transfer the trailing heel rises before the toe swings.
+  const bulge=q=>{const x=clamp(q);return 16*x*x*(1-x)*(1-x)};
+  function footPath(leg,t,d,shift){
+    let target,lift,pitch;
+    if(leg.s>0){
+      const step=(t-.222)/.267;
+      target=mix(.222,1.56,S(0,1,step));
+      lift=.228*bulge(step);
+      pitch=bulge(step)*(-.61+.84*clamp(step));
+    }else{
+      const swing=(t-.489)/.309;
+      target=mix(-.214,.936,S(0,.222,t))+.79*S(0,1,swing);
+      lift=.207*(1-S(.025,.222,t))+.049*bulge(t/.222)+.137*bulge(swing);
+      pitch=-.39*(1-S(0,.219,t))+bulge(swing)*(-.45+.58*clamp(swing));
+    }
+    const contact=target-d;
+    const side=leg.s*(.049+.022*S(.56,.84,t))-shift;
+    leg.forward=contact;leg.side=side;leg.lift=lift;leg.pitch=pitch;
+    // Leave a small knee bend even at the farthest reach of each step.
+    return A+lift+sqrt(max(.001,(2*L-.006)**2-contact*contact-side*side));
+  }
+  function pose(progress,landTime,time,speed,m={}){
+    const t=max(0,landTime),p=landTime>=0?1:clamp(progress);
+    const length=m.duration||2.6,elapsed=length*p;
+    const release=S(0,min(.42,length*.36),elapsed);
+    const open=S(0,min(.27,length*.22),elapsed);
+    const gather=1-S(0,min(.55,length*.35),length-elapsed);
+    const effort=clamp((m.speed??speed)/82),air=release*(1-gather);
+    const extension=clamp(.5+.5*(m.pose??.9));
+    const stretch=S(.13,.41,p)*(1-S(.54,.82,p));
+    const reach=bulge((p-.46)/.51);
+    const phase=elapsed*3.35+.63,breath=sin(time*2.39),beat=sin(phase);
+    const touchdown=bulge(t/.296),drive=bulge((t-.214)/.275),brake=bulge((t-.485)/.284);
+    const run=m.runOut??1.65*sin(min(1,t/.86)*PI*.5);
+    const recovery=S(.48,.86,t);
+    const weight=gather*(.029*bulge(t/.225)-.033*drive+.021*brake);
+    const stride=1-2*S(.004,.218,t)+1.62*S(.223,.514,t)-.62*S(.518,.82,t);
+    const pulse=.23*touchdown+.102*drive+.054*brake;
+    const lean=(1-recovery)*.24+pulse;
+    // The salute fades back to a quiet standing pose, with a delayed glance
+    // and a little spring in the ponytail at each change of direction.
+    const salute=S(.98,1.67,t)*(1-S(3.77,4.72,t));
+    const wave=salute*sin(8.43*(t-1.42));
+    const rest=S(.86,1.15,t)*(1-salute);
+    const impact=.071*sin(14*t)*S(0,.108,t)*(1-S(.3,.72,t));
+    const drift=.016*sin(time*1.17)*rest;
+    const shift=weight+drift;
+    let centre=.868+.063*recovery-.208*touchdown-.095*drive-.056*brake;
+    for(const leg of links)centre=min(centre,footPath(leg,t,run,shift));
+    const pelvis=.259+.624*release+.036*stretch+.009*beat*air;
+    hips.position.set(shift,mix(pelvis,centre,gather),0);
+    const flightPitch=.24-.094*(1-extension)-open*(.37+.17*effort)-.124*stretch;
+    const turn=.15*sin(p*4.65+.78)+.038*beat;
+    chest.rotation.set(mix(flightPitch,-lean-.11*touchdown-.02,gather)+.009*breath,
+      mix(turn*open,.154*stride-.113*salute+.061*wave+drift*4,gather),
+      .04*beat*air-.042*salute+.018*wave-weight*1.3-drift,'YXZ');
     chest.scale.y=1+.0035*breath;
     untwist.copy(chest.quaternion).invert();
     inverseChest.value.setFromMatrix4(matrix.makeRotationFromQuaternion(untwist));
     airFlow.value.set(11*time,air*(.34+.66*effort));
-    head.rotation.set(.02+.2*air+.22*stretch+.24*compress+salute*.069+breath*.017-settle,
-      .16*sin(6.6*p)*air+.14*sin(t*1.83)*salute-.07*wave,.07*air-.066*salute);
-    tail.rotation.set(air*(-.56+.105*sin(time*6))+.41*compress-.86*settle,.14*sin(time*4)*air+.09*wave,.11*sin(time*3.86));
+    head.rotation.set(mix(-.16*(1-open)+.13*air+.056*stretch,.106*lean+.14*touchdown+.082*salute,gather)+breath*.017-impact,
+      .13*sin(5.3*p)*air+.17*sin(t*1.83)*salute-.07*wave-.126*stride*gather-2.5*drift,.045*air-.051*salute+weight);
+    tail.rotation.set(air*(-.61+.113*sin(time*6))+.41*touchdown-.86*impact+.17*drive,.14*sin(time*4)*air+.09*wave,.11*sin(time*3.86));
     const blink=(time+1.23)%3.66;
     for(const eye of eyes)eye.scale.y=.035+.77*S(.019,.084,abs(blink-.64));
-    for(const {s,thigh,shin,foot,arm,elbow,wrist,grip} of links){
-      const theta=Math.asin(s*stagger/reach),roll=Math.asin(lateral/(reach*cos(theta)));
-      const stride=sin(PI*(p+.173))*s;
-      const hipFlex=mix(1.165+s*.115,.31+.74*stride+beat*s+.55*landReach-.18*stretch,release);
-      const flex=mix(.73+.11*s,.67-.34*stride+.067*sin(time*3.25+s)-.14*landReach,release);
-      thigh.rotation.set(mix(hipFlex,.5*bend+theta,gather),0,s*mix(.084+.12*air,roll,gather),'ZXY');
-      shin.rotation.x=-mix(flex,bend,gather);
+    for(const leg of links){
+      const {s,thigh,shin,foot,arm,elbow,wrist,grip}=leg;
+      // Analytic two-link solution, including lateral weight transfer.
+      const rise=centre-A-leg.lift;
+      const radius=Math.hypot(rise,leg.side);
+      const theta=Math.atan2(leg.forward,radius);
+      const roll=Math.atan2(leg.side,rise);
+      const beta=Math.acos(clamp(Math.hypot(radius,leg.forward)/(2*L)));
+      const cycle=s*(.76*beat+.24);
+      const hipFlex=mix(1.24+.38*extension+s*.044,
+        .498+.62*cycle+.16*effort-.13*stretch+.44*reach,release);
+      const knee=mix(1.65-1.17*extension+s*.045,
+        .85-.28*cycle+.086*sin(phase+s)+.21*stretch-.23*reach,release);
+      thigh.rotation.set(mix(hipFlex,theta+beta,gather),0,mix(s*(.087+.088*air),roll,gather),'ZXY');
+      shin.rotation.x=-mix(knee,2*beta,gather);
       grounded.copy(thigh.quaternion).multiply(shin.quaternion).invert();
-      grounded.multiply(yaw.setFromAxisAngle(up,-s*.145));
-      foot.rotation.set(-.164-.19*release+.066*s,.05*s,-s*.032);
+      grounded.multiply(yaw.setFromAxisAngle(up,-s*(.057+.086*recovery)));
+      grounded.multiply(toe.setFromAxisAngle(across,leg.pitch));
+      foot.rotation.set(-.107-.205*release+.065*s,.05*s,-s*.032);
       foot.quaternion.slerp(grounded,gather);
-      const sign=F?-s:s,isUp=sign>0;
-      const swept=mix(1.38,-.48*stride-.59*stretch+.48*landReach+beat,release);
-      const shoulderPitch=mix(swept,.175,gather)+.66*compress-.93*settle;
-      const armSpread=mix(.167,1.16+.135*s+.055*sin(time*3.7)-.45*stretch,release)*(1-gather)+.68*gather;
-      const pitch=mix(shoulderPitch,isUp?.11:-.21,rise)+(isUp?.092:.021)*salute;
-      const rollArm=mix(armSpread,isUp?1.18:.25,rise)+(isUp?1.29:.013)*salute;
-      arm.rotation.set(pitch,0,s*(rollArm+flutter+breath*.014),'ZXY');
-      const elbowBend=mix(mix(1.13,.37+.11*s,release),.405+.31*compress,gather);
-      elbow.rotation.set(mix(elbowBend,isUp?.48:.50,rise),0,isUp?s*(.35*salute+.19*wave):0,'ZXY');
-      wrist.rotation.set(-.07+beat+.06*salute,s*(.36+.7*air-.3*salute),s*(.03+(isUp?.22*wave:0)));
-      grip.rotation.z=-s*(.14+.7*(1-release)+.22*(isUp?salute:0));
+      const isUp=(F?-s:s)>0;
+      // The arms counter the leading knee, then spread to trim the flight.
+      // Shoulders swing first. Bent forearms trail the turn of the chest.
+      const swept=mix(1.48,-.48*cycle-.45*stretch+.57*reach,release);
+      const flyingSpread=mix(.17,.95+.16*s+.061*sin(phase)-.275*stretch+.168*effort,open);
+      const armLead=-s*.69*stride*(1-recovery);
+      const pull=.066+armLead+.51*touchdown+.149*drive-.21*recovery;
+      const pitch=mix(swept,pull,gather)+(isUp?.33:-.05)*salute;
+      const spread=mix(flyingSpread,.48+.37*touchdown+.13*drive-.28*recovery,gather);
+      const rollArm=spread+(isUp?2.16:.061)*salute;
+      arm.rotation.set(pitch,0,s*(rollArm+.023*sin(phase*3)*air+breath*.014),'ZXY');
+      const elbowBend=mix(1.16,.411+.11*s+.21*reach,open);
+      const bend=mix(elbowBend,.82+.16*armLead-.41*recovery,gather);
+      elbow.rotation.set(bend,0,isUp?s*(.36*salute+.192*wave):0,'ZXY');
+      wrist.rotation.set(-.07+beat*.035*air+.06*salute,s*(.36+.7*air-.3*salute),s*(.03+(isUp?.22*wave:0)));
+      grip.rotation.z=-s*(.14+.7*(1-open)+.29*recovery-.24*(isUp?salute:0));
     }
   }
   pose(1,1.72,0,0);

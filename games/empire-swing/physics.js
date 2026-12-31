@@ -57,43 +57,68 @@ class Swing {
 }
 if(typeof module!=='undefined')module.exports=Swing;
 
-// A distance jump. The same release speed always buys the same number
-// of horizontal metres, including on the way back and during a full loop.
+// Take-off follows the swing tangent. The leg drive adds a modest upward
+// impulse, and the forward speed carries through to first ground contact.
+// World scale is deliberately compressed for the 443 m pendulum. Bounded
+// hang time avoids an unplayably long fall when releasing halfway round.
 class JumpFlight {
-  static distanceFor(speed){
-    const v=Math.max(0,speed);
-    // A continuous bonus for keeping the rhythm near terminal swing speed.
-    // The top end is tuned to keep the touchdown clear of the tower's feet.
-    const boost=Math.max(0,(v-108)/27);
-    return 2.2+1.94*v+275*boost*boost*boost;
+  static launch(swing,out){
+    const a=swing.a,cos=Math.cos(a),sin=Math.sin(a),v=swing.speed;
+    const sign=Math.sign(swing.w)||swing.direction||1;
+    const dir=sign*(cos<0?-1:1);
+    const startZ=-443*sin,h=Math.max(0,443*(1-cos));
+    const tangent=sign*v*sin;
+    const rise=5.45+4.32*(-Math.expm1(-v/58))+2.32*Math.tanh(tangent/16);
+    const height=.55+h;
+    // Keep the entire descending limb gravity-shaped. The same normalised
+    // parabola spans the extra vertical distance at extreme heights.
+    const fall=.55+9*(-Math.expm1(-h/20));
+    const arc=(rise+Math.sqrt(rise*rise+19.62*fall))/9.81;
+    const horizontal=(1.87+v*2.31)*(.24+.76*Math.abs(cos));
+    const travel=horizontal*arc;
+    // Ease toward the end of the unobstructed landing avenue. Preserve
+    // precision at ordinary speeds and a positive slope all the way up.
+    const room=665+dir*startZ,threshold=room*.78,tail=room-threshold;
+    const total=travel<=threshold?travel:threshold+tail*Math.tanh((travel-threshold)/tail);
+    if(out){
+      out.speed=v;out.dir=dir;out.pose=swing.pose;
+      out.startZ=startZ;out.startY=height;
+      out.landing=startZ-dir*total;
+      out.total=total;
+      out.duration=arc+.44*(-Math.expm1(-v/30))+2.46*(-Math.expm1(-h/240))+.0015*total;
+      out.curve=rise*arc;
+      // Enter gentle slow motion only over the very last part of the arc.
+      // Fit the clock's derivative to the athlete's first recovery step,
+      // limiting the vertical camera speed on very high releases.
+      const step=1.65*Math.PI/1.72;
+      out.tail=.16+.32*(-Math.expm1(-total/84))+.14*(-Math.expm1(-h/90));
+      out.contactRate=Math.min(step/(.942*total),6.6/(2*height+out.curve),1/out.duration);
+      out.rate=(1-.5*out.tail*out.contactRate)/(out.duration-.5*out.tail);
+    }
+    return total;
   }
   constructor(swing){
-    this.startZ=-443*Math.sin(swing.a);
-    this.startY=.63+swing.height;
-    const axis=swing.w*Math.cos(swing.a);
-    this.dir=Math.sign(axis)||swing.direction||1;
-    this.speed=swing.speed;
-    this.total=JumpFlight.distanceFor(this.speed);
-    this.landing=this.startZ-this.dir*this.total;
-    // Keep the arc shallow. Starting high increases descent time only.
-    this.lift=.38+2.55*(1-Math.exp(-this.speed/60));
-    this.duration=1.02+3.83*(1-Math.exp(-this.total/245))
-                     +1.88*(1-Math.exp(-swing.height/170));
+    JumpFlight.launch(swing,this);
     this.sample(0);
   }
   sample(elapsed){
     this.elapsed=Math.max(0,elapsed);
-    const p=this.progress=Math.min(1,this.elapsed/this.duration);
-    const p2=p*p,p5=p2*p2*p;
-    // Keep travelling all the way through the approach, then brake into
-    // the two-foot landing. Both curves have analytic endpoints.
-    const x=p+(.12*p+.88*p*p5)*(1-p);
-    const h=(1-p2)*(1-p2);
-    this.y=this.startY*h+4*this.lift*p*(1-p);
+    this.progress=Math.min(1,this.elapsed/this.duration);
+    const t=this.landTime=this.elapsed>=this.duration?this.elapsed-this.duration:-1;
+    const u=Math.min(1,Math.max(0,1+(this.elapsed-this.duration)/this.tail));
+    const delta=this.contactRate-this.rate;
+    const tick=this.rate+delta*u*u*(3-2*u);
+    // Integral of smoothstep. Time scaling never alters the path or score.
+    const p=this.path=t>=0?1:Math.min(1,this.rate*this.elapsed+delta*this.tail*u*u*u*(1-.5*u));
+    this.runOut=t<=0?0:1.65*Math.sin(Math.min(1,t/.86)*Math.PI*.5);
+    // A little horizontal drag. Do not brake to a halt above the ground.
+    const x=p*(1+.058*(1-p));
     this.distance=this.total*x;
-    this.z=this.startZ-this.dir*this.distance;
-    this.landTime=p===1?this.elapsed-this.duration:-1;
-    this.velocity=p===1?0:this.speed*Math.max(0,1.12-.24*p+.88*p5*(6-7*p))/1.12;
+    this.z=this.startZ-this.dir*(this.distance+this.runOut);
+    this.y=(1-p)*(this.startY*(1+p)+this.curve*p);
+    this.vy=t>=0?0:(this.curve*(1-2*p)-2*this.startY*p)*tick;
+    this.velocity=t<0?this.total*tick*(1.058-.116*p):
+      t>=.86?0:1.65*Math.PI/1.72*Math.cos(t*Math.PI/1.72);
     return this;
   }
 }

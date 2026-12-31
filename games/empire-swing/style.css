@@ -179,3 +179,11 @@ button:not(.tile):active{transform:translateY(2px)}
 #hop{font-variant-numeric:tabular-nums}
 .metres strong,.alt,.spd{font-variant-numeric:tabular-nums}
 @media (max-width:380px){#hop svg{display:none}#estimate{font-size:.86em}}
+/* Three city cards share the same width as the two portraits, even on a phone. */
+.choices fieldset:first-child .options{grid-template-columns:repeat(3,minmax(0,1fr));gap:2.55%}
+.tile[data-map]{height:min(14.8vh,29cqw)}
+.tile[data-map] span{font-size:clamp(12px,4cqw,20px);left:0;right:0;text-align:center;bottom:9%}
+.tile[data-map] img{object-position:center 45%}
+.tile[data-map=stockholm] img{object-position:48% 41%}
+@media (max-aspect-ratio:4/5){.tile[data-map]{height:clamp(61px,11.9vh,122px)}}
+@media (orientation:landscape) and (max-height:520px){.tile[data-map]{height:17vh}.tile[data-map] span{font-size:clamp(11px,4cqw,15px)}}

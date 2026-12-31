@@ -100,7 +100,7 @@ window.makeRig=function(scene,fx) {
   function pipe(a,b,r,rt,m) {
     // Group collars of all diameters into one instanced draw per finish.
     const key=(rt/r).toFixed(6)+'-'+m.uuid;
-    if(!batches.has(key))batches.set(key,[new T.CylinderGeometry(rt/r,1,1,36,1),m,[]]);
+    if(!batches.has(key))batches.set(key,[new T.CylinderGeometry(rt/r,1,1,fx.stockholm?16:36,1),m,[]]);
     const q=new T.Quaternion().setFromUnitVectors(axis,b.clone().sub(a).normalize());
     batches.get(key)[2].push(new T.Matrix4().compose(a.clone().lerp(b,.5),q,V(r,a.distanceTo(b),r)));
   }

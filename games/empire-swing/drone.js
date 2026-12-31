@@ -1,20 +1,35 @@
-/* A camera fitted to the entire person, never farther sideways than the
-   centre of the boulevard. Local forward is -Z in the direction of travel. */
+/* The same chase path is used by the live scene and by both halves of
+   each baked frame. Positive dir moves into the scene along -Z. */
 function flySample(j){
-  return {progress:Math.min(1,j/16),landTime:j<16?-1:j<20?(j-16)*.2:.8+(j-20)*.20,dir:1,y:0,z:0};
+  const t=j<16?-1:(j-16)*.2;
+  const runOut=1.65*Math.sin(Math.min(1,Math.max(0,t)/.86)*Math.PI*.5);
+  return {progress:Math.min(1,j/16),landTime:t,dir:1,y:0,z:0,speed:55,
+    runOut,duration:2.6,pose:.9,landing:runOut,baked:true};
 }
 function positionDrone(camera,jump,aspect){
   const u=jump.progress,t=Math.max(0,jump.landTime),dir=jump.dir;
-  const ease=x=>x*x*(3-2*x);
-  const a=.40+.77*ease(u)+t*(2*Math.PI/9.6);
-  const lift=1.44+1.21*ease(u);
-  const dolly=ease(Math.min(1,t/.8));
-  const tilt=(1-Math.cos((t-.8)*Math.PI*2/9.6))*.5;
-  const distance=3.75+.98*u+Math.sin(Math.PI*u)*.94+dolly*(.7-1.6*tilt);
-  const y=lift+dolly*(.28+3.45*tilt);
-  camera.position.set(dir*distance*Math.sin(a),jump.y+y,jump.z+dir*distance*Math.cos(a));
-  camera.fov=aspect<.75?56:49;camera.near=.09;
-  camera.lookAt(0,jump.y+.76-.41*dolly,jump.z-dir*.46*(1-u));
+  function smooth(x){x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
+  const pull=smooth(u/.65),approach=smooth((u-.39)/.61);
+  const orbit=smooth(t/.8),speed=Math.min(1,(jump.speed??55)/83);
+  // Start close to the departing seat, sweep outside the trailing foot,
+  // then carry the camera's angular velocity into a banked rising orbit.
+  const omega=Math.PI*2/9.6;
+  const turn=t<.8?t*t/.8*.5:t-.4;
+  const a=.23+.30*pull+.48*approach+turn*omega;
+  const bank=(1-Math.cos((t-.8)*omega))*.5;
+  const trail=jump.runOut??(t>0&&Number.isFinite(jump.landing)?dir*(jump.landing-jump.z):0);
+  const peak=Math.sin(u*Math.PI)**2;
+  const distance=3.38+1.69*pull+speed*.61*peak+.36*approach+orbit*(.21-1.42*bank);
+  const dive=jump.baked?0:smooth((-(jump.vy||0)-6)/38)*peak;
+  const lensHeight=1.43+.58*pull+.65*approach+orbit*(.66+3.46*bank)+1.85*dive;
+  // Decelerate the rig in the last half metre instead of dragging the lens
+  // into the ground. Keep subject and contact patch in view on portrait too.
+  const cushion=jump.baked?0:.45*Math.exp(-Math.max(0,jump.y)/.45)*(1-smooth(t/.65))*approach;
+  const centre=jump.z+dir*trail*.39*orbit;
+  camera.position.set(dir*distance*Math.sin(a),jump.y+lensHeight+cushion,centre+dir*distance*Math.cos(a));
+  camera.fov=(aspect<.75?57:49)+peak*speed*4;camera.near=.09;
+  const focus=.88-.10*approach-.21*orbit-.105*(1-smooth(u/.2));
+  camera.lookAt(0,jump.y+focus,centre-dir*(.19+.44*peak)*(1-approach));
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
 }
 function makeJumpRig(scene,fx,assets){
@@ -95,7 +110,8 @@ function makeJumpRig(scene,fx,assets){
   });
   function debris(m){
     const t=m.landTime;
-    chips.visible=t>=0&&t<.51&&Math.abs(m.z)<174;
+    chips.visible=!fx.stockholm&&t>=0&&t<.51&&Math.abs(m.z)<174;
+    chips.position.z=(m.landing??m.z)-m.z;
     if(!chips.visible)return;
     let n=0;
     for(const k of spray){
@@ -107,31 +123,37 @@ function makeJumpRig(scene,fx,assets){
     chips.count=n;chips.instanceMatrix.needsUpdate=true;
   }
   const marker=new T.Group();ground.add(marker);
-  for(const [r,w,col,alpha] of [[1.50,.017,0xfff0cb,.94],[1.55,.062,0xffbd30,.85],[1.76,.013,0xffedc4,.85]]){
+  for(const [r,w,col,alpha] of [[2.04,.017,0xfff0cb,.94],[2.09,.062,0xffbd30,.85],[2.26,.013,0xffedc4,.85]]){
     const mat=new T.MeshBasicMaterial({color:col,transparent:true,depthWrite:false,opacity:alpha,side:T.DoubleSide});
     const geo=new T.RingGeometry(r,r+w,144).rotateX(-Math.PI/2);
     const ring=new T.Mesh(geo,mat);ring.renderOrder=15;marker.add(ring);
   }
   for(const k of [-1,1]){
     const tick=new T.Mesh(flat,new T.MeshBasicMaterial({color:0xffe6a3}));
-    tick.scale.set(.74,1,.045);tick.position.x=k*2.15;marker.add(tick);
+    tick.scale.set(.74,1,.045);tick.position.x=k*2.65;marker.add(tick);
   }
   function update(m,time,camera,aspect,clean){
     positionDrone(camera,m,aspect);
     actor.root.visible=!clean;
-    const inPark=Math.abs(m.z)<=174;
+    const inPark=fx.stockholm||Math.abs(m.z)<=174;
     const floor=inPark?0:fx.paris?-.06:-.048;
-    const puddle=inPark&&[-57.2,-81.4,-126].some(z=>Math.abs(m.z-z)<2);
+    const puddle=!fx.stockholm&&inPark&&[-57.2,-81.4,-126].some(z=>Math.abs(m.z-z)<2);
     actor.root.position.set(0,m.y+floor+(puddle?.022:.002),m.z);
     actor.root.rotation.y=m.dir<0?Math.PI:0;
-    actor.pose(m.progress,m.landTime,time,m.velocity??35);
+    actor.pose(m.progress,m.landTime,time,m.velocity??35,m);
     ground.position.set(0,floor+(inPark?.023:.003),m.z);
     const a=fx.lightDir.value;
     shade.material.opacity=.8*Math.exp(-m.y*1.1);
     ground.visible=m.y<20;
     if(ground.visible){silhouette(m,time,a);debris(m)}
     marker.visible=m.landTime>=0;
-    marker.scale.setScalar(.85+.15*Math.min(1,Math.max(0,m.landTime)*2));
+    if(marker.visible){
+      // Scoring ends at first contact. The two recovery steps and their
+      // shadows travel on while the distance ring stays at the landing.
+      marker.position.z=(m.landing??m.z)-m.z;
+      const q=Math.min(1,Math.max(0,m.landTime)*2.6);
+      marker.scale.setScalar(.19+.81*(1-(1-q)**3));
+    }
   }
   return {root,update};
 }

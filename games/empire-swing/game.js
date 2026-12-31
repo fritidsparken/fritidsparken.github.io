@@ -14,14 +14,22 @@ let shownEstimate=-1,previousHeight=-1,prevDirection=0;
 const format=metres=>metres.toFixed(1).replace('.',',');
 function read(key){try{return localStorage.getItem('empireSwing'+key)}catch{return null}}
 function write(key,value){try{localStorage.setItem('empireSwing'+key,value)}catch{}}
-let map=read('Map')==='ny'?'ny':'paris',person=read('Player')==='leo'?'leo':'mila';
+const maps={
+  stockholm:{name:'Stockholm',height:121,target:'Eclipse',record:'StockholmRecord'},
+  paris:{name:'Paris',height:330,target:'Eiffeltornet',record:'ParisRecord'},
+  ny:{name:'New York',height:443,target:'Empire State Building',record:'Record'}
+};
+const requested=new URLSearchParams(location.search).get('bana'),savedMap=read('Map');
+const known=id=>Object.prototype.hasOwnProperty.call(maps,id);
+let map=known(requested)?requested:known(savedMap)?savedMap:'stockholm';
+let person=read('Player')==='leo'?'leo':'mila';
 let recordKey,distKey,summit;
 function select(){
   document.querySelectorAll('[data-map],[data-person]').forEach(b=>{
     b.setAttribute('aria-pressed',String(b.dataset.map===map||b.dataset.person===person));
   });
   const base=map+'-'+person;
-  $('smallCover').srcset=base+'-mobile.webp?v=glide4';$('cover').src=base+'-cover.webp?v=glide4';
+  $('smallCover').srcset=base+'-mobile.webp?v=saltsjon5';$('cover').src=base+'-cover.webp?v=saltsjon5';
 }
 document.querySelectorAll('[data-map],[data-person]').forEach(b=>b.onclick=()=>{
   if(b.dataset.map)map=b.dataset.map;
@@ -45,7 +53,7 @@ function event(type,value) {
     save();
   }
   if(type==='summit'&&!goal){
-    goal=true;notice(map==='paris'?'Över Eiffeltornet!':'Över Empire State Building!');
+    goal=true;notice('Över '+maps[map].target+'!');
   }
   if(type==='loop'){
     notice(value===1?'Hela vägen runt!':value+' varv',1.8);
@@ -58,7 +66,7 @@ function hop(){
   replay=false;jump=new JumpFlight(state);
   $('longest').textContent=Math.round(jump.speed*3.6)+' km/h vid hoppet';$('cameraName').textContent='DRÖNARE';
   $('measure').textContent='HOPPLÄNGD';$('distance').textContent='0,0';
-  audio?.clink(.9);
+  audio?.clink(.48);
   mode('flight');
   recorder?.start($('game'),map,person);
 }
@@ -69,7 +77,7 @@ function land(){
   const win=!replay&&score>longJump;
   if(win){longJump=score;write(distKey,longJump)}
   $('longest').textContent=win?'Nytt hopprekord!':'Hopprekord '+format(longJump)+' m';
-  audio?.clink(.33);
+  audio?.landing(jump.speed);
 }
 // Capture the speed on contact, not on finger lift. Also support keyboard
 // and assistive technologies that dispatch a click without a pointer event.
@@ -113,6 +121,23 @@ function sound(){
       low.v.gain.setTargetAtTime(.017+.63*k,t,.12);
       hi.v.gain.setTargetAtTime(.005+.11*k*k,t,.08);
       hi.f.frequency.setTargetAtTime(420+k*1140,t,.08);
+    },
+    landing(speed){
+      // Sole contact, weight transfer and the two shortening recovery steps.
+      // Filter the existing wind buffer into a soft wood or gravel impact.
+      const force=.56+.44*Math.min(1,speed/52);
+      for(const [offset,strength] of [[0,1],[.218,.61],[.514,.36]]){
+        const t=ctx.currentTime+offset;
+        const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain();
+        source.buffer=noise;filter.type='lowpass';filter.Q.value=map==='stockholm'?3.4:1.75;
+        filter.frequency.setValueAtTime(map==='paris'?1450:790,t);
+        filter.frequency.exponentialRampToValueAtTime(map==='stockholm'?103:166,t+.036);
+        amp.gain.setValueAtTime(.0001,t);
+        amp.gain.exponentialRampToValueAtTime(.59*strength*force,t+.006);
+        amp.gain.exponentialRampToValueAtTime(.0001,t+.24);
+        source.connect(filter).connect(amp).connect(ctx.destination);
+        source.start(t,.2+offset*2);source.stop(t+.25);
+      }
     },
     clink(level){
       for(const dt of [0,.072]){
@@ -188,7 +213,7 @@ function hud(){
   if(+$('speed').textContent!==speed)$('speed').textContent=speed;
 
   if(height>=summit&&!goal)event('summit');
-  const estimated=Math.round(JumpFlight.distanceFor(state.speed));
+  const estimated=Math.round(JumpFlight.launch(state));
   if(shownEstimate!==estimated){
     shownEstimate=estimated;
     update('estimate','≈ '+estimated+' m');
@@ -252,7 +277,8 @@ async function build3D(canvas,context){
   let total=0;
   const loading=n=>{$('loading').style.width=n+'%'};
   const files={sky:'sky.webp',portrait:person+'.webp',...(map==='ny'?
-    {walls:'walls.webp',roofs:'roofs.webp',empire:'empire.bin'}:{parisWall:'paris-wall.webp'})};
+    {walls:'walls.webp',roofs:'roofs.webp',empire:'empire.bin'}:map==='stockholm'?
+    {sthlmWall:'sthlm-wall.webp',deck:'deck.webp'}:{parisWall:'paris-wall.webp'})};
   const assets={map,person};
   const entries=Object.entries(files);
   await Promise.all(entries.map(async ([key,name])=>{
@@ -385,14 +411,20 @@ async function main(){
 }
 $('begin').onclick=async()=>{
   $('begin').disabled=true;
-  const paris=map==='paris',city=paris?'Paris':'New York';
+  const paris=map==='paris',city=maps[map].name;
+  if(known(requested)&&requested!==map){
+    const address=new URL(location.href);address.searchParams.set('bana',map);
+    history.replaceState(null,'',address);
+  }
   write('Map',map);write('Player',person);
-  recordKey=paris?'ParisRecord':'Record';distKey='Jump-'+map;summit=paris?330:443;
+  recordKey=maps[map].record;distKey='Jump-'+map;summit=maps[map].height;
   best=saved=Number(read(recordKey))||0;
   $('best').textContent=best;
   $('location').textContent=city.toUpperCase();
   $('game').setAttribute('aria-label','Gunga i '+city+' med '+(person==='leo'?'Leo':'Mila'));
-  if(paris){
+  if(map==='stockholm'){
+    $('sil').setAttribute('d','M11 214L14 204H22V67L18 60L2 66L0 61L17 50H22V31H16L21 23L24 15L28 12L30 1L32 12L36 15L39 23L44 31H38V50H43L60 61L58 66L42 60L38 67V204H46L49 214Z');
+  }else if(paris){
     $('sil').setAttribute('d','M1 214Q11 185 15 160H12V153H16Q21 129 23 98H20V91H23L27 32H25V27H28L30 1L32 27H35V32H33L37 91H40V98H37Q39 129 44 153H48V160H45Q49 185 59 214H46Q30 144 14 214ZM24 153H36L30 104Z');
     $('sil').setAttribute('fill-rule','evenodd');
     $('sil').setAttribute('clip-rule','evenodd');

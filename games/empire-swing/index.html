@@ -4,21 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#141f36">
-  <meta name="description" content="Gunga framför Eiffeltornet i Paris eller över New York. Välj Mila eller Leo, ta fart, hoppa och se hur många meter du flög.">
-  <title>Empire Swing – Gunga i Paris och New York | Fritidsparken</title>
+  <meta name="description" content="Gunga framför Gröna Lund i Stockholm, Eiffeltornet i Paris eller över New York. Välj Mila eller Leo, ta fart, hoppa och se hur många meter du flög.">
+  <title>Empire Swing – Gunga i Stockholm, Paris och New York | Fritidsparken</title>
   <link rel="canonical" href="https://fritidsparken.se/games/empire-swing/">
-  <meta property="og:title" content="Empire Swing – Paris och New York">
-  <meta property="og:image" content="https://fritidsparken.se/games/empire-swing/icon-paris.webp">
+  <meta property="og:title" content="Empire Swing – Stockholm, Paris och New York">
+  <meta property="og:image" content="https://fritidsparken.se/games/empire-swing/icon-stockholm.webp">
   <meta property="og:url" content="https://fritidsparken.se/games/empire-swing/">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131e34'/%3E%3Cpath d='M7 28V24H10V19H12V9H14V6H15L16 2L17 6H18V9H20V19H22V24H25V28' fill='%23ffcb36'/%3E%3C/svg%3E">
   <link rel="preload" as="font" href="barlow-condensed.woff" crossorigin>
-  <link rel="stylesheet" href="style.css?v=glide4">
+  <link rel="stylesheet" href="style.css?v=saltsjon5">
 </head>
 <body data-mode="menu">
   <section id="choose" aria-label="Välj bana och spelare">
     <picture class="panorama">
-      <source id="smallCover" media="(max-aspect-ratio: 4/5)" srcset="paris-mila-mobile.webp?v=glide4">
-      <img id="cover" src="paris-mila-cover.webp?v=glide4" alt="" fetchpriority="high">
+      <source id="smallCover" media="(max-aspect-ratio: 4/5)" srcset="stockholm-mila-mobile.webp?v=saltsjon5">
+      <img id="cover" src="stockholm-mila-cover.webp?v=saltsjon5" alt="" fetchpriority="high">
     </picture>
     <a class="return" href="/spel/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 5l-7 7 7 7M7 12h14"/></svg>Alla spel</a>
     <div class="selection">
@@ -28,8 +28,9 @@
       <div class="choices">
         <fieldset><legend>Välj bana</legend>
           <div class="options">
-            <button type="button" class="tile" data-map="paris" aria-pressed="true"><img src="paris-city.webp?v=glide4" alt=""><span>Paris</span></button>
-            <button type="button" class="tile" data-map="ny" aria-pressed="false"><img src="ny-city.webp?v=glide4" alt=""><span>New York</span></button>
+            <button type="button" class="tile" data-map="stockholm" aria-pressed="true"><img src="stockholm-city.webp?v=saltsjon5" alt=""><span>Stockholm</span></button>
+            <button type="button" class="tile" data-map="paris" aria-pressed="false"><img src="paris-city.webp?v=saltsjon5" alt=""><span>Paris</span></button>
+            <button type="button" class="tile" data-map="ny" aria-pressed="false"><img src="ny-city.webp?v=saltsjon5" alt=""><span>New York</span></button>
           </div>
         </fieldset>
         <fieldset><legend>Välj spelare</legend>
@@ -53,7 +54,7 @@
           <path d="M27 25V53M32 20V54M37 25V52" stroke="#1b2b48" stroke-width="2.3"/>
           <path d="M53 4C56 10 55 18 43 33C30 48 10 55 6 49C4 46 7 39 15 31C3 40 -2 49 2 55C9 65 34 52 47 39C57 29 62 17 61 8L64 11L60 0Z" fill="#ffca34" stroke="#182642" stroke-width="1.6"/>
         </svg>
-        <div><h1>EMPIRE <em>SWING</em></h1><div class="location" id="location">PARIS</div></div>
+        <div><h1>EMPIRE <em>SWING</em></h1><div class="location" id="location">STOCKHOLM</div></div>
       </div>
       <div class="record">
         <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" aria-hidden="true">
@@ -99,7 +100,7 @@
       </div>
     </section>
     <div id="award" role="status"></div>
-    <div id="tips">Byt på gult. Hoppa med hög fart för att komma långt!</div>
+    <div id="tips">Byt på gult. Hoppa strax efter lägsta punkten!</div>
     <section class="pad" aria-label="Styr gungan">
       <button id="back" data-d="-1" aria-keyshortcuts="ArrowDown S" aria-label="Bakåt, nedåtpil eller S">
         <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 5L14 12L24 5M4 15L14 22L24 15"/></svg>
@@ -136,21 +137,24 @@
   </main>
   <noscript>Aktivera JavaScript för att spela.</noscript>
   <script src="../../js/vendor/three.min.js?v=r160"></script>
-  <script src="physics.js?v=glide4"></script>
-  <script src="sky.js?v=glide4"></script>
-  <script src="city.js?v=glide4"></script>
-  <script src="streets.js?v=glide4"></script>
-  <script src="park.js?v=glide4"></script>
-  <script src="rider.js?v=glide4"></script>
-  <script src="atmosphere.js?v=glide4"></script>
-  <script src="effects.js?v=glide4"></script>
-  <script src="reflections.js?v=glide4"></script>
-  <script src="paris.js?v=glide4"></script>
-  <script src="athlete.js?v=glide4"></script>
-  <script src="drone.js?v=glide4"></script>
-  <script src="record.js?v=glide4"></script>
-  <script src="engine.js?v=glide4"></script>
-  <script src="lite.js?v=glide4"></script>
-  <script src="game.js?v=glide4"></script>
+  <script src="physics.js?v=saltsjon5"></script>
+  <script src="sky.js?v=saltsjon5"></script>
+  <script src="city.js?v=saltsjon5"></script>
+  <script src="streets.js?v=saltsjon5"></script>
+  <script src="park.js?v=saltsjon5"></script>
+  <script src="rider.js?v=saltsjon5"></script>
+  <script src="atmosphere.js?v=saltsjon5"></script>
+  <script src="effects.js?v=saltsjon5"></script>
+  <script src="reflections.js?v=saltsjon5"></script>
+  <script src="paris.js?v=saltsjon5"></script>
+  <script src="athlete.js?v=saltsjon5"></script>
+  <script src="drone.js?v=saltsjon5"></script>
+  <script src="record.js?v=saltsjon5"></script>
+  <script src="stockholm.js?v=saltsjon5"></script>
+  <script src="grona.js?v=saltsjon5"></script>
+  <script src="harbour.js?v=saltsjon5"></script>
+  <script src="engine.js?v=saltsjon5"></script>
+  <script src="lite.js?v=saltsjon5"></script>
+  <script src="game.js?v=saltsjon5"></script>
 </body>
 </html>

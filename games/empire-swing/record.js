@@ -74,7 +74,7 @@ window.makeRecorder=function makeRecorder(){
       shade.addColorStop(0,'rgba(6,14,30,0)');
       shade.addColorStop(1,'rgba(6,14,30,.78)');
       current={source,canvas,ctx,w,h,shade,unit,fps,metres:'0',previous:-1,next:0,cost:0,
-        city:map==='paris'?'Paris':'New York',name:person==='mila'?'Mila':'Leo',
+        city:map==='stockholm'?'Stockholm':map==='paris'?'Paris':'New York',name:person==='mila'?'Mila':'Leo',
         finished:false,chunks:[],recorder:null,stream:null,mime:''};
     }catch{reset()}
   }

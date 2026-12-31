@@ -2,10 +2,10 @@
 // orbit are baked from the same 3D assets used by the real-time renderer.
 window.makeLite=async function(canvas,state,map,person){
   'use strict';
-  map=map==='paris'?'paris':'ny';person=person==='mila'?'mila':'leo';
+  map=map==='stockholm'?'stockholm':map==='paris'?'paris':'ny';person=person==='mila'?'mila':'leo';
   const ctx=canvas.getContext('2d',{alpha:false});
   const N=224,AIR=N*2,DRONE=AIR+68,POSE=DRONE+68;
-  const prefix=map==='paris'?'p':'';
+  const prefix=map==='stockholm'?'s':map==='paris'?'p':'';
   const mod=(k,n=N)=>((k%n)+n)%n;
   const compact=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
   const groups=new Map(),owner=[],encoded=[],loads=new Map(),retry=new Map();
@@ -40,8 +40,8 @@ window.makeLite=async function(canvas,state,map,person){
     if(loads.has(name))return loads.get(name);
     if(dead||performance.now()<(retry.get(name)||0))return Promise.resolve(false);
     const get=async()=>{
-      const revised=!/(?:scene|dusk)(?:[2-9]|1[0-2])$/.test(name);
-      const res=await fetch('lite/'+name+'.bin'+(revised?'?v=glide4':''),{signal:abort.signal});
+      const revised=map==='stockholm'||!/(?:scene|dusk)(?:[2-9]|1[0-2])$/.test(name);
+      const res=await fetch('lite/'+name+'.bin'+(revised?'?v=saltsjon5':''),{signal:abort.signal});
       if(!res.ok)throw Error(name+' '+res.status);
       const data=await res.arrayBuffer(),bytes=new DataView(data);
       // One compressed backing Blob per pack. Validate the entire table
