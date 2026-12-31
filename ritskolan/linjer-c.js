@@ -16,25 +16,26 @@
   const earLining=(fill=pink,r=14,x=57,y=72,x2=161,y2=72)=>
     s('Inuti öronen','Följ öronens form med två mindre bågar. Låt det bli en kant runt varje.',
       o(x,y,r,r+3,fill,2.4,-1),o(x2,y2,r+2,r+4,fill,2.4,-1));
-  const eyes=(x=70,y=112,x2=132,y2=y,r=13)=>
-    s('Glittrande ögon','Rita två runda ögon. Gör mörka pupiller och lämna en vit prick i varje öga.',
+  const browLines=thin('M56 89Q65 79 76 85M119 83Q134 75 145 87');
+  const eyes=(x=70,y=112,x2=132,y2=y,r=13,brows=null)=>brows?
+    s('Ögon och bryn','Rita två runda ögon med två vita blänk i varje. Böj ett kort streck ovanför varje öga.',
+      ...eye(x,y,r-1),...eye(x2,y2,r),brows):
+    s('Glittrande ögon','Rita två runda ögon med mörka pupiller. Spara två vita blänk i varje öga.',
       ...eye(x,y,r-1),...eye(x2,y2,r));
-  const brows=()=>s('Ögonbrynen','Gör en liten böjd linje ovanför varje öga. Låt dem luta åt olika håll.',
-    'M56 89Q65 79 76 85M119 83Q134 75 145 87');
-  const bib=(fill=milk)=>s('Mjuka kinder','Rita en bred båge under ögonen. Låt den gå upp lite på mitten och följa hakan runt.',
+  const bib=(fill=milk)=>s('Mjuka kinder','Dra en bred båge på nedre halvan av ansiktet. Höj den lite på mitten och följ hakan runt.',
     a('M38 135Q52 120 79 129Q94 116 111 128C143 118 186 126 176 147C161 192 53 198 38 146Z',fill,0,2.3));
   const nose=(fill=sable)=>s('En liten nos','Mitt under ögonen ritar du en mjuk triangel med spetsen nedåt.',
     a('M85 130Q95 126 105 130C112 136 100 143 95 145C90 143 78 136 85 130Z',fill));
-  const grin=()=>s('Leendet','Böj ett streck från nosen åt varje håll. Låt ändarna lyfta lite.',
-    'M95 145Q88 155 73 145M95 145Q106 155 119 144');
-  const mouth=()=>s('Mun och tunga','Gör en djup båge under leendet. Rita en liten rund tunga längst ner.',
+  const grin=()=>s('Leendet','Gör två små bågar som möts vid nosen. Runda munnen nedtill och böj upp mungiporna.',
     a('M78 148Q90 153 95 145Q103 152 114 147Q105 173 94 173Q83 173 78 148Z','#863b3c',0,2.5),
-    a('M84 164Q90 153 106 160Q95 184 84 164Z','#ff8982',0,2));
+    'M78 148L73 145M114 147L119 144');
+  const mouth=()=>s('Tungan','Rita en liten rund tunga längst ner i munnen.',
+    a('M84 164Q94 154 106 161Q95 184 84 164Z','#ff8982',0,2));
   const whiskers=()=>s('Morrhår','Dra tre tunna streck ut från varje kind. Låt dem spreta åt olika håll.',
     thin('M61 136Q36 125 17 130M60 142Q29 140 13 147M61 148Q32 153 20 164'),
     thin('M130 136Q171 121 201 131M132 142Q174 139 205 151M130 148Q171 155 192 173'));
   const roundBody=(fill,d='M177 118C255 110 307 190 281 236C263 273 204 263 139 263C60 265 42 220 65 170Z')=>
-    s('Rygg och mage','Börja bakom huvudet. Runda ryggen åt höger och låt magen gå tillbaka upp till kinden.',a(d,fill,-6));
+    s('Rygg och mage','Runda ryggen åt höger bakom huvudet. Följ magen tillbaka mot kinden och lämna plats för benen.',a(d,fill,-6));
   const chest=(fill=milk)=>s('Bröstet','Gå från kinden ner mot magen. Låt pälsen bilda två små spetsar.',
     a('M69 179Q80 219 96 235L97 228L109 245L115 235Q146 219 153 178Q109 196 69 179Z',fill,-5,2.2));
   const knee=(fill)=>s('Ett böjt bakben','Börja nära ryggen. Böj linjen inåt och sedan ner mot marken som ett stort C.',
@@ -50,10 +51,10 @@
     thin('M205 145L216 155L215 148L226 157M229 208L235 222L239 215L245 227',-2));
 
   // Hamster
-  lesson(1,head(honey),ears(honey),earLining(),bib(),eyes(),brows(),nose(pink),grin(),mouth(),
+  lesson(1,head(honey),ears(honey),earLining(),bib(),eyes(70,112,132,112,13,browLines),nose(pink),grin(),
     s('Framtänder','Gör två små tänder precis under nosen. De sitter tätt ihop.',
-      a('M87 150L95 145L103 150L102 157Q95 161 88 157Z',cream,0,1.9),thin('M95 146V158')),
-    whiskers(),roundBody(honey),chest(),legs(honey),feet(),fur());
+      a('M87 150L95 145L103 150L102 154Q95 158 88 154Z',cream,0,1.9),thin('M95 146V155')),
+    mouth(),whiskers(),roundBody(honey),chest(),legs(honey),feet(),fur());
 
   // Igelkott
   lesson(2,
@@ -66,10 +67,9 @@
       a('M160 73Q221 87 240 130L225 123L254 159L236 152L266 193L249 186L270 230L253 222L252 258L157 146',tan,-7)),
     s('Korta taggar','Rita små par av spetsar ovanpå ryggen. Låt dem peka utåt.',
       thin('M143 58L167 49L161 59L188 56M207 80L230 91L218 91L242 108M244 125L265 142L254 140L277 171M266 174L281 193L272 191L285 216',-6)),
-    s('Litet öra','Rita ett runt öra upptill bland taggarna. Gör en till båge inuti.',
-      o(156,82,21,21,sand,3,-2),o(156,82,12,12,pink,2,-1)),
-    eyes(56,112,118,116,14),
-    s('Bryn','Gör korta bågar ovanför ögonen.',thin('M44 94Q54 83 65 90M104 91Q122 80 135 97')),
+    s('Litet öra','Rita en rund båge bland taggarna, precis ovanför pannan. Gör en mindre båge inuti.',
+      o(160,70,21,21,sand,3,-2),o(160,70,12,12,pink,2,-1)),
+    eyes(56,112,118,116,14,thin('M44 94Q54 83 65 90M104 91Q122 80 135 97')),
     s('Nostippen','Sätt en mörk oval längst ut till vänster på nosen och spara en ljus fläck.',
       o(29,137,15,12,sable),o(24,133,4,3,'#fff',0)),
     s('Skrattande mun','Rita ett leende som går upp mot det stora ögat. Lägg till underläpp och tunga.',
@@ -79,7 +79,7 @@
 
   // Marsvin
   lesson(3,head('#d98435'),
-    s('En vit bläs','Gör ett ljust fält från pannan ner till nosen. Bredda det över kinderna.',
+    s('En vit bläs','Gör ett ljust fält från pannan ner till mitten av ansiktet. Bredda det över kinderna.',
       a('M103 53Q77 76 80 121Q39 125 40 145Q51 181 105 183Q168 181 169 141Q158 117 107 123Q104 80 130 54Q115 50 103 53Z',cream,0,2.3)),
     s('Fläck vid ögat','Gör en stor båge till höger om bläsen. Låt den följa kanten på kinden.',
       a('M110 121Q106 83 134 56C178 67 183 132 153 124Q138 117 110 121Z',sable,0,2.2)),
@@ -100,7 +100,7 @@
     s('Inneröron','Rita en spetsig form i varje öra.',a('M53 86Q44 66 54 46L77 72Z',pink,-1,2),a('M146 68L180 42Q184 73 164 88Z',pink,-1,2)),
     bib(),eyes(),nose(),grin(),mouth(),whiskers(),
     roundBody('#cd6225','M160 145Q245 146 245 225Q247 266 179 262Q77 268 66 182Z'),
-    s('Yvig svans','Börja bakom bakbenet. Gör en stor båge uppåt. Vänd vid spetsen och följ svansen ner igen.',
+    s('Yvig svans','Börja bakom kroppen. Gör en stor båge uppåt. Vänd vid spetsen och följ svansen ner igen.',
       a('M218 255C326 244 269 119 303 92Q307 61 278 43L286 37C222 9 166 65 196 142Q218 180 201 187Z','#de792e',-8)),
     s('Svansens kant','Rita en böljande linje inuti svansen. Gör ett par mjuka spetsar i pälsen.',
       a('M205 104Q213 42 272 54L261 58Q289 63 296 85Q271 70 253 104L255 90Q227 116 244 170Q213 139 205 104Z',sand,-7,2.4)),
@@ -113,10 +113,10 @@
   // Mus
   lesson(5,head(grey),
     ears(grey,45,57,65,181,70),earLining(pink,34,57,65,181,70),
-    bib(cream),eyes(66,109,131,108,16),brows(),nose(pink),grin(),mouth(),whiskers(),
+    bib(cream),eyes(66,109,131,108,16,browLines),nose(pink),grin(),mouth(),whiskers(),
     roundBody(grey,'M178 137C254 149 274 202 250 242Q239 265 105 255Q62 237 70 175Z'),
     chest(cream),aLegs(grey,grey),
-    s('Runda höften','Rita en stor båge som går från tassen upp mot ryggen och sedan ner igen.',
+    s('Runda höften','Rita en stor båge från magen upp mot ryggen och sedan ner igen.',
       a('M202 252C143 197 229 144 248 219Q252 260 202 252Z','#aba399',-4)),
     feet(),
     s('Lång, tunn svans','Följ svansen från rumpan ut åt höger. Låt den svänga tillbaka under tassarna och smalna av.',
@@ -132,17 +132,17 @@
       ...hoof(43,267),...hoof(84,281),...hoof(190,267),...hoof(246,281))
   ];
   const curls=(path,z=-3)=>s('Lockar','Gör små krullar i ullen. Börja med en båge och vrid spetsen inåt.',thin(path,z));
-  const fleece=()=>s('Krullig lugg','Rita en rad mjuka molnbågar från öra till öra. Ge luggen en lockig kant nedtill också.',
+  const fleece=()=>s('Krullig lugg','Rita molnbågar över pannan och tillbaka. Lägg till tre lockar mitt i luggen.',
     a('M39 89Q24 62 47 59Q43 36 66 40Q71 22 94 32Q117 13 130 34Q155 27 161 46Q189 43 181 67Q199 75 182 91Q170 82 159 88Q153 70 134 75Q115 89 105 75Q80 91 69 75Q59 88 39 89Z',cream),
     thin('M58 62Q52 48 69 48Q82 51 77 60M90 60C81 37 121 34 111 57Q108 63 101 58M133 53Q156 45 150 65'));
   // Lamm
-  lesson(6,head('#ffe5bd'),
+  lesson(6,
+    s('Huvud och kinder','Runda kinderna och hakan. Lämna öppet upptill för luggen.',...head('#ffe5bd').shapes),fleece(),
     s('Hängöron','Rita ett långt, mjukt öra åt varje håll. Böj ner spetsarna.',
       a('M57 77C7 83 3 139 24 135Q52 126 60 101Z',cream,-2),a('M164 77C204 74 258 142 224 134Q183 122 163 100Z',cream,-2)),
     s('Inuti öronen','Följ öronens nederkant med två smala droppformer.',
       a('M41 100Q3 144 36 118L49 109Z',pink,-1,2),a('M175 89Q222 106 225 125Q208 121 180 106Z',pink,-1,2)),
-    fleece(),eyes(),
-    s('Ögonfransar','Böj två korta fransar utåt från varje öga.',thin('M59 107Q52 107 49 101M62 102L56 95M143 105L152 99M141 102L147 94')),
+    s('Ögon och fransar','Rita två runda ögon med vita blänk. Böj två korta fransar utåt från varje öga.',...eyes().shapes,thin('M59 107Q52 107 49 101M62 102L56 95M143 105L152 99M141 102L147 94')),
     nose(pink),grin(),mouth(),
     s('Ullig kropp','Gör en rad små kullar från nacken runt ryggen, rumpan och magen.',
       a('M149 128Q166 117 182 125Q192 113 209 120Q224 109 235 123Q263 115 270 138Q296 140 290 163Q307 175 291 189Q297 220 278 222Q264 241 242 230Q224 246 204 237Q183 250 162 236Q141 245 126 234Q103 247 83 227Q61 232 63 210Q43 200 59 173Z',cream,-6)),
@@ -152,12 +152,12 @@
 
   // Gris
   lesson(7,head('#ffb6a9'),
-    s('Vikta öron','Vik båda öronen utåt som två mjuka trianglar. Avsluta med varsin kort båge inuti.',
+    s('Vikta öron','Vik båda öronen utåt som två mjuka trianglar.',
       a('M79 61C53 34 31 52 15 75Q14 91 47 94Q54 73 79 61Z',pink),
       a('M138 62C172 34 188 63 217 78Q207 101 172 95Q162 69 138 62Z',pink)),
     s('Vecken i öronen','Rita en mjuk båge mot ytterspetsen på varje öra.',
       thin('M35 79Q42 63 61 60M162 62Q179 74 185 85')),
-    eyes(),brows(),
+    eyes(70,103,132,103,13,browLines),
     s('Trynet','Rita en bred oval under ögonen, lite åt vänster.',o(88,136,30,20,'#fb877e')),
     s('Näsborrarna','Gör två smala, stående ovaler. Lämna ett mellanrum.',o(77,135,4,8,sable,2),o(98,135,4,8,sable,2)),
     s('Glad mun','Dra ett leende under trynet och sväng tillbaka runt hakan. Rita in tungan.',
@@ -171,14 +171,14 @@
   lesson(8,
     s('Dunigt huvud','Runda huvudet och ge hjässan tre små toppar. Låt kinderna bukta ut.',
       a('M29 120Q35 53 103 43L97 30L123 39L125 23L141 40L161 36L158 47C249 76 238 194 128 190Q11 193 29 120Z','#ffe25b')),
-    eyes(74,114,153,113,18),
-    s('Två bryn','Rita korta bågar ovanför ögonen.',thin('M61 84Q70 73 85 81M140 78Q162 68 174 88')),
+    eyes(74,114,153,113,18,thin('M61 84Q70 73 85 81M140 78Q162 68 174 88')),
     s('Övre näbben','Gör en avrundad topp mellan ögonen. Böj ut näbbens hörn och förena dem med en båge.',
       a('M74 144Q108 94 132 140Q105 149 74 144Z','#ff9b23')),
     s('Undre näbben','Dra en skål under näbben. Lägg en mindre båge inuti.',
       a('M80 145Q107 149 129 141Q101 190 80 145Z','#c3502b'),a('M89 157Q95 149 117 156Q103 176 89 157Z',pink,0,2)),
     s('Näsborre','Rita ett litet hål på den övre näbben.',o(105,131,3.8,2.3,'#ink',0)),
-    roundBody(gold,'M188 144Q259 142 274 193L303 176L293 201L304 197Q294 265 160 266Q44 265 44 156Z'),
+    s('Kropp och stjärt','Runda ryggen åt höger och gör två spetsar på stjärten. Följ magen tillbaka mot kinden.',
+      a('M188 144Q259 142 274 193L303 176L293 201L304 197Q294 265 160 266Q44 265 44 156Z',gold,-6)),
     s('Vingens kant','Rita en båge till höger. Låt den övergå i tre långa fjädrar som pekar bakåt.',
       a('M162 182C175 142 253 164 274 191Q280 204 252 201Q289 226 240 219Q269 249 208 234Q151 224 162 182Z','#ffe266',-4)),
     s('Små fjädrar','Dela vingen med tre korta bågar. Gör två mindre på bröstet.',
@@ -193,9 +193,9 @@
   lesson(9,
     s('Grodan får ett huvud','Rita en bred oval med utstickande kinder. Lämna plats ovanför för ögonen.',
       a('M54 114C60 35 255 40 256 115Q289 152 233 175Q145 223 62 176Q9 148 54 114Z','#9cd443')),
-    s('Ögonkullar','Gör två stora runda kullar ovanpå huvudet.',o(91,80,38,44,'#99c73e'),o(211,82,40,44,'#99c73e')),
-    eyes(89,80,209,82,27),
-    s('Ögonlock','Böj en linje tätt ovanför varje öga.',thin('M65 64Q88 34 111 59M184 61Q209 32 235 65')),
+    s('Utstående ögon','Rita två runda kullar. Gör ett stort öga med vita blänk i varje kulle och en båge ovanför varje öga.',
+      o(91,80,38,44,'#99c73e'),o(211,82,40,44,'#99c73e'),...eyes(89,80,209,82,27).shapes,
+      thin('M65 64Q88 34 111 59M184 61Q209 32 235 65')),
     s('Näsborrar','Sätt två små hål på en rad mellan ögonen, en bit längre ner.',o(133,111,5,4,'#ink',0),o(166,111,5,4,'#ink',0)),
     s('Brett leende','Börja vid ena kinden. Dra en lång båge till andra kinden och en djup båge tillbaka.',
       a('M55 132Q139 152 246 130Q146 235 55 132Z','#813736')),
@@ -214,7 +214,7 @@
     s('Prickiga ben','Lägg tre olika stora fläckar på varje bakben.',...frogSpots([42,213,6],[57,211,4],[59,228,7],[262,216,7],[278,208,4],[266,229,4])));
 
   // Björnunge
-  lesson(10,head(cocoa),ears(cocoa,28),earLining(sable,18),eyes(70,108,136,108,16),brows(),
+  lesson(10,head(cocoa),ears(cocoa,28),earLining(sable,18),eyes(68,104,136,104,14,browLines),
     s('Ljust nosparti','Gör en bred oval under ögonen. Den ska rymma både nosen och leendet.',o(96,148,46,34,sand,2.7)),
     s('Stor björnnos','Rita en rundad triangel med spetsen nedåt. Spara ett vitt blänk.',
       a('M75 130Q93 117 114 130Q115 141 95 146Q74 142 75 130Z',dark),o(87,130,6,2.6,'#fff',0)),
@@ -242,10 +242,10 @@
       ...[88,100,114,128,140].map((x,i)=>o(x,[111,104,101,104,111][i],4,3,coral,1.9))),
     roundBody(blush,'M153 153Q277 99 281 208C281 255 168 289 87 182Z'),
     s('Svängande svans','Böj svansen som ett stort S ovanför ryggen. Följ kurvan tillbaka från spetsen.',
-      a('M227 159C359 67 135 84 207 18C170 48 376 25 278 211Z',blush,-8)),
+      a('M228 153C307 98 151 97 198 19C192 60 345 29 278 211Z',blush,-8)),
     s('Fenans kant','Dra två vågiga linjer längs svansen. Följ S-formen.',
-      a('M213 40C249 66 323 48 264 155Q243 157 237 155Q286 92 213 40Z',coral,-7,2.4)),
-    s('Frambenen','Böj de två frambenen ut mot vänster. Låt tassarna nå lika långt ner.',
+      a('M207 49C241 74 310 73 271 154Q266 145 256 141C281 99 214 82 207 49Z',coral,-7,2.4)),
+    s('Frambenen','Låt det vänstra frambenet luta utåt. Böj det andra lite åt höger och sedan ner åt vänster.',
       a('M83 171Q55 181 44 230L63 232Q78 209 117 189Z',blush,-7),
       a('M163 199Q183 212 145 241L169 248Q218 205 180 190',blush,-4)),
     s('Bakbenet','Gör en mjuk båge längst bak. Böj benet utåt vid tassen.',
@@ -257,8 +257,7 @@
   lesson(12,
     head(tan,'M25 121L71 73Q102 41 145 73C192 101 195 157 137 179Q51 209 28 161Q19 151 25 121Z'),
     ears(tan,15,88,68,142,73),earLining(sable,9,88,68,142,73),
-    s('Ögat','Rita ett runt öga högt upp till höger och spara två vita blänk.',...eye(120,103,15)),
-    s('Ett ögonbryn','Följ ögats rundning med en liten båge ovanför.',thin('M105 81Q120 70 135 86')),
+    s('Öga och bryn','Rita ett runt öga högt upp till höger med två vita blänk. Gör en liten båge ovanför.',...eye(120,103,15),thin('M105 81Q120 70 135 86')),
     s('Bred nos','Rita en stor, trubbig nos på vänster sida. Gör en lodrät skåra längst ner.',
       a('M24 119Q56 92 80 123Q87 162 44 164Q9 166 24 119Z',cocoa),'M46 132L45 162'),
     s('Näsborrarna','Gör två sneda droppar som pekar in mot skåran.',
@@ -270,12 +269,14 @@
     roundBody(tan),chest(sand),knee(tan),legs(tan),feet(cocoa),fur());
 
   // Quokka
-  lesson(13,head(tan),ears(tan,27),earLining(pink,17),eyes(74,108,136,109,14),brows(),
+  lesson(13,head(tan),ears(tan,27),earLining(pink,17),eyes(74,108,136,109,14,browLines),
     s('Rund nos','Rita en liggande oval mellan kinderna, med två små näsborrar.',
       o(98,132,19,14,sable),o(90,135,3,4,'#ink',0),o(105,135,3,4,'#ink',0)),
     s('Stort leende','Böj upp mungiporna. Gör en rund båge ner mot hakan och rita en glad tunga.',
       a('M68 142Q95 154 131 142Q101 206 68 142Z','#873734'),a('M83 163Q94 154 115 165Q97 184 83 163Z',pink,0,2)),
-    whiskers(),
+    s('Morrhår','Rita tre tunna morrhår på varje kind. Låt dem spreta bort från munnen.',
+      thin('M61 136Q36 125 17 130M60 142Q29 140 13 147M61 148Q32 153 20 164'),
+      thin('M138 136Q171 121 201 131M139 142Q174 139 205 151M137 148Q171 155 192 173')),
     roundBody(tan,'M185 126Q259 140 259 235C253 301 78 287 64 251Q46 217 75 172Z'),
     s('Ljus mage','Placera en oval mitt på kroppen. Låt ovankanten gå in under hakan.',o(132,219,57,58,sand,2.4,-5)),
     s('Små armar','Böj två korta armar in mot varandra över magen.',
@@ -289,11 +290,11 @@
     s('Lång svans','Dra en avsmalnande svans från rumpan längs marken åt höger.',
       a('M245 242Q269 257 304 262Q318 279 230 269Z',tan,-7)));
 
-  const masks=(color)=>s('Ögonfläckar','Rita två sneda fläckar. De är smalast närmast nosen och bredast ute vid kinderna.',
+  const masks=(color)=>s('Ansiktsfläckar','Rita två sneda fläckar mitt i ansiktet. Gör dem bredast ute vid kinderna.',
     a('M85 115C84 73 47 86 43 112Q40 144 78 127Z',color,0,2.4),
     a('M112 115C120 75 160 80 163 117Q158 149 120 127Z',color,0,2.4));
   const maskEyes=()=>s('Ögon med ljus kant','Rita ett öga i varje fläck. Lämna en ljus kant runt varje pupill och små blänk inuti.',
-    o(65,110,15,17,cream,2),o(137,111,17,18,cream,2),...eye(65,110,10),...eye(137,111,11));
+    o(65,107,14,15,cream,2),o(137,106,16,16,cream,2),...eye(65,107,10),...eye(137,106,11));
   const pointed=(fill,lining)=>[
     s('Spetsiga öron','Runda av de båda trianglarna och låt dem luta utåt.',
       a('M42 110C26 99 16 32 34 31Q68 30 88 72Z',fill,-2),a('M137 64Q172 29 209 35Q218 69 178 107Z',fill,-2)),
@@ -322,7 +323,7 @@
       a('M126 84Q255 -51 226 66Q214 114 166 133Z',sand,-2)),
     s('Öronens insida','Följ bladens konturer med två smalare spetsar. Låt det bli en bred kant.',
       a('M53 114Q23 88 30 31Q51 51 84 91Z',pink,-1,2.4),a('M145 83Q238 -12 212 66Q196 104 166 114Z',pink,-1,2.4)),
-    eyes(73,117,131,117),s('Bryn','Gör två mjuka bågar ovanför ögonen.',thin('M62 97Q73 87 83 95M120 94Q135 86 146 99')),
+    eyes(73,109,131,109,13,thin('M62 93Q73 83 83 91M120 90Q135 82 146 95')),
     bib(),nose(),grin(),mouth(),whiskers(),
     roundBody(sand,'M161 159Q222 153 240 235Q211 267 110 259Q68 252 64 170Z'),
     chest(cream),aLegs(sand,sand),
@@ -335,9 +336,9 @@
   // Utter
   lesson(16,
     head(cocoa,'M32 113Q37 60 101 59Q171 56 184 116Q199 164 129 179L120 188L114 183L108 189Q13 176 32 113Z'),
-    ears(cocoa,17,50,87,163,83),earLining(sand,9,50,87,163,83),
-    eyes(65,105,129,105,14),brows(),
-    s('Två runda kinder','Rita två mjuka bågar runt munnen. Låt dem mötas under nosen.',
+    ears(cocoa,17,45,82,165,82),earLining(sand,9,45,82,165,82),
+    eyes(65,105,129,105,14,browLines),
+    s('Två runda kinder','Böj ut kinderna under ögonen. Låt linjerna mötas mitt i ansiktet och vid hakan.',
       a('M96 128C59 107 29 147 67 156Q107 206 130 153C172 135 135 107 96 128Z',sand,0,2.4)),
     nose(dark),grin(),mouth(),
     s('Prickar på kinderna','Sätt tre prickar på varje sida av nosen. Placera dem som hörnen i små trianglar.',
@@ -357,7 +358,7 @@
   lesson(17,
     head('#a47b5c','M30 116C51 19 186 41 206 102C250 207 4 232 30 116Z'),
     ears('#a47b5c',20,62,69,173,72),earLining(pink,10,62,69,173,72),
-    eyes(59,109,144,107,13),s('Bryn','Gör ett litet böjt streck över varje öga.',thin('M48 89Q56 77 69 84M130 84Q143 74 157 86')),
+    eyes(59,109,144,107,13,thin('M48 89Q56 77 69 84M130 84Q143 74 157 86')),
     s('Stor nos','Gör en stor rundad triangel mitt i ansiktet. Runda den extra mycket upptill.',
       a('M68 130C64 97 120 93 123 126Q124 140 95 153Q73 148 68 130Z',dark)),
     s('Blank nostipp','Lägg in två avlånga näsborrar och spara en ljus fläck upptill.',
@@ -372,7 +373,7 @@
 
   // Lemur
   lesson(18,fluffy(grey),...pointed(grey,cream),
-    s('Ljus panna','Rita ett litet V från pannan ner mot nosen. Låt linjerna böja sig inåt.',
+    s('Ljus panna','Rita ett stort V från pannan ner till mitten av ansiktet. Låt linjerna böja sig inåt.',
       a('M65 70Q96 88 97 128Q117 87 154 71Q104 55 65 70Z',cream,0,2.2)),
     masks(dark),maskEyes(),bib(cream),nose(dark),grin(),mouth(),
     roundBody(grey,'M177 145C238 142 267 184 252 242Q238 267 127 251Q64 251 69 166Z'),
@@ -389,12 +390,13 @@
       a('M286 160Q259 147 228 168L215 183Q260 172 273 191Z',dark,-7,2.6)));
 
   // Alpacka
-  lesson(19,fluffy(sand),
+  lesson(19,
+    s('Huvud och kinder','Gör små spetsar på kinderna och runda hakan. Lämna öppet upptill för luggen.',...fluffy(sand).shapes),fleece(),
     s('Två smala öron','Låt öronen sträcka sig uppåt. Rita dem som smala blad med rundade spetsar.',
-      a('M47 87Q42 -39 83 63Z',sand,-2),a('M133 65Q211 -46 177 85Z',sand,-2)),
+      a('M47 87Q40 -65 83 63Z',sand,-2),a('M133 65Q211 -46 177 85Z',sand,-2)),
     s('Inneröron','Rita en lång smal båge i varje öra.',
-      thin('M53 67Q52 18 74 58M148 60Q190 3 172 63',-1)),
-    fleece(),eyes(),bib(milk),nose(pink),grin(),mouth(),
+      thin('M53 59Q49 -7 74 56M148 60Q190 3 172 63',-1)),
+    eyes(70,108,132,108),bib(milk),nose(pink),grin(),mouth(),
     s('Lång hals och rygg','Gå ner från högra kinden och fortsätt över ryggen. Runda magen och gå upp till vänstra kinden.',
       a('M156 144Q142 185 157 188Q285 114 289 204Q305 241 220 237L153 235Q41 257 58 146Z','#f0c482',-6)),
     ...lambLegs(sand),
@@ -404,20 +406,22 @@
 
   // Sockerglidare
   lesson(20,
-    head('#b4a393','M44 94Q66 41 153 64Q192 75 197 119Q205 153 112 186Q82 193 56 167Q10 140 44 94Z'),
+    head('#b4a393','M44 94Q66 41 153 64Q192 75 197 119Q201 181 112 188Q61 189 34 154Q20 131 44 94Z'),
     s('Stora öron','Rita en hög rundad båge på var sida. Vrid det högra örat utåt.',
       a('M37 118C1 62 22 3 76 74Z',dark,-2),a('M145 71C234 -6 241 81 191 117Z',dark,-2)),
     s('Öronens insida','Rita en mindre rundad form i varje öra.',
       a('M42 96Q13 21 66 74Z',pink,-1,2.3),a('M164 77Q236 10 191 103Z',pink,-1,2.3)),
-    s('Mörkt band','Dra ett smalt band från pannan ner mot nosen. Låt det smalna av nertill.',
+    s('Mörkt band','Dra ett smalt band från pannan ner till mitten av ansiktet. Låt det smalna av nertill.',
       a('M89 61Q102 57 126 60Q108 91 98 137L90 135Q92 95 89 61Z',dark)),
     masks(dark),maskEyes(),bib(milk),nose(pink),grin(),mouth(),whiskers(),
     roundBody('#8b8077','M186 126Q273 135 280 204Q280 228 121 248Q45 228 63 174Z'),
-    s('Flyghuden','Rita en böljande kant från frambenet till höften. Låt den följa magen.',
-      a('M133 192Q188 220 231 184Q223 221 123 248Z',sand,-4)),
+    s('Flyghuden','Böj två linjer längs magen. Lämna plats på sidorna för benen.',
+      a('M148 198Q188 220 231 184Q223 221 129 248Z',sand,-4)),
     s('Bakben','Gör ett böjt bakben strax under ryggen. Låt det peka framåt mot tassarna.',
       a('M182 242C192 183 241 160 249 202Q252 222 216 244Z','#a09384',-4)),
-    aLegs(grey,grey),feet(pink),
+    aLegs(grey,grey),
+    s('Små tassar','Runda av de tre tassarna. Rita två små böjda streck på varje tass för att visa tårna.',
+      ...paw(43,267,pink),...paw(103,268,pink),...paw(185,259,pink)),
     s('Fluffig svans','Böj svansen från ryggen ner mot marken. Gör en stor rundad spets under tassarna.',
       a('M251 160C329 214 292 299 140 302Q87 277 195 267Q272 242 251 160Z','#82796f',-2)),
     s('Mörk strimma','Böj en mörk strimma längs svansen från ryggen till spetsen.',

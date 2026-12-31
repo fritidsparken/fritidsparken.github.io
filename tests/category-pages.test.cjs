@@ -5,15 +5,15 @@ const root=path.resolve(__dirname,'..');
 const source=generator.loadCatalog(root);
 const unique=new Set(routes.all.map(r=>r.path));
 assert.equal(unique.size,routes.all.length);
-assert.equal(routes.all.length,37);
-assert.equal(routes.generated.length,34);
+assert.equal(routes.all.length,38);
+assert.equal(routes.generated.length,35);
 assert.equal(source.drawingSubjects.length,100);
 for(const r of routes.all){
   assert.equal(routes.fromPath(r.path+'index.html'),r);
   assert.match(r.path,/^\/(?:[a-z0-9-]+\/)*$/);
 }
 const result=generator.build(root);
-assert.equal(result.pages,34);
+assert.equal(result.pages,35);
 assert.equal(generator.sitemap(root),0,'sitemap update is idempotent');
 const map=fs.readFileSync(path.join(root,'sitemap.xml'),'utf8');
 for(const r of routes.generated){
@@ -30,4 +30,4 @@ for(const r of routes.generated){
  }
 }
 assert.ok(!map.includes('<loc>'+routes.base+'/ritskolan/</loc>'),'old alias not in sitemap');
-console.log('PASS: 37 unique category URLs, 34 generated collections, canonical metadata, sitemap, 100 drawing motifs.');
+console.log('PASS: 38 unique category URLs, 35 generated collections, canonical metadata, sitemap, 100 drawing motifs.');

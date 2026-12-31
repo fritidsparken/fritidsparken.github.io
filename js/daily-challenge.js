@@ -11,8 +11,8 @@
     const f=flies[n%3], g=goals[Math.floor(n/3)%3], h=holes[Math.floor(n/9)%3];
     return [
       {id:'frog', event:'fly', target:f, icon:'🐸', game:'Grodhoppet', title:`Samla ${f} flugor`, url:'/games/grodhoppet/'},
-      {id:'golf', event:'hole', target:h, icon:'⛳', game:'Minigolf', title:`Klara ${h} ${h===1?'hål':'hål'}`, url:'/games/minigolf/'},
-      {id:'football', event:'goal', target:g, icon:'⚽', game:'Straffläggaren', title:`Gör ${g} ${g===1?'mål':'mål'}`, url:'/games/strafflaggaren/'}
+      {id:'golf', event:'hole', target:h, icon:'⛳', game:'Minigolf', title:`Klara ${h} hål`, url:'/games/minigolf/'},
+      {id:'football', event:'goal', target:g, icon:'⚽', game:'Straffläggaren', title:`Gör ${g} mål`, url:'/games/strafflaggaren/'}
     ];
   }
   function record(event) {
@@ -26,45 +26,33 @@
     }
     window.dispatchEvent(new Event('fp-daily-update'));
   }
-  window.FPDaily={record};
-  const style=document.createElement('link');style.rel='stylesheet';style.href='/css/daily-challenge.css?v=label-3';document.head.append(style);
-  const grid=document.querySelector('.std-categories');
-  const rankingToggle=grid?.querySelector('[data-ranking-toggle]');
-  if(!grid || !rankingToggle)return;
-  const toggle=document.createElement('button');
-  toggle.type='button'; toggle.className='fp-daily-toggle'; toggle.style.setProperty('--tile','#fff0cb');
-  toggle.setAttribute('aria-controls','fp-daily-panel'); toggle.setAttribute('aria-expanded','false');
-  toggle.innerHTML='<svg class="std-icon" data-icon="daily" viewBox="0 0 100 100" aria-hidden="true"><g class="std-icon-motion"><image class="fp-category-light" href="./assets/category-icons/dagens-light.webp" width="100" height="100"/><image class="fp-category-neon" href="./assets/category-icons/dagens-neon.webp" width="100" height="100"/></g></svg><span class="fp-daily-label"><span>Dagens</span><span>utmaning</span></span>';
-  rankingToggle.after(toggle);
-  const section=document.createElement('section'); section.id='fp-daily-panel'; section.className='fp-daily'; section.hidden=true; section.setAttribute('aria-labelledby','fp-daily-title');
-  grid.append(section);
-  function position(){
-    const width=Math.min(560,grid.clientWidth-16);
-    const left=Math.max(8,Math.min(toggle.offsetLeft,grid.clientWidth-width-8));
-    section.style.setProperty('--fp-daily-left',left+'px');
-    section.style.setProperty('--fp-daily-top',(toggle.offsetTop+toggle.offsetHeight+6)+'px');
+  // The same module records events on standalone game pages and renders
+  // the shareable daily challenge in the park's normal category view.
+  const style=document.createElement('link');
+  style.rel='stylesheet';style.href='/css/daily-challenge.css?v=dagens-20261231-2';
+  document.head.append(style);
+  let section,previous;
+  function mount(catalog){
+    if(!section){
+      section=document.createElement('section');
+      section.id='fp-daily-panel';
+      section.className='fp-daily';
+      section.setAttribute('aria-label','Dagens tre uppdrag');
+      for(const event of ['pageshow','focus','storage','fp-daily-update'])window.addEventListener(event,render);
+      setInterval(render,60000);
+    }
+    catalog.replaceChildren(section);
+    render();
   }
-  function show(open){section.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)position();}
-  toggle.addEventListener('click',()=>{
-    const open=section.hidden;
-    if(open && !document.getElementById('fp-ranking')?.hidden)rankingToggle.click();
-    show(open);
-    if(open && matchMedia('(max-width: 1100px)').matches)requestAnimationFrame(()=>{
-      const tile=toggle.getBoundingClientRect(),panel=section.getBoundingClientRect();
-      if(panel.bottom>(window.visualViewport?.height||innerHeight)-8 || tile.top<0)toggle.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
-    });
-  });
-  rankingToggle.addEventListener('click',()=>show(false));
-  window.addEventListener('resize',()=>{if(!section.hidden)position();});
-  document.addEventListener('click',e=>{if(!section.hidden && !section.contains(e.target) && !toggle.contains(e.target))show(false);});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape' && !section.hidden){show(false);toggle.focus();}});
+  window.FPDaily={record,mount};
   function render(){
+    if(!section?.isConnected)return;
     const date=today(), data=read(), current=data[date]||{}, list=tasks(date), done=list.filter(t=>(Number(current[t.id])||0)>=t.target).length;
     const totals=Object.keys(data).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).reduce((a,d)=>{ const all=tasks(d); const count=all.filter(t=>(Number((data[d]||{})[t.id])||0)>=t.target).length; a.stars+=count; if(count===3)a.trophies++; return a; },{stars:0,trophies:0});
     const pretty=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',weekday:'long',day:'numeric',month:'long'}).format(new Date());
-    section.innerHTML=`<div class="fp-daily-head"><div><span class="fp-daily-kicker">🏆 ${pretty}</span><h2 id="fp-daily-title">Dagens utmaning</h2><p>Tre små uppdrag – hur många klarar du idag?</p></div><div class="fp-daily-progress" aria-label="${done} av 3 uppdrag klara"><strong>${done}<span> / 3</span></strong><small>uppdrag klara</small></div></div><div class="fp-daily-cards">${list.map(t=>{const count=Math.min(t.target,Number(current[t.id])||0), complete=count>=t.target; return `<a class="fp-daily-card ${complete?'is-done':''}" href="${t.url}"><span class="fp-daily-icon" aria-hidden="true">${t.icon}</span><span class="fp-daily-copy"><small>${t.game}</small><strong>${t.title}</strong><span>${complete?'⭐ Klart!':`${count} av ${t.target} · Spela →`}</span></span></a>`}).join('')}</div><p class="fp-daily-footer">${done===3?`🏆 Hurra! Alla uppdrag klara! Du har ${totals.stars} stjärnor och ${totals.trophies} pokaler.`:`⭐ ${totals.stars} stjärnor · 🏆 ${totals.trophies} pokaler · Nya uppdrag varje dag.`}</p>`;
+    const signature=JSON.stringify([date,current,totals]);
+    if(previous===signature)return;
+    previous=signature;
+    section.innerHTML=`<div class="fp-daily-head"><div><span class="fp-daily-kicker">🏆 ${pretty}</span><h2>Tre uppdrag</h2><p>Hur många klarar du i dag?</p></div><div class="fp-daily-progress" aria-label="${done} av 3 uppdrag klara"><strong>${done}<span> / 3</span></strong><small>uppdrag klara</small></div></div><div class="fp-daily-cards">${list.map(t=>{const count=Math.min(t.target,Number(current[t.id])||0), complete=count>=t.target; return `<a class="fp-daily-card ${complete?'is-done':''}" href="${t.url}"><span class="fp-daily-icon" aria-hidden="true">${t.icon}</span><span class="fp-daily-copy"><small>${t.game}</small><strong>${t.title}</strong><span>${complete?'⭐ Klart!':`${count} av ${t.target} · Spela →`}</span></span></a>`}).join('')}</div><p class="fp-daily-footer">${done===3?`🏆 Hurra! Alla uppdrag klara! Du har ${totals.stars} stjärnor och ${totals.trophies} pokaler.`:`⭐ ${totals.stars} stjärnor · 🏆 ${totals.trophies} pokaler · Nya uppdrag varje dag.`}</p>`;
   }
-  render();window.addEventListener('pageshow',render);window.addEventListener('focus',render);window.addEventListener('storage',render); window.addEventListener('fp-daily-update',render);setInterval(render,60000);
 })();
-
-

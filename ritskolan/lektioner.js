@@ -30,26 +30,33 @@
   async function prepare(lesson){
     return lesson.track?RitLinjer.prepare(lesson.id,lesson.track):lesson.paint;
   }
+  // Keep the saved position for drawings whose numbered steps still line up.
+  const reordered=new Set([
+    'spoke','fladdermus','kanin','panda','elefant','uggla','dinosaurie','tiger',
+    'drake','varg','delfin','pingvin','koala','orm','fenix','nyrit001',
+    'nyrit002','nyrit005','nyrit006','nyrit007','nyrit008','nyrit009','nyrit010','nyrit012',
+    'nyrit013','nyrit015','nyrit016','nyrit017','nyrit019','snigel','regnbage','sagofe'
+  ]);
   const library=subjects.map((a,i)=>{
     const hint=a.hint||hints[i],name=a.name.toLocaleLowerCase('sv'),level=['','Lätt','Medel','Svårt'].indexOf(a.difficulty);
     const shared={id:a.id,title:a.name,category:a.subjectKind||'Djur',hint,isNew:!!a.isNew};
     const lineSteps=RitLinjer.plans.get(a.id);
     if(!lineSteps)throw new Error('Ritsteg saknas: '+a.id);
-    const drawing={...shared,level,track:'rita',version:2,steps:[
+    const drawing={...shared,level,track:'rita',version:reordered.has(a.id)?3:2,steps:[
       ...lineSteps.map(({title,text},index)=>({title,text,get duration(){return Math.max(1750,RitLinjer.compile(a.id).times[index])}})),
       {title:'Färglägg bilden',text:'Nu är alla linjer klara. Färglägg din teckning med dina favoritfärger. Titta på färgerna i exemplet om du vill.',duration:3800}
     ]};
     const color={...shared,level:Math.max(2,level),track:'farg',steps:[
-      {title:'Ta fram din teckning',text:'Rita först motivet i övningen Rita eller använd din färdiga linjeteckning. Alla konturer ska vara klara innan vi börjar färglägga.',duration:1000},
-      {title:'Välj din färgskala',choices:palms,text:s=>['Prova solens varma färger. Börja med ljusgult.','Prova havets kalla färger. Börja med ljus turkos.','Prova bärens rosa och lila färger. Börja med blekrosa.'][s[1]||0]+' Måla ett tunt lager.'},
-      {title:'Hitta tre nyanser',text:s=>'Låt de ljusa partierna vara kvar. Fyll i mellantonen med '+['orange','blått','rosa'][s[1]||0]+' och välj en mörk färg för de små detaljerna.'},
+      {title:'Ta fram din teckning',text:'Ta fram din teckning. Se till att alla linjer är klara innan du börjar färglägga.',duration:1000},
+      {title:'Välj din färgskala',choices:palms,text:s=>['Prova solens varma färger. Börja med ljusgult.','Prova havets kalla färger. Börja med ljust turkosblått.','Prova bärens rosa och lila färger. Börja med blekrosa.'][s[1]||0]+' Måla ett tunt lager.'},
+      {title:'Hitta tre nyanser',text:s=>'Spara de ljusa partierna. Måla med '+['orange','blått','rosa'][s[1]||0]+' och välj en mörkare färg till skuggorna.'},
       {title:'Mjuka upp kanterna',text:'Prova korta streck där två nyanser möts. Tryck lite lättare nära det ljusa och låt färgerna smälta ihop.'}
     ]};
     const shadow={...shared,level:level===3?4:3,track:'ljus',steps:[
-      {title:'Ta fram linjeteckningen',text:'Använd din färdiga teckning från övningen Rita. Titta på kroppens form innan du börjar skugga.',duration:1000},
+      {title:'Ta fram linjeteckningen',text:'Ta fram din linjeteckning. Titta på formen innan du börjar skugga.',duration:1000},
       {title:'Varifrån lyser solen?',choices:['Vänster','Höger'],text:s=>'Solen är uppe till '+(s[1]?'höger':'vänster')+'. Låt den sidan vara ljus. Skugga försiktigt på andra sidan.'},
-      {title:'Skilj ljust från mörkt',text:'Dela bilden i tre toner. Låt det ljusa vara vitt, dra tunna streck i mitten och tätare streck i skuggan.'},
-      {title:'Skapa djup',choices:['Mjukt ljus','Starkt ljus'],text:s=>s[3]?'Gör skuggan tydligare med ett lager korsande streck. Sudda fram ett ljust blänk mot solen.':'Bygg upp skuggan i tunna lager. Låt den långsamt övergå i ljus med allt svagare streck.'}
+      {title:'Skilj ljust från mörkt',text:'Låt den ljusa sidan vara nästan vit. Gör mitten grå och skuggan mörkare.'},
+      {title:'Skapa djup',choices:['Mjukt ljus','Starkt ljus'],text:s=>s[3]?'Gör skuggan tydligare. Låt sidan som är vänd mot ljuset vara ljus.':'Mjuka upp skuggan. Låt den långsamt övergå i ljus.'}
     ]};
     return [drawing,color,shadow];
   });

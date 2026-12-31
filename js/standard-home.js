@@ -10,10 +10,10 @@
   const simpleClick=e=>e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey;
   const legacyTop = document.querySelector('.topin');
   const controls = ['theme','seasonPicker','halloweenSound'].map(id => document.getElementById(id));
-  const palettes = ['#dcf2d6','#ffe5c6','#fff0b6','#ffdeea','#d4efff','#d7f2df','#e9dfff','#e1e4ff','#ffdeeb','#d2f4ee','#e6f5da'];
-  const categories = [['Topplistan','ranking','trophy'],['Skapa','Skapa','create'],['Pyssel','Pyssel','palette'],['Färglägga','Mandala','pencils'],['Klippdockor','Klippdockor','dolls'],['How to Draw','Rita steg-för-steg','draw'],['Rastlekar','Rast','ball'],['Fritidsgympa','Fritidsgympa','gym'],['Spel','Spel','game'],['Roliga verktyg','Roliga verktyg','tools'],['Origami','origami','origami']];
+  const palettes = ['#dcf2d6','#fff0cb','#ffe5c6','#fff0b6','#ffdeea','#d4efff','#d7f2df','#e9dfff','#e1e4ff','#ffdeeb','#d2f4ee','#e6f5da'];
+  const categories = [['Topplistan','ranking','trophy'],['Dagens utmaning','daily','daily'],['Skapa','Skapa','create'],['Pyssel','Pyssel','palette'],['Färglägga','Mandala','pencils'],['Klippdockor','Klippdockor','dolls'],['How to Draw','Rita steg-för-steg','draw'],['Rastlekar','Rast','ball'],['Fritidsgympa','Fritidsgympa','gym'],['Spel','Spel','game'],['Roliga verktyg','Roliga verktyg','tools'],['Origami','origami','origami']];
   const categoryArt = {
-    trophy:'topplistan', create:'skapa', palette:'pyssel', pencils:'farglagga',
+    trophy:'topplistan', daily:'dagens', create:'skapa', palette:'pyssel', pencils:'farglagga',
     dolls:'klippdockor', draw:'rita', ball:'rastlekar', gym:'gympa',
     game:'spel', tools:'verktyg', origami:'origami'
   };
@@ -193,6 +193,11 @@
     document.getElementById('standardSearch').value=document.getElementById('search').value;
     if(atHome){window.FPGameHub?.stop();document.getElementById('catalog').innerHTML='';return;}
     results.innerHTML=`<h1>${esc(pearlPage?'Pärlmönster':category==='Mandala'&&mandalaStyle!=='Alla'?(routes.colors.find(a=>a.filter===mandalaStyle)?.title||mandalaStyle):routes.park.find(a=>a.key===category)?.title||category)}</h1><a class="category-home-link" href="/" data-standard-category="Alla">← Till startsidan</a>`;
+    if(category==='daily'){
+      window.FPGameHub?.stop();
+      window.FPDaily.mount(document.getElementById('catalog'));
+      return;
+    }
     if(category==='ranking'){window.FPGameHub?.stop();showRankingPage(true);return;}
     if(category==='Alla'&&q&&!pearlPage){window.FPGameHub?.stop();renderSearch(q);return;}
     if(category==='origami'){

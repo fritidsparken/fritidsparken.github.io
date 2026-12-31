@@ -152,7 +152,6 @@
     utterance=null;
     if(speech&&talking)speech.cancel();
     window.RitRost?.stop();
-    $('read-all').setAttribute('aria-pressed','false');
   }
   function voiceState(on){
     voiceOn=on;
@@ -160,32 +159,38 @@
     $('voice').innerHTML=icon('sound')+(on?'Stäng av':'Lyssna');
     $('read-all').hidden=!on;
   }
-  function readAll(){
-    silence();
-    const unavailable=()=>{notice('Ingen svensk enhetsröst kunde starta. Du kan läsa instruktionen vid bilden.');$('read-all').setAttribute('aria-pressed','false')};
+  let voiceDuration=0;
+  function readAll(text){
+    const unavailable=()=>{
+      utterance=null;
+      notice('Ingen svensk röst kunde starta. Du kan läsa instruktionen vid bilden.');
+    };
     if(!speech||!window.SpeechSynthesisUtterance)return unavailable();
     const voices=speech.getVoices(),swedish=voices.filter(v=>/^sv($|[-_])/i.test(v.lang));
     if(voices.length&&!swedish.length)return unavailable();
-    const u=new SpeechSynthesisUtterance($('tip').textContent);
-    u.lang='sv-SE';u.rate=.88;u.pitch=1;
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='sv-SE';u.rate=.92;u.pitch=1;
     const rank=v=>/premium|enhanced|neural|natural|siri|online/i.test(v.name)?4:/compact/i.test(v.name)?0:2;
     if(swedish.length)u.voice=swedish.slice().sort((a,b)=>rank(b)-rank(a))[0];
     u.onerror=e=>{if(utterance===u&&!['interrupted','canceled'].includes(e.error))unavailable()};
-    u.onend=()=>{if(utterance===u){utterance=null;$('read-all').setAttribute('aria-pressed','false')}};
+    u.onend=()=>{if(utterance===u)utterance=null};
     utterance=u;
-    $('read-all').setAttribute('aria-pressed','true');
     try{speech.speak(u)}catch{unavailable()}
   }
   function speak(){
     silence();
-    if(!voiceOn)return;
-    const token=++voiceToken;
-    const title=$('task').textContent,text=$('tip').textContent;
-    RitRost.play({title,text,track:current.track,index:step,last:step===current.steps.length-1})
-      .catch(()=>{if(current&&voiceOn&&token===voiceToken)notice('Röstklippet gick inte att spela. Läs steget eller välj Läs hela instruktionen.')});
+    voiceDuration=0;
+    if(!voiceOn||!current)return;
+    const token=voiceToken,text=$('tip').textContent;
+    const clip=window.RitRost?.choose(text);
+    if(!clip)return readAll(text);
+    voiceDuration=clip.duration*1000;
+    RitRost.play(clip).catch(()=>{
+      if(current&&voiceOn&&token===voiceToken)readAll(text);
+    });
   }
-  $('voice').onclick=()=>{voiceState(!voiceOn);if(voiceOn)RitRost.unlock();speak()};
-  $('read-all').onclick=()=>{if(utterance)silence();else readAll()};
+  $('voice').onclick=()=>{voiceState(!voiceOn);if(voiceOn)window.RitRost?.unlock();speak()};
+  $('read-all').onclick=speak;
   function toggleLabel(){
     $('toggle').setAttribute('aria-label',playing?'Pausa':progress>=1?'Spela från början':'Spela');
     $('toggle').innerHTML=icon(playing?'pause':'play');
@@ -201,7 +206,7 @@
   function tick(now){
     if(!playing||!paint)return;
     const entry=current.steps[step];
-    const duration=entry.duration||(step===current.steps.length-1?3300:current.track==='rita'?6300:4800);
+    const duration=Math.max(voiceDuration,entry.duration||(step===current.steps.length-1?3300:current.track==='rita'?6300:4800));
     if(previousTime)progress=Math.min(1,progress+Math.min(80,now-previousTime)*pace/duration);
     previousTime=now;frame();
     if(progress>=1)pause();else animation=requestAnimationFrame(tick);

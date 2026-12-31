@@ -30,7 +30,7 @@
       arc('M27 277Q44 258 72 272T128 272T184 272T240 272T296 272L296 290Q268 276 240 290T184 290T128 290T72 290Q44 276 27 290Z',sky,2.7))
   ]);
   add('pappersdrake',[
-    s('En spets uppåt','Dra två sneda streck från en hög spets ut till drakens båda hörn.',arc('M56 103L157 24L258 103',yellow)),
+    s('En spets uppåt','Börja i vänstra hörnet. Rita snett upp till toppen och ner till högra hörnet.',arc('M56 103L157 24L258 103',yellow)),
     s('Den långa spetsen','Bind ihop hörnen med ett längre V nedåt.',arc('M56 103L153 218L258 103',sky)),
     s('Pinnarna','Dra ett streck från den övre spetsen till den nedre. Koppla sedan ihop sidornas hörn.',
       'M157 24L153 218','M56 103H258'),
@@ -55,7 +55,7 @@
     s('Hålets kant','Rita en böjd kant under hålet.',arc('M115 189C111 241 213 236 205 189Q162 217 115 189',brown,2.2,2)),
     s('Glasyren','Följ en stor båge över munken. Sväng tillbaka med vågor som droppar ner.',
       arc('M26 160C30 15 287 9 294 160Q286 201 268 189T231 199Q214 211 205 189C201 135 118 135 115 189Q109 210 88 193T52 185Q30 199 26 160Z',pink)),
-    s('Kanten längst ner','Dra en lätt linje längs nederkanten.',...thin('M53 224Q90 276 171 269','M193 267Q231 262 253 242')),
+    s('Kanten längst ner','Dra två korta bågar längs nederkanten.',...thin('M53 224Q90 276 171 269','M193 267Q231 262 253 242')),
     ...face(160,116,12,43),
     s('Strössel till vänster','Rita tre korta, tjocka streck. Luta dem åt olika håll.',...sprinkles([[58,129,-.6],[77,97,.65],[70,162,.15]])),
     s('Strössel upptill','Fortsätt med tre bitar i en båge över ögonen.',...sprinkles([[122,78,-.45],[151,64,.55],[185,77,-.45]])),
@@ -68,9 +68,9 @@
       arc('M'+x+' '+(y-9)+'q3 -23 30 -28q5 1 1 5q-20 2 -26 23Z',leaf,2.3,4))
   ];
   add('nyrit022',[
-    s('Struten','Rita ett långt V med spetsen nära papprets nederkant. Stäng öppningen med en båge.',
+    s('Struten','Rita ett långt V med spetsen nära papprets nederkant. Lämna öppningen fri för glassen.',
       arc('M81 167L149 289Q160 308 171 289L239 167Q160 152 81 167Z',gold)),
-    s('Sneda rader','Dra fyra sneda linjer i struten. Gör dem kortare nära spetsen.',
+    s('Sneda rader','Dra fyra sneda linjer i struten. Stanna vid kanterna.',
       ...thin('M101 200L125 173','M117 231L166 175','M133 259L209 174','M149 287L198 241')),
     s('Våffelrutor','Korsa raderna med streck åt andra hållet.',
       ...thin('M219 200L195 173','M203 231L154 175','M187 259L111 174','M171 287L122 241')),
@@ -108,19 +108,19 @@
       ...thin('M75 186L99 275','M102 189L119 278','M131 191L139 281')),
     s('Veck till höger','Gör likadant på andra sidan. Avsluta med ett rakt streck i mitten.',
       ...thin('M245 186L221 275','M218 189L201 278','M189 191L181 281','M160 190V283')),
-    s('Kakan','Rita en mjuk bulle ovanför formen. Dra en båge vid formens övre kant.',
+    s('Kakan','Rita kakans kanter och en båge längs formens överkant.',
       arc('M48 177Q44 125 160 122T272 177Q160 217 48 177Z',gold)),
     s('Första lagret kräm','Runda båda sidorna och lägg till droppar längst ner.',
       arc('M44 150Q50 96 160 95Q270 96 276 150Q279 189 247 169Q208 194 180 173Q164 189 138 175Q115 193 87 173Q40 197 44 150Z',pink)),
     s('Nästa varv','Gör ett lite smalare lager. Låt det slutta åt höger.',arc('M69 113C63 56 258 47 248 116C194 93 141 134 69 113Z','#ffb9cb')),
-    s('En liten topp','Sväng upp i en liten topp där körsbäret ska sitta.',arc('M101 83Q94 54 154 52Q215 51 211 79Q158 67 101 83Z',pink)),
+    s('En liten topp','Rita översta lagret med en liten öppning för körsbäret.',arc('M101 83Q94 54 154 52Q215 51 211 79Q158 67 101 83Z',pink)),
     ...face(160,139,11,45),
     s('Strössel','Rita små sneda streck på den lediga platsen ovanför ögonen.',
       ...sprinkles([[99,96,-.3],[142,89,.3],[181,93,-.7],[210,88,.6]])),
     ...cherry(162,56)
   ]);
   add('nyrit025',[
-    s('Våfflans kant','Gör en stor blomma med fyra runda delar. Börja i gropen högst upp.',
+    s('Våfflans kant','Gör en stor blomma med fyra runda delar. Lämna plats för grädde och ett bär högst upp.',
       arc('M160 65C61 -11 0 103 58 164C-12 249 104 317 160 261C230 323 328 236 263 164C328 79 219 -9 160 65Z',gold)),
     s('En kant till','Följ kanten på insidan. Lämna en smal rand runt våfflan.',
       arc('M160 81C76 4 14 103 76 164C6 241 108 302 160 243C222 306 303 236 245 164C308 88 216 4 160 81Z','#ffcb6e',2.4)),
@@ -171,7 +171,7 @@
     s('Smulor till höger','Sprid ut fyra prickar på högra sidan.',...points([[173,135],[211,164],[222,199],[238,230]],gold,3.8))
   ]);
   add('nyrit028',[
-    s('Risbiten','Rita en bred form med runda hörn. Gör små vågor längs botten.',
+    s('Risbiten','Rita risets rundade sidor och små vågor längs botten.',
       arc('M52 167C67 102 246 105 268 163Q297 227 259 241Q249 259 226 252Q206 265 191 257Q173 270 148 260Q128 269 107 258Q81 266 70 252Q25 249 52 167Z',cream)),
     s('Laxen','Lägg en stor båge över riset. Sväng in på båda sidorna och följ bågen tillbaka.',
       arc('M29 166C20 24 245 10 292 160C302 192 271 193 254 166Q162 107 66 166Q33 192 29 166Z','#ff8051')),
@@ -185,7 +185,7 @@
     s('Sista grynen','Gör några korta bågar under munnen.',...thin('M130 235Q139 226 144 236','M151 245Q158 236 164 244','M177 229Q187 224 191 235'))
   ]);
   add('nyrit029',[
-    s('Bärets form','Börja i gropen upptill. Sväng ut i två runda sidor och en mjuk spets längst ner.',
+    s('Bärets form','Rita två runda sidor och en mjuk spets längst ner. Lämna plats för bladen upptill.',
       arc('M160 85C31 33 -16 194 140 284Q161 296 180 284C331 189 288 32 160 85Z',red)),
     s('Blad åt vänster','Rita två långa, spetsiga blad från gropen på toppen.',
       arc('M161 72Q103 22 60 65Q88 60 111 74Q83 82 78 110Q123 103 161 72Z',leaf)),

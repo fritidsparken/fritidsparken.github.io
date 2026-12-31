@@ -1,39 +1,70 @@
-// Swedish recorded teaching prompts with no remote speech service or user data.
-// The detailed instruction remains visible; the exact text can also be read
-// aloud with the device's installed Swedish voice.
+// Match the complete instruction *after* applying the learner's choices.
+// An edited or missing line must fall back to reading the visible text.
 (()=>{
   'use strict';
   const base=new URL('./rost/',document.currentScript.src);
-  const banks=[
-    'start head ears eyes nose mouth body feet tail hair lines details color oval arc round',
-    'brows cheeks toes legs wings belly whiskers spots stripes beak shadow shade palette blend tones outline',
-    'side inside dots curves straight circle corner edges wheels windows leaf pattern repeat small under top space look shapes time'
+  const recordings=[
+    ["steg-01.mp3", 6.24, "Rita håret i en mjuk båge över huvudet. Böj luggen över pannan."],
+    ["steg-02.mp3", 4.36, "Rita klänningens överdel. Gör den lite bredare nertill."],
+    ["steg-03.mp3", 4.39, "Rita en vid kjol med två spetsar i nederkanten."],
+    ["steg-04.mp3", 4.3, "Rita en stor bladform bakom vänstra axeln."],
+    ["steg-05.mp3", 3.41, "Rita en likadan vinge åt höger."],
+    ["steg-06.mp3", 3.37, "Lägg två mindre blad under vingarna."],
+    ["steg-07.mp3", 4.5, "Dra fyra mjuka linjer ut från vingarnas fästen."],
+    ["steg-08.mp3", 4.33, "Rita två böjda armar. Låt händerna peka uppåt."],
+    ["steg-09.mp3", 4.21, "Dra två smala ben ner från kjolen."],
+    ["steg-10.mp3", 3.32, "Rita två små spetsiga skor."],
+    ["steg-11.mp3", 5.45, "Rita två små ögon med vita blänk och en böjd mun."],
+    ["steg-12.mp3", 5.3, "Rita en pinne från handen och en femuddig stjärna i toppen."],
+    ["steg-13.mp3", 5.59, "Rita en stor cirkel. Lämna plats till höger för huvudet."],
+    ["steg-14.mp3", 5.43, "Börja nära skalets kant och låt linjen snurra in mot mitten."],
+    ["steg-15.mp3", 4.49, "Rita en kort båge innanför skalets övre kant."],
+    ["steg-16.mp3", 7.43, "Rita ett rundat huvud till höger. Fortsätt längs marken och gör en spets till vänster."],
+    ["steg-17.mp3", 8.51, "Rita två smala spröt. Rita ett runt öga med en mörk prick längst upp på varje spröt."],
+    ["steg-18.mp3", 5.34, "Rita en liten mun som böjer sig uppåt i båda ändarna."],
+    ["steg-19.mp3", 4.31, "Dra två böjda streck längst ner på kroppen."],
+    ["steg-20.mp3", 9.62, "Nu är alla linjer klara. Färglägg din teckning med dina favoritfärger. Titta på färgerna i exemplet om du vill."],
+    ["steg-21.mp3", 5.31, "Prova solens varma färger. Börja med ljusgult. Måla ett tunt lager."],
+    ["steg-22.mp3", 6.37, "Prova havets kalla färger. Börja med ljust turkosblått. Måla ett tunt lager."],
+    ["steg-23.mp3", 6.28, "Prova bärens rosa och lila färger. Börja med blekrosa. Måla ett tunt lager."],
+    ["steg-24.mp3", 6.34, "Spara de ljusa partierna. Måla med orange och välj en mörkare färg till skuggorna."],
+    ["steg-25.mp3", 6.33, "Spara de ljusa partierna. Måla med blått och välj en mörkare färg till skuggorna."],
+    ["steg-26.mp3", 6.32, "Spara de ljusa partierna. Måla med rosa och välj en mörkare färg till skuggorna."],
+    ["steg-27.mp3", 8.38, "Prova korta streck där två nyanser möts. Tryck lite lättare nära det ljusa och låt färgerna smälta ihop."],
+    ["steg-28.mp3", 5.31, "Ta fram din linjeteckning. Titta på formen innan du börjar skugga."],
+    ["steg-29.mp3", 7.35, "Solen är uppe till vänster. Låt den sidan vara ljus. Skugga försiktigt på andra sidan."],
+    ["steg-30.mp3", 7.38, "Solen är uppe till höger. Låt den sidan vara ljus. Skugga försiktigt på andra sidan."],
+    ["steg-31.mp3", 6.29, "Låt den ljusa sidan vara nästan vit. Gör mitten grå och skuggan mörkare."],
+    ["steg-32.mp3", 4.43, "Mjuka upp skuggan. Låt den långsamt övergå i ljus."],
+    ["steg-33.mp3", 6.39, "Gör skuggan tydligare. Låt sidan som är vänd mot ljuset vara ljus."],
+    ["steg-34.mp3", 4.54, "Rita en stor oval mitt på papperet."],
+    ["steg-35.mp3", 4.24, "Rita en mindre rund form ovanför skalet."],
+    ["steg-36.mp3", 4.49, "Böj ett streck från huvudet åt vänster."],
+    ["steg-37.mp3", 4.27, "Rita ett likadant böjt streck åt höger."],
+    ["steg-38.mp3", 4.29, "Dra tre korta böjda ben från sidan."],
+    ["steg-39.mp3", 4.21, "Gör tre ben på den andra sidan."],
+    ["steg-40.mp3", 4.37, "Rita tre runda prickar på vänstra vingen."],
+    ["steg-41.mp3", 3.26, "Lägg tre prickar på andra vingen."],
+    ["steg-42.mp3", 5.6, "Rita två runda ögon på samma höjd. Spara små vita blänk."],
+    ["steg-43.mp3", 5.51, "Böj munnen som en skål. Rita en liten tunga längst ner."],
+    ["steg-44.mp3", 4.4, "Rita en liten platt oval snett under varje öga."],
+    ["steg-45.mp3", 6.46, "Bygg upp håret med stora runda lockar. Lägg till fyra små böjar inuti lockarna."],
+    ["steg-46.mp3", 7.47, "Rita en svept frisyr över pannan och ner vid öronen. Rita två bågar som följer håret."],
+    ["steg-47.mp3", 4.37, "Rita hakan och kinderna som en rund båge."],
+    ["steg-48.mp3", 3.78, "Rita en rund hårknut uppe på huvudet."],
+    ["steg-49.mp3", 5.61, "Rita en bred oval. Lämna plats för öronen ovanför huvudet."],
+    ["steg-50.mp3", 6.21, "Rita två mjuka trianglar på huvudet. Gör en mindre triangel i varje öra."],
+    ["steg-51.mp3", 6.31, "Rita två små kullar som ögon. Gör en nos med ett leende under."],
+    ["steg-52.mp3", 7.38, "Böj ögonen nedåt som två skålar. Rita en liten nos och en kort båge som mun."],
+    ["steg-53.mp3", 7.26, "Rita två runda ögon med vita blänk. Gör en liten nos och ett O som mun."],
+    ["steg-54.mp3", 6.32, "Dra tre morrhår från varje kind. Gör tre korta, tjocka streck på pannan."],
+    ["steg-55.mp3", 7.31, "Ta fram din teckning. Se till att alla linjer är klara innan du börjar färglägga."],
+    ["steg-56.mp3", 8.32, "Gör ett mörkt öga med en liten vit fläck. Rita ett leende nära kanten."]
   ];
-  const entries=new Map();
-  banks.forEach((list,k)=>list.split(' ').forEach((name,i)=>entries.set(name,{file:new URL('stod-'+(k+1)+'.mp3',base).href,time:i*5})));
-  const rules=[
-    [/ögonbryn/,'brows'],[/morrhår/,'whiskers'],[/pupill|blick|ögon|öga/,'eyes'],[/näbb/,'beak'],
-    [/nosen|nosa|nos |näsa/,'nose'],[/leend|munnen|tunga/,'mouth'],[/kinder|kind/,'cheeks'],
-    [/innerör|öron|örat/,'ears'],[/tår|klor/,'toes'],[/tassar|tassarna/,'feet'],[/benen|benet/,'legs'],
-    [/svans|stjärt/,'tail'],[/vingar|vingen/,'wings'],[/mage|magen|buk/,'belly'],[/huvud|ansikt|panna/,'head'],
-    [/päls|håret|manen/,'hair'],[/kropp|ryggen/,'body'],[/ränder|rand/,'stripes'],[/fläck/,'spots'],
-    [/fönster/,'windows'],[/hjul/,'wheels'],[/blad/,'leaf'],[/frön|prickar/,'dots'],[/oval/,'oval'],
-    [/cirkel/,'circle'],[/andra sida|höger sida/,'side'],[/inuti|insidan|inner/,'inside'],
-    [/raka|lodrätt|vågrät/,'straight'],[/hörn/,'corner'],[/mönster|rutor/,'pattern'],[/kanten|kanter/,'edges'],
-    [/bågar|båge|böj/,'curves'],[/längst ner|nedre/,'under'],[/längst upp|övre/,'top'],
-    [/små|detalj|liten/,'small'],[/streck|linje/,'lines'],[/form/,'shapes']
-  ];
-  const buffers=new Map();let ctx,active,sequence=0;
-  function choose(step){
-    const {index,last,track,title,text}=step;
-    if(track==='farg')return ['outline','palette','tones','blend'][index]||'palette';
-    if(track==='ljus')return ['outline','shadow','tones','shade'][index]||'shade';
-    if(last && /färg|måla|päls|hudton|fjäderglans|tid på dagen|luft mellan bergen/i.test(title))return 'color';
-    if(last && /skugg/i.test(text))return 'shade';
-    const a=title.toLocaleLowerCase('sv');
-    for(const [rule,id] of rules)if(rule.test(a))return id;
-    return index===0?'start':['space','look','time','details','lines'][index%5];
-  }
+  const entries=new Map(recordings.map(([file,duration,text])=>[text,{file:new URL(file,base).href,duration}]));
+  const choose=text=>entries.get(text)||null;
+  const buffers=new Map();
+  let ctx,active,sequence=0;
   function context(){
     if(!ctx){
       const AC=window.AudioContext||window.webkitAudioContext;
@@ -49,24 +80,24 @@
   }
   function load(file){
     if(!buffers.has(file)){
+      if(buffers.size>=6)buffers.delete(buffers.keys().next().value);
       buffers.set(file,fetch(file).then(r=>{if(!r.ok)throw Error('Voice file unavailable');return r.arrayBuffer()})
         .then(data=>context().decodeAudioData(data))
         .catch(e=>{buffers.delete(file);throw e}));
     }
     return buffers.get(file);
   }
-  async function play(step){
+  async function play(clip){
     stop();
-    const ticket=sequence,entry=entries.get(choose(step)),audio=context();
-    await Promise.all([audio.resume(),load(entry.file)]);
+    const ticket=sequence,audio=context();
+    const [,buffer]=await Promise.all([audio.resume(),load(clip.file)]);
     if(ticket!==sequence)return;
     const source=audio.createBufferSource();
-    source.buffer=await load(entry.file);
-    if(ticket!==sequence)return;
-    source.playbackRate.value=.95;
-    source.connect(audio.destination);active=source;
+    source.buffer=buffer;
+    source.connect(audio.destination);
     source.onended=()=>{if(active===source)active=null};
-    source.start(0,entry.time,Math.min(5,source.buffer.duration-entry.time));
+    source.start();
+    active=source;
   }
   window.RitRost={play,stop,unlock,choose,entries};
 })();

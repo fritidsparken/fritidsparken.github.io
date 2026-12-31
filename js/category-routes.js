@@ -19,6 +19,7 @@
     ['Roliga verktyg','Roliga verktyg','/roliga-verktyg/','Små interaktiva verktyg för fritids: snurrhjul, kluriga bildlekar, ansiktsloppan och lekar att göra tillsammans.'],
     ['origami','Origami','/origami/','Vik origami och pappersflygplan med animerade instruktioner och 3D-vyer.'],
     ['ranking','Topplistan','/topplistan/','Upptäck vilka spel och aktiviteter besökarna lägger mest tid på och öppnar oftast. Topplistan uppdateras löpande.'],
+    ['daily','Dagens utmaning','/dagens-utmaning/','Klara tre speluppdrag på Fritidsparken. Samla flugor, klara hål och gör mål. Dina stjärnor och pokaler sparas i den här webbläsaren.'],
     ['Julpyssel','Julpyssel','/julpyssel/','Julpyssel för barn med papper, kottar, färg och enkla material. Följ instruktionerna steg för steg.'],
     ['Halloweenpyssel','Halloweenpyssel','/halloweenpyssel/','Pyssla spöken, pumpor, fladdermöss och andra höstiga dekorationer på fritids eller hemma.'],
     ['pearl','Pärlmönster','/parlmonster/','Välj pärlmönster för pärlplattor. Hitta motiv i olika svårighetsgrader och följ rutmönstret.']

@@ -28,8 +28,7 @@
     s('Vinka tillbaka','Rita en likadan arm på andra sidan. Händerna når lika högt.',
       a('M223 141C263 175 277 114 297 132C315 149 280 170 275 183Q255 226 239 195','#fff7dd',3,-1)),
     s('Veck i tyget','Dra en lätt böjd linje upp från varje liten våg.',...pair(a('M96 263Q122 241 123 206',null,2.4))),
-    s('Två ögon','Rita ett stort öga på var sida. Lämna en liten ljus prick i varje.',...eyes(128,105,14)),
-    s('Höga ögonbryn','Rita två mjuka bågar en bit ovanför ögonen.',...brow(111,77)),
+    s('Ögon och bryn','Rita två stora ögon med vita blänk. Gör en mjuk båge ovanför varje öga.',...eyes(128,105,14),...brow(111,77)),
     s('Ett glatt leende','Böj en kort linje som ett U mitt under ögonen.','M149 130Q160 148 171 130'),
     s('Rosiga kinder','Rita två små liggande ovaler strax under ögonen.',...cheeks(118,134)),
     s('Lätta skuggor','Låt två korta bågar följa lakanets nederkant. Då ser tyget mjukt ut.',...pair(a('M66 248Q73 258 88 253',null,2.1)))
@@ -58,9 +57,8 @@
     s('Höger vinge','Rita en lika bred vinge till höger. Gör tre vågor längs kanten.',a('M189 207C227 197 256 142 305 159Q280 177 293 233Q267 219 244 257Q219 244 185 256','#9b6aa2',3,-3)),
     s('Veck i vingarna','Dra två bågar från varje vings ovansida till spetsarna under.',...pair('M82 174Q42 186 27 233','M82 174Q74 207 76 257')),
     s('Små fötter','Rita en fot med tre små tår på var sida om kroppens spets.',...pair(a('M137 258Q119 264 126 278L132 272Q130 288 137 283L141 274Q145 286 150 280L150 273','#746575',2.5,-3))),
-    s('Runda ögon','Placera två stora runda ögon under öronen. Spara blänket.',...eyes(132,136,16)),
-    s('Nyfikna ögonbryn','Böj två streck uppåt över ögonen.',...brow(113,111)),
-    s('En liten nos','Sätt en rosa nos mellan ögonen och lite längre ner.',nose(153,10,7,pink),...dots([155,153,2],[165,153,2])),
+    s('Ögon och bryn','Rita två runda ögon med vita blänk under öronen. Böj ett streck ovanför varje öga.',...eyes(132,136,16),...brow(113,111)),
+    s('En liten nos','Rita en liten nos med två näsborrar strax nedanför ögonen.',nose(153,10,7,pink),...dots([155,153,2],[165,153,2])),
     s('Ett leende','Rita en böjd mun med två små skrattrynkor.','M134 160Q160 181 186 160',...pair('M130 163L137 158')),
     s('Två hörntänder','Häng två små trianglar på munstrecket. De pekar neråt.',...pair(a('M139 164L144 175L149 169',white,2.3)))
   ]);
@@ -76,7 +74,7 @@
         ...pair(a('M109 207Q68 224 87 268Q98 258 118 265',c,3,-5))),
       s('Baktassarna','Låt två små baktassar titta fram bredvid de stora tassarna.',
         ...pair(a('M87 268Q78 287 117 282L118 266Q98 258 87 268Z',paw,3,-5))),
-      s('Små tår','Rita två korta böjar på framtassarna och en på varje baktass.',
+      s('Små tår','Rita två korta böjar på varje framtass och en på varje baktass.',
         ...toes(127,287),...toes(141,288),...toes(97,282)),
       ...(collar?[s('Bröstpäls','Rita en ljus fläck under hakan. Gör små taggar där pälsen byter riktning.',
         a('M133 141Q116 176 122 190L126 185Q124 202 140 213L140 204L160 238L180 204L180 213Q196 202 194 185L198 190Q204 176 187 141',chest,2.4,-3))]:[])
@@ -95,7 +93,7 @@
     s('En svängd svans','Börja vid högra bakbenet. Böj svansen uppåt och låt spetsen peka utåt.',
       a('M234 251C270 217 217 186 263 160C252 195 303 259 226 277','#757c84',3,-6)),
     s('Ljus svanstipp','Gör en sicksacklinje tvärs över svansen. Följ sedan svängarna upp till spetsen.',a('M241 206L249 199L256 208L262 198L267 204Q257 177 263 160Q236 176 241 206Z',white,2.1,-5)),
-    s('Ögon och ögonbryn','Rita stora runda ögon. Gör en liten båge ovanför varje öga.',...eyes(135,112,14),...brow(117,89)),
+    s('Ögon och ögonbryn','Rita stora runda ögon med vita blänk. Gör en liten båge ovanför varje öga.',...eyes(135,112,14),...brow(117,89)),
     s('Ljusa kinder','Rita en ljus fläck från kind till kind med en liten bula i mitten.',muzzle(white)),
     s('Rosa nos','Gör en liten rundad triangel som pekar nedåt.',nose(135,8,6,pink)),
     happy(146),
@@ -108,11 +106,11 @@
       ...pair(a('M127 53C91 37 96 69 60 84Q39 98 62 137Q78 161 95 126','#934825',3,-1))),
     s('Veck i öronen','Följ öronens ytterkanter med ett kort streck på varje sida.',...pair('M73 87Q49 103 69 132')),
     ...sitting('#b86032',cream,cream),
-    s('Vit svanstipp','Rita en pigg svans som böjer sig runt höger bakben. Gör spetsen lite rufsig.',
+    s('Svans med vit spets','Rita en pigg svans som böjer sig runt höger bakben. Gör spetsen lite rufsig.',
       a('M232 233Q260 207 249 165Q306 219 230 278','#b96030',3,-6),
       a('M246 210L253 205L256 214L262 203L269 209Q270 188 249 165Q257 191 246 210Z',cream,2.3,-5)),
     s('Vit bläs','Låt en ljus rand i pannan bli bredare där nosen ska sitta.',a('M151 50Q155 82 144 121Q114 117 106 134Q116 146 132 149Q160 161 188 149Q204 146 214 134Q206 117 176 121Q165 82 169 50',cream,2.3)),
-    s('Runda ögon','Placera ett öga på var sida om randen. Böj ögonbrynen lite uppåt.',...eyes(132,103,13),...brow(115,81)),
+    s('Ögon och bryn','Gör ett öga med vita blänk på var sida om randen. Böj ögonbrynen lite uppåt.',...eyes(132,103,13),...brow(115,81)),
     s('En blank nos','Rita en stor, mörk nos. Lämna en liten ljus fläck upptill.',nose(126,14,9),o(156,123,6,2,'#fff',0)),
     s('Valpens mun','Dra ett kort streck ner från nosen. Låt det dela sig i två böjar.','M160 135L160 139',...smile(139,28)),
     s('Tungan','Rita tungan som ett runt U under munnen. Lägg ett litet veck i mitten.',a('M148 144C152 160 168 160 172 144L160 139Z','#ec8175',2.6),'M160 142L158 148')
@@ -127,8 +125,7 @@
     ...sitting('#ad9e8d',cream,cream),
     s('En bomullstuss','Rita en liten rund svans till höger. Låt kanten bli fluffig med korta svängar.',a('M224 220Q233 196 247 206L247 200Q272 213 259 240L266 237Q251 259 234 253',cream,3,-6)),
     s('Nosen','Rita en liten trekant med mjuka hörn mitt på kinderna.',nose(139,8,5,pink)),
-    s('Vänliga ögon','Rita två stora ögon bredvid nosen och en bit högre upp.',...eyes(132,124,11)),
-    s('Ögonbryn','Lägg två bågar ovanför ögonen. Lämna lite luft emellan.',...brow(121,107)),
+    s('Ögon och bryn','Rita två ögon med vita blänk lite högre upp än nosen. Lägg en båge ovanför varje öga.',...eyes(132,124,11),...brow(121,107)),
     happy(149),
     s('Tunna morrhår','Rita tre långa streck ut från varje kind. Låt några peka uppåt och andra neråt.',...streaks(143))
   ]);
@@ -151,8 +148,8 @@
     s('Ljusprickar','Placera tre ljusa prickar längs kanten på varje vinge.',
       ...[ [28,55],[28,85],[35,120],[33,217],[53,250],[80,269] ].flatMap(([x,y])=>[o(x,y,4.2,4.2,cream,1.3,-3),o(320-x,y,4.2,4.2,cream,1.3,-3)])),
     s('Känselspröt','Dra två smala bågar från hjässan. Rita en liten oval på varje spets.',...pair('M152 78Q145 38 117 18'),o(112,16,8,5,amber),o(208,16,8,5,amber)),
-    s('Ögon och bryn','Rita runda ögon och två glada bågar ovanför.',...eyes(137,118,11),...brow(124,101)),
-    s('En glad nos','Gör en liten nos. Rita en mun med två små böjar under den.',nose(131,6,4),...smile(135,13))
+    s('Ögon och bryn','Rita runda ögon med vita blänk och två glada bågar ovanför.',...eyes(137,118,11),...brow(124,101)),
+    s('Nos och mun','Gör en liten nos. Rita en mun med två små böjar under den.',nose(131,6,4),...smile(135,13))
   ]);
 
   add('panda',[
@@ -167,9 +164,9 @@
       ...pair(a('M106 162Q82 191 100 262L144 262Q141 202 118 185L119 177L114 178L120 159',charcoal,3,-3))),
     s('Svarta tassar','Rita två stora, liggande ovaler längst ner på armarna.',o(121,274,31,17,charcoal),o(199,274,31,17,charcoal)),
     s('Runda tår','Dra två små bågar på varje tass, nerifrån och upp.',...toes(112,290),...toes(129,290)),
-    s('Ögonfläckar','Rita mörka fläckar som sluttar nedåt mot de yttre kinderna.',...pair(a('M143 88C118 57 77 110 101 126Q122 140 143 119Q155 104 143 88Z',charcoal))),
-    s('Glittriga ögon','Gör ögonen inne i fläckarna. Lämna en ljus prick i varje öga.',o(125,105,15,16,white,2),o(195,105,15,16,white,2),...eyes(125,105,11)),
-    s('Ögonbryn','Rita en kort båge över varje fläck.',...brow(117,69)),
+    s('Ansiktsfläckar','Rita mörka fläckar som sluttar nedåt mot de yttre kinderna.',...pair(a('M143 88C118 57 77 110 101 126Q122 140 143 119Q155 104 143 88Z',charcoal))),
+    s('Ögon och bryn','Rita ett runt öga i varje fläck. Spara en ljus kant och två blänk i varje öga. Gör en båge över varje fläck.',
+      o(125,105,15,16,white,2),o(195,105,15,16,white,2),...eyes(125,105,11),...brow(117,69)),
     s('En blank nos','Sätt en bred mörk nos under ögonen. Lägg till ett vitt blänk.',nose(126,14,9),o(157,122,6,2,'#fff',0)),
     s('Leendet','Rita ett streck från nosen och en böj ut mot varje kind.','M160 135L160 140',...smile(140,24)),
     s('En rosa tunga','Gör ett kort U som hänger under leendet. Rita ett veck i mitten.',a('M145 145Q160 167 175 145L160 140Z',pink,2.6),'M160 146L160 150')
@@ -203,9 +200,9 @@
     s('Svansen','Dra ut en kort svans bakom kroppen. Gör en spetsig tofs i änden.',
       a('M266 186Q280 188 284 175L291 179Q286 202 267 198','#e3a34e',2.6,-8),
       a('M284 175Q280 161 299 154Q306 180 291 179Z',fur,2.7,-7)),
-    s('En ljus nosdel','Gör två mjuka kinder under ögonen och en rund haka undertill.',
+    s('En ljus nosdel','Gör två mjuka kinder i nedre delen av ansiktet och en rund haka undertill.',
       a('M113 101C79 92 74 132 94 132Q102 153 126 141Q130 138 132 133C164 126 147 91 113 101Z',cream,2.6)),
-    s('Blicken','Placera två ögon över nospartiet. Lägg ett litet ögonbryn över varje.',
+    s('Blicken','Rita två ögon med vita blänk över nospartiet. Lägg ett litet ögonbryn över varje.',
       ...eye(96,87,9),...eye(143,87,10),'M84 73Q92 63 104 70M131 69Q143 62 153 73'),
     s('Nos och mun','Rita en trekantig nos och låt munnen böja sig utåt från spetsen.',
       a('M100 106Q113 100 126 106Q127 113 113 119Q99 113 100 106Z','#ink',2.4),'M113 119L113 124Q101 135 92 124M113 124Q122 134 134 124'),
@@ -226,7 +223,7 @@
     s('Vit svanstipp','Gör kanten på den vita pälsen taggig. Dra den tvärs över svansen.',a('M242 186L251 174L258 190L266 179L274 195L283 181L290 194Q286 156 300 135Q255 142 242 186Z',cream,2.3,-6)),
     s('Ljusa kinder','Rita från kind till kind. Låt linjen sjunka ner mot nosen i mitten.',
       a('M108 127Q123 114 160 130Q197 114 212 127Q192 149 160 151Q128 149 108 127Z',cream,2.4)),
-    s('Pigga ögon','Ge räven två runda ögon med böjda ögonbryn.',...eyes(135,104,11),...brow(117,83)),
+    s('Pigga ögon','Ge räven två runda ögon med vita blänk och böjda ögonbryn.',...eyes(135,104,11),...brow(117,83)),
     s('En mörk nos','Placera en liten rundad triangel där kinderna möts.',nose(130,9,6)),
     happy(141)
   ]);
@@ -255,14 +252,14 @@
       a('M220 274Q225 256 235 278Q245 255 253 276',cream,2.3,-6)),
     s('En svanstofs','Böj en tunn svans ut från rumpan och avsluta med ett litet löv.',
       'M250 214Q270 220 271 237',a('M271 237Q288 241 281 261Q263 249 271 237Z','#74777e',2.3)),
-    s('Glatt humör','Rita en liten mun under högra kinden och en rosa tunga längst ner.',
+    s('Mun och tunga','Rita en liten mun under högra kinden och en rosa tunga längst ner.',
       a('M142 156Q160 165 186 146Q172 192 147 173Z','#ink',2.5),a('M153 171Q159 158 173 162Q164 177 153 171Z',pink,1.9)),
-    s('En snabel','Börja mellan ögonen. Sväng ner och åt höger, gör en liten knorr och följ insidan upp igen.',
+    s('En snabel','Börja mitt i ansiktet. Sväng ner och åt höger, gör en liten knorr och följ insidan upp igen.',
       a('M151 132C131 99 96 135 99 170C101 231 181 248 185 214C188 200 166 197 166 212C132 205 125 172 149 155Q158 142 151 132Z','#b0adaa')),
     s('Veck på snabeln','Korta böjar gör snabeln mjuk. Vrid strecken när snabeln svänger.',
       'M116 139Q125 134 137 142M108 155Q119 150 129 156M107 172Q116 167 125 171M115 192Q120 185 128 184M132 210L138 201M174 208Q174 216 180 217'),
-    s('Vänliga ögon','Rita två små ögon på var sida om snabeln. Lämna vita prickar som blänk.',...eye(112,111,10),...eye(183,109,12)),
-    s('Höga ögonbryn','Avsluta med två höga bågar som följer pannans form.','M98 87Q105 76 117 82M176 80Q190 73 199 88')
+    s('Ögon och bryn','Rita ett öga med vita blänk på var sida om snabeln. Gör en hög båge ovanför varje öga.',
+      ...eye(112,111,10),...eye(183,109,12),'M98 87Q105 76 117 82M176 80Q190 73 199 88')
   ]);
 
   add('uggla',[
@@ -280,11 +277,10 @@
     s('Små fjädrar','Rita tre mjuka V på bröstet och ett till under dem.',
       'M123 177Q123 185 132 191Q138 186 138 177M148 179Q149 188 160 196Q171 188 172 179M182 177Q182 185 188 191Q197 185 197 177M148 207Q149 214 160 222Q171 214 172 207'),
     s('Tassar','Rita två smala ovaler under magen. Dela varje fot i tre tår.',o(123,273,28,14,'#827064'),o(197,273,28,14,'#827064'),...toes(116,286),...toes(132,286)),
-    s('En ljus mask','Rita två stora bågar runt ögonen. Gör en liten spets i mitten.',
+    s('En ljus mask','Rita två stora bågar mitt i ansiktet. Låt dem mötas i en spets på mitten.',
       a('M160 109C136 14 37 127 105 145Q135 152 160 133Q185 152 215 145C283 127 184 14 160 109Z',cream,2.5)),
-    s('Två guldringar','Rita en stor cirkel på var sida om näbben. Låt båda nå lika högt.',
-      o(121,113,24,24,'#eba43b'),o(199,113,24,24,'#eba43b')),
-    s('Blicken','Rita mörka ögon inuti ringarna. Spara små prickar för ljuset.',...eyes(121,113,16)),
+    s('Stora ögon','Gör två lika stora cirklar i masken. Rita ett mörkt öga med vita blänk i varje cirkel.',
+      o(121,113,24,24,'#eba43b'),o(199,113,24,24,'#eba43b'),...eyes(121,113,16)),
     s('En krokig näbb','Sätt en liten romb mellan ögonen. Låt nederdelen bli vass.',a('M160 117Q151 121 148 131L160 149L172 131Q169 121 160 117Z','#52433a',2.8)),
     s('Fjäderbryn','Rita en liten böjd fjäder över varje öga.',...pair(a('M101 79Q112 60 136 76Q121 70 101 79Z','#543320',2)))
   ]);
@@ -321,7 +317,7 @@
     s('Mjuka fläckar','Rita små och stora fläckar på frambenen. Lämna mellanrum mellan dem.',
       spot(58,207,6),spot(49,222,5),spot(69,224,8),spot(57,237,4),
       spot(167,211,8),spot(184,224,7),spot(156,228,5),spot(171,244,6),spot(193,242,4)),
-    s('Guldgula ögon','Rita två cirklar och lägg till det mörka i mitten. Spara blänket.',
+    s('Runda ögon','Rita två cirklar och lägg till det mörka i mitten. Spara blänket.',
       o(57,105,17,18,cream),o(126,105,17,18,cream),...eye(60,106,12),...eye(123,106,12)),
     s('Leendet','Gör en lång, böjd mun och rita en liten tunga längs nederkanten.',
       a('M63 128Q92 138 122 128Q92 174 63 128Z','#ink',2.5),
@@ -363,15 +359,15 @@
       a('M150 167Q161 181 134 182Q115 183 116 202L125 196L129 203L137 194Q174 194 171 170',green,2.8)),
     s('Fläckig hud','Gör en rad mörka fläckar längs ryggen, låret och svansen.',
       spot(154,154,5),spot(180,164,6),spot(199,180,4),spot(201,211,6),spot(189,224,4),spot(246,215,5),spot(265,219,4)),
-    s('Två ögon','Gör ögat närmast dig stort och det bortre lite mindre.',
-      o(64,79,12,14,cream),o(119,88,18,19,cream),...eye(62,80,8),...eye(116,89,13)),
+    s('Ögon och bryn','Rita ett litet öga till vänster och ett större till höger. Spara vita blänk och gör en båge ovanför varje öga.',
+      o(64,79,12,14,cream),o(119,88,18,19,cream),...eye(62,80,8),...eye(116,89,13),
+      'M55 60Q64 51 74 59M109 60Q122 51 135 66'),
     s('Munnen','Böj en stor mun uppåt i mungipan. Lämna gott om plats för tänder.',
       a('M31 122Q77 131 116 111Q97 145 64 144Q46 144 31 122Z','#633228',2.9)),
     s('Tänder','Rita en liten rad vita spetsar. Några pekar upp och andra ner.',
       a('M41 125L48 135L53 126L61 137L68 125L77 134L83 122L90 129L96 120',white,2.2),
       a('M69 144L76 136L84 141L88 132L95 136',white,2.2)),
-    s('Nosen','Markera den runda nosen med en båge. Rita två små näsborrar.',a('M44 87Q73 83 87 108',null,2.5),...dots([37,104,3.2],[57,106,3.2])),
-    s('Glada ögonbryn','Avsluta med ett par välvda streck över ögonen.','M55 60Q64 51 74 59M109 60Q122 51 135 66')
+    s('Nosen','Markera den runda nosen med en båge. Rita två små näsborrar.',a('M44 87Q73 83 87 108',null,2.5),...dots([37,104,3.2],[57,106,3.2]))
   ]);
 
   const giraffe='#edb24d',patch='#ad5924';
@@ -404,7 +400,7 @@
       a('M143 127Q152 129 148 142L142 145L141 135Z',patch,1.6),
       a('M139 151L147 155L143 168L135 165Z',patch,1.6),
       a('M131 173Q148 172 138 189L128 192L125 184Z',patch,1.6))),
-    s('Fler fläckar','Lägg till ett par stora bruna fläckar på varje ben.',...pair(
+    s('Fler fläckar','Rita två fläckar på varje framben och en på varje bakben.',...pair(
       a('M123 226Q134 219 141 234L135 246L121 240Z',patch,1.7),
       a('M134 255L142 247L149 253L147 264L136 263Z',patch,1.7),
       a('M94 242L105 234L111 245L104 256L93 253Z',patch,1.7))),

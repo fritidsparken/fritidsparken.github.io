@@ -20,52 +20,58 @@
     if(cache.has(id))return cache.get(id);
     const list=plans.get(id),items=[],times=[];
     list.forEach(({shapes},i)=>{
-      let elapsed=0;
       for(const src of shapes){
-        const [d,fill,w=3.1,z=0]=typeof src==='string'?[src]:src;
-        // A new subpath means lifting the pen. Give it its own clock to avoid
-        // starting every dash at once. Fills keep their compound path.
+        // A shared edge (e.g. the bands of a rainbow) only needs one stroke.
+        // The optional fifth field closes its paint area without retracing it.
+        const [d,fill,w=3.1,z=0,region=d]=typeof src==='string'?[src]:src;
         const parts=d.trim().split(/(?=M)/).map(segment=>{
           const curve=document.createElementNS('http://www.w3.org/2000/svg','path');
           curve.setAttribute('d',segment);
-          const length=curve.getTotalLength(),start=elapsed;
-          const time=Math.max(w===0?90:245,length*9.5);
-          elapsed+=time+(w===0?60:175);
-          return {curve,path:new Path2D(segment),length,start,time};
+          const length=curve.getTotalLength();
+          if(!Number.isFinite(length)||length<=0)throw Error('Tom linje i '+id+' steg '+(i+1));
+          return {curve,path:new Path2D(segment),length};
         });
-        items.push({shape:new Path2D(d),parts,fill,w,z,i,order:items.length});
+        items.push({shape:new Path2D(region),shared:region!==d,stroke:new Path2D(d),parts,fill,w,z,i,order:items.length});
       }
-      times.push(Math.max(1,elapsed-60));
     });
     items.sort((a,b)=>a.z-b.z || a.order-b.order);
     // Future opaque regions mask hidden geometry from the very beginning.
     // Time only the visible portions of each path, so the pen never jumps
     // around inside a solid object when a tail or ear is drawn behind it.
-    function covered(a,x,y){
-      return items.slice(a.layer+1).some(b=>b.fill && (!fixed(b.fill)||b.i<=a.i) && mask.isPointInPath(b.shape,x,y));
-    }
     items.forEach((a,i)=>a.layer=i);
     for(let i=0;i<list.length;i++){
       let total=0;
       for(const a of items.filter(x=>x.i===i).sort((a,b)=>a.order-b.order)){
+        // White glints are unpainted paper. Never trace them in dark ink.
+        const glint=!a.w && (a.fill==='#fff'||a.fill==='#ffffff');
+        const masks=items.slice(a.layer+1).filter(b=>b.fill && !b.shared && b.w && b.fill!=='#ink');
         for(const p of a.parts){
-          const n=Math.max(1,Math.ceil(p.length/2.5)),ranges=[];
+          const n=masks.length?Math.max(1,Math.ceil(p.length/1.2)):1,ranges=[];
           let cumulative=0,open=null;
-          for(let j=0;j<n;j++){
+          for(let j=0;j<n&&!glint;j++){
             const l=p.length*j/n,r=p.length*(j+1)/n;
             const pt=p.curve.getPointAtLength((l+r)*.5);
-            if(!covered(a,pt.x,pt.y)){
+            if(!masks.some(b=>mask.isPointInPath(b.shape,pt.x,pt.y))){
               if(open)open.end=r;
               else {open={start:l,end:r,before:cumulative};ranges.push(open)}
               cumulative+=r-l;
             }else open=null;
           }
           p.ranges=ranges;p.visible=cumulative;p.start=total;
-          p.time=cumulative?Math.max(a.w===0?90:200,cumulative*12):0;
-          total+=p.time+(p.time?160:0);
+          // A genuine lift between separated runs. Cross hidden geometry
+          // while the pencil is up, and never draw a bridge across a gap.
+          for(const [j,run] of ranges.entries()){
+            if(j)total+=140;
+            run.on=total;
+            total+=Math.max(180,(run.end-run.start)*12);
+            run.off=total;
+          }
+          p.time=total-p.start;
+          if(p.time)total+=160;
         }
       }
-      times[i]=Math.max(1,total-60);
+      if(!total)throw Error('Ritsteg utan synliga linjer: '+id+' '+(i+1));
+      times[i]=total-60;
     }
     const colors=[...new Set(items.filter(a=>a.fill && !fixed(a.fill)).map(a=>a.fill))];
     for(const item of items)item.rank=colors.indexOf(item.fill);
@@ -112,8 +118,16 @@
   function pencil(ctx,x,y){
     ctx.save();ctx.translate(x,y);
     // Keep the entire pencil visible, even when the tip reaches an edge.
-    const dx=x>235?-1:1,dy=y<86?1:-1;
-    ctx.rotate(Math.atan2(dy*.93,dx*.64)+Math.PI/2);
+    // Smoothly turn near the paper edges instead of flipping the pencil
+    // through 90 degrees halfway through a stroke.
+    const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
+    const nearRight=smooth((x-213)/78),nearTop=smooth((95-y)/71);
+    const angle=(.58-1.16*nearRight)*(1-nearTop)+(1.72-3.44*nearRight)*nearTop;
+    ctx.rotate(angle);
+    // Keep the tip exact even if the handle crosses the top-right corner.
+    const dx=Math.sin(angle),dy=-Math.cos(angle);
+    const space=Math.min(dx>0?(320-x)/dx:dx<0?-x/dx:320,dy<0?-y/dy:320);
+    ctx.scale(1,Math.min(1,Math.max(.5,(space-3)/58)));
     ctx.lineJoin='round';ctx.lineCap='round';
     function part(d,fill,stroke='#5c432b',w=.9){
       const shape=new Path2D(d);ctx.fillStyle=fill;ctx.fill(shape);
@@ -137,30 +151,37 @@
     const stage=track==='rita'?index:model.count;
     const elapsed=f*model.times[stage],lastLine=stage===model.count-1;
     let tip;
+    for(const a of model.items)if(a.shared && a.fill && stage>=model.count){
+      ctx.fillStyle=color(ctx,a,model,track,index,f,picks);ctx.fill(a.shape);
+    }
     for(const a of model.items){
       const active=a.i===stage, done=a.i<stage || (active && (f>=1 || elapsed>=a.parts.at(-1).start+a.parts.at(-1).time));
       const tone=active?lastLine?mix(blue,ink,clamp((f-.91)/.09)):blue:ink;
       // The uncoloured masks are identical to the final paint regions, even
       // when a part is drawn behind an earlier one, e.g. a tail behind a body.
-      if(a.fill && (done || (a.w && !fixed(a.fill)))){
+      if(!a.shared && a.fill && (done || (a.w && a.fill!=='#ink'))){
         ctx.fillStyle=a.fill==='#ink'?tone:color(ctx,a,model,track,index,f,picks);
         ctx.fill(a.shape);
       }
       if(a.i>stage)continue;
       ctx.strokeStyle=tone;ctx.lineWidth=a.w||1.7;
       if(done){
-        if(a.w)ctx.stroke(a.shape);
+        if(a.w)ctx.stroke(a.stroke);
       }else{
         for(const p of a.parts){
-          const t=p.time?clamp((elapsed-p.start)/p.time):(elapsed>=p.start?1:0);
-          if(!t)continue;
-          if(t<1){
-            const travel=t*p.visible;
-            const part=p.ranges.find(x=>travel<=x.before+x.end-x.start)||p.ranges.at(-1);
-            const distance=part?Math.min(part.end,part.start+travel-part.before):t*p.length;
+          if(!p.time||elapsed<=p.start)continue;
+          if(elapsed>=p.start+p.time){if(a.w)ctx.stroke(p.path);continue;}
+          let distance=0;
+          for(const run of p.ranges){
+            if(elapsed<=run.on)break;
+            if(elapsed>=run.off){distance=run.end;continue;}
+            distance=run.start+(run.end-run.start)*(elapsed-run.on)/(run.off-run.on);
             tip=p.curve.getPointAtLength(distance);
+            break;
+          }
+          if(distance>0){
             ctx.setLineDash([distance,p.length+3]);ctx.stroke(p.path);ctx.setLineDash([]);
-          }else if(a.w)ctx.stroke(p.path);
+          }
         }
       }
     }

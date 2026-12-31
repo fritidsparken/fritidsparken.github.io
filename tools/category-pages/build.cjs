@@ -41,6 +41,10 @@ function content(route,d){
   if(key==='Spel')return {heading:'Välj spel',html:list(d.games.map(a=>({name:a.title,url:a.url||a.statsPage||query(p,'spel',a.id),detail:a.type||''})))};
   if(key==='Klippdockor')return {heading:'Välj klippdockor',html:list(d.paperDolls.map(a=>({name:a.title,url:query(p,'q',a.title)})))};
   if(key==='pearl')return {heading:'Pärlplattor',html:list(d.pearlPatterns.map(a=>({name:a.name,url:query(p,'q',a.name),detail:a.level})))};
+  if(key==='daily')return {heading:'Dagens tre spel',html:list([
+    {name:'Grodhoppet',url:'/games/grodhoppet/',detail:'Samla flugor'},
+    {name:'Minigolf',url:'/games/minigolf/',detail:'Klara hål'},
+    {name:'Straffläggaren',url:'/games/strafflaggaren/',detail:'Gör mål'}])};
   if(key==='ranking')return {heading:'Populära aktiviteter',html:nav(routes.park.filter(a=>['Spel','Mandala','Rita steg-för-steg','Pyssel','pearl'].includes(a.key)),'Utforska kategorier')};
   if(key==='Roliga verktyg')return {heading:'Välj ett verktyg',html:list([
     {name:'Ansiktsloppan',url:'/ansiktsloppan/'},{name:'Hitta fem skillnader',url:'/hitta-fem-skillnader/'},{name:'Hitta snöleoparden',url:'/hitta-snoleoparden/'},{name:'Snurrhjulet',url:p+'?verktyg=wheel'}])};
