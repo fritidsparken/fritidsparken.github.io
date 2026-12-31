@@ -12,6 +12,8 @@ window.makeLite=async function(canvas,state,map,person){
   const ready=new Map(),decoding=new Set(),wanted=new Set();
   const abort=new AbortController();
   let dead=false,shape,ratio,w,h,cw,ch,pixelRatio;
+  let previousN=-1,previousPose=-1,previousDir=0,previousShape=-1;
+  let evening=false,oldJumpFrame=-1;
   function resize(){
     cw=Math.max(1,innerWidth);ch=Math.max(1,innerHeight);
     pixelRatio=devicePixelRatio||1;ratio=cw/ch;
@@ -38,7 +40,8 @@ window.makeLite=async function(canvas,state,map,person){
     if(loads.has(name))return loads.get(name);
     if(dead||performance.now()<(retry.get(name)||0))return Promise.resolve(false);
     const get=async()=>{
-      const res=await fetch('lite/'+name+'.bin',{signal:abort.signal});
+      const revised=!/(?:scene|dusk)(?:[2-9]|1[0-2])$/.test(name);
+      const res=await fetch('lite/'+name+'.bin'+(revised?'?v=glide4':''),{signal:abort.signal});
       if(!res.ok)throw Error(name+' '+res.status);
       const data=await res.arrayBuffer(),bytes=new DataView(data);
       // One compressed backing Blob per pack. Validate the entire table
@@ -86,7 +89,7 @@ window.makeLite=async function(canvas,state,map,person){
       decoding.add(id);
       decode(encoded[id]).then(img=>{
         if(dead||!wanted.has(id))img.close?.();
-        else ready.set(id,img);
+        else {ready.set(id,img);retry.delete(id)}
       }).catch(()=>{
         retry.set(id,performance.now()+5000);
       }).finally(()=>{
@@ -117,6 +120,13 @@ window.makeLite=async function(canvas,state,map,person){
   function prepare(angle,dusk,jump){
     const pos=neutral(),target=Math.max(-5,Math.min(5,Math.round(state.pose*5)));
     const n=Math.floor(angle),dir=state.direction<0?-1:1;
+    const step=jump?Math.floor(jumpIndex(jump)):-1;
+    // Keep the compressed and decoded windows stable until the
+    // requested camera frame, lighting pass or body pose changes.
+    if(n===previousN&&target===previousPose&&dir===previousDir&&shape===previousShape&&
+        evening===(dusk>.006)&&oldJumpFrame===step&&!retry.size)return;
+    previousN=n;previousPose=target;previousDir=dir;previousShape=shape;
+    evening=dusk>.006;oldJumpFrame=step;
     wanted.clear();
     wanted.add(0);wanted.add(prev);wanted.add(lastBody);wanted.add(pos);
     if(jump){
@@ -152,12 +162,15 @@ window.makeLite=async function(canvas,state,map,person){
   async function warm(){
     // Prioritise a complete take-off, landing and orbit before loading the
     // rest of the panorama. Direct input requests never wait for this loop.
+    await Promise.all([load(prefix+'scene1'),load(prefix+'scene13')]);
     for(const k of [0,20,36,52]){
       if(dead)return;
       await load(owner[DRONE+k]);
     }
-    for(const n of [1,13,2,12,3,11,4,10,5,9,6,8,7]){
-      if(dead)return;
+    for(const n of [2,12,3,11,4,10,5,9,6,8,7]){
+      // Only prefetch the long orbit as the player builds momentum.
+      if(dead||navigator.connection?.saveData)return;
+      if(n===3&&state.top<18)return;
       await load(prefix+'scene'+n);
     }
   }
@@ -228,7 +241,7 @@ window.makeLite=async function(canvas,state,map,person){
     function pair(id,weight,shift){
       if(weight<.003)return;
       const a=ready.get(id),b=ready.get(id+N);
-      const blend=b?(a?dusk:1):0;
+      const blend=b?(a?(dusk<.045?0:dusk>.955?1:dusk):1):0;
       layer(a,weight*(1-blend),shift);
       layer(b,weight*blend,shift);
     }
@@ -237,7 +250,7 @@ window.makeLite=async function(canvas,state,map,person){
       pair(mod(k),weight*(1-t),q);
       pair(mod(k+1),weight*t,q-1);
     }
-    const moving=Math.abs(shutter)>.19;
+    const moving=!compact&&Math.abs(shutter)>.19;
     sample(angle,moving?.79:1);
     if(moving)sample(angle-shutter,.21);
     if(ready.has(mod(n)))prev=mod(n);

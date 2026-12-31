@@ -3,7 +3,7 @@
 'use strict';
 window.makePark = function(scene,fx={}) {
   const dusk=fx.dusk||{value:.14}, quality=fx.quality||{value:2};
-  const lights=[],seats=[];
+  const lights=[],seats=[],wind={value:0};
   const T=THREE, park=new T.Group();
   park.name="Madison Gardens"; scene.add(park);
   const paris=fx.paris;
@@ -107,7 +107,9 @@ window.makePark = function(scene,fx={}) {
   f.fillStyle='#867053';f.fillRect(-7.3,-174,14.6,D);
   f.fillStyle='#ddbd94';f.fillRect(-7.15,-174,14.3,D);
   const road=f.createLinearGradient(-7,0,7,0);
-  for (const [stop,c] of [[0,'#b78d67'],[.05,'#c59f78'],[.29,'#cca77e'],[.6,'#d4ad81'],[.9,'#c69b72'],[1,'#af8661']])road.addColorStop(stop,c);
+  const shades=paris?['#a17a53','#c4a378','#cfb088','#d8b88b','#c79e72','#976f4d']:
+    ['#796755','#948571','#a19481','#ada08c','#9a8874','#766453'];
+  [0,.05,.29,.6,.9,1].forEach((stop,i)=>road.addColorStop(stop,shades[i]));
   f.fillStyle=road;f.fillRect(-6.9,-174,13.8,D);
   for(let i=0;i<500;i++){
     const x=range(-6.1,6.1);radial(f,x,range(-174,174),range(.18,.95),range(.5,6),i%2?'#69463010':'#fcddad1a');
@@ -193,13 +195,18 @@ window.makePark = function(scene,fx={}) {
   if(paris) for(const side of [-1,1]){
     for(let i=-6;i<=6;i++){
       const z=24*i+6;
-      for(let j=0;j<20;j++){
-        const a=z+j*.88,x=side*7.77;
-        cube(x,.29,a,.73,.60,.92,'#415529');
-        for(let q=0;q<7;q++){
-          const px=side*range(8.35,9.12),pz=a+range(-.34,.34);
-          ring(px,pz,.31,.078,.10,.045,pickFlower(),5);
-        }
+      // Narrow flower borders. Each rosette is a cupped corolla nestled
+      // in its own green mound rather than a tube suspended above a box.
+      for(let j=0;j<44;j++){
+        const a=z+j*.405,x=side*range(11.04,11.44);
+        if(inPath(x,a))continue;
+        const h=range(.26,.46),w=range(.21,.32);
+        const c=['#638035','#44592b','#637034','#455b2e'][j%4];
+        ring(x,a,0,w,h,.10,c,5);
+        ring(x,a,h-.042,.044,.094,.132,pickFlower(),4);
+        tri([x-.12,h+.06,a-.1],[x+.12,h+.06,a-.1],[x,h+.07,a+.10],'#eec262',1.22);
+        radial(f,x,a,.45,.48,'#29260eee');
+        cast(x,a,h,.37);
       }
     }
     function pickFlower(){return ['#da494a','#f38685','#f8dfaa','#c16e94'][Math.floor(rnd()*4)]}
@@ -226,9 +233,10 @@ window.makePark = function(scene,fx={}) {
     cast(x,z,3.72,.155);cast(x,z,.92,.29);cast(x,z,4.3,.46,3.68);
   }
   function bench(side,z){
-    const x=side*8.15;seats.push([x,z]);
-    for(let i=0;i<6;i++)cube(x+side*(i*.087-.22),.49,z,.078,.049,2.13,'#34412e');
-    for(let i=0;i<5;i++)cube(x+side*(.28+i*.026),.595+i*.106,z,.05,.093,2.13,'#43523a');
+    const x=side*9.78;seats.push([x,z]);
+    const slats=paris?['#354936','#34412e','#465939']:['#754c34','#94684b','#825939'];
+    for(let i=0;i<6;i++)cube(x+side*(i*.087-.22),.49,z,.078,.049,2.13,slats[i%3]);
+    for(let i=0;i<5;i++)cube(x+side*(.28+i*.026),.595+i*.106,z,.05,.093,2.13,slats[i%3]);
     for(const dz of [-.87,.87]){
       cube(x,.427,z+dz,.62,.08,.065,iron);
       for(const dx of [-.2,.2])cube(x+dx,.215,z+dz,.065,.43,.075,iron);
@@ -248,10 +256,10 @@ window.makePark = function(scene,fx={}) {
   for(const side of [-1,1]) {
     for(let i=-9;i<=9;i++){
       const z=i*17.6-4.4;
-      if(!inPath(side*7.72,z))lamp(side*7.72,z);
-      if(!inPath(side*8.15,z-5.3))bench(side,z-5.3);
+      if(!inPath(side*9.69,z))lamp(side*9.69,z);
+      if(!inPath(side*9.78,z-5.3))bench(side,z-5.3);
     }
-    const x=side*7.5;
+    const x=side*9.18;
     let nextPost=-999;
     for(let z=-165;z<165;z+=2.2) {
       if(inPath(x,z+1.1)||Math.abs((((z+1.1+9.7)+176)%17.6+8.8)%17.6-8.8)<2.45)continue;
@@ -264,7 +272,7 @@ window.makePark = function(scene,fx={}) {
     }
     // Grass silhouettes along the edging, with yellow leaves among the stems.
     for(let i=0;i<2500;i++){
-      const x=side*range(7.26,9.7),z=range(-171,171);
+      const x=side*range(7.26,9.1),z=range(-171,171);
       if(inPath(x,z)||Math.abs((((z+9.7)+176)%17.6+8.8)%17.6-8.8)<1.5)continue;
       const c=['#b5a052','#65691e','#686629','#9e9338','#444a1b'][i%5];
       const h=range(.035,.14),d=range(.009,.025);
@@ -275,45 +283,85 @@ window.makePark = function(scene,fx={}) {
   // A seamless packed tile carries the gravel normal in RG, roughness in B,
   // and albedo variation in A. The wet surfaces use separate reflector meshes.
   const heightField=new Float32Array(65536), packed=new Uint8Array(262144);
-  for(let i=0;i<65536;i++)heightField[i]=rnd();
+  const gravel=new Float32Array(65536);
+  for(let i=0;i<65536;i++)gravel[i]=heightField[i]=rnd();
+  // Rounded and chipped aggregate with colour and a matching height profile.
+  // Tile the stamps through the edges. This runs once, never during a swing.
+  for(let i=0;i<2280;i++){
+    const x=range(0,256),y=range(0,256),r=range(.7,3.8),ratio=range(1,2.7);
+    const turn=tau*rnd(),c=cos(turn),s=sin(turn),tone=range(-.49,.43);
+    for(let j=Math.floor(y-r);j<=y+r;j++)for(let k=Math.floor(x-r);k<=x+r;k++){
+      const u=((k-x)*c+(j-y)*s)/r,v=(-(k-x)*s+(j-y)*c)*ratio/r;
+      const t=1-u*u-v*v;
+      if(t<=0)continue;
+      const n=(k&255)+((j&255)<<8);
+      heightField[n]=.38*heightField[n]+.64*Math.sqrt(t);
+      gravel[n]=.26*gravel[n]+.37+tone-.12*(1-t);
+    }
+  }
   const field=(i,j)=>heightField[(i&255)+((j&255)<<8)];
   for(let j=0;j<256;j++)for(let i=0;i<256;i++){
     const k=4*(i+j*256),h=field(i,j);
     const dx=field(i+1,j)-field(i-1,j),dy=field(i,j+1)-field(i,j-1);
     packed[k]=Math.round(128+118*dx);packed[k+1]=Math.round(128+118*dy);
     packed[k+2]=Math.round(106+80*h+60*field(i>>1,j>>1));
-    packed[k+3]=Math.round(172+h*70);
+    packed[k+3]=Math.min(255,Math.round(121+133*gravel[i+j*256]+18*h));
   }
   const detail=new T.DataTexture(packed,256,256);
   detail.minFilter=T.LinearMipmapLinearFilter;detail.magFilter=T.LinearFilter;
   detail.generateMipmaps=true;detail.anisotropy=4;detail.wrapS=detail.wrapT=T.RepeatWrapping;
   detail.needsUpdate=true;
-  const floorTex=texture(floor,8);
+  const floorTex=texture(floor,quality.value>1?6:3);
   const groundMaterial=new T.MeshStandardMaterial({map:floorTex,roughness:.79,metalness:0});
+  if(!paris)groundMaterial.defines.STONE_WALK=1;
   groundMaterial.onBeforeCompile=shader=>{
     shader.uniforms.uGrain={value:detail};
     shader.uniforms.uParkQuality=quality;shader.uniforms.uParkDusk=dusk;
+    shader.uniforms.uPathClock=wind;
     // Keep the strongest occlusion, so real-time shadows never multiply the bake.
     const lightChunk=T.ShaderChunk.lights_fragment_begin.replace(
       /directLight.color \*= (.*getShadow\( directionalShadowMap.*);/,
       'parkLit = $1; directLight.color *= parkLit;');
-    shader.fragmentShader='uniform sampler2D uGrain; uniform float uParkQuality,uParkDusk;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform sampler2D uGrain; uniform float uParkQuality,uParkDusk,uPathClock;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         float parkBaked=clamp(2.*(1.-diffuseColor.a),0.,1.);
         diffuseColor.a=1.;
         float parkLit=1.;
-        vec2 st=vMapUv*vec2(55.,87.);
+        vec2 metres=(vMapUv-.5)*vec2(220.,348.);
+        vec2 st=metres*.25;
         vec4 grit=texture2D(uGrain,st);
-        vec4 blot=texture2D(uGrain,st*.183+vec2(.31,.44));
-        float patchiness=smoothstep(.03,.16,abs(vMapUv.x-.5));
-        diffuseColor.rgb *= (.15+grit.a*1.04)*(.49+blot.a*.627);
+        vec4 blot=texture2D(uGrain,mat2(.191,.096,-.096,.191)*st+vec2(.31,.44));
+        float patchiness=smoothstep(5.3,8.2,abs(metres.x));
+        float chips=(grit.a-.774)*1.23+(blot.a-.774)*.72;
+        diffuseColor.rgb*=max(.34,1.+chips*(.8+.46*patchiness));
+        vec2 lip=vec2(0.);
+        #ifdef STONE_WALK
+          vec2 uvSlab=metres*vec2(1.11,1.76);
+          vec2 pixelSize=max(fwidth(uvSlab),vec2(.002));
+          uvSlab.x+=.5*mod(floor(uvSlab.y),2.);
+          uvSlab+=(grit.rg-.5)*.009;
+          vec2 cell=floor(uvSlab);
+          float tone=fract(52.982*fract(dot(cell,vec2(.06711056,.00583715))))-.5;
+          vec2 corner=fract(uvSlab)-.5;
+          vec2 bevel=1.-smoothstep(vec2(.003),vec2(.016)+pixelSize, .5-abs(corner));
+          float closeUp=(1.-smoothstep(.07,.38,max(pixelSize.x,pixelSize.y)))*
+                        (1.-smoothstep(6.78,6.9,abs(metres.x)));
+          lip=bevel*sign(corner)*closeUp;
+          diffuseColor.rgb*=1.+closeUp*(.135*tone-.43*max(bevel.x,bevel.y));
+        #endif
+        // Soften the edges of leaf shadows as the wind moves through a crown.
+        if(uParkQuality>.5){
+          float penumbra=parkBaked*(1.-parkBaked);
+          float sway=sin(dot(metres,vec2(.82,.93))+uPathClock*1.6);
+          parkBaked+=penumbra*sway*(blot.g-.5)*1.3;
+        }
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=clamp(.24+grit.b*.52+blot.b*.14+patchiness*.17,.46,.98);
       `).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
-        vec2 slope=(grit.xy-.5)*(.18+.05*uParkQuality)+(blot.xy-.5)*.11;
+        vec2 slope=(grit.xy-.5)*(.23+.045*uParkQuality)+(blot.xy-.5)*.16+lip*.21;
         normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,-slope.y));
       `).replace('#include <lights_fragment_begin>',lightChunk)
       .replace('#include <opaque_fragment>',`
@@ -324,7 +372,7 @@ window.makePark = function(scene,fx={}) {
         #include <opaque_fragment>
       `);
   };
-  const plane=new T.Mesh(new T.PlaneGeometry(W,D).rotateX(-Math.PI/2),groundMaterial);
+  const plane=new T.Mesh(new T.PlaneGeometry(W,D,10,16).rotateX(-Math.PI/2),groundMaterial);
   plane.name='Promenade';plane.receiveShadow=true;park.add(plane);
   // Cylindrical bark and a full set of independent canopies, joined by local branch cards.
   const treePos=[],treeUV=[],treeRGB=[],treeIndex=[],capOffset=[];
@@ -356,17 +404,18 @@ window.makePark = function(scene,fx={}) {
         }
       }
     }
-    const count=near?3:2;
+    const count=near?4:2;
     for(let i=0;i<count;i++){
       const a=rot+i*Math.PI/count,d=cos(a),e=sin(a), scale=i===0?1:range(.84,1.04),height=i===0?1:range(.87,1.03);
       const shift=i===0?0:range(-.096,.096);
       const min=i===0||!near?0:.141;
-      for(let j=0;j<(near?2:1);j++){
-        let lo=near&&j===1?.43:min, hi=near&&j===0?.43:1;
+      const tiers=near?[min,.31,.52,.78,1]:[min,1];
+      for(let j=0;j<tiers.length-1;j++){
+        const lo=tiers[j],hi=tiers[j+1];
         for(const v of [lo,hi]) for(const u of [0,1]){
           const side=(u-.5)*scale*mirror,
-            offset=shift*Math.max(0,1-Math.abs(v-.43)*2.1),
-            light=(.44+.56*v)*(1+.44*(side*d-offset*e))*(type===1?.8:1);
+            offset=shift*Math.max(0,1-Math.abs(v-.56)*1.95),
+            light=(.41+.66*v)*(1+.52*(side*d-offset*e)-.24*(side*e+offset*d))*(type===1?.8:1);
           add(side*d-offset*e,v*height,side*e+offset*d,u,v,light);
         }
         face();
@@ -386,7 +435,7 @@ window.makePark = function(scene,fx={}) {
   for(const t of trees)crown(t);
   // Low planting around the allee, separate from the tall trees.
   for(const side of [-1,1]) for(let i=-9;i<10;i++) {
-    const z0=i*17.6-2.1, x0=side*9.76;
+    const z0=i*17.6-2.1, x0=side*(paris?13.5:11.54);
     if(inPath(x0,z0)||rnd()<.17)continue;
     const type=rnd()<.6?0:2;
     for(let n=0;n<6;n++) {
@@ -435,12 +484,29 @@ window.makePark = function(scene,fx={}) {
       limb(point(d,.026,.057),point(d+.08,.113,-.004),.027*h,.005*h,col,4);
     }
   }
-  const props=new T.BufferGeometry();
-  props.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  props.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-  const furniture=new T.Mesh(props,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}));
+  // Arrange triangles in contiguous 12 m stretches. Changing the visible
+  // band never rebuilds geometry or transfers new buffers to the GPU.
+  const sector=z=>Math.max(0,Math.min(28,Math.floor((z+174)/12)));
+  function packedProps() {
+    const bins=Array.from({length:29},()=>[]),start=[0],packed=new T.BufferGeometry();
+    for(let i=0;i<pos.length;i+=9)bins[sector((pos[i+2]+pos[i+5]+pos[i+8])/3)].push(i);
+    const points=new Float32Array(pos.length),colours=new Uint8Array(rgb.length);
+    let k=0;
+    for(const entries of bins){
+      for(const i of entries)for(let j=i;j<i+9;j++){
+        points[k]=pos[j];colours[k++]=Math.min(255,Math.round(255*rgb[j]));
+      }
+      start.push(k/3);
+    }
+    packed.setAttribute('position',new T.BufferAttribute(points,3));
+    packed.setAttribute('color',new T.BufferAttribute(colours,3,true));
+    packed.userData.starts=start;
+    pos.length=rgb.length=0;
+    return packed;
+  }
+  const props=packedProps(),propMat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
+  const furniture=new T.Mesh(props,propMat);
   furniture.name='Lamps and benches';park.add(furniture);
-  pos.length=rgb.length=0;
   furniture.castShadow=true;
   // Frosted fluted glass, a warm core, and a soft halo just ahead of the glass.
   const glass=canvas(128,64),gc=glass.getContext('2d');
@@ -486,11 +552,48 @@ window.makePark = function(scene,fx={}) {
     cube(x,.41,z,.53,.2,2.13,'#34412e');
     cube(x+Math.sign(x)*.28,.76,z,.092,.52,2.13,'#35442b');
   }
-  const lowProps=new T.BufferGeometry();
-  lowProps.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  lowProps.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-  pos.length=rgb.length=0;
-  const wind={value:0};
+  const lowProps=packedProps(),other=new T.BufferGeometry();
+  other.setAttribute('position',lowProps.attributes.position);
+  other.setAttribute('color',lowProps.attributes.color);
+  const distantA=new T.Mesh(lowProps,propMat),distantB=new T.Mesh(other,propMat);
+  park.add(distantA,distantB);
+  // Seven birds fly two looping paths clear of the launch corridor.
+  // Fold each wing at two joints, bank into each turn and glide between beats.
+  const flockPos=[],flockData=[];
+  function bird(i){
+    const point=(x,y,z)=>{flockPos.push(x,y,z);flockData.push(i,i<4?1:-1)};
+    for(const s of [-1,1]){
+      const wing=[[0,.021,-.11],[.286*s,.079,-.096],[.25*s,.045,.112],
+        [0,.013,.082],[.586*s,.047,.098],[.43*s,.027,.123]];
+      for(const k of [0,1,2,2,3,0,1,4,5,1,5,2])point(...wing[k]);
+      point(0,.01,-.262);point(.063*s,.01,-.034);point(0,-.076,.13);
+      point(0,-.076,.13);point(.04*s,0,.056);point(.104*s,-.035,.243);
+    }
+  }
+  for(let i=0;i<7;i++)bird(i);
+  const birdGeo=new T.BufferGeometry();
+  birdGeo.setAttribute('position',new T.Float32BufferAttribute(flockPos,3));
+  birdGeo.setAttribute('birdInfo',new T.Float32BufferAttribute(flockData,2));
+  birdGeo.boundingSphere=new T.Sphere(new T.Vector3(0,22,-54),85);
+  const birdMat=new T.MeshBasicMaterial({color:0x49332b,side:T.DoubleSide});
+  birdMat.onBeforeCompile=shader=>{
+    shader.uniforms.uFlockTime=wind;
+    shader.vertexShader='attribute vec2 birdInfo; uniform float uFlockTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float i=birdInfo.x,s=birdInfo.y,t=uFlockTime;
+      float phase=t*.29+s*1.12+i*.11;
+      float beat=t*(20.+sin(i*7.))+i*3.;
+      float glide=smoothstep(.04,.44,cos(t*1.85+i*.42));
+      float b=abs(position.x);
+      transformed.y+=glide*(min(.28,b)*.77*sin(beat)+max(0.,b-.28)*.96*sin(beat-.76))+.21*position.x;
+      transformed.x*=1.-glide*.22*abs(sin(beat));
+      float radius=21.+i*1.47;
+      vec2 heading=normalize(vec2(-radius*sin(phase),34.*cos(phase)));
+      transformed.xz=mat2(-heading.y,heading.x,-heading.x,-heading.y)*transformed.xz;
+      transformed+=vec3(43.*s+radius*cos(phase),21.+i*.94+1.67*sin(t*.71+i*1.83),-56.+34.*sin(phase)+s*6.);
+    `);
+  };
+  const flock=new T.Mesh(birdGeo,birdMat);flock.name='Birds';park.add(flock);
   function renderTrees(atlas) {
     const geo=new T.BufferGeometry();
     geo.setIndex(treeIndex);
@@ -498,18 +601,27 @@ window.makePark = function(scene,fx={}) {
     geo.setAttribute('color',new T.Float32BufferAttribute(treeRGB,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(treeUV,2));
     geo.setAttribute('capOffset',new T.Float32BufferAttribute(capOffset,2));
-    const mat=new T.MeshBasicMaterial({side:T.DoubleSide,map:texture(atlas,2),alphaTest:.49,vertexColors:true});
+    const mat=new T.MeshBasicMaterial({side:T.DoubleSide,map:texture(atlas,2),alphaTest:.45,vertexColors:true});
     mat.onBeforeCompile=shader=>{
       shader.uniforms.uParkTime=wind;shader.uniforms.uLeafDusk=dusk;
-      shader.fragmentShader='uniform float uLeafDusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
-        'outgoingLight*=mix(vec3(1.),vec3(.69,.58,.67),uLeafDusk);\n#include <opaque_fragment>');
-      shader.vertexShader='attribute vec2 capOffset; uniform float uParkTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.fragmentShader='uniform float uLeafDusk; varying float vRim;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float amber=vRim*(.25+.75*(1.-diffuseColor.a))*(1.-uLeafDusk*.57);
+        outgoingLight*=mix(vec3(1.),vec3(.59,.53,.70),uLeafDusk);
+        outgoingLight+=amber*vec3(.66,.36,.069)*(outgoingLight.g+.097);
+        #include <opaque_fragment>
+      `);
+      shader.vertexShader='attribute vec2 capOffset; varying float vRim; uniform float uParkTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         transformed.xz -= capOffset*(1.-smoothstep(28.,67.,cameraPosition.y));
-        float sway=smoothstep(.22,.96,uv.y)*smoothstep(.20,1.4,position.y);
-        float gust=sin(position.z*.11+uParkTime*.87)*.52+.7;
-        transformed.x += .067*sway*gust*sin(uParkTime*1.2+position.z*.92+position.x*.5);
-        transformed.z += .041*sway*sin(uParkTime*.76+position.z*.15+position.y*.25);
+        float sway=smoothstep(.19,.89,uv.y)*smoothstep(.20,1.8,position.y);
+        float gust=.79+.52*sin(position.z*.11+uParkTime*.87);
+        float breeze=sin(uParkTime*1.53+position.z*.53+position.x*.36);
+        float rustle=sin(uParkTime*4.12+position.y*1.7+position.z*.46);
+        transformed.x+=sway*gust*(.136*breeze+.036*rustle);
+        transformed.z+=.072*sway*sin(uParkTime*.88+position.z*.15+position.y*.25);
+        transformed.y+=sway*.029*rustle;
+        float backlight=max(0.,dot(normalize(position-cameraPosition),vec3(.221,.266,-.938)));
+        vRim=sway*backlight*backlight*(1.+.13*gust*rustle);
       `);
     };
     const foliage=new T.Mesh(geo,mat);foliage.name='Maples and beeches';park.add(foliage);
@@ -562,12 +674,19 @@ window.makePark = function(scene,fx={}) {
       const {z,y}=camera.position;
       park.visible=fx.paris||fx.jumping||!(z< -182&&y<420);
       const q=quality.value,h=Math.max(0,Math.abs(z)-174),dist=Math.hypot(y,h);
-      furniture.geometry=(dist<34+q*31)?props:lowProps;
-      furniture.visible=dist<155+q*36;
+      const show=dist<155+q*36,nearby=dist<34+q*31;
+      const radius=37+q*22;
+      const first=nearby?sector(z-radius):0,last=nearby?sector(z+radius)+1:0;
+      const high=props.userData.starts,low=lowProps.userData.starts;
+      furniture.visible=nearby;
+      props.setDrawRange(high[first],high[last]-high[first]);
+      distantA.visible=show&&first>0;distantB.visible=show&&last<29;
+      lowProps.setDrawRange(0,low[first]);other.setDrawRange(low[last],low[29]-low[last]);
+      flock.visible=dist<215;
       const power=T.MathUtils.smoothstep(dusk.value,.10,.77);
       lanternMat.emissiveIntensity=.33+power*3.1;
       haloMat.opacity=.075+power*.77;spillMat.opacity=.012+power*.26;
-      lanterns.visible=furniture.visible;halos.visible=dist<135+q*54;
+      lanterns.visible=show;halos.visible=dist<135+q*54;
       spill.visible=power>.025&&dist<105+q*26;
     }
   }

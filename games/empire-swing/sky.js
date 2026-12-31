@@ -67,30 +67,53 @@ window.makeSky=function(scene,skyMap,fx){
     glow.material.uniforms.intensity.value=T.MathUtils.smoothstep(f,.47,.9);
   }
 };
-window.makeRig=function(scene) {
+window.makeRig=function(scene,fx) {
   const T=THREE,g=new T.Group();
   scene.add(g);g.name='Stativ';
-  const beam=new T.MeshPhongMaterial({color:0xe79825,specular:0x9b7750,shininess:26}),
-    dark=new T.MeshPhongMaterial({color:0x513f38,specular:0x806252,shininess:36}),
-    trim=new T.MeshPhongMaterial({color:0xffbf55,specular:0xffd69f,shininess:44}),
-    stone=new T.MeshLambertMaterial({color:0xb4a398});
+  // Brushed structural steel with brushed brass ferrules. The reflected
+  // horizon and light direction stay in world space as the rider rolls.
+  const beam=new T.MeshPhongMaterial({color:0x566879,specular:0x92867c,shininess:62}),
+    dark=new T.MeshPhongMaterial({color:0x272e38,specular:0x806252,shininess:36}),
+    trim=new T.MeshPhongMaterial({color:0xbe7d39,specular:0xffe3bd,shininess:64}),
+    stone=new T.MeshLambertMaterial({color:0xada599});
+  beam.onBeforeCompile=shader=>{
+    shader.uniforms.uTwilight=fx.dusk;shader.uniforms.uSunset=fx.lightDir;
+    shader.vertexShader='varying vec3 vBeam;\n'+shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n vBeam=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
+    shader.fragmentShader='varying vec3 vBeam;uniform float uTwilight;uniform vec3 uSunset;\n'+shader.fragmentShader
+      .replace('#include <opaque_fragment>',`
+        vec3 nW=inverseTransformDirection(normal,viewMatrix);
+        vec3 vW=normalize(vBeam-cameraPosition);
+        vec3 ray=reflect(vW,nW);
+        float h=smoothstep(-.19,.084,ray.y);
+        vec3 tint=mix(vec3(.085,.074,.069),vec3(.39,.46,.54),h);
+        tint+=.35*vec3(1.,.57,.26)*pow(max(0.,dot(ray,uSunset)),7.);
+        float edge=pow(1.-clamp(-dot(vW,nW),0.,1.),3.);
+        float grain=fract(52.982*fract(dot(floor(vBeam.xy*28.),vec2(.06711,.005837))));
+        outgoingLight=mix(outgoingLight*.66,tint,.28+.64*edge);
+        outgoingLight*=(.957+.082*grain)*(1.-.25*uTwilight);
+        #include <opaque_fragment>
+      `);
+  };
   const axis=new T.Vector3(0,1,0),V=(x,y,z)=>new T.Vector3(x,y,z);
   const batches=new Map();
   function pipe(a,b,r,rt,m) {
     // Group collars of all diameters into one instanced draw per finish.
     const key=(rt/r).toFixed(6)+'-'+m.uuid;
-    if(!batches.has(key))batches.set(key,[new T.CylinderGeometry(rt/r,1,1,28,1),m,[]]);
+    if(!batches.has(key))batches.set(key,[new T.CylinderGeometry(rt/r,1,1,36,1),m,[]]);
     const q=new T.Quaternion().setFromUnitVectors(axis,b.clone().sub(a).normalize());
     batches.get(key)[2].push(new T.Matrix4().compose(a.clone().lerp(b,.5),q,V(r,a.distanceTo(b),r)));
   }
   for(const s of [-1,1])for(const w of [-1,1]){
-    const p0=V(s*19,0,w*46),p1=V(s*13,445,0),p=h=>p0.clone().lerp(p1,h/445);
-    pipe(p0,p1,2.2,1.58,beam);
+    const p0=V(s*25,0,w*46),p1=V(s*13,445,0),p=h=>p0.clone().lerp(p1,h/445);
+    pipe(p0,p1,1.84,1.35,beam);
     pipe(p(0),p(1),4.4,4.2,stone);
+    pipe(p(4.25),p(4.47),2.02,2.02,trim);
+    for(let b=0;b<3;b++)pipe(p(1.7+.17*b),p(1.74+.17*b),3.29-.088*b,3.29-.088*b,trim);
     pipe(p(1),p(1.38),3.7,3.55,dark);
-    pipe(p(1.38),p(4.3),3.4,2.35,trim);
+    pipe(p(1.38),p(4.3),3.4,1.99,dark);
     for(let k=0;k<14;k++){
-      const y=5+k*33,r=2.2-.62*y/445;
+      const y=5+k*33,r=1.84-.49*y/445;
       pipe(p(y),p(y+.29),r+.16,r+.16,dark);
       pipe(p(y+.29),p(y+.59),r+.12,r+.12,trim);
     }

@@ -57,7 +57,7 @@ window.makeOptics=function(renderer,fx){
   const uniforms={
     sceneColor:{value:world.texture},sceneDepth:{value:depth},pixel:{value:new T.Vector2()},
     cameraRange:{value:new T.Vector2()},lens:{value:new T.Vector2()},
-    reproject:{value:new T.Matrix4()},amount:{value:0},quality:fx.quality,dusk:fx.dusk
+    focus:{value:0},reproject:{value:new T.Matrix4()},amount:{value:0},quality:fx.quality,dusk:fx.dusk
   };
   const filter=new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
     vertexShader:`
@@ -70,7 +70,7 @@ window.makeOptics=function(renderer,fx){
       uniform sampler2D sceneColor,sceneDepth;
       uniform vec2 pixel,cameraRange,lens;
       uniform mat4 reproject;
-      uniform float amount,quality,dusk;
+      uniform float amount,quality,dusk,focus;
       float linearZ(float d){
         float n=cameraRange.x, f=cameraRange.y;
         return (n*f)/(f-(f-n)*d);
@@ -86,14 +86,14 @@ window.makeOptics=function(renderer,fx){
         return horizon*max(0.,1.-ds/(range*range))*smoothstep(.0001,.004,ds);
       }
       float ambient(vec3 p,vec3 normal){
-        if(p.z< -730.)return 1.;
+        if(p.z< -620.||quality<.5&&p.z< -35.)return 1.;
         float radius=min(13.,.34-.036*p.z);
         vec2 screenR=clamp(.39*radius/(-p.z*lens.y*pixel.y),3.,32.)*pixel;
         // A rotated golden-angle kernel works on the true perspective depth.
         float jitter=fract(52.982*fract(dot(floor(gl_FragCoord.xy*.5),vec2(.06711056,.00583715))));
         float a=jitter*1.35;
         vec2 delta=vec2(cos(a),sin(a));
-        float n=quality>1.5?9.:quality>.5?6.:4.;
+        float n=quality>1.5?7.:quality>.5?4.:3.;
         float occ=0.;
         for(int i=0;i<9;++i){
           if(float(i)>=n)break;
@@ -113,8 +113,9 @@ window.makeOptics=function(renderer,fx){
         vec2 velocity=(old.xy/old.w*.5+.5-v)*amount;
         float magnitude=length(velocity/pixel);
         if(magnitude<.65)return base;
-        velocity*=min(1.,(.033/pixel.y)/magnitude);
-        float n=quality>1.5?8.:quality>.5?5.:3.;
+        velocity*=min(1.,(.019/pixel.y)/magnitude);
+        if(focus>.5)velocity*=smoothstep(focus+.4,focus+3.1,z);
+        float n=quality>1.5?6.:quality>.5?4.:2.;
         float weight=1.6;
         vec3 result=base*weight;
         for(int i=1;i<=8;i++){
@@ -137,17 +138,29 @@ window.makeOptics=function(renderer,fx){
         n*=inversesqrt(max(1.e-14,dot(n,n)));
         vec3 c=texture2D(sceneColor,v).rgb;
         if(quality>.5&&d<.99999){
+          // Keep the athlete and near ground crisply separated from the
+          // background without another full-resolution image pass.
+          float coc=focus>.5?smoothstep(focus+1.,focus+16.,z):0.;
+          float tap=.54+1.12*coc;
           // Blend just the high-contrast, sub-pixel edges of the city.
-          vec3 a=texture2D(sceneColor,v+pixel*vec2(.58,.58)).rgb;
-          vec3 b=texture2D(sceneColor,v-pixel*vec2(.58,.58)).rgb;
-          vec3 h=texture2D(sceneColor,v+pixel*vec2(.58,-.58)).rgb;
-          vec3 j=texture2D(sceneColor,v-pixel*vec2(.58,-.58)).rgb;
+          vec3 a=texture2D(sceneColor,v+pixel*vec2(tap,tap)).rgb;
+          vec3 b=texture2D(sceneColor,v-pixel*vec2(tap,tap)).rgb;
+          vec3 h=texture2D(sceneColor,v+pixel*vec2(tap,-tap)).rgb;
+          vec3 j=texture2D(sceneColor,v-pixel*vec2(tap,-tap)).rgb;
           float l=dot(abs(a-b)+abs(h-j),vec3(.21,.72,.07));
-          c=mix(c,(a+b+h+j)*.25,smoothstep(.098,.50,l)*.56);
+          c=mix(c,(a+b+h+j)*.25,max(.72*coc,smoothstep(.094,.48,l)*.52));
         }
         c=shutter(c,z,d);
         c*=ambient(p,n);
-        c*=vec3(1.015,1.,.992);
+        // Soft print contrast, cool reflected skylight and a warm highlight
+        // shoulder. Preserve shadow detail when the sun sets.
+        float Y=dot(c,vec3(.2126,.7152,.0722));
+        c=mix(vec3(Y),c,.95);
+        c*=vec3(1.04,1.007,.989);
+        c*=.93+.126*smoothstep(.025,.52,Y);
+        c+=vec3(.001,.0035,.007)*(1.-smoothstep(.01,.32,Y));
+        c/=1.+.105*max(c-.62,vec3(0.));
+        c*=1.-.16*dot(v-.5,v-.5);
         gl_FragColor=vec4(max(c,vec3(0.)),1.);
         #include <colorspace_fragment>
       }
@@ -162,12 +175,13 @@ window.makeOptics=function(renderer,fx){
     if(changed)world.setSize(size.x,size.y);
     uniforms.pixel.value.set(1/size.x,1/size.y);
     uniforms.cameraRange.value.set(camera.near,camera.far);
+    uniforms.focus.value=fx.jumping?fx.focusDistance||5:0;
     const m=camera.projectionMatrix.elements;
     uniforms.lens.value.set(1/m[0],1/m[5]);
     current.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     const dt=fx.time.value-stamp;
     const ok=!changed&&dt>0&&dt<.16;
-    uniforms.amount.value=ok?Math.min(.93,.009/dt)*T.MathUtils.smoothstep(speed,6,74):0;
+    uniforms.amount.value=ok?Math.min(.93,.006/dt)*T.MathUtils.smoothstep(speed,6,74):0;
     uniforms.reproject.value.copy(current).invert().premultiply(previous);
     previous.copy(current);stamp=fx.time.value;
     renderer.setRenderTarget(world);renderer.clear();renderer.render(scene,camera);

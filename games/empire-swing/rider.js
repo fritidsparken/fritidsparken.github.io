@@ -99,7 +99,9 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
     const inverse=o.matrixWorld.clone().invert(), sets=new Map();
     o.traverse(m=>{
       if(!m.isMesh)return;
-      const mat=m.material;
+      // Small rigid details use a common finish and their own baked albedo.
+      const source=m.material, mat=finishes.get(source)||source;
+      const tint=mat===source?null:source.color;
       if(!sets.has(mat))sets.set(mat,{p:[],n:[],uv:[],c:[],ix:[]});
       const {p,n,uv,c,ix}=sets.get(mat), offset=p.length/3, geo=m.geometry;
       geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,m.matrixWorld));
@@ -109,8 +111,9 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
         n.push(a.normal.getX(i),a.normal.getY(i),a.normal.getZ(i));
         uv.push(a.uv?.getX(i)||0,a.uv?.getY(i)||0);
         if(mat.vertexColors) {
-          if(a.color)c.push(a.color.getX(i),a.color.getY(i),a.color.getZ(i));
-          else c.push(1,1,1);
+          const red=a.color?.getX(i)??1,green=a.color?.getY(i)??1,blue=a.color?.getZ(i)??1;
+          if(tint)c.push(red*tint.r,green*tint.g,blue*tint.b);
+          else c.push(red,green,blue);
         }
       }
       if(geo.index)for(let k of geo.index.array)ix.push(k+offset);
@@ -136,13 +139,14 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
   // The metallic links reflect this analytic sky, silhouette and thin warm rim.
   function reflection() {
     const faces=[],v=V();
+    const resolution=96;
     for(let i=0;i<6;i++) {
-      const f=document.createElement('canvas');f.width=f.height=128;
-      const ctx=f.getContext('2d'), pix=ctx.createImageData(128,128);
-      for(let y=0;y<128;y++)for(let x=0;x<128;x++) {
-        const a=x/64-1,b=y/64-1;
+      const f=document.createElement('canvas');f.width=f.height=resolution;
+      const ctx=f.getContext('2d'), pix=ctx.createImageData(resolution,resolution);
+      for(let y=0;y<resolution;y++)for(let x=0;x<resolution;x++) {
+        const a=2*x/resolution-1,b=2*y/resolution-1;
         if(i===0)v.set(1,-b,-a);else if(i===1)v.set(-1,-b,a);else if(i===2)v.set(a,1,b);else if(i===3)v.set(a,-1,-b);else if(i===4)v.set(a,-b,1);else v.set(-a,-b,-1);v.normalize();
-        const az=Math.atan2(v.z,v.x), k=4*(y*128+x);
+        const az=Math.atan2(v.z,v.x), k=4*(y*resolution+x);
         let h=.15+.11*sin(13*az)+.07*sin(29*az)+.08*cos(4*az),rgb;
         if(v.y>h) {
           const t=pow(v.y,.65);
@@ -247,24 +251,30 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
       // Surface-attached pores and a warm, shallow scattering rim on fingertips.
       float edge=1.0-max(0.0,dot(normal,normalize(vViewPosition)));
       float back=max(0.0,dot(-normal,directionalLights[0].direction));
-      outgoingLight*=.88+.14*texelSpecular.b;
+      vec3 scatter=vec3(.23,.092,.048)*pow(max(0.,dot(normal,normalize(vViewPosition))),2.);
+      outgoingLight*=.865+.16*texelSpecular.b;
+      outgoingLight+=scatter*diffuseColor.rgb*(.43+.4*back);
       outgoingLight+=diffuseColor.rgb*vec3(.37,.13,.07)*edge*edge*(.22+back)*(1.-.4*uDusk);
       #include <opaque_fragment>
     `);
   };
-  const nail=phong(mila?0xe4a692:0xd89979,35,0x583a33);
+  const nail=phong(mila?0xd69482:0xd39073,35,0x583a33);
   const cuticle=phong(mila?0x8d493a:0xb56750,18,0x322429);
   const red=phong(dyed(mila?0xf9eed7:0xad1523,'shoe',.39),14,0x26121a,{vertexColors:true,
     normalMap:weave.normal,normalScale:new T.Vector2(.29,.29)});
   const darkRed=phong(mila?0xd4c4ae:0x7d1422,12,0x25111b);
-  const rubber=phong(0xf7eed8,28,0x343233,{vertexColors:true});
-  const cord=phong(0xfff8e9,12,0x232327);
+  const rubber=phong(0xe4ddca,28,0x343233,{vertexColors:true});
+  const cord=phong(0xfff1de,12,0x232327);
   const trim=phong(mila?0x0b585a:0x211c28,16);
   const slate=phong(0x121921,32,0x333e47);
   const brass=phong(0xc4bda8,68,0xe2ded0,{envMap:sky,reflectivity:.34,combine:T.MixOperation});
   const nylon=phong(dyed(0x23575e,'shell',.52),23,0x323d40,{vertexColors:true,normalMap:weave.normal,normalScale:new T.Vector2(.21,.21)});
   const ribbed=phong(0x103538,11,0x222e30,{vertexColors:true});
   const mint=phong(0x46b1a3,24,0x273337);
+  const softDetail=phong(0xffffff,19,0x292831,{vertexColors:true});
+  const polish=phong(0xffffff,65,0xe5e4d8,{vertexColors:true,envMap:sky,reflectivity:.41,combine:T.MixOperation});
+  const finishes=new Map([[steel,polish],[brass,polish],
+    ...[nail,cuticle,darkRed,rubber,cord,trim,slate,mint].map(m=>[m,softDetail])]);
   const rig=group(scene), torso=group(rig), seat=group(rig);
   const sun=new T.DirectionalLight(0xffc48a,3.8);
   const skyLight=new T.HemisphereLight(0xfff1de,0x897fb2,2.2);
@@ -316,7 +326,7 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
       const shade=c*ao*(1-.28*crease+.10*pad);
       return [px,y,pz+.003*pad*max(0,cos(a)),[shade,shade*(1-.075*pad),shade*(1-.10*pad)]];
     });
-    const sweep=(pts,radii,flatten=1,fn=null,n=18)=>{
+    const sweep=(pts,radii,flatten=1,fn=null,n=21)=>{
       const path=new T.CatmullRomCurve3(pts.map(p=>V(...p))),centres=path.getPoints(n);
       let axis=V(0,1,0), normals=[],binormals=[];
       for(let i=0;i<=n;i++) {
@@ -324,7 +334,7 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
         axis=V().crossVectors(b,d).normalize();
         normals.push(axis);binormals.push(b);
       }
-      mk(parent,meshGrid(11,n,(u,t,j,i)=>{
+      mk(parent,meshGrid(n>40?22:14,n,(u,t,j,i)=>{
         const a=u*tau,[r,col]=lookup(radii,t),p=centres[i].clone();
         p.addScaledVector(normals[i],r*cos(a)*flatten);
         p.addScaledVector(binormals[i],r*sin(a));
@@ -336,9 +346,17 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
       [.24,-.141,.249],[.288,-.212,.394],[.294,-.371,.665],[.32,-.51,1.1]];
     const armR=[[0,.017,.9],[.045,.033,.96],[.09,.03,.94],[.155,.034,.94],[.30,.046,.98],
       [.43,.051,1],[.56,.048,1],[.65,.057,.96],[.85,.059,.92],[1,.055,.9]];
-    sweep(arm,armR,1.08,(p,t,a,s)=>s*(.83+.12*cos(4*a+t*7)+.029*cos(a*8-t*13)
-      -.15*exp(-pow((t-.072)/.011,2))-.08*exp(-pow((t-.11)/.008,2))
-      -(side<0?.28*exp(-pow((t-.124)/.039,2)):0)),48);
+    sweep(arm,armR,1.08,(p,t,a,s)=>{
+      const volume=sin(t*pi),ridge=cos(a*3+1.35*sin(t*4.2)),flex=sin(t*8-.83);
+      const tendon=pow(max(0,cos(a*3+.06*sin(t*34))),6)*exp(-pow((t-.162)/.124,2));
+      const hollow=exp(-pow((t-.595)/.066,2));
+      p.y+=.0019*tendon+.0044*ridge*volume*flex;
+      p.z+=.0038*volume*cos(a*2+2*t)*flex;
+      const light=s*(.87+.081*ridge+.09*cos(4*a+t*7)+.029*cos(a*8-t*13)+.069*tendon
+        -.21*exp(-pow((t-.072)/.011,2))-.09*exp(-pow((t-.11)/.008,2))-.12*hollow
+        -(side<0?.31*exp(-pow((t-.124)/.039,2)):0));
+      return [light*(1+.051*hollow),light*(1+.018*tendon),light*(1+.044*tendon)];
+    },56);
     const armPath=new T.CatmullRomCurve3(arm.map(p=>V(...p)));
     function basis(t){
       const X=armPath.getTangent(t),Z=V().crossVectors(X,V(0,1,0)).normalize();
@@ -357,8 +375,9 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
       // Gathered bomber sleeves, open ribbed cuffs and a doubled hem.
       band(.26,.835,nylon,46,(t,a,s)=>{
         const wave=sin(51*t+sin(3*a+11*t)*1.6+sin(2*a)+1.4*sin(t*12));
-        const v=sin(24*t+sin(4*a)), r=lookup(armR,s)[0]+.009+.011*smooth(t*12)+.003*wave+.0025*v;
-        return [r,.79+.13*wave+.055*v+.05*sin(8*a+t*6)];
+        const v=sin(24*t+sin(4*a)),seam=exp(-pow(sin(a+.4+.6*t)*12,2));
+        const r=lookup(armR,s)[0]+.01+.011*smooth(t*12)+.0038*wave+.0025*v+.0014*seam;
+        return [r,.84+.142*wave+.066*v+.058*sin(8*a+t*6)-.164*seam-.119*max(0,-v)**4];
       });
       band(.201,.285,ribbed,14,(t,a,s)=>[lookup(armR,s)[0]+.004+.005*smooth(t)+.002*pow(sin(pi*t),2)
         +.0012*cos(16*a),.81+.11*cos(16*a)+.08*cos(4*pi*t)]);
@@ -497,7 +516,7 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
       for(let j=0;j<6;j++) {
         const y=.025+j*.0205, x=s*(.023-j*.0006)+.002;
         const z=tongueZ(y)+.002;
-        const rim=mk(parent,new T.TorusGeometry(.0036,.0011,5,9),steel,x,y,z);
+        const rim=mk(parent,new T.TorusGeometry(.0037,.00106,5,11),steel,x,y,z);
         rim.rotation.y=s*.15;
         row.push([x,y,z]);seam.push([x+s*.008,y,z-.005]);
         top.push([x-s*.0063,y,z+.001]);
@@ -519,52 +538,98 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
     tube(parent,rubber,[[-.046,.155,-.028],[-.041,.155,-.009],[.002,.154,.002],
       [.043,.155,-.009],[.048,.155,-.028]],.00155,6,14);
     tube(parent,cord,[[-.018,.127,.005],[.003,.128,.012],[.023,.127,.005]],.0025,7,9);
+    // Moulded split toe guard. Perforations follow the curved outer cap.
+    for(const s of [-1,1]) {
+      for(let j=0;j<3;j++){
+        const y=.162+j*.008;
+        const x=s*(.012+j*.0015)-.001;
+        ball(parent,trim,[x,y,-.00075-.0009*j],[.0014,.00145,.00069],7);
+      }
+      const border=[];
+      for(let j=0;j<=8;j++){
+        const y=.036+j*.011,[w,d,z,x]=lookup(canvas,y),a=.65+.23*j/8;
+        border.push([x+s*(w+.0008)*pow(sin(a),.52),y,z+(d+.001)*pow(cos(a),.62)]);
+      }
+      tube(parent,mila?darkRed:cord,border,.00078,5,13);
+    }
     ball(parent,cord,[.001,.028,.053],[.006,.006,.007]);
     loft(parent,cord,[[-.041,.037,.035,.038],[.011,.036,.032,.039],[.021,.031,.034,.035]],18);
     bake(parent);
   }
   // Procedural twill: warp, weft, indigo wash, abrasion and double top stitching.
   function textile(shirt=false) {
-    const tex=canvasTex(384,768,(ctx,w,h)=>{
+    const tex=canvasTex(shirt?192:384,768,(ctx,w,h)=>{
       const pix=ctx.createImageData(w,h), data=pix.data;
-      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-        const k=4*(y*w+x), t=1-y/h, a=x*tau/w, twill=(x+2*y)%5;
-        let light=(rand()+rand()-1)*(shirt?13:32)+(twill<2?1:-1)*(shirt?4:9);
-        let r,g,b;
-        if(!shirt) {
-          const faded=.87*pow(max(0,cos(a)),3)*( .45+.55*pow(sin(pi*t*1.72),2));
-          const grain=sin(y*1.27+sin(a*4)*2+sin(y*.084)*2.5);
-          const wash=sin(21*a+sin(y*.013))*3+sin(y*.184+sin(7*a)*2)*3;
-          light+=grain*5+wash+sin(a*8+t*4)*3;
-          if(mila) {
-            r=112+74*faded;g=143+50*faded;b=168+41*faded;
-            light+=5*sin(9*a+sin(7*t))+2*sin(22*a+t*7);
-          } else {
-            r=30+56*faded;g=44+59*faded;b=74+64*faded;
+      // Split the periodic yarn fields into warp and weft phases. Each
+      // trigonometric sample is calculated once per row or column.
+      const fields=shirt?[]:[
+        [a=>2*sin(a*4),(y,t)=>y*1.27+sin(y*.084)*2.5,5],
+        [a=>21*a,(y,t)=>sin(y*.013),3],
+        [a=>2*sin(7*a),y=>y*.184,3],
+        [a=>a*8,(y,t)=>4*t,3],
+        [a=>a*66,(y,t)=>9*t,3],
+        [a=>sin(a)*7,y=>y*.94,6],
+        ...(mila?[[a=>9*a,(y,t)=>sin(t*7),5],[a=>22*a,(y,t)=>7*t,2]]:[])
+      ];
+      const columns=new Float32Array(w*fields.length*2),phase=new Float32Array(fields.length*2);
+      const fade=new Float32Array(w),wear=new Float32Array(w);
+      for(let x=0;x<w;x++){
+        const a=tau*x/w;
+        fade[x]=.87*pow(max(0,cos(a)),3);
+        fields.forEach(([fx,fy,amp],i)=>{
+          const u=fx(a),k=(fields.length*x+i)*2;
+          columns[k]=amp*sin(u);columns[k+1]=amp*cos(u);
+        });
+      }
+      for(let y=0;y<h;y++){
+        const t=1-y/h, knee=exp(-pow((t-.496)/.062,2)),wash=.45+.55*pow(sin(pi*t*1.72),2);
+        fields.forEach(([fx,fy],i)=>{
+          const v=fy(y,t),k=i*2,f=i===5?knee:1;
+          phase[k]=cos(v)*f;phase[k+1]=sin(v)*f;
+        });
+        if(!shirt){
+          let k=0;
+          for(let x=0;x<w;x++){
+            let v=0;
+            for(let j=0;j<phase.length;j++)v+=columns[k++]*phase[j];
+            wear[x]=v;
           }
-          if(swatches){
-            // Keep the cool daylight albedo, sampled dye variation and wear.
-            const p=swatches.jeans, ix=(x%p.w), iy=y%(2*p.h);
-            const j=((iy<p.h?iy:2*p.h-1-iy)*p.w+ix)*4;
-            const variation=(p.data[j]+p.data[j+1]+p.data[j+2]-p.rgb[0]-p.rgb[1]-p.rgb[2])/3;
-            r=.82*r+.18*p.rgb[0];g=.82*g+.18*p.rgb[1];b=.82*b+.18*p.rgb[2];
-            light+=max(-11,min(11,variation*.42));
-          }
-          // Streaks in the warp and horizontal compression around the knee.
-          light+=3*sin(a*66+t*9)+6*sin(y*.94+7*sin(a))*exp(-pow((t-.496)/.062,2));
-          const seams=min(abs(x-w*.25),abs(x-w*.75));
-          if(seams<7)light+=seams<3?-23:14;
-          if((abs(seams-6)<1||abs(seams-11)<1)&& y%8<5){r+=42;g+=27;b+=5}
-          if(y<36){r+=14;g+=14;b+=12}
-          if(y<7||y===35||y===37)light-=27;
-          if((y===13||y===18||y===14)&&x%8<5){r+=42;g+=26;b+=2}
-        } else {
-          const row=(y+8)%56;
-          r=235;g=221;b=196;
-          if(!mila&&(row<9||row===11||y<16||y===19)){r=31;g=35;b=55}
-          if(y<16 && (y===5||y===11)&&x%6<4){r=194;g=177;b=144}
         }
-        data[k]=r+light;data[k+1]=g+light;data[k+2]=b+light;data[k+3]=255;
+        for(let x=0;x<w;x++){
+          const k=4*(y*w+x), twill=(x+2*y)%5;
+          let light=(rand()+rand()-1)*(shirt?13:32)+(twill<2?1:-1)*(shirt?4:9);
+          let r,g,b;
+          if(!shirt) {
+            const faded=fade[x]*wash;
+            light+=wear[x];
+            if(mila) {
+              r=112+74*faded;g=143+50*faded;b=168+41*faded;
+            } else {
+              r=30+56*faded;g=44+59*faded;b=74+64*faded;
+            }
+            if(swatches){
+              // Keep the cool daylight albedo, sampled dye variation and wear.
+              const p=swatches.jeans, ix=(x%p.w), iy=y%(2*p.h);
+              const j=((iy<p.h?iy:2*p.h-1-iy)*p.w+ix)*4;
+              const variation=(p.data[j]+p.data[j+1]+p.data[j+2]-p.rgb[0]-p.rgb[1]-p.rgb[2])/3;
+              r=.82*r+.18*p.rgb[0];g=.82*g+.18*p.rgb[1];b=.82*b+.18*p.rgb[2];
+              light+=max(-11,min(11,variation*.42));
+            }
+            // Streaks in the warp and horizontal compression around the knee.
+            const seams=min(abs(x-w*.25),abs(x-w*.75));
+            if(seams<7)light+=seams<3?-23:14;
+            if((abs(seams-6)<1||abs(seams-11)<1)&& y%8<5){r+=42;g+=27;b+=5}
+            if(y<36){r+=14;g+=14;b+=12}
+            if(y<7||y===35||y===37)light-=27;
+            if((y===13||y===18||y===14)&&x%8<5){r+=42;g+=26;b+=2}
+          } else {
+            const row=(y+8)%56;
+            r=235;g=221;b=196;
+            if(!mila&&(row<9||row===11||y<16||y===19)){r=31;g=35;b=55}
+            if(y<16 && (y===5||y===11)&&x%6<4){r=194;g=177;b=144}
+          }
+          data[k]=r+light;data[k+1]=g+light;data[k+2]=b+light;data[k+3]=255;
+        }
       }
       ctx.putImageData(pix,0,0);
     });return tex;
@@ -574,7 +639,33 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
     normalMap:weave.normal,normalScale:new T.Vector2(.36,.36)});
   const cotton=phong(dyed(0xffffff,'tee',.12),10,0x161414,{map:textile(true),vertexColors:true,
     normalMap:weave.normal,normalScale:new T.Vector2(.13,.13)});
-  // The fabric is displaced along the surface, then baked as three morph targets.
+  // Fuzzy fibre edge and contact shadow at the shoelaces. No screen-space
+  // sampling is needed, so the first person pass remains crisp through motion.
+  function fibres(mat,strength,foot=false){
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.uFuzz={value:strength};
+      shader.uniforms.uShoe={value:+foot};
+      shader.vertexShader='varying vec3 vThread;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\n vThread = position;');
+      shader.fragmentShader='varying vec3 vThread; uniform float uFuzz,uShoe;\n'+shader.fragmentShader
+        .replace('#include <opaque_fragment>',`
+          float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+          float rim=edge*edge*(.45+.55*edge);
+          float warmth=.5+.5*dot(normal,directionalLights[0].direction);
+          vec3 fibreTint=mix(vec3(.44,.55,.72),vec3(1.,.79,.58),warmth);
+          outgoingLight+=fibreTint*sqrt(max(vec3(.006),diffuseColor.rgb))*rim*uFuzz;
+          if(uShoe>.5){
+            vec2 q=vec2(vThread.x-.002,vThread.y-.079);
+            float area=(1.-smoothstep(.016,.038,abs(q.x)))*(1.-smoothstep(.05,.074,abs(q.y)));
+            float lace=abs(fract(q.y/.0205+q.x*22.)-.5);
+            outgoingLight*=1.-area*(.22+.24*(1.-smoothstep(0.,.32,lace)));
+          }
+          #include <opaque_fragment>
+        `);
+    };
+  }
+  fibres(denim,.32);fibres(nylon,.48);fibres(cotton,.16);fibres(red,.24,true);
+  // The fabric is displaced along the surface, then baked as four morph targets.
   // Local -z is the leg axis. The ring plane follows the knee's flexion.
   function leg(parent,side) {
     const rows=[
@@ -609,7 +700,13 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
         const slack=mila?.002+.009*smooth((t-.28)/.46):0;
         const seam=exp(-pow(cos(a)/.118,2))*.00145;
         d+=slack+seam+(mila?.0019:.0007)*cos(7*a+9*t);
-        vals.push([sin(a)*(rx+d),cos(a)*(ry+d),s*shade*ao]);
+        // Tension lines radiate from the top of the shin with a raised
+        // crease, narrow cavity and subtle compression near the ankle.
+        const ridge=sin(111*t+3.1*sin(3*a+5*t)+cos(a*7));
+        const knee=exp(-pow((t-.485)/.081,2)),ankle=exp(-pow((t-.89)/.091,2));
+        const strength=.24+.84*knee+.91*ankle,groove=max(0,-ridge)**4;
+        d+=.0023*ridge*strength-.0014*groove*strength;
+        vals.push([sin(a)*(rx+d),cos(a)*(ry+d),s*shade*ao*(1+(.09*ridge-.148*groove)*strength)]);
       }
     }
     function anatomy(q) {
@@ -641,7 +738,9 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
       const geo=meshGrid(segments,rings,(u,t,j,i)=>{
         const [p,X,Y]=axes[i], [dx,dy,shade]=vals[i*(segments+1)+j];
         const patella=exp(-pow((t-.51)/.058,2))*pow(max(0,cos(u*tau)),3);
-        const point=p.clone().addScaledVector(X,dx).addScaledVector(Y,dy+.012*bend*patella);
+        const compression=bend*exp(-pow((t-.528)/.059,2))*(1-patella);
+        const fold=1+compression*(.017+.054*sin(114*t+2.6*cos(u*tau)));
+        const point=p.clone().addScaledVector(X,dx*fold).addScaledVector(Y,dy*fold+.012*bend*patella);
         return [...point.toArray(),shade];
       });
       return {geo,ankle,shinAngle};
@@ -649,8 +748,11 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
     const rest=anatomy(0), targets=[anatomy(-.5),anatomy(-1),anatomy(.5),anatomy(1)],geo=rest.geo;
     for(const name of ['position','normal'])geo.morphAttributes[name]=targets.map(p=>p.geo.attributes[name]);
     const pants=mk(parent,geo,denim);
-    const boot=group(parent);shoe(boot);
-    boot.scale.setScalar(mila?.935:1);
+    // Identical rigid geometry is mirrored by the parent. Copy transforms
+    // and share GPU buffers, rather than rebuilding the lace and eyelet meshes.
+    const boot=shoeMaster?shoeMaster.clone():group(parent);
+    if(!shoeMaster){shoe(boot);shoeMaster=boot}else parent.add(boot);
+    boot.scale.setScalar(mila?1.022:1.074);
     return function(q,tm,g) {
       const t=abs(q)*2, first=q<0?0:2, a=1-abs(t-1),b=max(0,t-1);
       const from=targets[first],to=targets[first+1];
@@ -660,9 +762,10 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
       boot.position.copy(rest.ankle).multiplyScalar(1-a-b).addScaledVector(from.ankle,a).addScaledVector(to.ankle,b);
       const pitch=rest.shinAngle*(1-a-b)+from.shinAngle*a+to.shinAngle*b;
       boot.position.y+=.022*sin(pitch);
-      boot.position.z-=.022*cos(pitch);
-      boot.rotation.set(pitch-.07-.10*max(0,q)+(.022+.016*g)*sin(3*tm+side),
-        .095+.046*sin(1.7*tm+side),-.068-.034*sin(2.1*tm+side));
+      boot.position.z-=.019*cos(pitch);
+      const push=smooth((q+.28)*.78),flex=sin(3.1*tm+.84*side);
+      boot.rotation.set(pitch-.06-.124*push+(.025+.021*g)*flex,
+        .102+.042*sin(1.7*tm+side)+.042*push,-.052-.033*sin(2.1*tm+side)-.024*g*flex);
       parent.rotation.z=.014*sin(tm*1.88+side*.7)+.008*g*sin(tm*4.3+side*.8);
     };
   }
@@ -730,11 +833,13 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
     }
     bake(seat);
   }
+  let shoeMaster=null,chainMaster=null;
   const sides=[-1,1].map(side=>{
     const mirror=group(rig);mirror.scale.x=side;
     const cable=group(mirror);
     const knuckles=group(cable,0,.664,0);
-    const strands=group(cable);links(strands);
+    if(chainMaster)cable.add(chainMaster.clone());
+    else {chainMaster=group(cable);links(chainMaster)}
     hand(knuckles,side);
     if(mila)knuckles.scale.set(.93,.935,.96);
     const animateLeg=leg(group(mirror),side);
@@ -775,7 +880,8 @@ window.makeRider = function makeRider(scene,fx,person,assets) {
     skyLight.groundColor.lerpColors(bounceDay,bounceLate,dusk);
     cool.color.lerpColors(blueDay,blueLate,dusk);
     sun.intensity=(2.25+1.6*lift)*(1-.18*dusk);
-    skyLight.intensity=(1.89+.25*lift)*(1-.16*dusk);
-    cool.intensity=.90+.26*lift+.23*dusk;
+    skyLight.intensity=(1.73+.24*lift)*(1-.13*dusk);
+    cool.intensity=1.03+.23*lift+.2*dusk;
+    cool.position.set(-1.72,.69-.4*arc,1.65+.54*arc);
   };
 };

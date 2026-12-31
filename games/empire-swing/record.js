@@ -60,7 +60,7 @@ window.makeRecorder=function makeRecorder(){
       const canvas=document.createElement('canvas');
       if(typeof canvas.captureStream!=='function')return;
       const small=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
-      const fps=small?20:24;
+      const fps=small?18:24;
       const scale=Math.min(1,(small?960:1280)/Math.max(source.width,source.height),
         Math.sqrt((small?518400:921600)/(source.width*source.height)));
       // Many hardware H.264 encoders only accept even-sized video frames.
@@ -73,7 +73,7 @@ window.makeRecorder=function makeRecorder(){
       const shade=ctx.createLinearGradient(0,h-178*unit,0,h);
       shade.addColorStop(0,'rgba(6,14,30,0)');
       shade.addColorStop(1,'rgba(6,14,30,.78)');
-      current={source,canvas,ctx,w,h,shade,unit,fps,metres:'0',previous:-1,next:0,
+      current={source,canvas,ctx,w,h,shade,unit,fps,metres:'0',previous:-1,next:0,cost:0,
         city:map==='paris'?'Paris':'New York',name:person==='mila'?'Mila':'Leo',
         finished:false,chunks:[],recorder:null,stream:null,mime:''};
     }catch{reset()}
@@ -83,7 +83,7 @@ window.makeRecorder=function makeRecorder(){
     const MR=window.MediaRecorder;
     const stream=s.stream=s.canvas.captureStream(s.fps);
     s.track=stream.getVideoTracks?.()[0];
-    const rate=s.fps===20?2300000:4200000;
+    const rate=s.fps<=20?2300000:4200000;
     const formats=['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm',''];
     for(const mime of formats){
       if(mime&&MR.isTypeSupported&&!safe(()=>MR.isTypeSupported(mime)))continue;
@@ -125,7 +125,7 @@ window.makeRecorder=function makeRecorder(){
     c.font='italic 700 '+33*u+'px Barlow, Arial, sans-serif';
     c.fillStyle='#fff';c.fillText(s.city.toUpperCase(),w-31*u,h-30*u,w*.36);
   }
-  function frame(jump){
+  function frame(jump,frameMs=16){
     const s=current;
     if(!s||s.finished||!jump||!Number.isFinite(jump.elapsed)||document.hidden)return;
     const t=jump.elapsed;
@@ -134,11 +134,15 @@ window.makeRecorder=function makeRecorder(){
     s.previous=t;
     const last=t>=jump.duration+10;
     if(t<s.next&&!last)return;
-    s.next=(Math.floor(t*s.fps)+1)/s.fps;
+    // Never queue a recording backlog on hardware that is already busy.
+    const rate=s.cost>7||frameMs>40?12:frameMs>26?Math.min(18,s.fps):s.fps;
+    s.next=(Math.floor(t*rate)+1)/rate;
     try{
       if(!s.source.width||!s.source.height)return;
       // This synchronous copy is required before WebGL discards its buffer.
+      const now=performance.now();
       composite(s,jump);
+      s.cost+=.22*(performance.now()-now-s.cost);
       if(!s.recorder&&!begin(s))return;
       // Some engines throttle a detached canvas even when its pixels change.
       // Explicitly submit the freshly composited frame on supporting tracks.

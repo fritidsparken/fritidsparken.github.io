@@ -102,20 +102,29 @@ window.makeReflections=function(renderer,scene,fx,skyTick) {
   }));
   water.name='Speglingar i parken';water.renderOrder=12;scene.add(water);
   const excluded=[];
-  scene.traverse(o=>{if(o.name==='Promenade'||o.name==='Les rues de Paris'||o.name.startsWith('Asfalt,')||o.name==='Solar glow')excluded.push(o)});
-  const oldPos=new T.Vector3(),oldDir=new T.Vector3();let last=-20,frames=0;
+  scene.traverse(o=>{if(o.name==='Promenade'||o.name==='Les rues de Paris'||o.name.startsWith('Asfalt,')||o.name==='Solar glow'||o.name==='Trafik'||o.name==='Trafic parisien'||o.name==='Takdetaljer'||o.name==='Lamps and benches'||o.name==='Lyktstolpar och signaler')excluded.push(o)});
+  const previous=[],oldPos=new T.Vector3(),oldDir=new T.Vector3();let last=-20,frames=0;
   function refresh(camera,force=false) {
     const quality=fx.quality.value,time=fx.time.value;
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     clip.setFromProjectionMatrix(vp);
-    water.visible=camera.position.y<810&&bounds.some(b=>clip.intersectsSphere(b));
+    water.visible=false;
+    if(camera.position.y<725){
+      for(const b of bounds){
+        if(!clip.intersectsSphere(b))continue;
+        const maxRange=b.radius<4.7?102:740;
+        if(camera.position.distanceToSquared(b.center)<maxRange*maxRange){water.visible=true;break}
+      }
+    }
     if(!water.visible)return;
-    const w=quality===2?656:quality===1?408:256;
+    // Reproject the last planar image as the camera moves. Most of the
+    // mirrored surface is subpixel at the top of the swing.
+    const w=quality===2?576:quality===1?376:232;
     const h=Math.round(Math.min(w*1.5,w/camera.aspect));
     const changed=w!==buffer.width||h!==buffer.height;
     camera.getWorldDirection(forward);
     const near=camera.position.y<95;
-    const interval=near?[.094,.045,.02][quality]:[.23,.118,.074][quality];
+    const interval=near?(quality===2?.035:quality===1?.068:.12):(quality===2?.14:quality===1?.2:.32);
     const moved=camera.position.distanceToSquared(oldPos)>(near?1:13)||oldDir.dot(forward)<.9996;
     if(!changed&&!force&&time-last<(moved?interval:.18))return;
     if(changed)buffer.setSize(w,h);
@@ -128,7 +137,8 @@ window.makeReflections=function(renderer,scene,fx,skyTick) {
     mirror.fov=camera.fov+5;mirror.aspect=camera.aspect;mirror.near=camera.near;mirror.far=camera.far;
     mirror.updateProjectionMatrix();mirror.updateMatrixWorld();
     projection.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
-    const rt=renderer.getRenderTarget(),previous=excluded.map(o=>o.visible);
+    const rt=renderer.getRenderTarget();
+    for(let i=0;i<excluded.length;i++)previous[i]=excluded[i].visible;
     // All solids sit above y=0. Remove the two ground planes to prevent
     // occlusion from below and hide the water to avoid framebuffer feedback.
     water.visible=false;skyTick(mirror);excluded.forEach(o=>o.visible=false);

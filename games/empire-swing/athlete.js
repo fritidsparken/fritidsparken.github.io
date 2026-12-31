@@ -30,6 +30,26 @@ window.makeAthlete=function makeAthlete(scene,fx,person='leo',assets={}){
                            +.067*blue*wash*(1.-smoothstep(8.,20.,texel));
     `);
   };
+  // Backlit fibres and warm bounce give the clothing a soft edge without
+  // a second shell pass. Geometric creases retain their original occlusion.
+  const dye=mat.onBeforeCompile;
+  mat.onBeforeCompile=shader=>{
+    dye(shader);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        float grain=smoothstep(.01,.08,diffuseColor.b-diffuseColor.r);
+        roughnessFactor=clamp(.65+.2*grain+.043*wash,.52,.94);
+      `)
+      .replace('#include <opaque_fragment>',`
+        vec3 eyeDir=normalize(vViewPosition);
+        float edge=1.-clamp(dot(eyeDir,normal),0.,1.);
+        float key=clamp(dot(normal,directionalLights[0].direction)*.5+.5,0.,1.);
+        float grazing=edge*edge*(.5+.5*edge)*(.3+1.25*key);
+        outgoingLight+=sqrt(max(diffuseColor.rgb,vec3(.008)))*grazing*vec3(.29,.215,.168);
+        #include <opaque_fragment>
+      `);
+  };
   const shade=(lit,k)=>C(lit).multiplyScalar(k);
   function push(g,geo,col,x=0,y=0,z=0,rx=0,ry=0,rz=0){
     const b=g.userData.build||(g.userData.build={p:[],n:[],c:[],ix:[]});
@@ -87,7 +107,8 @@ window.makeAthlete=function makeAthlete(scene,fx,person='leo',assets={}){
     const wr=sin(h*87+2.6*sin(a*2+h*6)+a);
     const r=1+v*.025+wr*.015;
     k[0]*=r;k[2]*=r;k[1]+=.0028*v;
-    k[3]*=.953+.10*v+.056*wr+.03*cos(22*a);
+    // Stacked creases have a wide softened lit side and a tighter valley.
+    k[3]*=.952+.103*v+.068*wr+.024*cos(22*a)-.081*max(0,-wr)**3;
   }
   const ivory=0xf9efdb,ink=0x172b43,teal=0x095759,edge=0x043f44,metal=0xd7e2e2;
   const denim=F?0x7995ad:0x243b59,stitch=F?0xe5ddd1:0xe6b27a,sole=0xefe9d9;
@@ -204,13 +225,20 @@ window.makeAthlete=function makeAthlete(scene,fx,person='leo',assets={}){
     p[1]+=rim*[.081,.054,.022,.005,0,0][i]+.003*cos(a*7);
     if(i===0&&t<.3)p[2]+=.009;
   });
+  const curlShape=new T.SphereGeometry(1,8,6);
   function tuft(g,x,y,z,r,lit){
-    oval(g,shade(hair,lit),x,y,z,r*.95,r*1.1,r,.1*rnd(),rnd(),rnd(),8);
-    const pts=[];
-    for(let i=0;i<10;i++){
-      const a=i*.97;pts.push([x+r*.86*cos(a),y+r*(i*.175-.61),z+r*.86*sin(a)]);
+    // Reuse a curled form across the scalp and ponytail, including the
+    // fluted edge and lighter fibres. No tube per tuft or draw per strand.
+    const curl=curlShape.clone(),u=curl.attributes.position;
+    const c=new Float32Array(u.count);
+    for(let j=0;j<u.count;j++){
+      const theta=Math.atan2(u.getX(j),u.getZ(j)),h=u.getY(j);
+      const rib=cos(3*theta+h*6)*(1-h*h),scale=1+.088*rib;
+      c[j]=.98+.185*rib+.14*h;
+      u.setXYZ(j,u.getX(j)*r*.965*scale,h*r*1.12,u.getZ(j)*r*scale);
     }
-    cord(g,shade(hair,lit*1.35),r*.17,pts,4,11);
+    curl.setAttribute('color',new T.BufferAttribute(c,1));
+    push(g,curl,shade(hair,lit*1.16),x,y,z,.1*rnd(),rnd(),rnd());
   }
   for(let i=0;i<99;i++){
     const a=i*2.39996,y=(i+.25)/99,phi=Math.acos(y);
@@ -225,6 +253,7 @@ window.makeAthlete=function makeAthlete(scene,fx,person='leo',assets={}){
       tuft(tail,r*cos(a),.037+.052*sin(PI*t)-.245*t*t,.038+.11*t+r*sin(a),vary(.017,.027),vary(.61,1.39));
     }
   }
+  curlShape.dispose();
   // Canvas high-tops: a rounded asymmetric last, visible rubber tread,
   // long tongue, eyelets and six individually crossed laces per shoe.
   function trainer(g,s){
@@ -236,6 +265,9 @@ window.makeAthlete=function makeAthlete(scene,fx,person='leo',assets={}){
     loft(g,upper,[[-.053,.055,.134,-.059],[-.04,.054,.13,-.057],[-.024,.052,.118,-.048],[-.009,.05,.101,-.031],[.025,.051,.081,-.016],[.055,.052,.068,-.006],[.07,.049,.067,-.008],[.072,.02,.018]],26,last);
     oval(g,F?ivory:sole,-s*.006,-.043,-.146,.053,.025,.048,.13);
     oval(g,trim,0,.017,-.068,.038,.071,.019,.55,0,0,16);
+    // Heel tape and toe piping follow the last instead of floating above it.
+    cord(g,trim,.004,[[0,-.045,.075],[0,.002,.071],[0,.031,.061],[0,.068,.059]]);
+    cord(g,ivory,.0017,[[-.047,-.037,-.162],[-.031,-.023,-.163],[0,-.019,-.16],[.029,-.023,-.162],[.041,-.039,-.16]],5,10);
     for(let i=0;i<6;i++)for(const d of [-1,1]){
       const z=-.139+i*.0145,y=-.012+i*.015;
       const x=-s*.004+d*.028;
@@ -267,7 +299,20 @@ window.makeAthlete=function makeAthlete(scene,fx,person='leo',assets={}){
       [-.357,.066+slack,.073],[-.341,.062+slack,.066],[-.322,.056+slack,.061],[-.29,.056+slack,.061,.003],
       [-.2,.06+slack,.069,.009],[-.136,.067+slack,.076,.014],[-.08,.067+slack,.073,.005],
       [-.052,.068+slack,.07],[-.031,.066+slack,.073],[.004,.064+slack,.069],[.043,.041,.046]];
-    loft(thigh,denim,upper,30,wash);loft(shin,denim,lower,30,wash);
+    function drape(rows){
+      const samples=[rows[0]];
+      for(let j=1;j<rows.length;j++){
+        const a=rows[j-1],b=rows[j],n=Math.ceil((b[0]-a[0])/.014);
+        for(let l=1;l<n;l++){
+          const u=l/n;
+          samples.push([mix(a[0],b[0],u),mix(a[1],b[1],u),mix(a[2],b[2],u),
+            mix(a[3]||0,b[3]||0,u),0,mix(a[5]||1,b[5]||1,u)]);
+        }
+        samples.push(b);
+      }
+      return samples;
+    }
+    loft(thigh,denim,drape(upper),28,wash);loft(shin,denim,drape(lower),28,wash);
     oval(shin,denim,0,0,-.004,.068+slack,.068,.071+slack,0,0,0,18);
     for(const [g,rows] of [[thigh,upper],[shin,lower]]){
       const seam=rows.map(([y,w,d,z=0])=>[s*(w+.001),y,z]);
@@ -354,62 +399,78 @@ window.makeAthlete=function makeAthlete(scene,fx,person='leo',assets={}){
   }
   // Bind the shirt hem to the hip line. Feather the lower-torso weights so
   // crouches and shoulder rotations cannot expose the waistband through cloth.
-  const jersey=chest.children.find(c=>c.isMesh).geometry.attributes.position;
-  const neutral=jersey.array.slice(), lower=[],aligned=V(),untwist=new T.Quaternion();
-  for(let i=0;i<jersey.count;i++){
-    const y=jersey.getY(i);
-    if(y<.19)lower.push([i,1-S(.047,.19,y)]);
-  }
+  const jersey=chest.children.find(c=>c.isMesh);
+  const inverseChest={value:new T.Matrix3()},airFlow={value:new T.Vector2()};
+  const matrix=new T.Matrix4(),untwist=new T.Quaternion();
+  const garment=mat.clone();
+  garment.onBeforeCompile=shader=>{
+    mat.onBeforeCompile(shader);
+    shader.uniforms.uWaist=inverseChest;shader.uniforms.uWind=airFlow;
+    shader.vertexShader='uniform mat3 uWaist; uniform vec2 uWind;\n'+shader.vertexShader
+      .replace('#include <beginnormal_vertex>',`
+        #include <beginnormal_vertex>
+        float pinned=1.-smoothstep(.047,.19,position.y);
+        objectNormal=normalize(mix(objectNormal,uWaist*objectNormal,pinned));
+      `)
+      .replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        transformed=mix(position,uWaist*position,pinned);
+        float flap=.005*uWind.y*smoothstep(.13,.25,position.y)*(1.-smoothstep(.26,.41,position.y));
+        transformed.z+=flap*sin(position.x*41.+position.y*72.-uWind.x);
+      `);
+  };
+  jersey.material=garment;
   const grounded=new T.Quaternion(),yaw=new T.Quaternion(),up=V(0,1,0);
   // The landing solves both feet analytically. The same flexion curve drives
   // hips, lower back and arms throughout the compression and recovery.
   function pose(progress,landTime,time,speed){
     const groundedNow=landTime>=0,t=groundedNow?landTime:0,p=groundedNow?1:clamp(progress);
-    const release=S(0,.18,p),gather=S(.7,1,p),air=release*(1-gather),breath=sin(time*2.39);
-    const compress=S(0,.19,t)*(1-S(.19,.89,t)),rise=S(.49,1.25,t),salute=S(.82,1.49,t);
-    const effort=clamp(speed/100),beat=.075*sin(time*4.05)*air,flutter=.06*sin(12*time)*air;
+    // The leading knee lifts as the hands release. A long jump opens into
+    // a stride, sweeps the arms back, then brings the shoes under the hips.
+    const release=S(0,.22,p),gather=S(.71,.985,p),air=release*(1-gather),breath=sin(time*2.39);
+    const compress=S(0,.172,t)*(1-S(.172,.82,t)),rise=S(.39,1.18,t),salute=S(.81,1.45,t);
+    const effort=clamp(speed/80),beat=.043*sin(time*4.05)*air,flutter=.023*sin(12*time)*air;
+    const stretch=S(.13,.41,p)*(1-S(.55,.82,p));
+    const landReach=S(.46,.713,p)*(1-S(.713,.942,p));
+    const wave=salute*(.55+.45*(1-S(2.34,4.2,t)))*sin(7.7*t);
+    const settle=.104*sin(7.8*t)*S(.17,.43,t)*(1-S(.44,1.08,t));
     const bend=.42+1.33*compress-.285*rise;
     const reach=2*L*cos(bend*.5),stagger=.064,lateral=.116;
     const plantedY=A+sqrt(reach*reach-stagger*stagger-lateral*lateral);
-    hips.position.set(0,mix(.905,plantedY,gather),0);
-    chest.rotation.set(mix(.16*(1-release)-.31*air-.06*effort*air,-.205,gather)-.56*compress+.225*rise+.008*breath,
-      .135*air*sin(5*p)-.094*salute,beat*.69-.036*salute,'YXZ');
+    hips.position.set(0,mix(.997+.019*stretch,plantedY,S(.834,.994,p)),0);
+    chest.rotation.set(mix(.16*(1-release)-.26*air-.16*effort*air-.29*stretch,-.205,gather)-.56*compress+.225*rise+.008*breath+settle*.32,
+      .17*air*sin(5*p)-.094*salute+.053*wave,beat*.69-.036*salute+.018*wave,'YXZ');
     chest.scale.y=1+.0035*breath;
     untwist.copy(chest.quaternion).invert();
-    for(const [i,w] of lower){
-      const offset=3*i;
-      aligned.fromArray(neutral,offset).applyQuaternion(untwist);
-      jersey.setXYZ(i,mix(neutral[offset],aligned.x,w),mix(neutral[offset+1],aligned.y,w),
-        mix(neutral[offset+2],aligned.z,w));
-    }
-    jersey.needsUpdate=true;
-    head.rotation.set(.02+.141*air+.24*compress+salute*.069+breath*.017,
-      .16*sin(6.6*p)*air+.1*sin(t*1.83)*salute,.07*air-.066*salute);
-    tail.rotation.set(air*(-.56+.105*sin(time*6))+.41*compress,.14*sin(time*4)*air,.11*sin(time*3.86));
+    inverseChest.value.setFromMatrix4(matrix.makeRotationFromQuaternion(untwist));
+    airFlow.value.set(11*time,air*(.34+.66*effort));
+    head.rotation.set(.02+.2*air+.22*stretch+.24*compress+salute*.069+breath*.017-settle,
+      .16*sin(6.6*p)*air+.14*sin(t*1.83)*salute-.07*wave,.07*air-.066*salute);
+    tail.rotation.set(air*(-.56+.105*sin(time*6))+.41*compress-.86*settle,.14*sin(time*4)*air+.09*wave,.11*sin(time*3.86));
     const blink=(time+1.23)%3.66;
     for(const eye of eyes)eye.scale.y=.035+.77*S(.019,.084,abs(blink-.64));
     for(const {s,thigh,shin,foot,arm,elbow,wrist,grip} of links){
       const theta=Math.asin(s*stagger/reach),roll=Math.asin(lateral/(reach*cos(theta)));
-      const stride=sin(PI*(p+.093))*s;
-      const hipFlex=mix(1.165+s*.115,.33+.58*stride+beat*s,release);
-      const flex=mix(.73+.11*s,.79-.46*stride+.067*sin(time*3.25+s),release);
-      thigh.rotation.set(mix(hipFlex,.5*bend+theta,gather),0,s*mix(.084+.21*air,roll,gather),'ZXY');
+      const stride=sin(PI*(p+.173))*s;
+      const hipFlex=mix(1.165+s*.115,.31+.74*stride+beat*s+.55*landReach-.18*stretch,release);
+      const flex=mix(.73+.11*s,.67-.34*stride+.067*sin(time*3.25+s)-.14*landReach,release);
+      thigh.rotation.set(mix(hipFlex,.5*bend+theta,gather),0,s*mix(.084+.12*air,roll,gather),'ZXY');
       shin.rotation.x=-mix(flex,bend,gather);
       grounded.copy(thigh.quaternion).multiply(shin.quaternion).invert();
       grounded.multiply(yaw.setFromAxisAngle(up,-s*.145));
       foot.rotation.set(-.164-.19*release+.066*s,.05*s,-s*.032);
       foot.quaternion.slerp(grounded,gather);
       const sign=F?-s:s,isUp=sign>0;
-      const swept=mix(1.38,-.16+s*.154+beat,release);
-      const shoulderPitch=mix(swept,.175,gather)+.66*compress;
-      const armSpread=mix(.167,1.39+.135*s+.055*sin(time*3.7),release)*(1-gather)+.68*gather;
+      const swept=mix(1.38,-.48*stride-.59*stretch+.48*landReach+beat,release);
+      const shoulderPitch=mix(swept,.175,gather)+.66*compress-.93*settle;
+      const armSpread=mix(.167,1.16+.135*s+.055*sin(time*3.7)-.45*stretch,release)*(1-gather)+.68*gather;
       const pitch=mix(shoulderPitch,isUp?.11:-.21,rise)+(isUp?.092:.021)*salute;
       const rollArm=mix(armSpread,isUp?1.18:.25,rise)+(isUp?1.29:.013)*salute;
       arm.rotation.set(pitch,0,s*(rollArm+flutter+breath*.014),'ZXY');
       const elbowBend=mix(mix(1.13,.37+.11*s,release),.405+.31*compress,gather);
-      elbow.rotation.set(mix(elbowBend,isUp?.48:.50,rise),0,isUp?s*.35*salute:0,'ZXY');
-      wrist.rotation.set(-.07+beat+.06*salute,s*(.36+.7*air-.3*salute),s*.03);
-      grip.rotation.z=-s*(.14+.7*(1-release)+.92*(isUp?salute:0));
+      elbow.rotation.set(mix(elbowBend,isUp?.48:.50,rise),0,isUp?s*(.35*salute+.19*wave):0,'ZXY');
+      wrist.rotation.set(-.07+beat+.06*salute,s*(.36+.7*air-.3*salute),s*(.03+(isUp?.22*wave:0)));
+      grip.rotation.z=-s*(.14+.7*(1-release)+.22*(isUp?salute:0));
     }
   }
   pose(1,1.72,0,0);

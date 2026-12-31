@@ -1,6 +1,7 @@
 (()=>{
 'use strict';
-const $=id=>document.getElementById(id);
+const ui=Object.create(null),$=id=>ui[id]||(ui[id]=document.getElementById(id));
+const update=(id,value)=>{const node=$(id);if(node.textContent!==String(value))node.textContent=value};
 const T=window.THREE,state=new Swing(),recorder=window.makeRecorder?.();
 const pad=[$('back'),$('forward')];
 const keys={ArrowUp:1,KeyW:1,ArrowDown:-1,KeyS:-1};
@@ -9,6 +10,7 @@ let sync=()=>{},pressStart=0,active=0,started=false,audio,time=0,noticeUntil=0,g
 let best=0,saved=0,lastSaved=0,longJump=0,jump=null,replay=false;
 const mode=name=>{document.body.dataset.mode=name};
 const playing=()=>started&&!jump;
+let shownEstimate=-1,previousHeight=-1,prevDirection=0;
 const format=metres=>metres.toFixed(1).replace('.',',');
 function read(key){try{return localStorage.getItem('empireSwing'+key)}catch{return null}}
 function write(key,value){try{localStorage.setItem('empireSwing'+key,value)}catch{}}
@@ -19,7 +21,7 @@ function select(){
     b.setAttribute('aria-pressed',String(b.dataset.map===map||b.dataset.person===person));
   });
   const base=map+'-'+person;
-  $('smallCover').srcset=base+'-mobile.webp';$('cover').src=base+'-cover.webp';
+  $('smallCover').srcset=base+'-mobile.webp?v=glide4';$('cover').src=base+'-cover.webp?v=glide4';
 }
 document.querySelectorAll('[data-map],[data-person]').forEach(b=>b.onclick=()=>{
   if(b.dataset.map)map=b.dataset.map;
@@ -54,7 +56,7 @@ function hop(){
   if(!playing())return;
   releaseAll();hud();save();
   replay=false;jump=new JumpFlight(state);
-  $('longest').textContent='';$('cameraName').textContent='DRÖNARE';
+  $('longest').textContent=Math.round(jump.speed*3.6)+' km/h vid hoppet';$('cameraName').textContent='DRÖNARE';
   $('measure').textContent='HOPPLÄNGD';$('distance').textContent='0,0';
   audio?.clink(.9);
   mode('flight');
@@ -69,6 +71,11 @@ function land(){
   $('longest').textContent=win?'Nytt hopprekord!':'Hopprekord '+format(longJump)+' m';
   audio?.clink(.33);
 }
+// Capture the speed on contact, not on finger lift. Also support keyboard
+// and assistive technologies that dispatch a click without a pointer event.
+$('hop').addEventListener('pointerdown',e=>{
+  if(e.button===0){e.preventDefault();hop()}
+});
 $('hop').addEventListener('click',hop);
 $('again').onclick=()=>{
   if(!jump||jump.landTime<0)return;
@@ -78,7 +85,7 @@ $('again').onclick=()=>{
 $('rewind').onclick=()=>{
   if(!jump||jump.landTime<0)return;
   sync();replay=true;jump.sample(0);
-  $('cameraName').textContent='REPRIS';$('longest').textContent='';
+  $('cameraName').textContent='REPRIS';$('longest').textContent=Math.round(jump.speed*3.6)+' km/h vid hoppet';
   $('measure').textContent='HOPPLÄNGD';$('distance').textContent='0,0';
   mode('flight');
 };
@@ -181,6 +188,22 @@ function hud(){
   if(+$('speed').textContent!==speed)$('speed').textContent=speed;
 
   if(height>=summit&&!goal)event('summit');
+  const estimated=Math.round(JumpFlight.distanceFor(state.speed));
+  if(shownEstimate!==estimated){
+    shownEstimate=estimated;
+    update('estimate','≈ '+estimated+' m');
+  }
+  if(state.direction!==prevDirection){
+    prevDirection=state.direction;
+    pad.forEach(b=>b.classList.toggle('cue',Number(b.dataset.d)===prevDirection));
+  }
+  $('tips').style.opacity=state.running&&state.time>5.8?'0':'1';
+  if(time>noticeUntil)$('award').classList.remove('on');
+  if(h>best){best=h;update('best',best)}
+  if(time-lastSaved>1)save();
+  // Avoid rebuilding an entire SVG clip path on every animation callback.
+  if((Math.abs(height-previousHeight)<.22&&height!==0)||height===previousHeight)return;
+  previousHeight=height;
   const level=height<summit?height/summit:1+(height-summit)/(886-summit),t=Math.max(0,Math.min(1,(level-.83)/.18)),mix=t*t*(3-2*t);
   const a=1-.51*mix,b=.49*mix;
   const pct=Math.min(1,level)*a+Math.max(0,level-1)*.51;
@@ -188,15 +211,10 @@ function hud(){
   $('extraTower').setAttribute('opacity',mix);
   $('extraTower').setAttribute('transform','translate('+(30*(1-b))+' 0) scale('+b+')');
   $('rise2').setAttribute('transform','translate(0 '+(213*(2-Math.max(1,level)))+')');
-  $('target').textContent=mix<.5?summit+' m':'886 m';
+  update('target',mix<.5?summit+' m':'886 m');
   $('reading').style.top=(100-99*pct)+'%';
   $('rise').setAttribute('transform','translate(0 '+(213*(1-Math.min(1,level)))+')');
   $('target').parentElement.style.opacity=pct>.87||mix>.05&&mix<.92?'0':'1';
-  if(h>best){best=h;$('best').textContent=best}
-  if(time-lastSaved>1)save();
-  pad.forEach(b=>b.classList.toggle('cue',Number(b.dataset.d)===state.direction));
-  $('tips').style.opacity=state.running&&state.time>5.8?'0':'1';
-  if(time>noticeUntil)$('award').classList.remove('on');
 }
 async function loadAsset(name) {
   if(name.endsWith('.bin')){
@@ -218,14 +236,19 @@ async function build3D(canvas,context){
   const mobile=matchMedia('(pointer:coarse)').matches;
   const constrained=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
   const limit=constrained?1:2;
-  let aspect,step=1,lastChange=0;
+  let aspect,step=constrained?.84:1,lastChange=0,busy=0,spare=0,overloaded=0;
+  let previousWidth=0,previousHeight=0,disposed=false;
   function resize(){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);aspect=w/h;
-    const budget=constrained?950000:mobile?1360000:1840000;
-    const pixelRatio=Math.min(Math.sqrt(budget/(w*h)),devicePixelRatio||1,2.2);
-    r.setPixelRatio(Math.max(.43,pixelRatio*step));r.setSize(w,h,false);
+    const budget=constrained?860000:mobile?1370000:2200000;
+    const density=Math.min(Math.sqrt(budget/(w*h)),devicePixelRatio||1,2.4)*step;
+    const W=Math.max(2,2*Math.round(w*density*.5)),H=Math.max(2,2*Math.round(h*density*.5));
+    if(W===previousWidth&&H===previousHeight)return;
+    previousWidth=W;previousHeight=H;
+    // Keep an even framebuffer size for hardware video encoders. Size the
+    // drawing buffer once, avoiding a second allocation via setPixelRatio.
+    r.setSize(W,H,false);
   }
-  resize();
   let total=0;
   const loading=n=>{$('loading').style.width=n+'%'};
   const files={sky:'sky.webp',portrait:person+'.webp',...(map==='ny'?
@@ -241,36 +264,58 @@ async function build3D(canvas,context){
   function draw(time,jump){
     engine.paint(time,state.a,state.pose,state.speed,aspect,'all',false,jump);
   }
+  // Warm the otherwise invisible flight and landing materials before the
+  // controls are enabled. Small frames compile the same pipelines.
+  const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  r.setSize(144,100,false);aspect=1.44;
+  const warm=new JumpFlight(state);
+  warm.sample(warm.duration+.16);
+  draw(0,warm);
+  await next();
+  engine.paint(.01,-.65,-.7,62,aspect);
+  loading(97);await next();
+  engine.reset();resize();
   draw(time,null);
   if(context.isContextLost()||context.getError()!==context.NO_ERROR)throw Error('WebGL initialization failed');
   r.debug.onShaderError=null;
   addEventListener('resize',resize);
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;releaseAll()});
+  canvas.addEventListener('webglcontextlost',e=>{if(disposed)return;e.preventDefault();started=false;releaseAll()});
   canvas.addEventListener('webglcontextrestored',()=>{
+    if(disposed)return;
     r.shadowMap.autoUpdate=false;
     engine.reset();resize();started=true;
   });
-  return {draw,adapt(sample,time){
-    if(time-lastChange<2.8)return;
+  return {draw,dispose(){
+    disposed=true;removeEventListener('resize',resize);
+    r.dispose();r.forceContextLoss();
+  },adapt(sample,dt,time){
+    // Step down quickly during sustained pressure. Recover slowly so a
+    // glance at open sky cannot cause resolution oscillation in the park.
+    busy=sample>23.5?busy+dt:Math.max(0,busy-dt*1.7);
+    spare=sample<18?spare+dt:0;
+    overloaded=step<=.55&&sample>55?overloaded+dt:0;
+    if(overloaded>2.2)return true;
+    if(time-lastChange<.72)return false;
     const prev=step;
-    if(sample>26)step=Math.max(.56,step-.15);
-    else if(sample<18.3)step=Math.min(1,step+.1);
+    if(busy>(sample>38?.28:.78))step=Math.max(.50,step-(sample>38?.20:.105));
+    else if(spare>6.5&&time-lastChange>6.5)step=Math.min(1,step+.085);
     if(step!==prev){
-      engine.fx.quality.value=Math.min(limit,step<.70?0:step<.93?1:2);
-      resize();lastChange=time;
+      engine.fx.quality.value=Math.min(limit,step<.72?0:step<.92?1:2);
+      resize();busy=spare=0;lastChange=time;
     }
+    return false;
   }};
 }
 async function main(){
   let canvas=$('game'),renderer;
-  const context=T&&canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
+  const context=T&&canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:true});
   if(context){
     try{
       renderer=await build3D(canvas,context);
     }catch(error){
       console.warn('3D',error);
       context.getExtension('WEBGL_lose_context')?.loseContext();
-      const next=canvas.cloneNode(false);canvas.replaceWith(next);canvas=next;
+      const next=canvas.cloneNode(false);canvas.replaceWith(next);ui.game=canvas=next;
       renderer=null;
     }
   }
@@ -278,16 +323,31 @@ async function main(){
     $('loading').style.width='47%';
     renderer={draw:await makeLite(canvas,state,map,person)};
   }
+  let switching=false,backup=null;
+  async function prepareBackup(){
+    // If even half resolution is too slow, preload the compatibility view
+    // offscreen. Switch only on a complete frame and never during recording.
+    switching=true;
+    const next=canvas.cloneNode(false);
+    try{backup={next,draw:await makeLite(next,state,map,person)}}
+    catch(error){console.warn('Reservläge',error)}
+  }
   function draw(){
+    if(backup&&!jump){
+      backup.draw(time,null);
+      renderer.dispose();canvas.replaceWith(backup.next);
+      ui.game=canvas=backup.next;renderer={draw:backup.draw};backup=null;
+      ensureClock();return;
+    }
     renderer.draw(time,jump);
     if(jump){
-      recorder?.frame(jump);
-      $('distance').textContent=format(jump.distance);
+      recorder?.frame(jump,avg);
+      update('distance',format(jump.distance));
     }else hud();
   }
+  let avg=19;
   if(!renderer.adapt)draw();else hud();
   $('loading').style.width='100%';
-  let avg=19;
   let then=performance.now(),painted=then;
   // Flush partial movement before acting on a press. Switching apps pauses time.
   sync=()=>{
@@ -308,16 +368,20 @@ async function main(){
     painted=then;
     audio?.update(jump?jump.velocity:state.speed);
     draw();
-    avg+=.04*(Math.min(100,delta)-avg);
-    renderer.adapt?.(avg,time);
+    const ms=Math.min(120,delta);
+    avg+=(1-Math.exp(-ms/355))*(ms-avg);
+    if(renderer.adapt?.(avg,ms*.001,time)&&!switching&&!jump)prepareBackup();
   }
   function frame(){render();requestAnimationFrame(frame)}
   $('load').setAttribute('aria-hidden','true'); $('load').classList.add('done');
   started=true;mode('swing');
   requestAnimationFrame(frame);
-  if(!renderer.adapt)setInterval(()=>{
-    if(!document.hidden&&performance.now()-painted>40)render();
-  },21);
+  function ensureClock(){
+    setInterval(()=>{
+      if(!document.hidden&&performance.now()-painted>40)render();
+    },22);
+  }
+  if(!renderer.adapt)ensureClock();
 }
 $('begin').onclick=async()=>{
   $('begin').disabled=true;

@@ -1,3 +1,42 @@
+/* A street block can be very long and narrow. Culling only by its bounding
+   sphere draws whole streets behind the camera. Also reserve the space seen
+   in the planar reflections, whose lens is five degrees wider. */
+window.makeDistrictCuller=function(){
+  const T=THREE,parts=[],clip=new T.Frustum(),vp=new T.Matrix4();
+  function add(mesh){
+    const geo=mesh.geometry;
+    if(!geo.boundingBox)geo.computeBoundingBox();
+    const bounds=geo.boundingBox.clone().translate(mesh.position);
+    const reflection=bounds.clone();
+    reflection.min.y=.05-bounds.max.y;
+    reflection.max.y=.05-bounds.min.y;
+    parts.push({mesh,bounds,reflection});
+    return mesh;
+  }
+  function update(camera){
+    if(!camera?.isCamera)return;
+    vp.copy(camera.projectionMatrix);
+    vp.elements[0]*=.884;vp.elements[5]*=.884;
+    clip.setFromProjectionMatrix(vp.multiply(camera.matrixWorldInverse));
+    for(const part of parts){
+      part.mesh.visible=clip.intersectsBox(part.bounds)||
+        (camera.position.y<810&&clip.intersectsBox(part.reflection));
+    }
+  }
+  return {add,update};
+};
+/* Sample the same sunset panorama as the sky shader for nearby glazing. */
+window.districtGlass=`
+  uniform vec3 sunset;
+  uniform sampler2D clouds;
+  vec3 reflectedSky(vec3 ray,float dim){
+    float a=atan(ray.x,-ray.z)-atan(sunset.x,-sunset.z);
+    vec2 uv=vec2(fract(.593+.15915494*a),.5265+.31831*(asin(clamp(ray.y,-.999,.999))-asin(sunset.y)));
+    vec3 sky=textureLod(clouds,uv,2.4).rgb;
+    vec3 street=mix(vec3(.115,.13,.175),vec3(.69,.48,.35),smoothstep(-.4,.09,ray.y));
+    return mix(street,sky,smoothstep(.02,.23,ray.y))*(1.-vec3(.41,.44,.28)*dim);
+  }
+`;
 /* Midtown, looking south. Geometry is in metres. One interleaved layout is
    shared by the Blender landmark, the district batches and roof details. */
 window.makeCity = function(scene,assets,fx) {
@@ -5,6 +44,7 @@ window.makeCity = function(scene,assets,fx) {
   const linearOutput=!!fx;
   fx=fx||{};
   const T=THREE;
+  const culler=makeDistrictCuller();
   let seed=7620866;
   function r(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const range=(a,b)=>a+r()*(b-a),pick=a=>a[Math.floor(r()*a.length)],abs=Math.abs;
@@ -60,12 +100,16 @@ window.makeCity = function(scene,assets,fx) {
     for(let i=b;i<t;i++)for(let j=i*N+l;j<i*N+r;j++)if(h>skyline[j])skyline[j]=h;
   }
   // Rasterize the height of the light/shadow boundary along sun rays.
-  function shadowField(){
+  const row=new Float32Array(N);
+  let slope=0,step=0;
+  function shadowField(start=0,end=N){
     const source=shell.image.data;
-    const light=sunDir.value, span=Math.max(.15,-light.z);
-    const slope=light.y/span,step=Math.max(0,Math.min(1,light.x/span));
-    const row=new Float32Array(N);
-    for(let i=0;i<N;i++){
+    if(!start){
+      const light=sunDir.value, span=Math.max(.15,-light.z);
+      slope=light.y/span;step=Math.max(0,Math.min(1,light.x/span));
+      row.fill(0);
+    }
+    for(let i=start;i<end;i++){
       const shift=Math.round((i+1)*step)-Math.round(i*step);
       for(let j=0;j<N-1;j++){
         const k=i*N+j;
@@ -73,13 +117,14 @@ window.makeCity = function(scene,assets,fx) {
         skyline[k]=Math.round(h);
       }
     }
-    relief.needsUpdate=true;
+    if(end===N)relief.needsUpdate=true;
   }
   const mat=new T.ShaderMaterial({
     defines:linearOutput?{CITY_LINEAR:1}:{},
     uniforms:{walls:{value:assets.walls},roofs:{value:assets.roofs},sunMap:{value:relief},
       wallDetail:{value:materialAtlas(assets.walls,true)},roofDetail:{value:materialAtlas(assets.roofs,false)},
-      buildings:{value:shell},sunDir,dusk:fx.dusk||{value:.18},quality},
+      buildings:{value:shell},sunDir,dusk:fx.dusk||{value:.18},quality,
+      clouds:{value:assets.sky},sunset:fx.lightDir||sunDir,clock:fx.time||{value:0}},
     vertexShader:`
     attribute vec4 surface;
     varying vec3 vP,vN;
@@ -95,12 +140,12 @@ window.makeCity = function(scene,assets,fx) {
     fragmentShader:`
     precision highp float;
     uniform sampler2D walls,roofs,sunMap,wallDetail,roofDetail,buildings;
-    uniform float dusk,quality;
+    ${districtGlass}
+    uniform float dusk,quality,clock;
     uniform vec3 sunDir;
     varying vec3 vP,vN;
     varying vec2 vUV;
     varying vec4 vTint;
-    const vec3 flare=vec3(.237,.261,-.936);
     float blocker(vec2 p,float h){
       return smoothstep(1.,5.,texture2D(sunMap,p).r*510.-h);
     }
@@ -116,7 +161,7 @@ window.makeCity = function(scene,assets,fx) {
       vec3 eye=vP-cameraPosition;
       float dist=length(eye);
       vec3 V=eye/dist;
-      vec3 n=normalize(vN),sun=normalize(sunDir);
+      vec3 n=normalize(vN),sun=normalize(sunDir),flare=sunset;
       vec3 faceN=n;
       float id=floor(vTint.w+.5);
       float y=vP.y;
@@ -146,7 +191,7 @@ window.makeCity = function(scene,assets,fx) {
       float shadow=blocker(suv,y);
       float inside=1.-smoothstep(.46,.50,max(abs(suv.x-.5),abs(suv.y-.5)));
       float vicinity=0.;
-      if(quality>.5&&dist<1200.){
+      if(quality>.5&&dist<880.){
         vec2 o=vec2(1.48,.67)/3072.,r=vec2(-o.y,o.x);
         shadow=shadow*.36+.16*(blocker(suv+o,y)+blocker(suv-o,y)+blocker(suv+r,y)+blocker(suv-r,y));
         vec2 a=vec2(6.6,0.)/3072.;
@@ -166,20 +211,47 @@ window.makeCity = function(scene,assets,fx) {
       rgb+=spec*(1.-data.b)*vec3(.82,.56,.27)*(1.-shadow)*(.86-.33*dusk);
       if(id<3.5){
         float glass=max(1.-smoothstep(.19,.42,albedo.r),1.-smoothstep(.16,.58,data.b));
-        vec3 reflection=reflect(V,n);
+        vec3 reflection=reflect(V,normalize(mix(faceN,n,.16)));
         float glint=pow(max(0.,dot(reflection,flare)),18.);
-        float fres=pow(max(0.,1.+dot(n,V)),3.);
+        float fres=pow(clamp(1.+dot(faceN,V),0.,1.),3.);
         vec3 skyglass=mix(vec3(.53,.32,.24),vec3(.21,.45,.72),smoothstep(.05,.46,reflection.y));
-        rgb+=glass*(skyglass*(.055+.42*fres+.12*sky)+glint*vec3(1.,.72,.38)*.7);
+        if(quality>.5&&dist<620.&&glass>.04){
+          float pane=roomHash(floor(vUV*vec2(8.,7.))+floor(faceN.xz*vP.xz));
+          reflection.x+=.028*(pane-.5);
+          vec3 scene=reflectedSky(reflection,dusk);
+          skyglass=mix(scene,skyglass,smoothstep(380.,620.,dist));
+        }
+        rgb+=glass*(skyglass*(.125+.41*fres+.14*sky)+glint*vec3(1.,.72,.38)*.73);
         // A fixed hash per room avoids flickering as the camera moves.
-        vec2 grid=id<.5?vec2(6.,7.):id<1.5?vec2(8.,7.):id<2.5?vec2(8.,5.):vec2(8.,6.);
+        vec2 grid=id<.5?vec2(6.,7.):id<1.5?vec2(8.,7.):id<2.5?vec2(6.,5.):vec2(8.,6.);
         float wall=floor(dot(faceN,vP)+.5);
         float room=roomHash(floor(vUV*grid)+vec2(wall,wall*.73));
         float glow=smoothstep(.88-.54*dusk,1.-.54*dusk,room);
+        // The tall buildings' structural fins retain a shaded reveal.
+        float paneX=fract(vUV.x*grid.x);
+        float nearPane=1.-smoothstep(.07,.38,fwidth(vUV.x*grid.x));
+        float recess=1.-smoothstep(.05,.21,min(paneX,1.-paneX));
+        if(id<1.5)rgb*=1.-nearPane*recess*.24;
         float lamp=data.a*(.46+.85*dusk)+glass*glow*dusk*.41*(1.-smoothstep(450.,1050.,dist));
         rgb+=vec3(1.,.616,.268)*lamp;
       }
-      if(id>8.5)rgb=vTint.rgb*(1.15+.66*dusk);
+      if(id==9.)rgb=vTint.rgb*(1.15+.66*dusk);
+      if(id==10.){
+        // A warm shop interior sits behind the dark window. Light strips
+        // stay in building space while the reflected street moves.
+        vec3 ray=reflect(V,faceN);
+        float rake=1.-abs(dot(V,faceN));
+        float strip=1.-smoothstep(.06,.17,abs(y-3.07));
+        float panel=fract(vP.z*.465);
+        float frame=1.-smoothstep(.013,.06,min(panel,1.-panel));
+        vec3 base=vec3(.09,.125,.17)+vec3(1.,.68,.37)*(.05+.22*dusk+strip*.48);
+        rgb=mix(base,reflectedSky(ray,dusk),.28+.5*rake*rake)*(1.-.72*frame);
+      }
+      if(abs(vP.x-62.)<50.&&abs(vP.z+874.)<37.){
+        float crown=smoothstep(248.,327.,y);
+        rgb+=vec3(1.,.64,.3)*crown*(.1+.36*dusk);
+        if(y>441.)rgb+=vec3(1.,.14,.055)*(.28+.26*cos(clock*2.35));
+      }
       float intoSun=max(0.,dot(flare,V));
       float halo=pow(intoSun,14.);
       float haze=1.-exp(-dist*.00029-pow(dist*.00043,2.));
@@ -205,6 +277,7 @@ window.makeCity = function(scene,assets,fx) {
   }
   const esb=addMesh(new Float32Array(assets.empire),null,'Empire State Building');
   esb.position.set(62,0,-874);
+  culler.add(esb);
   obstacle(62,330,-874,53,44);
   let verts=[],inds=[];
   // Switch only the roof installations and architectural trim. The common
@@ -213,19 +286,21 @@ window.makeCity = function(scene,assets,fx) {
   let high=[],highI=[],low=[],lowI=[];
   function finishDetail(){
     if(!high.length)return;
-    const near=addMesh(new Float32Array(high),highI,'Takdetaljer');
-    const far=addMesh(new Float32Array(low),lowI,'Tak på avstånd');
-    near.geometry.computeBoundingBox();
+    const near=culler.add(addMesh(new Float32Array(high),highI,'Takdetaljer'));
+    const far=culler.add(addMesh(new Float32Array(low),lowI,'Tak på avstånd'));
     far.visible=false;
-    swaps.push({near,far,box:near.geometry.boundingBox});
+    swaps.push({near,far,box:near.geometry.boundingBox,close:false});
     high=[];highI=[];low=[];lowI=[];
   }
   function flush(){
     if(!verts.length)return;
-    addMesh(new Float32Array(verts),inds,'Kvarter');
+    culler.add(addMesh(new Float32Array(verts),inds,'Kvarter'));
     verts=[];inds=[];
   }
   function face(x,y,z,dx,dz,h,nx,nz,u,v,tile,tint){
+    // Both the swing and drone stay over the avenue. Drop façades facing
+    // away from every possible camera position, including the mirror pass.
+    if(x*nx+z*nz>abs(nx)*14+abs(nz)*710)return;
     const b=verts.length/12;
     const [a,c,d]=tint;
     verts.push(x,y,z,nx,0,nz,0,0,a,c,d,tile,
@@ -269,9 +344,20 @@ window.makeCity = function(scene,assets,fx) {
   }
   function tank(x,y,z){
     for(let j=0;j<4;j++)box(x+(j%2?1.6:-1.6),y,z+(j>1?1.6:-1.6),.2,3,.2,8,dark);
-    drum(x,y+2.6,z,2.75,2.75,5.1,[.49,.34,.23]);
-    for(let j=0;j<3;j++)drum(x,y+3+j*2,z,2.82,2.82,.16,dark);
-    drum(x,y+7.7,z,3,.02,1.65,steel);
+    drum(x,y+2.6,z,2.75,2.75,5.1,[.49,.34,.23],14);
+    for(let j=0;j<3;j++)drum(x,y+3+j*2,z,2.82,2.82,.16,dark,14);
+    drum(x,y+7.7,z,3,.02,1.65,steel,14);
+  }
+  function storefront(x,z,sign,d,tint){
+    const r=d*.5;
+    box(x+sign*.2,.04,z,.53,.44,d,8,dark);
+    face(x+sign*.23,.47,z+sign*r,0,-sign*d,3.06,sign,0,1,1,10,dark);
+    const bays=Math.ceil(d/5.4);
+    for(let j=0;j<=bays;j++)box(x+sign*.21,0,z-r+d*j/bays,.57,3.54,.41,8,tint);
+    box(x+sign*.3,3.48,z,.76,.61,d+.24,8,tint);
+    box(x+sign*.47,4.08,z,1.07,.15,d+.31,8,dark);
+    box(x+sign*1.1,3.35,z,2.41,.2,6.17,8,steel);
+    box(x+sign*2.28,3.28,z,.15,.12,6.15,9,[.89,.61,.29]);
   }
   function chrysler(x,z){
     let h=0;
@@ -349,6 +435,10 @@ window.makeCity = function(scene,assets,fx) {
       if(water)box(wx,h+1.85,wz,4.65,6,4.65,8,[.44,.32,.24],8,steel);
       else if(stack)box(px-w*.31,h,pz+d*.2,1.55,sh,1.4,8,dark);
       verts=high;inds=highI;
+      if(Math.abs(px)-w*.5<19&&Math.abs(pz)<720){
+        const sign=-Math.sign(px);
+        storefront(px+sign*w*.5,pz,sign,d,id===2?dark:sand);
+      }
       if(hvac){
         box(u,h+.03,v,w*.22,hh,d*.2,8,skin,8,sand);
         box(u,h+hh+.02,v,w*.215,.19,d*.19,8,steel);
@@ -380,6 +470,19 @@ window.makeCity = function(scene,assets,fx) {
       verts=main;inds=mainI;
     }
   }
+  // Illuminated vertical fins on the observation deck taper into its mast.
+  for(const s of [-1,1]){
+    for(let i=-4;i<=4;i++){
+      const step=1-Math.abs(i)*.19;
+      box(62+i*4.25,313,-874+15.79*s,.64,7.65,.72,8,sand);
+      box(62+i*4.25,315,-874+16.2*s,.29,5.62,.21,9,[.84,.49,.20]);
+      box(62+i*1.9,325,-874+9.84*s,.42,8+step*4,.51,8,steel);
+    }
+    for(let i=-2;i<=2;i++){
+      box(62+21.29*s,313,-874+i*4.82,.68,7.67,.67,8,sand);
+    }
+  }
+  flush();
   for(let i=-22;i<22;i+=4)for(let j=-32;j<32;j+=8){
     for(let l=i;l<i+4;l++)for(let m=j;m<j+8;m++){
       if(Math.hypot((l+.5)*124,(m+.5)*92)<2880)block(l,m);
@@ -391,18 +494,24 @@ window.makeCity = function(scene,assets,fx) {
   shell.needsUpdate=true;
   shadowField();
   const lastSun=sunDir.value.clone();
-  let previous=-5;
+  let previous=-5,nextRow=N;
   function update(time,camera){
     if(camera){
-      const limit=[155,300,495][quality.value]||300;
+      culler.update(camera);
+      const limit=[155,300,465][quality.value]||300;
       for(const pair of swaps){
-        const close=pair.box.distanceToPoint(camera.position)<limit+(pair.near.visible?46:0);
-        pair.near.visible=close;pair.far.visible=!close;
+        const close=pair.close=pair.box.distanceToPoint(camera.position)<limit+(pair.close?46:0);
+        if(close)pair.far.visible=false;else pair.near.visible=false;
       }
     }
     if(time-previous>4&&lastSun.distanceToSquared(sunDir.value)>.0016){
       lastSun.copy(sunDir.value);previous=time;
-      shadowField();
+      nextRow=0;
+    }
+    // Amortize shadow projection over 24 frames, upload only a full field.
+    if(nextRow<N){
+      shadowField(nextRow,nextRow+64);
+      nextRow+=64;
     }
   }
   return {city,relief,update};

@@ -12,7 +12,7 @@ window.makeEmpireScene=async function(r,assets,quality,progress=()=>{}){
   const town=fx.paris?makeParis(scene,assets,fx):makeCity(scene,assets,fx);
   const streets=fx.paris?()=>{}:makeStreets(scene,town.relief,fx);
   const park=makePark(scene,fx);progress(72);
-  makeRig(scene);const rider=makeRider(body,fx,assets.person,assets);
+  makeRig(scene,fx);const rider=makeRider(body,fx,assets.person,assets);
   await park.ready;
   const water=makeReflections(r,scene,fx,skyTick);
   const lens=makeOptics(r,fx);
@@ -30,8 +30,9 @@ window.makeEmpireScene=async function(r,assets,quality,progress=()=>{}){
         fx.landing=jump.landing??jump.z;fx.jumpZ=jump.z;
         jumpRig.root.visible=true;
         jumpRig.update(jump,time,camera,aspect,layer==='clean');
+        fx.focusDistance=Math.hypot(camera.position.x,camera.position.y-jump.y-.84,camera.position.z-jump.z);
       }else{
-        if(jumpRig)jumpRig.root.visible=false;
+        jumpRig.root.visible=false;
         camera.fov=layer==='panorama'?82:(aspect<.8?78:72)+8*f*f;
         camera.near=Math.min(4,.48+height*.026);
         camera.position.set(.035*Math.sin(time*.75)+pose*.04,2+height+.012*Math.sin(2.35*time),-443*Math.sin(angle));
@@ -40,7 +41,7 @@ window.makeEmpireScene=async function(r,assets,quality,progress=()=>{}){
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
       flight(time);skyTick(camera);park(time,camera);streets(time,camera);town.update(time,camera);
       water.refresh(camera,bake);
-      lens.render(scene,camera,jump?0:speed);
+      lens.render(scene,camera,jump?jump.velocity||0:speed);
     }else{
       r.setRenderTarget(null);r.clear();
     }

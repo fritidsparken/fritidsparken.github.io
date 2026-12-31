@@ -3,6 +3,7 @@ window.makeParis=function(scene,assets,fx){
   'use strict';
   const T=THREE, city=new T.Group(),V=(x,y,z)=>new T.Vector3(x,y,z),pi=Math.PI;
   city.name='Paris · Champ de Mars';scene.add(city);
+  const culler=makeDistrictCuller();
   let seed=18671889;
   function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const ran=(a,b)=>a+rand()*(b-a),pick=a=>a[Math.floor(rand()*a.length)],sg=[-1,1];
@@ -25,15 +26,16 @@ window.makeParis=function(scene,assets,fx){
   const atlas=assets.parisWall||assets.walls;
   const mat=new T.ShaderMaterial({
     side:T.DoubleSide,
-    uniforms:{atlas:{value:atlas},plan:{value:plan},shade:{value:relief},dusk:fx.dusk,sun:fx.sun,key:fx.lightDir,clock:fx.time},
+    uniforms:{atlas:{value:atlas},plan:{value:plan},shade:{value:relief},dusk:fx.dusk,sun:fx.sun,key:fx.lightDir,clock:fx.time,
+      clouds:{value:assets.sky},sunset:fx.lightDir,quality:fx.quality},
     vertexShader:`
     attribute vec4 surface;
     varying vec4 style;
     varying vec3 P,N;
     varying vec2 U;
     void main(){
-      P=position;N=normal;style=surface;U=uv;
-      gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+      P=(modelMatrix*vec4(position,1.)).xyz;N=normal;style=surface;U=uv;
+      gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
     }`,
     fragmentShader:`
     varying vec4 style;
@@ -41,7 +43,8 @@ window.makeParis=function(scene,assets,fx){
     varying vec2 U;
     uniform sampler2D atlas,plan,shade;
     uniform vec3 sun,key;
-    uniform float dusk,clock;
+    ${districtGlass}
+    uniform float dusk,clock,quality;
     float hash(vec2 p){vec3 u=fract(vec3(p.xyx)*.1031);u+=dot(u,u.yzx+33.33);return fract((u.x+u.y)*u.z);}
     void main(){
       vec3 v=P-cameraPosition;
@@ -50,21 +53,35 @@ window.makeParis=function(scene,assets,fx){
       float id=floor(style.a+.5);
       vec3 col=style.rgb;
       float lamps=0.,shine=0.;
+      vec3 indirect=vec3(0.);
       vec2 uv=P.xz/3072.+.5;
       float outer=smoothstep(.467,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
       if(id<3.5){
         vec2 st=vec2(mod(id,2.),1.-floor(id*.5))*.5+.004+fract(U)*.492;
         vec3 pic=textureGrad(atlas,st,dFdx(U)*.492,dFdy(U)*.492).rgb;
-        float glass=1.-smoothstep(.19,.42,pic.b);
-        float win=hash(floor(U*vec2(6.,4.))+floor(dot(P,n)+.5));
+        float glass=1.-smoothstep(.175,.38,dot(pic,vec3(.39,.46,.15)));
+        float win=hash(floor(U*vec2(5.,4.))+floor(dot(P,n)+.5));
         lamps=glass*smoothstep(.95-.54*dusk,1.-.54*dusk,win)*dusk*.59;
         col*=pic;
-        col+=vec3(.11,.12,.19)*glass;
-        float trim=step(.96,fract(U.y*4.))* .09;
-        col*=1.-trim;
+        col+=vec3(.064,.071,.122)*glass;
+        float closeDetail=1.-smoothstep(175.,515.,d);
+        float edge=1.-smoothstep(.07,.37,fwidth(U.y*4.));
+        float trim=smoothstep(.72,.97,fract(U.y*4.));
+        col*=1.-trim*.17*edge;
+        if(quality>.5&&closeDetail>0.){
+          // A moving sky reflection in recessed panes and the directional
+          // edge of a moulding. The derivative fades at subpixel sizes.
+          vec3 ray=reflect(v,n);
+          ray.x+=.025*(win-.5);
+          float rake=1.-abs(dot(n,v));
+          indirect+=reflectedSky(ray,dusk)*glass*closeDetail*(.27+.29*rake*rake);
+          float lightEdge=clamp(dFdx(pic.g)-dFdy(pic.g),-.36,.36);
+          col*=1.+lightEdge*.49*edge;
+        }
       }else if(id==4.){
         float slope=1.-smoothstep(.1,.45,fwidth(U.x));
-        col*=.94+slope*.12*step(.91,fract(U.x*1.6));
+        col*=.94+slope*.17*smoothstep(.79,.98,fract(U.x*1.6));
+        col*=.94+.08*hash(floor(U*vec2(1.6,.5)));
         vec2 f=abs(fract(U*vec2(.34,1.))-.5);
         if(f.x<.245&&f.y<.29&&n.y<.89&&d<580.){
           col=mix(vec3(.12,.12,.17),vec3(.83,.71,.52),step(.177,f.x)+step(.229,f.y)*step(f.x,.176));
@@ -73,8 +90,13 @@ window.makeParis=function(scene,assets,fx){
         shine=.11;
       }else if(id==6.||id==7.){
         float flood=.5+.5*cos(P.y*.104);
-        shine=.48;
-        lamps=(.048+.34*dusk)*(.38+.62*flood)+(id==7.?.37+.375*dusk:0.);
+        float rim=1.-abs(dot(n,v));
+        float glint=max(0.,dot(v,key));
+        shine=.63;
+        lamps=(.061+.37*dusk)*(.38+.62*flood)+(id==7.?.37+.375*dusk:0.);
+        // Warm grazing highlights on the exposed wrought-iron trusses.
+        indirect+=vec3(1.,.616,.274)*rim*rim*(.12+.36*pow(glint,4.));
+        col*=.83+.28*max(0.,dot(n,key))+.07*abs(n.y);
       }else if(id==8.)lamps=.82;
       else if(id==9.){
         vec2 st=P.xz+P.yy*vec2(.31,1.13);
@@ -83,7 +105,22 @@ window.makeParis=function(scene,assets,fx){
         col+=vec3(.125,.107,.026)*step(.84,leaf)*clump;
       }else if(id==10.){
         col=mix(texture2D(plan,vec2(uv.x,1.-uv.y)).rgb,vec3(.39,.36,.38),outer);
-        col*=.946+.11*hash(floor(P.xz*2.35));
+        vec2 pixel=fwidth(P.xz);
+        float detail=1.-smoothstep(.10,.59,max(pixel.x,pixel.y));
+        col*=1.+.11*(hash(floor(P.xz*2.35))-.5)*detail;
+        if(detail>.01&&quality>.5){
+          vec2 pos=P.xz;
+          float grit=hash(floor(pos*26.));
+          float pebble=hash(floor(pos*7.));
+          col*=1.+detail*((grit-.5)*.136+(pebble-.5)*.084);
+          if(P.z< -174.&&P.z> -658.&&abs(P.x)<10.){
+            // Narrow stone edging and a worn ochre gravel promenade.
+            float margin=9.6-abs(P.x);
+            float border=1.-smoothstep(.02,.07,abs(margin));
+            col=mix(col,vec3(.95,.86,.72),.6*border*detail);
+            col*=.963+.048*smoothstep(.08,1.3,abs(P.x));
+          }
+        }
         if(abs(P.z+902.)<49.&&col.b>col.r+.08){
           float wave=sin(P.z*4.3+2.*sin(P.x*.17+clock)+clock*1.3);
           col+=.048*wave+.105*pow(max(0.,wave),6.);
@@ -98,7 +135,7 @@ window.makeParis=function(scene,assets,fx){
       vec3 ambient=mix(vec3(.68,.65,.71),vec3(.42,.42,.55),dusk);
       vec3 rgb=col*low*(ambient+vec3(1.,.72,.4)*direct*(1.-.32*dusk));
       rgb+=shine*pow(max(0.,dot(reflect(v,n),sun)),28.)*vec3(1.,.78,.41);
-      rgb+=vec3(1.,.645,.25)*lamps;
+      rgb+=vec3(1.,.645,.25)*lamps+indirect;
       float toward=max(dot(key,v),0.);
       float haze=1.-exp(-d*.000283-pow(d*.000555,2.));
       if(id==6.||id==7.)haze*=.48;
@@ -109,19 +146,22 @@ window.makeParis=function(scene,assets,fx){
     }`
   });
   let data=[],idx=[];
-  function flush(name){
+  function flush(name,moving=false){
     if(!idx.length)return;
     const g=new T.BufferGeometry(),buf=new T.InterleavedBuffer(new Float32Array(data),12);
     for(const [a,n,k] of [['position',3,0],['normal',3,3],['uv',2,6],['surface',4,8]])g.setAttribute(a,new T.InterleavedBufferAttribute(buf,n,k));
     g.setIndex(idx);const m=new T.Mesh(g,mat);m.name=name;city.add(m);
     data=[];idx=[];
+    if(!moving)culler.add(m);
+    return m;
   }
   const A=V(0,0,0),B=V(0,0,0);
   function quad(a,b,c,d,col,id=5,u=1,v=1){
     const n=A.subVectors(b,a).cross(B.subVectors(d,a)).normalize(),off=data.length/12;
     function put(p,x,y){data.push(p.x,p.y,p.z,n.x,n.y,n.z,x,y,col[0],col[1],col[2],id)}
-    put(a,0,0);put(b,u,0);put(c,u,v);put(d,0,v);
-    idx.push(off,off+1,off+2,off,off+2,off+3);
+    put(a,0,0);put(b,u,0);put(c,u,v);
+    idx.push(off,off+1,off+2);
+    if(c!==d){put(d,0,v);idx.push(off,off+2,off+3)}
   }
   const cream=[.89,.8,.69],ochre=[.58,.38,.26],iron=[.25,.182,.171],bronze=[.42,.292,.2],gilt=[.89,.66,.29],slate=[.335,.363,.415],glass=[.23,.31,.38];
   function box(x,y,z,w,h,d,col,id=5){
@@ -275,6 +315,26 @@ window.makeParis=function(scene,assets,fx){
     drum(0,y-.37,Z,r,r,.37,gilt,7,8);bulb(point(0,y,0),y>325?3:1.6);
   }
   flush('Tour Eiffel · 330 m');
+  // The two lifts ascend the inclined western and eastern piers. Each
+  // carriage is a rigid batch, so only two positions move each frame.
+  const lifts=[];
+  for(const s of sg){
+    let prev;
+    for(const [y,o,i] of legs){
+      const d=(o+i)*.5,p=point(s*d,y,d);
+      if(prev)beam(prev,p,1.32,iron);
+      prev=p;
+    }
+  }
+  flush('Rails inclinés');
+  box(0,-2.36,0,4.24,4.73,3.8,[.76,.238,.084],6);
+  for(const level of [-2.03,.22]){
+    box(0,level,0,4.3,1.68,3.92,glass);
+    box(0,level+1.6,0,4.39,.14,4.03,gilt,7);
+  }
+  for(const side of sg)box(side*.78,-2.33,0,.2,4.87,4.02,iron,6);
+  const cabin=flush('Ascenseur est',true),west=cabin.clone();
+  west.name='Ascenseur ouest';city.add(west);lifts.push(cabin,west);
   const points=new T.BufferGeometry(),pb=new T.InterleavedBuffer(new Float32Array(lamps),5);
   points.setAttribute('position',new T.InterleavedBufferAttribute(pb,3,0));
   points.setAttribute('lamp',new T.InterleavedBufferAttribute(pb,2,3));
@@ -379,10 +439,12 @@ window.makeParis=function(scene,assets,fx){
     }
     const height=ran(15.1,21.5),style=pick(styles),id=Math.floor(rand()*4),roof=pick(zinc);
     if(far){
+      const apex=raise(center,height+4);
       for(let j=0;j<n;j++){
         const a=wall[j],b=wall[(j+1)%n];
-        quad(a,b,raise(b,height),raise(a,height),style,id,4,1.25);
-        quad(raise(a,height),raise(b,height),raise(center,height+4),raise(center,height+4),roof,5);
+        const x=raise(a,height),y=raise(b,height),nx=a.z-b.z,nz=b.x-a.x;
+        if(nx*a.x+nz*a.z<=Math.abs(nx)*14+Math.abs(nz)*710)quad(a,b,y,x,style,id,4,1.25);
+        quad(x,y,apex,apex,roof,5);
       }
       return;
     }
@@ -390,6 +452,7 @@ window.makeParis=function(scene,assets,fx){
     if(near&&n===4&&Math.abs(center.z)<920) courtyard(center,inside[0].distanceTo(inside[1]),inside[1].distanceTo(inside[2]));
     for(let j=0;j<n;j++){
       const a=wall[j],b=wall[(j+1)%n],c=inside[(j+1)%n],d=inside[j];
+      const nx=a.z-b.z,nz=b.x-a.x,pad=Math.abs(nx)*14+Math.abs(nz)*710;
       const width=a.distanceTo(b),lots=near?Math.max(1,Math.round(width/29)):1;
       for(let k=0;k<lots;k++){
         const l=blend(a,b,k/lots),r=blend(a,b,(k+1)/lots),rr=blend(d,c,(k+1)/lots),ll=blend(d,c,k/lots);
@@ -398,8 +461,8 @@ window.makeParis=function(scene,assets,fx){
         const repeat=Math.max(1,Math.round(w/17));
         const texture=near?Math.floor(rand()*4):id;
         const floors=H<16.6?1:1.25;
-        quad(l,r,raise(r,H),raise(l,H),wallTint,texture,repeat,floors);
-        quad(rr,ll,raise(ll,H),raise(rr,H),wallTint,texture,repeat,floors);
+        if(nx*l.x+nz*l.z<=pad)quad(l,r,raise(r,H),raise(l,H),wallTint,texture,repeat,floors);
+        if(nx*ll.x+nz*ll.z>=-pad)quad(rr,ll,raise(ll,H),raise(rr,H),wallTint,texture,repeat,floors);
         const p=blend(l,ll,.15,ridge),q=blend(r,rr,.15,ridge),u=blend(r,rr,.84,ridge),t=blend(l,ll,.84,ridge);
         quad(raise(l,H),raise(r,H),q,p,finish,4,w,1);
         quad(p,q,u,t,finish,4,w,1);
@@ -487,7 +550,7 @@ window.makeParis=function(scene,assets,fx){
         const [p,q,r,t]=points;
         volume([p,q,r],near,false);volume([p,r,t],near,false);road(p,r,9);
       }else volume(points,near,dist>850);
-      if(data.length>119000)flush('Immeubles haussmanniens');
+      if(data.length>119000||i<5&&(j===-8||j===-1||j===7))flush('Immeubles haussmanniens');
     }
     if(i<6||i%3===2)flush('Boulevards de Paris');
   }
@@ -561,6 +624,16 @@ window.makeParis=function(scene,assets,fx){
       base,period,batch:pick(batches)});
   }
   function update(time,camera){
+    culler.update(camera);
+    for(let k=0;k<lifts.length;k++){
+      const f=(time/72+k*.5)%1,up=f<.5?f:1-f;
+      const a=Math.max(0,Math.min(1,(up-.028)/.435));
+      const height=8.7+99*(a*a*(3-2*a));
+      let j=1;while(j<legs.length-1&&legs[j][0]<height)j++;
+      const [y0,o0,i0]=legs[j-1],[y1,o1,i1]=legs[j];
+      const edge=.5*(o0+i0+(o1+i1-o0-i0)*(height-y0)/(y1-y0));
+      lifts[k].position.set(k?-edge:edge,height,Z+edge);
+    }
     for(const [a,b] of batches)a.count=b.count=0;
     for(const c of cars){
       const z=c.base+((c.z+time*11*c.dir)%c.period+c.period)%c.period;
