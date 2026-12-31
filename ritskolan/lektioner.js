@@ -1,5 +1,4 @@
-/* Each original motif has a line study, a palette study and a light study.
-   The same geometry drives the guide, the practice layer and the references. */
+// Drawings and all studies share the same ordered linework.
 (() => {
   'use strict';
   const hints = [
@@ -26,163 +25,42 @@
     'Titta på hur laxen böjer sig över riset.', 'Se hur bladen breder ut sig över bäret.', 'Jämför den stora kärnan med den yttre päronformen.'
   ];
   const subjects=[...window.RitMotiv,...window.newDrawingSubjects];
-  const art=new Map();
-  function load(id) {
-    const n=RitBilder.indexOf(id),k=Math.floor(n/9);
-    if(!art.has(k)){
-      const img=new Image();
-      const p=new Promise((resolve,reject)=>{
-        img.onload=()=>resolve(img);
-        img.onerror=()=>{art.delete(k);reject(new Error('Kunde inte läsa färgbilden.'))};
-      });
-      art.set(k,p);
-      img.src='bilder-'+k+'.webp?v=1';
-    }
-    return art.get(k);
-  }
-  function tile(ctx,img,id){
-    const n=RitBilder.indexOf(id);
-    ctx.drawImage(img,n%3*372,Math.floor(n/3)%3*498,372,498,0,0,372,498);
-  }
   const palms=['Sol','Hav','Bär'];
-  const palettes=[[[68,33,27],[235,112,29],[255,243,156]],[[22,33,74],[31,149,184],[189,250,222]],[[62,24,80],[201,72,151],[255,208,184]]];
-  function createLayer(){
-    const c=document.createElement('canvas');c.width=372;c.height=498;return c;
-  }
-  function bounds(plan){
-    let x1=372,x2=0,y1=498,y2=0;
-    for(const group of plan.stages)for(const path of group)for(const p of path.points){
-      x1=Math.min(x1,p.x);x2=Math.max(x2,p.x);y1=Math.min(y1,p.y);y2=Math.max(y2,p.y);
-    }
-    return {x1,x2,y1,y2,w:x2-x1,h:y2-y1};
-  }
-  function frame(canvas,b,margin=.88){
-    const ctx=canvas.getContext('2d'),n=canvas.width;
-    ctx.resetTransform();ctx.fillStyle='#fff';ctx.fillRect(0,0,n,n);
-    const scale=margin*n/Math.max(b.w,b.h);
-    ctx.setTransform(scale,0,0,scale,n/2-(b.x1+b.w/2)*scale,n/2-(b.y1+b.h/2)*scale);
-    ctx.lineJoin=ctx.lineCap='round';
-    return ctx;
-  }
-  function strokes(ctx,plan,index,progress=1,highlight=true){
-    let tip;
-    for(let k=0;k<=Math.min(index,3);k++){
-      const group=plan.stages[k],active=k===index;
-      let budget=group.reduce((sum,p)=>sum+p.length+21,0)*(active?progress:1);
-      ctx.strokeStyle=active&&highlight?'#0068bf':'#223749';
-      ctx.lineWidth=[3.35,2.7,2.25,1.9][k];
-      for(const path of group){
-        if(budget<=0)break;
-        ctx.beginPath();
-        tip=plan.tracePath(ctx,path,Math.min(path.length,budget));
-        ctx.stroke();
-        budget-=path.length+21;
-      }
-    }
-    if(tip&&progress<1&&highlight){
-      ctx.beginPath();ctx.arc(tip.x,tip.y,6,0,2*Math.PI);
-      ctx.fillStyle='#ffae3c';ctx.fill();ctx.strokeStyle='#60351b';ctx.lineWidth=1.6;ctx.stroke();
-    }
-  }
-  // Compute a few reusable value layers once when the pupil changes palette or light.
-  function study(source,style,b,choice,contrast,phase){
-    const canvas=createLayer(),ctx=canvas.getContext('2d'),pixels=ctx.createImageData(372,498),dst=pixels.data;
-    const pal=palettes[choice];
-    for(let i=0;i<dst.length;i+=4){
-      if(!source[i+3])continue;
-      const x=((i/4%372)-b.x1)/b.w,y=(Math.floor(i/1488)-b.y1)/b.h;
-      const lum=(source[i]*.26+source[i+1]*.62+source[i+2]*.12)/255;
-      const light=(choice===0?1-x:x)*.68+(1-y)*.32;
-      dst[i+3]=source[i+3];
-      if(style==='farg'){
-        const v=phase===1?.79:phase===2?(lum<.36?.18:lum<.7?.54:.86):lum;
-        const j=v<.5?0:1, t=v*2-j;
-        for(let c=0;c<3;c++)dst[i+c]=pal[j][c]*(1-t)+pal[j+1][c]*t;
-      }else{
-        const shade=phase===1?(light>.56?.92:.62):phase===2?(light>.66?.92:light>.38?.65:.32):.51+(light-.5)*(contrast?1.12:.72)+(lum-.5)*.64;
-        dst[i]=shade*244;dst[i+1]=shade*250;dst[i+2]=shade*248+6;
-      }
-    }
-    ctx.putImageData(pixels,0,0);return canvas;
-  }
-  function sun(ctx,b,side){
-    const x=side?b.x2:b.x1,y=b.y1-18;
-    ctx.save();ctx.translate(x,y);ctx.strokeStyle='#b8730c';ctx.lineWidth=2.5;
-    ctx.beginPath();ctx.arc(0,0,9,0,2*Math.PI);ctx.fillStyle='#ffd151';ctx.fill();ctx.stroke();
-    for(let i=0;i<8;i++){ctx.rotate(Math.PI/4);ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(17,0);ctx.stroke()}
-    ctx.restore();
-  }
+
   async function prepare(lesson){
-    const {id,track}=lesson;
-    if(!track)return lesson.paint;
-    const plan=readDrawingPlan(id),b=bounds(plan),pic=createLayer(),pctx=pic.getContext('2d');
-    tile(pctx,await load(id),id);
-    const original=pctx.getImageData(0,0,372,498).data;
-    const layers=new Map();
-    function layer(n,choices){
-      const choice=choices[1]||0,contrast=choices[3]||0;
-      const key=[n,choice,contrast].join('-');
-      if(!layers.has(key))layers.set(key,study(original,track,b,choice,contrast,n));
-      return layers.get(key);
-    }
-    return function(canvas,index,progress,choices){
-      const ctx=frame(canvas,b,track==='ljus'?.76:.88);
-      if(track==='rita'&&index<4){strokes(ctx,plan,index,progress);return}
-      if(track!=='rita'&&index===0){
-        const t=progress*4,band=Math.min(3,Math.floor(t));
-        strokes(ctx,plan,band,t-band);return;
-      }
-      if(track==='ljus')sun(ctx,b,choices[1]);
-      if(track==='rita'||index===1)strokes(ctx,plan,3,1,false);
-      else ctx.drawImage(layer(index-1,choices),0,0);
-      ctx.save();
-      const left=b.x1-4,top=b.y1-4,width=b.w+8,height=b.h+8;
-      ctx.beginPath();
-      if(track==='ljus')ctx.rect(choices[1]?left+width*(1-progress):left,top,width*progress,height);
-      else ctx.rect(left,top,width,height*progress);
-      ctx.clip();
-      ctx.drawImage(track==='rita'?pic:layer(index,choices),0,0);
-      ctx.restore();
-      if(track!=='rita'){
-        ctx.globalAlpha=index===3?.34:.76;
-        strokes(ctx,plan,3,1,false);ctx.globalAlpha=1;
-      }
-    };
+    return lesson.track?RitLinjer.prepare(lesson.id,lesson.track):lesson.paint;
   }
   const library=subjects.map((a,i)=>{
     const hint=hints[i],name=a.name.toLocaleLowerCase('sv'),level=['','Lätt','Medel','Svårt'].indexOf(a.difficulty);
     const shared={id:a.id,title:a.name,category:a.subjectKind||'Djur',hint};
-    const drawing={...shared,level,track:'rita',steps:[
-      {title:'Börja med formen',text:'Rita '+a.article+' '+name+' med lätta streck. Följ den blå linjen och lämna luft runt bilden.'},
-      {title:'Hitta de mindre formerna',text:hint+' Fortsätt med de blå strecken.'},
-      {title:'Titta nära',text:'Välj en av de nya blå linjerna. Var börjar den? Rita ett streck i taget, från stort till smått.'},
-      {title:'Lägg till detaljer',text:'Gör de sista små strecken med lätt hand. Vilken detalj vill du lägga till själv?'},
-      {title:'Ge bilden färg',text:'Börja med den ljusaste färgen. Lägg på flera tunna lager och spara några vita blänk.'}
+    const lineSteps=RitLinjer.plans.get(a.id);
+    if(!lineSteps)throw new Error('Ritsteg saknas: '+a.id);
+    const drawing={...shared,level,track:'rita',version:2,steps:[
+      ...lineSteps.map(({title,text},index)=>({title,text,get duration(){return Math.max(1750,RitLinjer.compile(a.id).times[index])}})),
+      {title:'Färglägg bilden',text:'Nu är alla linjer klara. Färglägg din teckning med dina favoritfärger. Titta på färgerna i exemplet om du vill.',duration:3800}
     ]};
     const color={...shared,level:Math.max(2,level),track:'farg',steps:[
-      {title:'Gör en lätt skiss',text:'Rita av konturerna eller använd din teckning av '+a.article+' '+name+'. '+hint,duration:11500},
+      {title:'Ta fram din teckning',text:'Rita först motivet i övningen Rita eller använd din färdiga linjeteckning. Alla konturer ska vara klara innan vi börjar färglägga.',duration:1000},
       {title:'Välj din färgskala',choices:palms,text:s=>['Prova solens varma färger. Börja med ljusgult.','Prova havets kalla färger. Börja med ljus turkos.','Prova bärens rosa och lila färger. Börja med blekrosa.'][s[1]||0]+' Måla ett tunt lager.'},
       {title:'Hitta tre nyanser',text:s=>'Låt de ljusa partierna vara kvar. Fyll i mellantonen med '+['orange','blått','rosa'][s[1]||0]+' och välj en mörk färg för de små detaljerna.'},
       {title:'Mjuka upp kanterna',text:'Prova korta streck där två nyanser möts. Tryck lite lättare nära det ljusa och låt färgerna smälta ihop.'}
     ]};
     const shadow={...shared,level:level===3?4:3,track:'ljus',steps:[
-      {title:'Hitta formen',text:'Skissa med svag blyerts eller använd din teckning av '+a.article+' '+name+'. '+hint,duration:11500},
+      {title:'Ta fram linjeteckningen',text:'Använd din färdiga teckning från övningen Rita. Titta på kroppens form innan du börjar skugga.',duration:1000},
       {title:'Varifrån lyser solen?',choices:['Vänster','Höger'],text:s=>'Solen är uppe till '+(s[1]?'höger':'vänster')+'. Låt den sidan vara ljus. Skugga försiktigt på andra sidan.'},
       {title:'Skilj ljust från mörkt',text:'Dela bilden i tre toner. Låt det ljusa vara vitt, dra tunna streck i mitten och tätare streck i skuggan.'},
       {title:'Skapa djup',choices:['Mjukt ljus','Starkt ljus'],text:s=>s[3]?'Gör skuggan tydligare med ett lager korsande streck. Sudda fram ett ljust blänk mot solen.':'Bygg upp skuggan i tunna lager. Låt den långsamt övergå i ljus med allt svagare streck.'}
     ]};
     return [drawing,color,shadow];
   });
+
   async function cover(canvas,lesson){
     if(!lesson.track){lesson.paint(canvas,lesson.steps.length-1,1,lesson.steps.map(()=>0));return}
-    const img=await load(lesson.id);
-    const b=bounds(readDrawingPlan(lesson.id));
-    const ctx=frame(canvas,b,.9);
-    tile(ctx,img,lesson.id);
+    const draw=RitLinjer.prepare(lesson.id,'rita');
+    draw(canvas,RitLinjer.plans.get(lesson.id).length,1,[]);
   }
   function outline(canvas,id){
-    const plan=readDrawingPlan(id);
-    strokes(frame(canvas,bounds(plan)),plan,3,1,false);
+    RitLinjer.prepare(id,'rita')(canvas,RitLinjer.plans.get(id).length-1,1,[]);
   }
   window.RitLektioner={prepare,cover,outline,library};
 })();

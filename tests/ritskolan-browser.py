@@ -20,7 +20,8 @@ def check_art(page):
     data=page.evaluate("""async()=>{
       const rows=RitLektioner.library;
       if(rows.length!==63 || new Set(rows.map(g=>g[0].id)).size!==63 ||
-        rows.some(g=>!drawingLinePlans[g[0].id] || !RitBilder.includes(g[0].id)))throw Error('Missing artwork');
+        rows.some(g=>!RitLinjer.plans.has(g[0].id) || g[0].steps.length<9 ||
+          g[0].steps.at(-1).title!=='Färglägg bilden'))throw Error('Missing artwork or drawing steps');
       const list=[...RitKurs,...rows.flat()];
       const canvas=document.createElement('canvas');
       canvas.width=canvas.height=192;
@@ -43,7 +44,40 @@ def check_art(page):
       return result
     }""")
     print(data,flush=True)
-    assert data['modules']>=201 and data['steps']>=892
+    assert data['modules']>=201 and data['steps']>=1200
+
+def check_linework(page):
+    # Before colour starts the complete linework must be pixel-identical
+    # to the drawing at the end of the last line step. Every step must
+    # actually add visible details and never erase previous major contours.
+    report=page.evaluate("""()=>{
+      const c=document.createElement('canvas');c.width=c.height=320;
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      const pix=()=>ctx.getImageData(0,0,320,320).data;
+      const dark=(p,i)=>p[i]+p[i+1]+p[i+2]<410;
+      let total=0,min=Infinity,max=0;
+      for(const [id,steps] of RitLinjer.plans){
+        const paint=RitLinjer.prepare(id,'rita'),n=steps.length;
+        let prev;
+        for(let i=0;i<n;i++){
+          paint(c,i,.65,[]);paint(c,i,1,[]);
+          const after=pix();
+          let plus=0,erased=0;
+          for(let j=0;j<after.length;j+=4){
+            if(dark(after,j)&&(!prev||!dark(prev,j)))plus++;
+            if(prev&&dark(prev,j)&&!dark(after,j))erased++;
+          }
+          if(plus<30||erased>45)throw Error(id+' step '+i+' '+plus+' new, '+erased+' erased');
+          prev=after;
+        }
+        paint(c,n,0,[]);const zero=pix();
+        if(prev.some((v,i)=>v!==zero[i]))throw Error(id+' linework changed at colour start');
+        total+=n+1;min=Math.min(min,n+1);max=Math.max(max,n+1);
+      }
+      return {total,min,max,count:RitLinjer.plans.size};
+    }""")
+    print(report,flush=True)
+    assert report['count']==63 and report['min']>=10 and report['total']==950
 
 def check_page(br,theme,w,h):
     p=br.new_page(viewport={'width':w,'height':h},has_touch=w<500,reduced_motion='reduce')
@@ -56,7 +90,9 @@ def check_page(br,theme,w,h):
     assert p.locator('#cards a').count()==75
     assert p.locator('html').get_attribute('data-tema')==theme
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
-    if w==390 and theme=='standard':check_art(p)
+    if w==390 and theme=='standard':
+        check_art(p)
+        check_linework(p)
     p.fill('#query','Katt')
     assert p.locator('#cards a').count()==2
     p.click('[data-id=kurs-katt]')

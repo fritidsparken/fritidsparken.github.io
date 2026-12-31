@@ -20,17 +20,20 @@
     }
     ritTema(); addEventListener('pageshow',ritTema);
   </script>
-  <link rel="stylesheet" href="ritskolan.css?v=1">
+  <link rel="stylesheet" href="ritskolan.css?v=2">
   <link rel="stylesheet" href="studio.css?v=1">
   <script defer src="motiv.js?v=20261230-1"></script>
   <script defer src="/js/drawing-new-100.js?v=pluggparken-20261228-2"></script>
-  <script defer src="/js/drawing-line-plans.js?v=detaljer-och-fargfalt-20261206"></script>
-  <script defer src="/js/drawing-reference-animation.js?v=20261230-1"></script>
-  <script defer src="bilder.js?v=1"></script>
-  <script defer src="lektioner.js?v=1"></script>
+  <script defer src="linjer.js?v=20261231-2"></script>
+  <script defer src="linjer-a.js?v=20261231-2"></script>
+  <script defer src="linjer-b.js?v=20261231-2"></script>
+  <script defer src="linjer-c.js?v=20261231-2"></script>
+  <script defer src="linjer-d.js?v=20261231-2"></script>
+  <script defer src="lektioner.js?v=20261231-2"></script>
+  <script defer src="rost.js?v=20261231-2"></script>
   <script defer src="kurs.js?v=1"></script>
   <script defer src="studio.js?v=1"></script>
-  <script defer src="ritskolan.js?v=1"></script>
+  <script defer src="ritskolan.js?v=2"></script>
   <script defer src="/js/visitor-time.js?v=ritskolan-20261230-1"></script>
   <script defer src="/js/activity-ranking.js?v=ritskolan-20261230-1"></script>
 </head>
@@ -103,9 +106,10 @@
           <div id="timeline" aria-hidden="true"><div></div></div>
         </div>
         <section id="instructions" aria-label="Instruktioner">
-          <div class="step-top"><span id="counter"></span><button class="btn quiet" id="voice" aria-pressed="false"><i data-icon="sound"></i>Lyssna</button></div>
+          <div class="step-top"><span id="counter"></span><button class="btn quiet" id="voice" title="Lyssna på inspelat ritstöd" aria-pressed="false"><i data-icon="sound"></i>Lyssna</button></div>
           <div id="dots" aria-label="Gå till ritsteg" role="group"></div>
           <div id="words" aria-live="polite"><h2 id="task"></h2><p id="tip"></p></div>
+          <button class="btn quiet" type="button" id="read-all" aria-pressed="false" hidden>Läs hela instruktionen</button>
           <div id="choices" role="group" aria-label="Välj din variant"></div>
           <div class="moves"><button id="prev" class="btn"><i data-icon="left"></i>Bakåt</button><button id="next" class="btn cta"><span>Nästa</span><i data-icon="right"></i></button></div>
         </section>

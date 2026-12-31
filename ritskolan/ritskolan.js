@@ -19,7 +19,7 @@
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[key]+'"/></svg>';
   }
   document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
-  if(!window.RitKurs||!window.RitLektioner||!window.RitStudio||!window.readDrawingPlan){
+  if(!window.RitKurs||!window.RitLektioner||!window.RitStudio||!window.RitLinjer){
     $('load-error').hidden=false;$('home').hidden=true;return;
   }
   const groups=[...RitKurs.map(a=>[a]),...RitLektioner.library];
@@ -47,7 +47,7 @@
   const saved=load(),done=new Set((Array.isArray(saved.done)?saved.done:[]).filter(k=>dictionary.has(k)));
   let resume=saved.resume,pace=[.5,.75,1,1.5,2].includes(saved.pace)?saved.pace:1;
   let category='Alla',current=null,step=0,mode='paper',picks=[],pad=null,paint=null,loadToken=0;
-  let scroll=0,animation=0,playing=false,progress=0,previousTime=0,voiceOn=false,utterance=null;
+  let scroll=0,animation=0,playing=false,progress=0,previousTime=0,voiceOn=false,utterance=null,voiceToken=0;
   const compact=matchMedia('(max-width:700px) and (orientation:portrait)');
   function focusPad(){
     if(mode==='screen'&&compact.matches){
@@ -76,7 +76,7 @@
   function resumable(){return resume && dictionary.get(resume.key)}
   function remember(){
     if(!current)return;
-    resume={key:key(current),step,picks:[...picks]};
+    resume={key:key(current),step,picks:[...picks],version:current.version||1};
     save();
   }
   function fillCover(canvas,l){
@@ -139,31 +139,45 @@
   $('gallery').onclick=()=>{pause();silence();RitStudio.gallery()};
   $('camera').onclick=()=>{pause();silence();RitStudio.photo({title:current.title,notice})};
   function silence(){
+    voiceToken++;
     const talking=!!utterance;
     utterance=null;
     if(speech&&talking)speech.cancel();
+    window.RitRost?.stop();
+    $('read-all').setAttribute('aria-pressed','false');
   }
   function voiceState(on){
     voiceOn=on;
     $('voice').setAttribute('aria-pressed',String(on));
     $('voice').innerHTML=icon('sound')+(on?'Stäng av':'Lyssna');
+    $('read-all').hidden=!on;
+  }
+  function readAll(){
+    silence();
+    const unavailable=()=>{notice('Ingen svensk enhetsröst kunde starta. Du kan läsa instruktionen vid bilden.');$('read-all').setAttribute('aria-pressed','false')};
+    if(!speech||!window.SpeechSynthesisUtterance)return unavailable();
+    const voices=speech.getVoices(),swedish=voices.filter(v=>/^sv($|[-_])/i.test(v.lang));
+    if(voices.length&&!swedish.length)return unavailable();
+    const u=new SpeechSynthesisUtterance($('tip').textContent);
+    u.lang='sv-SE';u.rate=.88;u.pitch=1;
+    const rank=v=>/premium|enhanced|neural|natural|siri|online/i.test(v.name)?4:/compact/i.test(v.name)?0:2;
+    if(swedish.length)u.voice=swedish.slice().sort((a,b)=>rank(b)-rank(a))[0];
+    u.onerror=e=>{if(utterance===u&&!['interrupted','canceled'].includes(e.error))unavailable()};
+    u.onend=()=>{if(utterance===u){utterance=null;$('read-all').setAttribute('aria-pressed','false')}};
+    utterance=u;
+    $('read-all').setAttribute('aria-pressed','true');
+    try{speech.speak(u)}catch{unavailable()}
   }
   function speak(){
     silence();
     if(!voiceOn)return;
-    const unavailable=()=>{voiceState(false);notice('Ingen svensk röst kunde starta. Du kan läsa varje steg vid bilden.')};
-    if(!speech||!window.SpeechSynthesisUtterance)return unavailable();
-    const voices=speech.getVoices(),swedish=voices.filter(v=>/^sv($|[-_])/i.test(v.lang));
-    if(voices.length&&!swedish.length)return unavailable();
-    const u=new SpeechSynthesisUtterance('Steg '+(step+1)+'. '+$('task').textContent+'. '+$('tip').textContent);
-    u.lang='sv-SE';u.rate=.88;u.pitch=1;
-    if(swedish.length)u.voice=swedish.find(v=>v.localService)||swedish[0];
-    u.onerror=e=>{if(utterance===u&&!['interrupted','canceled'].includes(e.error))unavailable()};
-    u.onend=()=>{if(utterance===u)utterance=null};
-    utterance=u;
-    try{speech.speak(u)}catch{unavailable()}
+    const token=++voiceToken;
+    const title=$('task').textContent,text=$('tip').textContent;
+    RitRost.play({title,text,track:current.track,index:step,last:step===current.steps.length-1})
+      .catch(()=>{if(current&&voiceOn&&token===voiceToken)notice('Röstklippet gick inte att spela. Läs steget eller välj Läs hela instruktionen.')});
   }
-  $('voice').onclick=()=>{voiceState(!voiceOn);speak()};
+  $('voice').onclick=()=>{voiceState(!voiceOn);if(voiceOn)RitRost.unlock();speak()};
+  $('read-all').onclick=()=>{if(utterance)silence();else readAll()};
   function toggleLabel(){
     $('toggle').setAttribute('aria-label',playing?'Pausa':progress>=1?'Spela från början':'Spela');
     $('toggle').innerHTML=icon(playing?'pause':'play');
@@ -205,7 +219,7 @@
     $('counter').textContent='Steg '+(step+1)+' av '+current.steps.length;
     $('prev').disabled=step===0;
     $('next').innerHTML=last?'Klar '+icon('check'):'Nästa '+icon('right');
-    $('dots').replaceChildren();$('choices').replaceChildren();
+    $('dots').replaceChildren();$('dots').dataset.many=String(current.steps.length>8);$('choices').replaceChildren();
     current.steps.forEach((s,i)=>{
       const b=button($('dots'),String(i+1),()=>setStep(i));
       b.setAttribute('aria-label','Steg '+(i+1)+', '+s.title);
@@ -341,7 +355,7 @@
     else {clear();if(mode==='class')mode=beforeClass}
     current=l;
     if(push)history[same?'replaceState':'pushState'](null,'',link(l));
-    const continuation=resumable()===l;
+    const continuation=resumable()===l && (resume.version||1)===(l.version||1);
     step=continuation&&Number.isInteger(resume.step)&&l.steps[resume.step]?resume.step:0;
     picks=l.steps.map((s,i)=>continuation&&s.choices?.[resume.picks?.[i]]?Number(resume.picks[i]):0);
     $('home').hidden=true;$('lesson').hidden=false;
