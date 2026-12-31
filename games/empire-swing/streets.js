@@ -130,7 +130,14 @@ window.makeStreets = function makeStreets(scene,relief,fx) {
         p.push(a,-.048,b);uv.push(.5+(a+dx)/124,.5-(b+dz)/92);
       }
     }
-    patch(-3200,-3200,3200,-177.5); patch(-3200,177.5,3200,3200);
+    // Subdivide close to the camera. A single 6.4 km triangle loses
+    // enough precision to obscure the landing ring at oblique angles.
+    const side=[-3200,-850,-248,-124,-24,24,124,248,850,3200];
+    const avenue=[177.5,210,270,330,390,450,510,570,630,690,850,1500,3200];
+    for(let i=1;i<side.length;i++)for(let j=1;j<avenue.length;j++){
+      patch(side[i-1],avenue[j-1],side[i],avenue[j]);
+      patch(side[i-1],-avenue[j],side[i],-avenue[j-1]);
+    }
     patch(-3200,-177.5,-114,177.5);patch(114,-177.5,3200,177.5);
     for(const z of [-177.5,174]) {
       patch(-114,z,-13,z+3.5);patch(-13,z,13,z+3.5,32);patch(13,z,114,z+3.5);
@@ -162,114 +169,7 @@ window.makeStreets = function makeStreets(scene,relief,fx) {
     road.name="Asfalt, trottoarer och övergångsställen";
     root.add(road);
   }
-  // Small low-poly meshes share one material. All dimensions in metres.
-  class Model {
-    constructor(){ this.p=[];this.c=[];this.ink=new T.Color() }
-    tri(a,b,c,col) {
-      this.p.push(...a,...b,...c);
-      const {r,g,b:blue}=this.ink.set(col);
-      this.c.push(r,g,blue,r,g,blue,r,g,blue);
-    }
-    quad(a,b,c,d,col) {this.tri(a,b,d,col);this.tri(b,c,d,col)}
-    box(x,y,z,w,h,d,col) {
-      const l=x-w*.5,r=x+w*.5,b=y-h*.5,t=y+h*.5,n=z-d*.5,f=z+d*.5;
-      this.quad([l,t,n],[l,t,f],[r,t,f],[r,t,n],col);
-      this.quad([l,b,f],[r,b,f],[r,t,f],[l,t,f],col);
-      this.quad([r,b,n],[l,b,n],[l,t,n],[r,t,n],col);
-      this.quad([l,b,n],[l,b,f],[l,t,f],[l,t,n],col);
-      this.quad([r,b,f],[r,b,n],[r,t,n],[r,t,f],col);
-    }
-    loft(y,w,n,f,b,col,cap) {
-      const ring=[[-w,y,n+b],[-w,y,f-b],[b-w,y,f],[w-b,y,f],[w,y,f-b],[w,y,n+b],[w-b,y,n],[b-w,y,n]];
-      if(this.last && col) for(let j=0;j<8;j++){
-        const k=(j+1)%8;
-        this.quad(this.last[j],this.last[k],ring[k],ring[j],Array.isArray(col)?col[j]:col);
-      }
-      if(cap)for(let j=1;j<7;j++)this.tri(ring[0],ring[j],ring[j+1],cap);
-      this.last=ring;
-    }
-    geometry(){
-      const g=new T.BufferGeometry();
-      g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
-      g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
-      g.computeVertexNormals();return g;
-    }
-  }
-  const enamel=new T.MeshPhongMaterial({vertexColors:true,shininess:29,specular:0x372c29});
-  enamel.onBeforeCompile=shader=>{
-    shader.uniforms.streetDusk=fx.dusk||{value:.14};
-    shader.fragmentShader='uniform float streetDusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float whiteLamp=step(.995,vColor.r)*step(.81,vColor.g)*step(.5,vColor.b);
-      float tailLamp=step(.82,vColor.r)*(1.-step(.05,vColor.g));
-      outgoingLight+=(whiteLamp*vec3(1.,.64,.3)+tailLamp*vec3(1.,.044,.01))*(.2+streetDusk*2.7);
-      #include <opaque_fragment>
-    `);
-  };
-  const black=0x20202a, glass=0x273345, wind=0x4d637a;
-  function band(g,x0,x1,y0,y1,z,c) {
-    const s=z<0?-1:1;
-    g.quad([s*x0,y0,z],[s*x1,y0,z],[s*x1,y1,z],[s*x0,y1,z],c)
-  }
-  function car(paint,type) {
-    const g=new Model(), van=type==='bus', tall=type==='suv'||type==='taxi', cab=type==='taxi';
-    const w=van?1.18:.93, d=van?4.5:2.31;
-    g.loft(.005,w+.27,-d-.22,d+.22,.47,null,0x211d29);
-    g.last=null;
-    if(van) {
-      g.box(0,1.63,0,2.38,2.82,9,paint);
-      for(const s of [-1,1]) {
-        const x=s*1.193;
-        g.quad([x,.92,4.45*s],[x,.92,-4.45*s],[x,1.2,-4.45*s],[x,1.2,4.45*s],0x246296);
-        for(let l=-4.25;l<4;l+=1.46)g.quad([x,1.38,(l+1.37)*s],[x,1.38,l*s],[x,2.7,l*s],[x,2.7,(l+1.37)*s],glass);
-        band(g,-1.12,1.12,1.12,2.83,s*4.51,s===1?wind:glass);
-      }
-      g.box(0,3.16,-.98,1.82,.3,4.1,0xc0c0b9);
-      g.box(0,3.32,-1.34,1.56,.04,1.52,0x565960);
-      g.box(0,3.11,2.81,1.12,.14,.95,0xb5b3b0);
-    } else {
-      const h=tall?1.64:1.41, back=tall?-2.13:-1.73;
-      g.loft(.14,.87,-2.16,2.22,.19);
-      g.loft(.38,.947,-2.29,2.32,.19,black);
-      g.loft(.85,.94,-2.24,2.24,.25,paint,paint);
-      g.last=null;
-      g.loft(.845,.93,back,1.29,.17);
-      g.loft(h,.748,tall?-1.81:-1.1,tall?.49:.38,.18,[glass,wind,wind,wind,glass,glass,0x344354,glass]);
-      g.loft(h+.065,.698,tall?-1.74:-1.01,tall?.44:.3,.13,paint,paint);
-      for(const s of [-1,1]) {
-        g.quad([s*.937,.85,-.21*s],[s*.937,.85,-.39*s],[s*.752,h,-.39*s],[s*.752,h,-.21*s],black);
-        // Dark tyres read as wheel arches at oblique angles.
-        for(const z of [-1.47,1.42])g.quad([s*.95,.04,z+s*.343],[s*.95,.04,z-s*.343],[s*.95,.51,z-s*.297],[s*.95,.51,z+s*.297],0x14151a);
-      }
-      if(cab) {
-        g.box(0,h+.25,-.64,.56,.39,1.01,0x27303a);
-        g.box(0,h+.315,-.64,.588,.29,.95,0xffefc6);
-        for(const s of [-1,1])g.quad([s*.944,.416,.7*s],[s*.944,.416,-.75*s],[s*.944,.628,-.75*s],[s*.944,.628,.7*s],black)
-      }
-      band(g,-.43,.43,.43,.72,2.317,black);
-    }
-    for(const s of [-1,1]) {
-      const e=s*w;
-      band(g,e*.51-w*.14,e*.51+w*.14,.55,.72,d+.014,0xfff0cf);
-      band(g,e*.53-w*.15,e*.53+w*.15,.54,.79,-d-.014,0xf33321);
-    }
-    return g.geometry();
-  }
-  // Distant models keep roofs, windshields and kerb shadows without fine facets.
-  function distantCar(paint,type) {
-    const g=new Model(), van=type==='bus', tall=type==='suv'||type==='taxi';
-    const w=van?1.18:.93, d=van?4.5:2.31;
-    const ring=(y,x,z0,z1)=>[[-x,y,z0],[-x,y,z1],[x,y,z1],[x,y,z0]];
-    const sides=(a,b,c)=>{for(let i=0;i<4;i++){const j=(i+1)%4;g.quad(a[i],a[j],b[j],b[i],c)}};
-    g.quad(...ring(.005,w+.19,-d-.22,d+.22),0x241d29);
-    const mid=ring(van?1.15:.82,w,-d,d);
-    sides(ring(.13,w,-d,d),mid,paint);
-    g.quad(...mid,paint);
-    const roof=van?ring(2.98,1.15,-4.45,4.45):ring(tall?1.62:1.43,.74,tall?-1.77:-1.06,.39);
-    sides(van?mid:ring(.82,.92,tall?-2.17:-1.7,1.28),roof,0x354153);
-    g.quad(...roof,paint);
-    if(type==='taxi')g.quad(...ring(1.86,.28,-1.13,-.17),0xffedc6);
-    return g.geometry();
-  }
+  const {Model,enamel,black,car,distantCar}=makeStreetModels(fx);
   const bodies=[
     [0xffb019,'taxi'],[0xe4e1dd,'sedan'],[0x393747,'suv'],[0x8c979d,'sedan'],
     [0x1d2c49,'sedan'],[0xa2362b,'sedan'],[0xe9ebea,'bus']
@@ -433,4 +333,129 @@ window.makeStreets = function makeStreets(scene,relief,fx) {
   }
   animate(0);
   return animate;
+};
+
+// Both cities use the same car silhouette, window, tyre and lighting meshes.
+window.makeStreetModels=function(fx){
+  const T=THREE;
+  // Small low-poly meshes share one material. All dimensions in metres.
+  class Model {
+    constructor(){ this.p=[];this.c=[];this.ink=new T.Color() }
+    tri(a,b,c,col) {
+      this.p.push(...a,...b,...c);
+      const {r,g,b:blue}=this.ink.set(col);
+      this.c.push(r,g,blue,r,g,blue,r,g,blue);
+    }
+    quad(a,b,c,d,col) {this.tri(a,b,d,col);this.tri(b,c,d,col)}
+    box(x,y,z,w,h,d,col) {
+      const l=x-w*.5,r=x+w*.5,b=y-h*.5,t=y+h*.5,n=z-d*.5,f=z+d*.5;
+      this.quad([l,t,n],[l,t,f],[r,t,f],[r,t,n],col);
+      this.quad([l,b,f],[r,b,f],[r,t,f],[l,t,f],col);
+      this.quad([r,b,n],[l,b,n],[l,t,n],[r,t,n],col);
+      this.quad([l,b,n],[l,b,f],[l,t,f],[l,t,n],col);
+      this.quad([r,b,f],[r,b,n],[r,t,n],[r,t,f],col);
+    }
+    loft(y,w,n,f,b,col,cap) {
+      const ring=[[-w,y,n+b],[-w,y,f-b],[b-w,y,f],[w-b,y,f],[w,y,f-b],[w,y,n+b],[w-b,y,n],[b-w,y,n]];
+      if(this.last && col) for(let j=0;j<8;j++){
+        const k=(j+1)%8;
+        this.quad(this.last[j],this.last[k],ring[k],ring[j],Array.isArray(col)?col[j]:col);
+      }
+      if(cap)for(let j=1;j<7;j++)this.tri(ring[0],ring[j],ring[j+1],cap);
+      this.last=ring;
+    }
+    geometry(){
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
+      g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
+      g.computeVertexNormals();return g;
+    }
+  }
+  const enamel=new T.MeshPhongMaterial({vertexColors:true,shininess:29,specular:0x372c29});
+  enamel.onBeforeCompile=shader=>{
+    shader.uniforms.streetDusk=fx.dusk||{value:.14};
+    shader.fragmentShader='uniform float streetDusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float whiteLamp=step(.995,vColor.r)*step(.81,vColor.g)*step(.5,vColor.b);
+      float tailLamp=step(.82,vColor.r)*(1.-step(.05,vColor.g));
+      outgoingLight+=(whiteLamp*vec3(1.,.64,.3)+tailLamp*vec3(1.,.044,.01))*(.2+streetDusk*2.7);
+      #include <opaque_fragment>
+    `);
+  };
+  const black=0x20202a, glass=0x273345, wind=0x4d637a;
+  function band(g,x0,x1,y0,y1,z,c) {
+    const s=z<0?-1:1;
+    g.quad([s*x0,y0,z],[s*x1,y0,z],[s*x1,y1,z],[s*x0,y1,z],c)
+  }
+  function car(paint,type) {
+    const g=new Model(), van=type==='bus', tall=type==='suv'||type==='taxi', cab=type==='taxi';
+    const w=van?1.18:.93, d=van?4.5:2.31;
+    g.loft(.005,w+.27,-d-.22,d+.22,.47,null,0x211d29);
+    g.last=null;
+    if(van) {
+      g.box(0,1.63,0,2.38,2.82,9,paint);
+      for(const s of [-1,1]) {
+        const x=s*1.193;
+        g.quad([x,.92,4.45*s],[x,.92,-4.45*s],[x,1.2,-4.45*s],[x,1.2,4.45*s],0x246296);
+        for(let l=-4.25;l<4;l+=1.46)g.quad([x,1.38,(l+1.37)*s],[x,1.38,l*s],[x,2.7,l*s],[x,2.7,(l+1.37)*s],glass);
+        band(g,-1.12,1.12,1.12,2.83,s*4.51,s===1?wind:glass);
+      }
+      g.box(0,3.16,-.98,1.82,.3,4.1,0xc0c0b9);
+      g.box(0,3.32,-1.34,1.56,.04,1.52,0x565960);
+      g.box(0,3.11,2.81,1.12,.14,.95,0xb5b3b0);
+    } else {
+      const h=tall?1.64:1.41, back=tall?-2.13:-1.73;
+      g.loft(.14,.87,-2.16,2.22,.19);
+      g.loft(.38,.947,-2.29,2.32,.19,black);
+      g.loft(.85,.94,-2.24,2.24,.25,paint,paint);
+      g.last=null;
+      g.loft(.845,.93,back,1.29,.17);
+      g.loft(h,.748,tall?-1.81:-1.1,tall?.49:.38,.18,[glass,wind,wind,wind,glass,glass,0x344354,glass]);
+      g.loft(h+.065,.698,tall?-1.74:-1.01,tall?.44:.3,.13,paint,paint);
+      for(const s of [-1,1]) {
+        g.quad([s*.937,.85,-.21*s],[s*.937,.85,-.39*s],[s*.752,h,-.39*s],[s*.752,h,-.21*s],black);
+        // Wheel arch, tyre, alloy rim and centre cap in the same car mesh.
+        for(const z of [-1.47,1.42]){
+          const radial=(r,x,i)=>[s*x,.305+Math.sin(i*s*Math.PI/6)*r,z+Math.cos(i*s*Math.PI/6)*r];
+          for(let i=0;i<12;i++){
+            const a=radial(.316,.956,i),b=radial(.316,.956,i+1);
+            const c=radial(.19,.971,i),d=radial(.19,.971,i+1);
+            g.quad(b,a,c,d,0x15151b);
+            g.tri(d,c,[s*.98,.305,z],i%2?0xa9a8a6:0x555559);
+          }
+        }
+        g.box(s*.965,1.025,.795,.195,.114,.26,paint);
+        g.box(s*.946,.77,.14,.016,.046,.195,0xbcc4cd);
+        g.box(s*.946,.77,-.986,.016,.046,.195,0xbcc4cd);
+      }
+      if(cab) {
+        g.box(0,h+.25,-.64,.56,.39,1.01,0x27303a);
+        g.box(0,h+.315,-.64,.588,.29,.95,0xffefc6);
+        for(const s of [-1,1])g.quad([s*.944,.416,.7*s],[s*.944,.416,-.75*s],[s*.944,.628,-.75*s],[s*.944,.628,.7*s],black)
+      }
+      band(g,-.43,.43,.43,.72,2.317,black);
+    }
+    for(const s of [-1,1]) {
+      const e=s*w;
+      band(g,e*.51-w*.14,e*.51+w*.14,.55,.72,d+.014,0xfff0cf);
+      band(g,e*.53-w*.15,e*.53+w*.15,.54,.79,-d-.014,0xf33321);
+    }
+    return g.geometry();
+  }
+  // Distant models keep roofs, windshields and kerb shadows without fine facets.
+  function distantCar(paint,type) {
+    const g=new Model(), van=type==='bus', tall=type==='suv'||type==='taxi';
+    const w=van?1.18:.93, d=van?4.5:2.31;
+    const ring=(y,x,z0,z1)=>[[-x,y,z0],[-x,y,z1],[x,y,z1],[x,y,z0]];
+    const sides=(a,b,c)=>{for(let i=0;i<4;i++){const j=(i+1)%4;g.quad(a[i],a[j],b[j],b[i],c)}};
+    g.quad(...ring(.005,w+.19,-d-.22,d+.22),0x241d29);
+    const mid=ring(van?1.15:.82,w,-d,d);
+    sides(ring(.13,w,-d,d),mid,paint);
+    g.quad(...mid,paint);
+    const roof=van?ring(2.98,1.15,-4.45,4.45):ring(tall?1.62:1.43,.74,tall?-1.77:-1.06,.39);
+    sides(van?mid:ring(.82,.92,tall?-2.17:-1.7,1.28),roof,0x354153);
+    g.quad(...roof,paint);
+    if(type==='taxi')g.quad(...ring(1.86,.28,-1.13,-.17),0xffedc6);
+    return g.geometry();
+  }
+  return {Model,enamel,black,car,distantCar};
 };

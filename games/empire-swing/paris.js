@@ -544,29 +544,33 @@ window.makeParis=function(scene,assets,fx){
     field[i]=Math.round(h);
   }
   relief.needsUpdate=true;plan.needsUpdate=true;
-  const cars=[],carGeo=new T.BoxGeometry(1,1,1);
-  const paintwork=new T.MeshPhongMaterial({shininess:27,specular:0x57524c});
-  const traffic=new T.InstancedMesh(carGeo,paintwork,360);
-  traffic.name='Trafic parisien';traffic.frustumCulled=false;city.add(traffic);
-  const carColor=new T.Color(),matrix=new T.Matrix4();
+  const models=makeStreetModels(fx),matrix=new T.Matrix4(),cars=[];
+  const batches=[0x4c555e,0xd3cfc6,0xcacdd3,0xaf4742,0x263645,0x65819a].map((paint,i)=>{
+    const type=i%3?'sedan':'suv';
+    const make=shape=>{
+      const mesh=new T.InstancedMesh(shape,models.enamel,120);
+      mesh.name='Trafic parisien';mesh.frustumCulled=false;city.add(mesh);
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);return mesh;
+    };
+    return [make(models.car(paint,type)),make(models.distantCar(paint,type))];
+  });
   for(const s of sg)for(const dir of sg)for(let i=0;i<30;i++){
     const lane=i%3,base=lane?184:-1670,period=lane?1280:680;
     const x=lane===2?-dir*11.54:s*124-dir*2.85;
-    const k=cars.length*3;
-    cars.push({x,dir,z:ran(0,23)+(Math.floor(i/3)+(lane===2&&s>0?.5:0))*period/10,base,period});
-    traffic.setColorAt(k,carColor.set(pick([0x4c555e,0xd3cfc6,0xcacdd3,0xaf4742,0x263645,0x65819a])));
-    traffic.setColorAt(k+1,carColor.set(0x293d54));
-    traffic.setColorAt(k+2,carColor.set(0x9ca0a6));
+    cars.push({x,dir,z:ran(0,23)+(Math.floor(i/3)+(lane===2&&s>0?.5:0))*period/10,
+      base,period,batch:pick(batches)});
   }
   function update(time,camera){
-    let i=0;
+    for(const [a,b] of batches)a.count=b.count=0;
     for(const c of cars){
       const z=c.base+((c.z+time*11*c.dir)%c.period+c.period)%c.period;
-      traffic.setMatrixAt(i++,matrix.makeScale(1.81,.69,4.49).setPosition(c.x,.53,z));
-      traffic.setMatrixAt(i++,matrix.makeScale(1.63,.69,2.84).setPosition(c.x,1.08,z));
-      traffic.setMatrixAt(i++,matrix.makeScale(1.53,.1,2.06).setPosition(c.x,1.45,z));
+      const d=camera?Math.hypot(camera.position.x-c.x,camera.position.y,camera.position.z-z):1e3;
+      const mesh=c.batch[d<100+fx.quality.value*45?0:1];
+      mesh.setMatrixAt(mesh.count++,matrix.makeRotationY(c.dir<0?pi:0).setPosition(c.x,-.054,z));
     }
-    traffic.instanceMatrix.needsUpdate=true;
+    for(const batch of batches)for(const mesh of batch){
+      mesh.visible=mesh.count>0;if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;
+    }
   }
   update(0);
   return {city,relief,update};
