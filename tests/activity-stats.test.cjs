@@ -85,14 +85,16 @@ test('all standalone games and playable subpages load exactly one tracker',()=>{
 });
 test('How to Draw keeps its historical activity and links directly to the school',async()=>{
   const id='rita-steg-for-steg';
-  const page=browser({pathname:'/ritskolan/'});
-  await page.step(30000);
-  assert.deepEqual(page.actions,['open','tick']);
-  assert.ok(page.posts.every(post=>post.activity===id));
+  for(const pathname of ['/ritskolan/','/how-to-draw/','/how-to-draw/djur/']){
+    const page=browser({pathname});
+    await page.step(30000);
+    assert.deepEqual(page.actions,['open','tick']);
+    assert.ok(page.posts.every(post=>post.activity===id));
+  }
   const home=browser({rows:[{activity_id:id,opens:2,seconds:50}]});
   await flush();
   const link=home.board.list.children[0].children[0];
-  assert.equal(link.href,'/ritskolan/');
+  assert.equal(link.href,'/how-to-draw/');
   assert.match(link.title,/^How to Draw /);
 });
 test('direct pages send one open with the canonical ID, including all new games',async()=>{
@@ -184,16 +186,15 @@ test('leaderboard uses actual routes for every game, inline actions and activity
       assert.equal(link.href,url.pathname+url.search+url.hash,g.id);
       assert.equal(link.dataset.standardGame,undefined);
     }else{
-      assert.equal(link.href,'#catalog');
-      assert.equal(link.dataset.standardGame,g.id);
+      assert.equal(link.href,'/spel/?spel='+encodeURIComponent(g.id));
+      assert.equal(link.dataset.standardGame,undefined);
     }
     assert.equal(link.children[0].children[0].src,'/assets/'+g.image);
   }
-  for(const [id,dataset] of [['mala-online','standardCategory'],['parlmonster','standardPearl'],['ansiktsloppan',null]]){
+  for(const [id,url] of [['mala-online','/farglagga/'],['parlmonster','/parlmonster/'],['ansiktsloppan','/ansiktsloppan/']]){
     const b=browser({rows:[{activity_id:id,opens:2,seconds:50}]});await flush();
     const link=b.board.list.children[0].children[0];
-    if(dataset)assert.ok(Object.hasOwn(link.dataset,dataset));
-    else assert.equal(link.href,'/ansiktsloppan/');
+    assert.equal(link.href,url);
   }
 });
 test('leaderboard sorts by opens then seconds, filters invalid rows, shows five',async()=>{
@@ -241,7 +242,7 @@ test('future game registry automatically supports an unseen URL, title, leaderbo
   inline.window.fpStatsGame('future-inline');await flush();
   assert.equal(inline.posts[0].activity,'future-inline');
   const links=inline.board.list.children.map(el=>el.children[0]);
-  assert.equal(links[0].dataset.standardGame,'future-inline');
+  assert.equal(links[0].href,'/spel/?spel=future-inline');
   assert.match(links[0].title,/Framtidspussel/);
   assert.equal(links[1].href,'/games/future-world/');
   assert.match(links[1].title,/Framtidsvärlden/);

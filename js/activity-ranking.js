@@ -21,7 +21,7 @@
   const path = location.pathname.split('/').filter(Boolean);
   // How to Draw inherits the original category's statistics and history.
   const standalone = path[0]==='games' ? path[1] : path[0]==='ansiktsloppan' ? 'ansiktsloppan'
-    : path[0]==='ritskolan' ? 'rita-steg-for-steg' : null;
+    : ['ritskolan','how-to-draw'].includes(path[0]) ? 'rita-steg-for-steg' : null;
   const canonical = id => Object.hasOwn(aliases,id) ? aliases[id] : id;
   // Embedded standalone games own their telemetry only when the parent hub opts in.
   // Never count an external embed, and keep compatibility with cached older hubs.
@@ -138,14 +138,12 @@
     const caption = names[slug] + ' (' + duration + ')';
     link.title = caption + ' · ' + Number(row.opens) + ' öppningar';
     if (game && !game.url && !game.statsPage) {
-      link.href = '#catalog';
-      link.dataset.standardGame = gameId;
+      link.href = '/spel/?spel=' + encodeURIComponent(gameId);
     } else if (slug === 'ansiktsloppan') link.href = '/ansiktsloppan/';
-    else if (slug === 'rita-steg-for-steg') link.href = '/ritskolan/';
+    else if (slug === 'rita-steg-for-steg') link.href = '/how-to-draw/';
     else if (symbols[slug]) {
-      link.href = '#catalog';
-      if (slug === 'parlmonster') link.dataset.standardPearl = '';
-      else link.dataset.standardCategory = Object.keys(categories).find(key => categories[key] === slug);
+      const mapped={'mala-online':'/farglagga/','klippdockor':'/klippdockor/','parlmonster':'/parlmonster/','julpyssel':'/julpyssel/','halloweenpyssel':'/halloweenpyssel/'};
+      link.href = mapped[slug] || '/';
     } else if (game?.url || game?.statsPage) {
       const url = new URL(game.url || game.statsPage, location.origin + '/');
       link.href = url.pathname + url.search + url.hash;

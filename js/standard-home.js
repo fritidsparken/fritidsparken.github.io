@@ -5,6 +5,9 @@
   const isStandard = () => true;
   const currentSeason = () => document.body.classList.contains('halloween') ? 'halloween' : document.body.classList.contains('christmas') ? 'christmas' : 'standard';
   const originalDraw = draw, originalFilters = drawFilters;
+  const routes=window.FPCategoryRoutes;
+  const href=cat=>routes.parkPath(cat);
+  const simpleClick=e=>e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey;
   const legacyTop = document.querySelector('.topin');
   const controls = ['theme','seasonPicker','halloweenSound'].map(id => document.getElementById(id));
   const palettes = ['#dcf2d6','#ffe5c6','#fff0b6','#ffdeea','#d4efff','#d7f2df','#e9dfff','#e1e4ff','#ffdeeb','#d2f4ee','#e6f5da'];
@@ -33,7 +36,7 @@
   const searchIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>';
   const header = document.createElement('header');
   header.className = 'std-header standard-only';
-  header.innerHTML = `<div class="std-topbar"><a class="std-brand" href="/" data-standard-category="Alla"><img src="./assets/fritidsparken-logo.jpg" alt="" width="38" height="38">Fritidsparken.se</a><a class="std-plugg" href="https://pluggparken.se/"><img src="./assets/pluggparken-icon.svg" alt="" width="38" height="38"> Pluggparken.se</a><div class="std-christmas-slot"><button type="button" class="std-christmas-crafts" data-standard-category="Julpyssel">Julpyssel</button></div><button class="std-menu-toggle" aria-expanded="false" aria-controls="stdNavigation" aria-label="Öppna huvudmenyn"><span></span><span></span><span></span></button><nav id="stdNavigation" aria-label="Huvudmeny">${[['Hem','Alla','⌂'],['Skapa','Skapa','✂'],['Pyssel','Pyssel','◉'],['Färglägga','Mandala','✎'],['Fritidsgympa','Fritidsgympa','↗'],['Spel','Spel','⊞'],['Roliga verktyg','Roliga verktyg','⚒']].map(([label,cat,symbol])=>`<button type="button" data-standard-category="${cat}"><span aria-hidden="true">${symbol}</span>${label}</button>`).join('')}</nav><div class="std-controls"></div><div class="fp-visitor-tools"><button type="button" class="std-header-search" aria-label="Sök aktiviteter">${searchIcon}</button></div></div>`;
+  header.innerHTML = `<div class="std-topbar"><a class="std-brand" href="/" data-standard-category="Alla"><img src="./assets/fritidsparken-logo.jpg" alt="" width="38" height="38">Fritidsparken.se</a><a class="std-plugg" href="https://pluggparken.se/"><img src="./assets/pluggparken-icon.svg" alt="" width="38" height="38"> Pluggparken.se</a><div class="std-christmas-slot"><a class="std-christmas-crafts" href="/julpyssel/" data-standard-category="Julpyssel">Julpyssel</a></div><button class="std-menu-toggle" aria-expanded="false" aria-controls="stdNavigation" aria-label="Öppna huvudmenyn"><span></span><span></span><span></span></button><nav id="stdNavigation" aria-label="Huvudmeny">${[['Hem','Alla','⌂'],['Skapa','Skapa','✂'],['Pyssel','Pyssel','◉'],['Färglägga','Mandala','✎'],['Fritidsgympa','Fritidsgympa','↗'],['Spel','Spel','⊞'],['Roliga verktyg','Roliga verktyg','⚒']].map(([label,cat,symbol])=>`<a href="${href(cat)}" data-standard-category="${cat}"><span aria-hidden="true">${symbol}</span>${label}</a>`).join('')}</nav><div class="std-controls"></div><div class="fp-visitor-tools"><button type="button" class="std-header-search" aria-label="Sök aktiviteter">${searchIcon}</button></div></div>`;
   document.body.prepend(header);
   const hero = document.createElement('section');
   hero.className = 'std-hero standard-only';
@@ -43,49 +46,29 @@
   const home = document.createElement('div');
   home.id = 'standardHome';home.className = 'standard-only';
   document.querySelector('.hero').after(home);
-  const categoryPanel = () => `<section class="std-categories" aria-label="Utforska kategorier">${categories.map(([label,cat,symbol],i)=>`<button type="button" ${cat==='ranking'?'data-ranking-toggle aria-controls="fp-ranking" aria-expanded="false"':`data-standard-category="${cat}"`} style="--tile:${palettes[i]};--icon-delay:-${i*.43}s;--icon-period:${2.5+(i%3)*.4}s">${icon(symbol)}<span class="std-category-label">${(cat==='Rita steg-för-steg'?['How to','Draw']:label.split(' ')).map(word=>`<span>${esc(word)}</span>`).join(' ')}</span></button>`).join('')}</section>`;
+  const categoryPanel = () => `<section class="std-categories" aria-label="Utforska kategorier">${categories.map(([label,cat,symbol],i)=>`<a href="${href(cat)}" data-standard-category="${cat}" style="--tile:${palettes[i]};--icon-delay:-${i*.43}s;--icon-period:${2.5+(i%3)*.4}s">${icon(symbol)}<span class="std-category-label">${(cat==='Rita steg-för-steg'?['How to','Draw']:label.split(' ')).map(word=>`<span>${esc(word)}</span>`).join(' ')}</span></a>`).join('')}</section>`;
   const categoryNavigation = document.createElement('div');
   categoryNavigation.innerHTML = categoryPanel();
   home.before(categoryNavigation);
   const ranking = document.getElementById('fp-ranking');
-  const rankingToggle = categoryNavigation.querySelector('[data-ranking-toggle]');
-  if (ranking && rankingToggle) {
-    const categoryGrid = categoryNavigation.querySelector('.std-categories');
-    categoryGrid.append(ranking);
-    function positionRanking() {
-      const panelWidth = Math.min(560, categoryGrid.clientWidth - 16);
-      const left = Math.max(8, Math.min(rankingToggle.offsetLeft, categoryGrid.clientWidth - panelWidth - 8));
-      const top = rankingToggle.offsetTop + rankingToggle.offsetHeight + 6;
-      ranking.style.setProperty('--fp-ranking-left', left + 'px');
-      ranking.style.setProperty('--fp-ranking-top', top + 'px');
+  // The ranking data source is the same on the home page and the new ranking URL.
+  const rankParent=ranking?.parentNode;
+  const rankMarker=document.createComment('rank-home');
+  rankParent?.insertBefore(rankMarker,ranking);
+  let boardMarker=null;
+  function showRankingPage(active){
+    const board=document.getElementById('fp-board');
+    if(active){
+      if(board&&!boardMarker){boardMarker=document.createComment('board-home');board.parentNode.insertBefore(boardMarker,board);}
+      const panel=board||ranking;
+      if(panel){panel.hidden=false;panel.style.display='';document.getElementById('catalog').replaceChildren(panel);}
+      if(board&&ranking){rankParent?.insertBefore(ranking,rankMarker);ranking.hidden=true;}
+    }else{
+      if(boardMarker&&board){boardMarker.parentNode?.insertBefore(board,boardMarker);boardMarker.remove();boardMarker=null;}
+      if(ranking&&rankParent){rankParent.insertBefore(ranking,rankMarker);ranking.hidden=true;}
     }
-    function showRanking(show) {
-      ranking.hidden = !show;
-      ranking.style.display = show ? '' : 'none';
-      rankingToggle.setAttribute('aria-expanded', String(show));
-      if (show) positionRanking();
-    }
-    showRanking(false);
-    rankingToggle.addEventListener('click', () => {
-      const opening = ranking.hidden;
-      showRanking(opening);
-      if (opening && window.matchMedia('(max-width: 1100px)').matches) {
-        requestAnimationFrame(() => {
-          // Keep the Topplistan tile visible immediately above its dropdown.
-          const tile = rankingToggle.getBoundingClientRect();
-          const panel = ranking.getBoundingClientRect();
-          const viewHeight = window.visualViewport?.height || window.innerHeight;
-          if (panel.bottom > viewHeight - 8 || tile.top < 0) {
-            rankingToggle.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-        });
-      }
-    });
-    window.addEventListener('resize', () => { if (!ranking.hidden) positionRanking(); });
-    document.addEventListener('click', event => {
-      if (event.target.closest('[data-standard-category], [data-standard-game], [data-standard-pearl]')) showRanking(false);
-    }, true);
   }
+  document.addEventListener('DOMContentLoaded',()=>{if(category==='ranking')showRankingPage(true);});
   const searchPanel = document.createElement('form');
   searchPanel.className = 'std-search-panel standard-only';
   searchPanel.setAttribute('role', 'search');
@@ -183,7 +166,7 @@
       hero.querySelector('.std-hero-copy p').innerHTML=season==='halloween'?'Kusligt roliga pyssel, spel och aktiviteter<br>för en spännande Halloween!':season==='christmas'?'Julpyssel, spel och aktiviteter<br>för en mysig jul!':'Aktiviteter, pyssel, spel och inspiration<br>för en rolig fritid!';
       header.querySelector('[data-seasonal-nav]')?.remove();
       if(season!=='standard'){
-        const b=document.createElement('button');b.type='button';b.dataset.seasonalNav='';b.dataset.standardCategory=season==='halloween'?'Halloweenpyssel':'Julpyssel';b.textContent=season==='halloween'?'🎃 Halloweenpyssel':'🎄 Julpyssel';header.querySelector('#stdNavigation').append(b);
+        const b=document.createElement('a');b.dataset.seasonalNav='';b.dataset.standardCategory=season==='halloween'?'Halloweenpyssel':'Julpyssel';b.href=href(b.dataset.standardCategory);b.textContent=season==='halloween'?'🎃 Halloweenpyssel':'🎄 Julpyssel';header.querySelector('#stdNavigation').append(b);
       }
     }
     return true;
@@ -194,6 +177,7 @@
     const atHome=category==='Alla'&&!q&&!pearlPage&&!browseAll;
     document.body.classList.toggle('std-home',atHome);document.body.classList.toggle('std-browsing',!atHome);
     home.hidden=!atHome;results.hidden=atHome;
+    if(category!=='ranking')showRankingPage(false);
     window.FPParkHome?.sync(atHome,category);
     const categoryLinks = document.querySelectorAll(
       '.std-header [data-standard-category], .std-categories [data-standard-category]'
@@ -201,14 +185,15 @@
     categoryLinks.forEach(link => {
       const active = link.dataset.standardCategory === category;
       link.classList.toggle('active', active);
-      if (link.tagName === 'BUTTON') {
+      if (link.tagName === 'BUTTON'||link.tagName==='A') {
         if (active) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
       }
     });
     document.getElementById('standardSearch').value=document.getElementById('search').value;
     if(atHome){window.FPGameHub?.stop();document.getElementById('catalog').innerHTML='';return;}
-    results.innerHTML=`<h2>${esc(pearlPage?'Pärlmönster':category==='Mandala'?'Färglägga':category==='Rita steg-för-steg'?'How to Draw':category==='Alla'?'Alla aktiviteter':category)}</h2><button type="button" data-standard-category="Alla">← Till startsidan</button>`;
+    results.innerHTML=`<h1>${esc(pearlPage?'Pärlmönster':category==='Mandala'&&mandalaStyle!=='Alla'?(routes.colors.find(a=>a.filter===mandalaStyle)?.title||mandalaStyle):routes.park.find(a=>a.key===category)?.title||category)}</h1><a class="category-home-link" href="/" data-standard-category="Alla">← Till startsidan</a>`;
+    if(category==='ranking'){window.FPGameHub?.stop();showRankingPage(true);return;}
     if(category==='Alla'&&q&&!pearlPage){window.FPGameHub?.stop();renderSearch(q);return;}
     if(category==='origami'){
       window.FPGameHub?.stop();
@@ -230,7 +215,7 @@
     window.scrollTo({top,behavior:reduced?'instant':'smooth'});
   }
   function navigate(cat,scroll=true){
-    if(cat==='Rita steg-för-steg'){openRitSchool();return;}
+    if(cat==='Rita steg-för-steg'){location.assign(href(cat));return;}
     category=cat;pearlPage=false;selectedPearl=null;funTool=null;browseAll=false;
     document.getElementById('search').value='';document.getElementById('standardSearch').value='';
     header.classList.remove('menu-open');header.querySelector('.std-menu-toggle').setAttribute('aria-expanded','false');
@@ -250,11 +235,16 @@
   document.getElementById('search').addEventListener('input',()=>{if(isStandard()){searchInput.value=document.getElementById('search').value;draw();}});
   document.addEventListener('click',e=>{
     if(!isStandard())return;
-    const nav=e.target.closest('[data-standard-category]');if(nav){e.preventDefault();closeSearch();navigate(nav.dataset.standardCategory,!nav.hasAttribute('data-standard-browse-all'));if(nav.hasAttribute('data-standard-browse-all')){browseAll=true;draw();scrollToActivity(results);}return;}
+    const nav=e.target.closest('[data-standard-category]');if(nav){
+      if(nav.tagName==='A'&&!simpleClick(e))return;
+      if(nav.hasAttribute('data-standard-browse-all')){e.preventDefault();closeSearch();navigate('Alla',false);browseAll=true;draw();scrollToActivity(results);return;}
+      if(nav.tagName==='A'&&nav.getAttribute('href')===href(nav.dataset.standardCategory))return;
+      e.preventDefault();location.assign(href(nav.dataset.standardCategory));return;
+    }
     const game=e.target.closest('[data-standard-game]');if(game){navigate('Spel',false);window.FPGameHub?.open(game.dataset.standardGame);return;}
-    const activity=e.target.closest('[data-standard-activity]');if(activity){const title=activity.dataset.standardActivity;if(title==='Pärlmönster'){navigate('Pyssel',false);pearlPage=true;pearlLevel='Alla';draw();return;}if(title==='Klippdockor – färglägg och klipp ut'){navigate('Klippdockor');return;}const item=activities.find(a=>a[2]===title);if(item)open(item);return;}
+    const activity=e.target.closest('[data-standard-activity]');if(activity){const title=activity.dataset.standardActivity;if(title==='Pärlmönster'){location.assign('/parlmonster/');return;}if(title==='Klippdockor – färglägg och klipp ut'){navigate('Klippdockor');return;}const item=activities.find(a=>a[2]===title);if(item)open(item);return;}
     const gym=e.target.closest('[data-standard-gym]');if(gym){const g=gymGames.find(g=>g.name===gym.dataset.standardGym);if(g)open([g.emoji,'Fritidsgympa',g.name,g.description,g.minutes+' min',g.steps]);return;}
-    if(e.target.closest('[data-standard-pearl]')){navigate('Pyssel',false);pearlPage=true;pearlLevel='Alla';draw();scrollToActivity(results);return;}
+    if(e.target.closest('[data-standard-pearl]')){location.assign('/parlmonster/');return;}
     const drawing=e.target.closest('[data-standard-drawing]');if(drawing){openRitSchool(drawing.dataset.standardDrawing);return;}
     const tool=e.target.closest('[data-standard-tool]');if(tool){navigate('Roliga verktyg',false);funTool=tool.dataset.standardTool;draw();return;}
     const color=e.target.closest('.std-color-open');if(color){const paint=color.closest('.mandala-card').querySelector('.fp-online-actions button');if(paint)paint.click();else navigate('Mandala');}
@@ -265,16 +255,30 @@
   drawFilters();draw();
   // Standalone activity pages submit to the site's existing search and themes.
   const entry = new URLSearchParams(location.search);
+  const direct=routes.fromPath(location.pathname);
   const requestedCategory=entry.get('category');
-  // Replace old bookmarks in history so Back never loops into the lesson.
+  // Keep old query-string bookmarks working, without generating duplicate SEO pages.
   if(requestedCategory==='Rita steg-för-steg'||requestedCategory==='How to Draw'||requestedCategory==='Ritskolan'){
     openRitSchool(entry.get('motiv'),true);return;
   }
-  if (requestedCategory === 'Mandala' && entry.get('tema') === 'Spel') mandalaStyle = 'Spel';
-  if(categories.some(([,cat])=>cat===requestedCategory)&&!['ranking','origami'].includes(requestedCategory)){navigate(requestedCategory,false);}
-  if(entry.has('q')){
-    searchInput.value=entry.get('q');search();
-  }
+  if(direct&&direct.key!=='Alla'){
+    if(direct.key==='pearl'){navigate('Pyssel',false);pearlPage=true;pearlLevel='Alla';draw();}
+    else {if(direct.kind==='color')mandalaStyle=direct.filter;category=direct.key;drawFilters();draw();}
+    if(entry.has('q')){document.getElementById('search').value=entry.get('q');draw();}
+    if(category==='Spel'&&entry.has('spel'))window.FPGameHub?.open(entry.get('spel'));
+    if(category==='Roliga verktyg'&&entry.has('verktyg')&&funTools.some(t=>t.key===entry.get('verktyg'))){funTool=entry.get('verktyg');draw();}
+    if(entry.has('aktivitet')){
+      const wanted=entry.get('aktivitet');
+      const list=category==='Julpyssel'?christmasCrafts:category==='Halloweenpyssel'?halloweenCrafts:activities.filter(a=>a[1]===category);
+      const item=list.find(a=>a[2]===wanted);
+      if(item)open(item);
+      else if(category==='Fritidsgympa'){const g=gymGames.find(g=>g.name===wanted);if(g)open([g.emoji,'Fritidsgympa',g.name,g.description,g.minutes+' min',g.steps]);}
+    }
+  }else if(routes.park.some(r=>r.key===requestedCategory)){
+    const target=new URL(requestedCategory==='Mandala'?routes.colorPath(entry.get('tema')):href(requestedCategory),location.origin);
+    for(const [key,value] of entry)if(key!=='category'&&key!=='tema')target.searchParams.append(key,value);
+    location.replace(target.href);return;
+  }else if(entry.has('q')){searchInput.value=entry.get('q');search();}
   const requestedSeason=entry.get('season');
   if(['standard','christmas','halloween','neon','standard-v2'].includes(requestedSeason)){
     // A theme link applies once. Later choices must survive reloading this page.

@@ -41,7 +41,8 @@ function isRedirect(html,dir){
   }catch{return false;}
 }
 function collect(root){
-  const games=[],pages=new Set(['index.html','ansiktsloppan/index.html','ritskolan/index.html'].filter(f=>fs.existsSync(path.join(root,f))));
+  const categoryPages=require('../../js/category-routes.js').generated.map(a=>a.path.slice(1)+'index.html');
+  const games=[],pages=new Set(['index.html','ansiktsloppan/index.html','ritskolan/index.html',...categoryPages].filter(f=>fs.existsSync(path.join(root,f))));
   const ids=new Set(),dirs=new Set();
   function add(g){
     if(!slugPattern.test(g.id)||!slugPattern.test(g.statsId)||typeof g.title!=='string'||!g.title.trim())throw Error('Invalid game metadata: '+g.id);
@@ -127,6 +128,8 @@ function build(root){
 module.exports={collect,inject,build};
 if(require.main===module){
   const root=path.resolve(process.argv[2]||path.join(__dirname,'../..'));
+  const categoryResult=require('../category-pages/build.cjs').build(root);
+  console.log('Category pages: '+categoryResult.pages+', '+categoryResult.subjects+' drawing motifs');
   const result=build(root);
   require('../game-releases.cjs').build(root,result.games);
   console.log('Activity stats: '+result.games.length+' games, '+result.pages.length+' tracked HTML pages, '+result.version);

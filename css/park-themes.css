@@ -287,7 +287,7 @@ body.std-design :is(.park-game-card,.park-track button):focus-visible {outline-o
 :is(.fp-neon,.fp-v2) .park-all {display:flex;margin:30px 0 12px}
 .park-all,.park-time {scroll-margin-top:14px}
 
-body.std-design.fp-neon .std-categories>:is(button,a[data-origami-link]) {color:var(--ink);border:1px solid #34426c}
+body.std-design.fp-neon .std-categories>:is(button,a[data-origami-link],a[data-standard-category]) {color:var(--ink);border:1px solid #34426c}
 body.std-design.fp-neon :is(.primary,.filter.active,.mandala-type.active,.std-results-heading button) {background:#5140c6;color:white}
 body.std-design.fp-neon .std-panel {border:1px solid var(--line);box-shadow:none}
 @media (hover:hover) {
@@ -419,7 +419,7 @@ body.std-design.fp-neon .std-panel {border:1px solid var(--line);box-shadow:none
   .fp-neon .park-tip {background-size:auto,auto 116%}
   .fp-v2 .park-time,.fp-neon .park-time,.fp-neon .park-tip {padding:18px}
   body.std-design:is(.fp-neon,.fp-v2) main.wrap .std-categories {grid-template-columns:repeat(3,minmax(0,1fr));padding:8px;gap:6px}
-  body.std-design:is(.fp-neon,.fp-v2) main.wrap .std-categories >button {min-height:90px}
+  body.std-design:is(.fp-neon,.fp-v2) main.wrap .std-categories >:is(button,a[data-standard-category]) {min-height:90px}
   .park-all {flex-wrap:wrap}
 }
 @media(max-width:700px){

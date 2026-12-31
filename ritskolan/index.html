@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#175849">
   <title>How to Draw – lär dig rita steg för steg | Fritidsparken</title>
   <meta name="description" content="Rita djur, figurer och landskap med svenska instruktioner. Följ pennan på papper, rita på skärmen eller öva tillsammans i klassrummet.">
-  <link rel="canonical" href="https://fritidsparken.se/ritskolan/">
+  <link rel="canonical" href="https://fritidsparken.se/how-to-draw/">
   <link rel="icon" href="/assets/fritidsparken-logo.jpg">
   <script>
     function ritTema() {
@@ -20,8 +20,9 @@
     }
     ritTema(); addEventListener('pageshow',ritTema);
   </script>
-  <link rel="stylesheet" href="ritskolan.css?v=3">
+  <link rel="stylesheet" href="ritskolan.css?v=category-links-1">
   <link rel="stylesheet" href="studio.css?v=1">
+  <script defer src="/js/category-routes.js?v=20261231-1"></script>
   <script defer src="motiv.js?v=20261230-1"></script>
   <script defer src="/js/drawing-new-100.js?v=pluggparken-20261228-2"></script>
   <script defer src="linjer.js?v=3"></script>
@@ -34,7 +35,7 @@
   <script defer src="rost.js?v=20261231-2"></script>
   <script defer src="kurs.js?v=3"></script>
   <script defer src="studio.js?v=3"></script>
-  <script defer src="ritskolan.js?v=3"></script>
+  <script defer src="ritskolan.js?v=category-links-1"></script>
   <script defer src="/js/visitor-time.js?v=how-to-draw-20261231-3"></script>
   <script defer src="/js/activity-ranking.js?v=how-to-draw-20261231-3"></script>
 </head>
@@ -78,7 +79,7 @@
           <div class="find"><label class="search"><i data-icon="search"></i><input id="query" type="search" placeholder="Sök motiv" aria-label="Sök motiv"></label>
           <select id="level" aria-label="Svårighetsgrad"><option value="0">Alla nivåer</option><option value="1">Nybörjare</option><option value="2">Fortsättning</option><option value="3">Avancerad</option><option value="4">Mästare</option></select></div>
         </div>
-        <div class="shelf filters"><div id="categories" aria-label="Motivgrupp" role="group"></div><span id="results" role="status"></span></div>
+        <div class="shelf filters"><nav id="categories" aria-label="Motivgrupper"><a class="btn" href="/how-to-draw/">Alla</a><a class="btn" href="/how-to-draw/djur/">Djur</a><a class="btn" href="/how-to-draw/saker/">Saker</a><a class="btn" href="/how-to-draw/figurer/">Figurer</a><a class="btn" href="/how-to-draw/natur/">Natur</a><a class="btn" href="/how-to-draw/teknik/">Teknik</a></nav><span id="results" role="status"></span></div>
         <div id="cards"></div>
         <div id="empty" hidden><p>Inga motiv hittades.</p><button id="showall" class="btn">Visa alla motiv</button></div>
       </section>
@@ -129,7 +130,7 @@
       </div>
     </dialog>
     <div id="toast" role="status" hidden></div>
-    <div id="load-error" hidden>How to Draw kunde inte starta. <a href="/ritskolan/">Försök igen</a>.</div>
+    <div id="load-error" hidden>How to Draw kunde inte starta. <a href="/how-to-draw/">Försök igen</a>.</div>
   </div>
 </body>
 </html>

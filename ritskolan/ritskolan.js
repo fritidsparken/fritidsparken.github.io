@@ -46,7 +46,9 @@
   }
   const saved=load(),done=new Set((Array.isArray(saved.done)?saved.done:[]).filter(k=>dictionary.has(k)));
   let resume=saved.resume,pace=[.5,.75,1,1.5,2].includes(saved.pace)?saved.pace:1;
-  let category='Alla',current=null,step=0,mode='paper',picks=[],pad=null,paint=null,loadToken=0;
+  const urls=window.FPCategoryRoutes;
+  const categoryFromUrl=()=>urls.fromPath(location.pathname)?.filter||'Alla';
+  let category=categoryFromUrl(),current=null,step=0,mode='paper',picks=[],pad=null,paint=null,loadToken=0;
   let scroll=0,animation=0,playing=false,progress=0,previousTime=0,voiceOn=false,utterance=null,voiceToken=0;
   const compact=matchMedia('(max-width:700px) and (orientation:portrait)');
   function focusPad(){
@@ -88,8 +90,14 @@
   function categoryButtons(){
     const cat=$('categories');cat.replaceChildren();
     for(const word of ['Alla','Djur','Saker','Figurer','Natur','Teknik']){
-      const b=button(cat,word,()=>{category=word;renderList()});
-      b.setAttribute('aria-pressed',String(word===category));
+      const b=document.createElement('a');b.href=urls.drawingPath(word);b.className='btn';b.textContent=word;
+      if(word===category){b.setAttribute('aria-current','page');b.setAttribute('aria-pressed','true');}
+      b.onclick=e=>{
+        if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+        e.preventDefault();if(word===category)return;
+        category=word;history.pushState(null,'',b.href);updateHomeTitle();renderList();
+      };
+      cat.appendChild(b);
     }
   }
   const visible=new IntersectionObserver(entries=>{
@@ -124,7 +132,7 @@
   }
   function renderHome(){
     const r=resumable();
-    $('start').querySelector('span').textContent=r?'Fortsätt med '+r.title:'Börja rita';
+    $('start').querySelector('span').textContent=r&&(category==='Alla'||r.category===category)?'Fortsätt med '+r.title:'Börja rita';
     $('stars').querySelector('span').textContent=done.size;
     if(!$('hero1').dataset.ready){
       ['kurs-fisk','kurs-glass','nyrit004'].forEach((id,i)=>fillCover($('hero'+(i+1)),groupsById.get(id)[0]));
@@ -134,8 +142,8 @@
   }
   $('query').oninput=renderList;
   $('level').onchange=renderList;
-  $('showall').onclick=()=>{$('query').value='';$('level').value='0';category='Alla';renderList()};
-  $('start').onclick=()=>enter(resumable()||groups[0][0]);
+  $('showall').onclick=()=>{$('query').value='';$('level').value='0';category='Alla';history.pushState(null,'',urls.drawingPath(category));updateHomeTitle();renderList()};
+  $('start').onclick=()=>{const r=resumable();enter(r&&(category==='Alla'||r.category===category)?r:(groups.find(g=>category==='Alla'||g[0].category===category)||groups[0])[0])};
   $('gallery').onclick=()=>{pause();silence();RitStudio.gallery()};
   $('camera').onclick=()=>{pause();silence();RitStudio.photo({title:current.title,notice})};
   function silence(){
@@ -303,7 +311,7 @@
   $('reward').querySelector('[data-close]').onclick=()=>$('reward').close();
   $('all').onclick=()=>home();
   function link(l){
-    return '/ritskolan/?motiv='+encodeURIComponent(l.id)+(l.track&&l.track!=='rita'?'&ovning='+l.track:'');
+    return urls.drawingPath(category)+'?motiv='+encodeURIComponent(l.id)+(l.track&&l.track!=='rita'?'&ovning='+l.track:'');
   }
   function allowChange(){
     return !pad?.hasInk()||confirm('Teckningen är inte sparad. Vill du lämna den utan att spara?');
@@ -314,13 +322,20 @@
     pad?.destroy();pad=null;$('pad').replaceChildren();
     if(mode==='class')leaveFull();
   }
+  function updateHomeTitle(){
+    const route=urls.drawings.find(a=>a.filter===category);
+    const heading=route?route.title:'Välj ett motiv';
+    $('heading').textContent=heading;
+    document.title=route?route.title+' – How to Draw | Fritidsparken':'How to Draw – lär dig rita steg för steg | Fritidsparken';
+    document.querySelector('link[rel="canonical"]').href=urls.base+urls.drawingPath(category);
+  }
   function home(push=true){
     if(!allowChange())return false;
     clear();current=null;mode='paper';delete $('app').dataset.mode;
     $('back').href='/';$('back').querySelector('span').textContent='Fritidsparken';
     $('home').hidden=false;$('lesson').hidden=true;
-    if(push)history.replaceState(null,'','/ritskolan/');
-    document.title='How to Draw – lär dig rita steg för steg | Fritidsparken';
+    if(push)history.replaceState(null,'',urls.drawingPath(category));
+    updateHomeTitle();
     renderHome();window.scrollTo(0,scroll);return true;
   }
   $('back').onclick=e=>{if(current){e.preventDefault();home()}};
@@ -359,7 +374,7 @@
     step=continuation&&Number.isInteger(resume.step)&&l.steps[resume.step]?resume.step:0;
     picks=l.steps.map((s,i)=>continuation&&s.choices?.[resume.picks?.[i]]?Number(resume.picks[i]):0);
     $('home').hidden=true;$('lesson').hidden=false;
-    $('back').href='/ritskolan/';$('back').querySelector('span').textContent='Alla motiv';
+    $('back').href=urls.drawingPath(category);$('back').querySelector('span').textContent=category==='Alla'?'Alla motiv':category;
     $('subject').textContent=l.title;$('course').textContent='How to Draw · '+levels[l.level];
     document.title=label(l)+' – How to Draw | Fritidsparken';
     const group=groupsById.get(l.id);$('tracks').replaceChildren();
@@ -371,6 +386,7 @@
   }
   function route(){
     const params=new URLSearchParams(location.search);
+    category=categoryFromUrl();
     const group=groupsById.get(params.get('motiv'));
     const ok=group?enter(group.find(l=>l.track===params.get('ovning'))||group[0],false):home(false);
     if(!ok&&current)history.pushState(null,'',link(current));

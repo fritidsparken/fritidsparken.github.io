@@ -30,7 +30,7 @@ for(const id of ids){
  assert.equal(calls.pop(),location.origin+'/ritskolan/?motiv='+encodeURIComponent(id));
 }
 home.openRitSchool(null,true);
-assert.equal(calls.pop(),location.origin+'/ritskolan/');
+assert.equal(calls.pop(),location.origin+'/how-to-draw/');
 vm.runInNewContext(fs.readFileSync('js/drawing-line-plans.js','utf8'),{window});
 assert.deepEqual(Object.keys(window.drawingLinePlans).sort(),[...ids].sort(),'every motif has a clean contour plan');
 for(const [id,[outline,groups]] of Object.entries(window.drawingLinePlans)){

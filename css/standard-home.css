@@ -17,10 +17,10 @@ body.std-design .std-brand img{border-radius:13px;object-fit:cover}
 body.std-design .std-plugg{font-size:23px;letter-spacing:-.7px}
 body.std-design .std-plugg>span{font-size:25px}
 body.std-design #stdNavigation{display:flex;align-items:center;justify-content:center;gap:3px;flex:1 1 auto;order:0;min-width:0}
-body.std-design #stdNavigation button{border:0;background:transparent;color:#fff;display:flex;align-items:center;justify-content:center;gap:7px;padding:11px 10px;border-radius:16px;font-size:14px;font-weight:750;white-space:nowrap;min-height:44px;transition:background .18s}
-body.std-design #stdNavigation button>span{font-size:23px;line-height:1;color:#c5e5be}
-body.std-design #stdNavigation button.active{background:var(--green);box-shadow:inset 0 1px 0 #ffffff4a}
-body.std-design #stdNavigation button:hover{background:#ffffff24}
+body.std-design #stdNavigation :is(button,a[data-standard-category]){border:0;background:transparent;color:#fff;display:flex;align-items:center;justify-content:center;gap:7px;padding:11px 10px;border-radius:16px;font-size:14px;font-weight:750;white-space:nowrap;min-height:44px;transition:background .18s}
+body.std-design #stdNavigation :is(button,a[data-standard-category])>span{font-size:23px;line-height:1;color:#c5e5be}
+body.std-design #stdNavigation :is(button,a[data-standard-category]).active{background:var(--green);box-shadow:inset 0 1px 0 #ffffff4a}
+body.std-design #stdNavigation :is(button,a[data-standard-category]):hover{background:#ffffff24}
 body.std-design .std-controls{display:flex;gap:5px;align-items:center}
 body.std-design .std-controls .iconbtn{display:grid;place-items:center;position:static!important;transform:none!important;flex:0 0 34px;width:34px;height:38px;min-width:34px;padding:4px;border:0;background:#ffffff19;border-radius:12px;line-height:1;font-size:19px;color:white}
 body.std-design .std-controls #seasonPicker img{width:27px;height:27px;border-radius:9px;object-fit:cover}
@@ -39,10 +39,10 @@ body.std-design .std-search input{min-width:0;flex:1;width:0;padding:8px 0;borde
 body.std-design .std-search:focus-within{outline:3px solid var(--green);outline-offset:3px}
 body.std-design .std-search button{display:grid;place-items:center;flex:none;width:49px;height:49px;border:1px solid var(--green);border-radius:50%;background:var(--green);color:white;box-shadow:0 2px 5px #21653329}
 body.std-design .std-categories{position:relative;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:12px;padding:14px;background:var(--paper);border:1px solid #ffffff8c;border-radius:29px;box-shadow:0 9px 32px #25462913;margin:0 0 16px}
-body.std-design .std-categories>:is(button,a[data-origami-link]){border:0;background:color-mix(in srgb,var(--tile),var(--tile-tint) var(--tile-mix));color:#1a3033;min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;border-radius:21px;padding:11px 4px 13px;font-size:16px;font-weight:850;line-height:1.1;gap:5px;box-shadow:inset 0 2px 5px #ffffff50;transition:transform .18s,box-shadow .18s}
+body.std-design .std-categories>:is(button,a[data-origami-link],a[data-standard-category]){border:0;background:color-mix(in srgb,var(--tile),var(--tile-tint) var(--tile-mix));color:#1a3033;min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;border-radius:21px;padding:11px 4px 13px;font-size:16px;font-weight:850;line-height:1.1;gap:5px;box-shadow:inset 0 2px 5px #ffffff50;transition:transform .18s,box-shadow .18s}
 body.std-design .std-icon{width:86px;height:86px;display:block;flex:none}
-body.std-design .std-categories>:is(button,a[data-origami-link])>span{min-height:36px;display:flex;align-items:center;justify-content:center;text-align:center}
-body.std-design .std-categories>:is(button,a[data-origami-link]):hover{transform:translateY(-5px);box-shadow:0 6px 14px #244e2522}
+body.std-design .std-categories>:is(button,a[data-origami-link],a[data-standard-category])>span{min-height:36px;display:flex;align-items:center;justify-content:center;text-align:center}
+body.std-design .std-categories>:is(button,a[data-origami-link],a[data-standard-category]):hover{transform:translateY(-5px);box-shadow:0 6px 14px #244e2522}
 body.std-design .std-panel{background:var(--paper);border:1px solid #ffffff38;border-radius:27px;padding:20px;box-shadow:0 6px 22px #29402c06}
 body.std-design .std-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 body.std-design .std-section-heading h2{display:flex;align-items:center;gap:10px;font-size:clamp(20px,1.8vw,27px);letter-spacing:-.8px;line-height:1.2;margin:0;font-weight:850}
@@ -92,7 +92,7 @@ body.std-design .std-inspiration p{color:var(--muted);font-size:14px;margin:0}
 body.std-design .std-inspiration>button{margin-left:auto;background:var(--green);color:var(--paper);border:0;border-radius:14px;padding:14px 21px;font-weight:750;white-space:nowrap}
 body.std-design .footer{margin-top:24px;font-size:13px;border-color:var(--line)}
 body.std-design .std-results-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:25px;scroll-margin-top:20px}
-body.std-design .std-results-heading h2{font-size:28px;margin:0}
+body.std-design .std-results-heading :is(h1,h2){font-size:28px;margin:0}
 body.std-design .std-results-heading>button,body.std-design .std-tool-shortcut{border:1px solid var(--line);background:var(--paper);color:var(--green);font-weight:750;padding:10px 16px;border-radius:12px}
 body.std-design.std-browsing .std-hero{height:300px}
 @media(min-width:701px){body.std-design.std-home .std-hero{height:400px}}
@@ -125,7 +125,7 @@ body.std-design .std-header-search svg{width:24px;height:24px}
 body.std-design .std-search-panel{position:absolute;z-index:30;top:100%;right:16px;width:min(420px,calc(100vw - 32px));padding:18px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:0 0 18px 18px;box-shadow:var(--shadow)}
 body.std-design .std-search-panel label{display:block;font-weight:850;margin-bottom:8px}
 body.std-design .std-search-panel input{display:block;width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit}
-body.std-design .std-categories>:is(button,a[data-origami-link]).active{outline:3px solid var(--green);outline-offset:-3px;box-shadow:0 4px 14px #15365330}
+body.std-design .std-categories>:is(button,a[data-origami-link],a[data-standard-category]).active{outline:3px solid var(--green);outline-offset:-3px;box-shadow:0 4px 14px #15365330}
 body.std-design #Aktiviteter,body.std-design #filters{display:none}
 body.std-design .std-controls .iconbtn{width:44px;min-width:44px;flex-basis:44px;height:44px}
 body.std-design .std-hero-benefits{display:flex;justify-content:center;gap:16px;margin-top:22px;flex-wrap:wrap}
@@ -141,7 +141,7 @@ body.std-design .std-card-copy strong>span{width:28px;height:28px;border-radius:
 body.std-design .std-color-card h3{font-size:14px!important;min-height:36px}
 body.std-design .std-color-card .mandala-label{color:var(--ink);background:var(--mint);display:inline-block;padding:4px 9px;border-radius:99px}
 body.std-design .std-color-open>img{height:180px!important}
-body.std-design :is(.std-categories>:is(button,a[data-origami-link]),.std-activity-card,.std-game-card):active{transform:scale(.97)}
+body.std-design :is(.std-categories>:is(button,a[data-origami-link],a[data-standard-category]),.std-activity-card,.std-game-card):active{transform:scale(.97)}
 /* Catalogs and activity dialogs use the same surfaces as the home page. */
 body.std-design :is(.card,.mandala-card,.pearl-card,.gym-card,.fun-card,.halloween-craft-card,.modal,.draw-modal,.gym-planner){background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 body.std-design :is(.group h3,.sectionhead h2,.mandala-info h3){color:var(--ink)}
@@ -179,7 +179,7 @@ body.std-design .mandala-card img{max-width:100%;height:290px;object-fit:contain
 body.std-design .modal{max-height:calc(100dvh - 32px);overflow:auto;width:min(780px,100%);padding:32px}
 body.std-design .modal .close{position:absolute;right:14px;top:14px;float:none;z-index:2}
 body.std-design .std-results-heading{gap:20px;scroll-margin-top:16px}
-body.std-design .std-results-heading h2{overflow-wrap:anywhere}
+body.std-design .std-results-heading :is(h1,h2){overflow-wrap:anywhere}
 body.std-design .std-results-heading>button{flex:none;min-height:44px}
 body.std-design .std-inspiration>button{color:#fff}
 body.std-design.halloween .std-inspiration>button{color:#281521}
@@ -201,7 +201,7 @@ body.std-design .advent-status-close{border:1px solid #ebcf91;border-radius:12px
 
 @media(max-width:1100px){
  body.std-design .std-categories{grid-template-columns:repeat(5,minmax(0,1fr))}
- body.std-design .std-categories>:is(button,a[data-origami-link]){flex-direction:row;min-height:90px;font-size:14px}
+ body.std-design .std-categories>:is(button,a[data-origami-link],a[data-standard-category]){flex-direction:row;min-height:90px;font-size:14px}
  body.std-design .std-categories .std-icon{width:56px;height:56px}
  body.std-design .std-popular-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
  body.std-design .std-game-grid,body.std-design .std-color-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -219,8 +219,8 @@ body.std-design .advent-status-close{border:1px solid #ebcf91;border-radius:12px
  body.std-design .std-topbar{gap:10px;padding:12px 18px}
  body.std-design .std-brand,body.std-design .std-plugg{font-size:clamp(16px,1.35vw,22px);gap:6px}
  body.std-design .std-brand img,body.std-design .std-plugg img{width:30px;height:30px}
- body.std-design #stdNavigation button{font-size:12px;padding:10px 6px;gap:4px}
- body.std-design #stdNavigation button>span{font-size:18px}
+ body.std-design #stdNavigation :is(button,a[data-standard-category]){font-size:12px;padding:10px 6px;gap:4px}
+ body.std-design #stdNavigation :is(button,a[data-standard-category])>span{font-size:18px}
  body.std-design .std-header-search{margin-left:0;flex:none}
 }
 @media(min-width:701px) and (max-width:1199px){
@@ -230,7 +230,7 @@ body.std-design .advent-status-close{border:1px solid #ebcf91;border-radius:12px
  body.std-design #stdNavigation{display:none;order:4;flex:1 0 100%;flex-wrap:wrap}
  body.std-design .menu-open #stdNavigation{display:flex}
 }
-body.std-design.dark:not(.halloween):not(.christmas) .std-categories>:is(button,a[data-origami-link]){color:var(--ink)}
+body.std-design.dark:not(.halloween):not(.christmas) .std-categories>:is(button,a[data-origami-link],a[data-standard-category]){color:var(--ink)}
 body.std-design.dark:not(.halloween):not(.christmas) .std-hero h1,
 body.std-design.dark:not(.halloween):not(.christmas) .std-hero p{text-shadow:0 2px 10px #0008}
 body.std-design.dark:not(.halloween):not(.christmas) .std-hero h1 span{color:#e4e7ed}
@@ -250,7 +250,7 @@ body.std-design.dark:not(.halloween):not(.christmas) :is(.primary,.std-inspirati
  body.std-design .std-menu-toggle span{width:21px;height:2px;background:#fff}
  body.std-design #stdNavigation{display:none;order:4;flex:1 0 100%;justify-content:flex-start;flex-wrap:wrap;gap:6px;border-top:1px solid #ffffff30;padding-top:10px}
  body.std-design .menu-open #stdNavigation{display:flex}
- body.std-design #stdNavigation button{font-size:14px;padding:10px 12px;flex:1 0 auto}
+ body.std-design #stdNavigation :is(button,a[data-standard-category]){font-size:14px;padding:10px 12px;flex:1 0 auto}
  body.std-design #seasonMenu{top:118px;right:12px}
  body.std-design .std-hero{height:570px}
  body.std-design .std-hero-image{object-position:25% top;height:300px}
@@ -265,8 +265,8 @@ body.std-design.dark:not(.halloween):not(.christmas) :is(.primary,.std-inspirati
  body.std-design .std-hero-benefits span{font-size:11px;padding:8px}
  body.std-design .wrap{padding:0 12px 24px}
  body.std-design .std-categories{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:11px;border-radius:24px}
- body.std-design .std-categories>:is(button,a[data-origami-link]){flex-direction:column;min-height:106px;font-size:14px;padding:8px 5px}
- body.std-design .std-categories>:is(button,a[data-origami-link])>span{min-height:26px;overflow-wrap:anywhere}
+ body.std-design .std-categories>:is(button,a[data-origami-link],a[data-standard-category]){flex-direction:column;min-height:106px;font-size:14px;padding:8px 5px}
+ body.std-design .std-categories>:is(button,a[data-origami-link],a[data-standard-category])>span{min-height:26px;overflow-wrap:anywhere}
  body.std-design .std-categories .std-icon{width:58px;height:58px}
  body.std-design .std-panel{padding:14px;border-radius:24px}
  body.std-design .std-section-heading{gap:10px;align-items:flex-start}
@@ -288,7 +288,7 @@ body.std-design.dark:not(.halloween):not(.christmas) :is(.primary,.std-inspirati
  body.std-design.std-browsing .std-hero h1{font-size:34px}
  body.std-design.std-browsing .std-hero-benefits{display:none}
  body.std-design .std-results-heading{flex-wrap:wrap}
- body.std-design .std-results-heading h2{font-size:25px}
+ body.std-design .std-results-heading :is(h1,h2){font-size:25px}
  body.std-design .modal{padding:22px}
  body.std-design .std-hero #advent-today-shortcut{top:18px;left:50%;transform:translateX(-50%);width:92px;gap:3px}
  body.std-design .advent-banner-caption,body.std-design .advent-banner-status{font-size:12px}
@@ -304,9 +304,9 @@ body.std-design.dark:not(.halloween):not(.christmas) :is(.primary,.std-inspirati
 }
 
 /* Keep long category names inside their tiles at every screen width. */
-body.std-design .std-categories>:is(button,a[data-origami-link])>span{width:100%;max-width:100%;min-width:0;overflow-wrap:anywhere;hyphens:auto;font-size:clamp(11px,1.05vw,16px)}
-@media(max-width:900px){body.std-design .std-categories>:is(button,a[data-origami-link])>span{width:auto;flex:1;font-size:14px}}
-@media(max-width:600px){body.std-design .std-categories>:is(button,a[data-origami-link])>span{width:100%;flex:none;font-size:clamp(11px,3.2vw,14px)}}
+body.std-design .std-categories>:is(button,a[data-origami-link],a[data-standard-category])>span{width:100%;max-width:100%;min-width:0;overflow-wrap:anywhere;hyphens:auto;font-size:clamp(11px,1.05vw,16px)}
+@media(max-width:900px){body.std-design .std-categories>:is(button,a[data-origami-link],a[data-standard-category])>span{width:auto;flex:1;font-size:14px}}
+@media(max-width:600px){body.std-design .std-categories>:is(button,a[data-origami-link],a[data-standard-category])>span{width:100%;flex:none;font-size:clamp(11px,3.2vw,14px)}}
 
 
 /* Keep complete rows on phones and tablets in either orientation. */
@@ -322,7 +322,7 @@ body.std-design .std-categories>:is(button,a[data-origami-link])>span{width:100%
 body.std-design .std-controls{flex:0 0 auto}
 body.std-design .std-controls #theme{display:grid!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
 body.std-design:is(.christmas,.halloween) .std-controls #theme{display:none!important}
-body.std-design #stdNavigation button{flex:0 0 auto}
+body.std-design #stdNavigation :is(button,a[data-standard-category]){flex:0 0 auto}
 body.std-design #stdNavigation{overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}
 @media(min-width:701px) and (max-width:1439px){
  body.std-design .std-topbar{flex-wrap:wrap}
@@ -333,7 +333,7 @@ body.std-design #stdNavigation{overflow-x:auto;justify-content:flex-start;scroll
 @media(max-width:700px){
  body.std-design .std-menu-toggle{display:none}
  body.std-design #stdNavigation{display:flex;order:10;flex:1 0 100%;flex-wrap:nowrap;justify-content:flex-start}
- body.std-design #stdNavigation button{flex:0 0 auto;font-size:13px;padding:8px}
+ body.std-design #stdNavigation :is(button,a[data-standard-category]){flex:0 0 auto;font-size:13px;padding:8px}
 }
 /* Keep today's door available when Julpyssel is the Christmas landing page. */
 body.std-design.christmas.std-browsing .std-hero #advent-today-shortcut{display:flex;width:110px}
@@ -402,39 +402,39 @@ body.std-design .std-menu-toggle{display:none!important}
 
 
 /* Dela namnet på hela ord. */
-body.std-design .std-categories > :is(button,a[data-origami-link]) > .std-tools-label{display:flex;flex-direction:column;justify-content:center;gap:0;hyphens:none;overflow-wrap:normal;word-break:normal}
-body.std-design .std-categories > :is(button,a[data-origami-link]) > .std-tools-label > span{white-space:nowrap}
+body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]) > .std-tools-label{display:flex;flex-direction:column;justify-content:center;gap:0;hyphens:none;overflow-wrap:normal;word-break:normal}
+body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]) > .std-tools-label > span{white-space:nowrap}
 @media(max-width:700px) and (orientation:portrait){
  body.std-design .std-topbar .std-controls #theme{display:none!important}
 }
 
 
 /* Alla ikontexter: ett helt ord per rad utan avstavning. */
-body.std-design .std-categories > :is(button,a[data-origami-link]) > span{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:100%;max-width:100%;hyphens:none;overflow-wrap:normal;word-break:normal}
-body.std-design .std-categories > :is(button,a[data-origami-link]) > span > span{display:block;white-space:nowrap;hyphens:none;overflow-wrap:normal;word-break:normal}
-@media(min-width:1101px){body.std-design .std-categories > :is(button,a[data-origami-link]) > span{font-size:clamp(10px,.95vw,14px)}}
+body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]) > span{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:100%;max-width:100%;hyphens:none;overflow-wrap:normal;word-break:normal}
+body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]) > span > span{display:block;white-space:nowrap;hyphens:none;overflow-wrap:normal;word-break:normal}
+@media(min-width:1101px){body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]) > span{font-size:clamp(10px,.95vw,14px)}}
 @media (min-width:701px) and (max-width:1100px) and (orientation:landscape){
- body.std-design .std-categories > :is(button,a[data-origami-link]){flex-direction:column;gap:3px;padding:8px 3px}
- body.std-design .std-categories > :is(button,a[data-origami-link]) > span{font-size:clamp(10px,1.5vw,14px)}
+ body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]){flex-direction:column;gap:3px;padding:8px 3px}
+ body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]) > span{font-size:clamp(10px,1.5vw,14px)}
 }
 
 
 /* Samma centrerade struktur i varje kategoriruta på alla skärmstorlekar. */
-body.std-design .std-categories > :is(button,a[data-origami-link]){
+body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]){
  --fp-icon-size:clamp(52px,5vw,70px);--fp-label-size:clamp(10px,.95vw,14px);
  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--fp-icon-size) 3.6em;
  justify-items:center;align-items:center;align-content:center;gap:5px;
  min-width:0;min-height:0;padding:10px 4px;font-size:var(--fp-label-size);line-height:1.1;text-align:center
 }
-body.std-design .std-categories > :is(button,a[data-origami-link]) > .std-icon{
+body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]) > .std-icon{
  display:block;width:var(--fp-icon-size);height:var(--fp-icon-size);max-width:100%;margin:0 auto;align-self:center;justify-self:center
 }
-body.std-design .std-categories > :is(button,a[data-origami-link]) > span{
+body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]) > span{
  display:flex;align-items:center;justify-content:center;flex-direction:column;
  width:100%;min-width:0;min-height:0;height:100%;margin:0;text-align:center;font-size:var(--fp-label-size);line-height:1.1
 }
-@media(max-width:1100px){body.std-design .std-categories > :is(button,a[data-origami-link]){--fp-icon-size:56px;--fp-label-size:clamp(11px,1.6vw,14px)}}
-@media(max-width:700px){body.std-design .std-categories > :is(button,a[data-origami-link]){--fp-icon-size:58px;--fp-label-size:clamp(11px,3.2vw,14px)}}
+@media(max-width:1100px){body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]){--fp-icon-size:56px;--fp-label-size:clamp(11px,1.6vw,14px)}}
+@media(max-width:700px){body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]){--fp-icon-size:58px;--fp-label-size:clamp(11px,3.2vw,14px)}}
 
 
 /* Dölj temaväljaren på telefon i stående läge. */
@@ -449,12 +449,12 @@ body.std-design .std-categories > :is(button,a[data-origami-link]) > span{
 }
 @media (max-width:1100px) and (orientation:landscape) and (pointer:coarse), (max-width:1100px) and (orientation:landscape) and (hover:none){
  body.std-design main.wrap .std-categories{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-columns:auto;gap:8px}
- body.std-design main.wrap .std-categories > :is(button,a[data-origami-link]){--fp-label-size:clamp(9px,1.5vw,14px);--fp-icon-size:clamp(44px,7vw,56px)}
+ body.std-design main.wrap .std-categories > :is(button,a[data-origami-link],a[data-standard-category]){--fp-label-size:clamp(9px,1.5vw,14px);--fp-icon-size:clamp(44px,7vw,56px)}
 }
 
 /* Keep the How to Draw label inside the twelve-column row. */
 @media (min-width:701px) and (max-width:1100px) and (hover:hover) and (pointer:fine){
- body.std-design .std-categories > button[data-standard-category="Rita steg-för-steg"] > .std-category-label{
+ body.std-design .std-categories > :is(button,a)[data-standard-category="Rita steg-för-steg"] > .std-category-label{
   font-size:clamp(9px,1.24vw,13px);letter-spacing:-.025em;white-space:normal
  }
 }
@@ -464,7 +464,7 @@ body.std-design .std-categories > :is(button,a[data-origami-link]) > span{
 .std-categories > a[data-origami-link]:focus-visible{outline:3px solid var(--green);outline-offset:3px}
 
 /* Artwork moves continuously inside a fixed, clipped viewport. Labels and tiles stay still. */
-body.std-design .std-categories > :is(button,a[data-origami-link]) > .std-icon{overflow:hidden;contain:paint;pointer-events:none}
+body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standard-category]) > .std-icon{overflow:hidden;contain:paint;pointer-events:none}
 .std-categories .std-icon-motion{
  transform-box:view-box;transform-origin:50% 52%;
  animation:fp-icon-dance var(--icon-period,2.9s) ease-in-out var(--icon-delay,-1.4s) infinite;
@@ -510,3 +510,19 @@ body.std-design .std-categories > :is(button,a[data-origami-link]) > .std-icon{o
     animation: fp-icon-gentle 4s ease-in-out var(--icon-delay, -1.4s) infinite !important;
   }
 }
+
+.std-categories>a[data-standard-category],#stdNavigation>a[data-standard-category],.std-christmas-crafts{font-family:inherit;text-decoration:none;cursor:pointer}
+.std-categories>a[data-standard-category]:focus-visible,#stdNavigation>a[data-standard-category]:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+
+.mandala-type[href],.filter[href],.park-link[href]{text-decoration:none;color:inherit}
+.mandala-type.active[href],.filter.active[href]{color:var(--paper)}
+#catalog>.fp-board{display:block;width:100%;margin:12px auto}
+#catalog>#fp-ranking{position:static;width:100%;display:block}
+
+.category-home-link{border:1px solid var(--line);background:var(--paper);color:var(--green);font-weight:750;padding:10px 16px;border-radius:12px;min-height:44px;text-decoration:none;flex:none}
+
+/* Crawlable category content also remains comfortable with JavaScript disabled. */
+.fp-static-collection{background:var(--paper,#fff);color:var(--ink,#24372a);padding:clamp(16px,4vw,36px);border:1px solid var(--line,#dde5dd);border-radius:16px;line-height:1.55}
+.fp-static-collection nav{margin:1rem 0;line-height:2}
+.fp-static-collection a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.fp-static-collection li{margin:.45rem 0}
