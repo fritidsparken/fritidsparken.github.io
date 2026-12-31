@@ -24,15 +24,15 @@
     'Se hur de korsade linjerna bildar små rutor.', 'Jämför pizzans rundning med de små runda bitarna på den.', 'Följ skalets båge och variera formerna på fyllningen.',
     'Titta på hur laxen böjer sig över riset.', 'Se hur bladen breder ut sig över bäret.', 'Jämför den stora kärnan med den yttre päronformen.'
   ];
-  const subjects=[...window.RitMotiv,...window.newDrawingSubjects];
+  const subjects=[...window.RitMotiv,...window.newDrawingSubjects,...window.RitExtraMotiv];
   const palms=['Sol','Hav','Bär'];
 
   async function prepare(lesson){
     return lesson.track?RitLinjer.prepare(lesson.id,lesson.track):lesson.paint;
   }
   const library=subjects.map((a,i)=>{
-    const hint=hints[i],name=a.name.toLocaleLowerCase('sv'),level=['','Lätt','Medel','Svårt'].indexOf(a.difficulty);
-    const shared={id:a.id,title:a.name,category:a.subjectKind||'Djur',hint};
+    const hint=a.hint||hints[i],name=a.name.toLocaleLowerCase('sv'),level=['','Lätt','Medel','Svårt'].indexOf(a.difficulty);
+    const shared={id:a.id,title:a.name,category:a.subjectKind||'Djur',hint,isNew:!!a.isNew};
     const lineSteps=RitLinjer.plans.get(a.id);
     if(!lineSteps)throw new Error('Ritsteg saknas: '+a.id);
     const drawing={...shared,level,track:'rita',version:2,steps:[

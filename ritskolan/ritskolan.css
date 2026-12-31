@@ -333,3 +333,5 @@ select{padding:8px 12px}
 }
 
 #dots[data-many=true]{grid-template-columns:repeat(auto-fill,minmax(32px,1fr))} #dots[data-many=true] .btn{max-width:none;min-height:34px;font-size:13px;border-radius:11px} #read-all{font-size:13px;min-height:34px;justify-self:start;padding:5px 10px}
+
+.new-mark{font-size:.64rem;line-height:1;display:inline-block;vertical-align:middle;border-radius:4px;padding:3px 5px;margin-left:3px;background:#d9f4d0;color:#194d37;font-weight:800;white-space:nowrap}

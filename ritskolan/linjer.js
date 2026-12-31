@@ -109,6 +109,26 @@
     [0,.5,1].forEach((stop,j)=>gradient.addColorStop(stop,mix(tones[index-1][j],tones[index][j],f)));
     return gradient;
   }
+  function pencil(ctx,x,y){
+    ctx.save();ctx.translate(x,y);
+    // Keep the entire pencil visible, even when the tip reaches an edge.
+    const dx=x>235?-1:1,dy=y<86?1:-1;
+    ctx.rotate(Math.atan2(dy*.93,dx*.64)+Math.PI/2);
+    ctx.lineJoin='round';ctx.lineCap='round';
+    function part(d,fill,stroke='#5c432b',w=.9){
+      const shape=new Path2D(d);ctx.fillStyle=fill;ctx.fill(shape);
+      if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke(shape)}
+    }
+    // A real pencil: graphite, sharpened wood, lacquer, ferrule and eraser.
+    part('M0 0L-4.8 -13L-4.8 -50Q-4.8 -53 -2 -53H2Q4.8 -53 4.8 -50V-13Z','#ffc443');
+    part('M-3.1 -13V-44H-.6V-13Z','#ffe799',null);
+    part('M2 -13V-44H4.4V-13Z','#d58d21',null);
+    part('M-4.8 -13L-2.6 -15L0 -13L2.6 -15L4.8 -13L0 0Z','#f4cca0');
+    part('M-1.6 -4.4L0 0L1.6 -4.4Z','#263747',null);
+    part('M-4.8 -43H4.8V-49H-4.8Z','#bfccd1','#526570');
+    part('M-4.8 -49V-54Q-4.8 -57 -2 -57H2Q4.8 -57 4.8 -54V-49Z','#f294a2');
+    ctx.restore();
+  }
   function draw(canvas,model,index,f=1,picks=[],track='rita'){
     const ctx=canvas.getContext('2d'),size=canvas.width/320;
     ctx.save();ctx.setTransform(size,0,0,size,0,0);
@@ -144,15 +164,12 @@
         }
       }
     }
-    if(tip && f<1){
-      ctx.beginPath();ctx.arc(tip.x,tip.y,4.2,0,2*Math.PI);
-      ctx.fillStyle='#ffbc42';ctx.fill();ctx.strokeStyle='#58371b';ctx.lineWidth=1.35;ctx.stroke();
-    }
+    if(tip && f<1 && track==='rita')pencil(ctx,tip.x,tip.y);
     ctx.restore();
   }
   function prepare(id,track){
     const m=compile(id);
     return (canvas,i,f,picks)=>draw(canvas,m,i,f,picks,track);
   }
-  window.RitLinjer={s,o,eye,add,plans,compile,prepare};
+  window.RitLinjer={s,o,eye,add,plans,compile,prepare,pencil};
 })();

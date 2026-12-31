@@ -1,4 +1,4 @@
-/* Ritskolan. Egna lektioner i koordinaterna 0–320. Varje streck har ett
+/* How to Draw. Egna lektioner i koordinaterna 0–320. Varje streck har ett
    ritsteg och kan få ett annat djup i den färdiga bilden. */
 (() => {
   'use strict';
@@ -65,8 +65,7 @@
       }
     }
     function tip(x,y) {
-      ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);
-      ctx.fillStyle='#ffae3c';ctx.fill();ctx.strokeStyle='#71380a';ctx.lineWidth=1.5;ctx.stroke();
+      window.RitLinjer.pencil(ctx,x,y);
     }
     if(index!==end || f<1) draw(false);
     if(index===end && f>0) {
@@ -89,7 +88,7 @@
       draw(true);
       ctx.restore();
     }
-    if(point) tip(point.x,point.y);
+    if(point && index!==end) tip(point.x,point.y);
     ctx.restore();
   }
 

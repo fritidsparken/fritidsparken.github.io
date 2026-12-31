@@ -19,7 +19,7 @@ def check_art(page):
     # All stages, all 63 preserved IDs, all 12 new subjects. Detect missing layers and invalid geometry.
     data=page.evaluate("""async()=>{
       const rows=RitLektioner.library;
-      if(rows.length!==63 || new Set(rows.map(g=>g[0].id)).size!==63 ||
+      if(rows.length!==88 || new Set(rows.map(g=>g[0].id)).size!==88 ||
         rows.some(g=>!RitLinjer.plans.has(g[0].id) || g[0].steps.length<9 ||
           g[0].steps.at(-1).title!=='Färglägg bilden'))throw Error('Missing artwork or drawing steps');
       const list=[...RitKurs,...rows.flat()];
@@ -44,7 +44,7 @@ def check_art(page):
       return result
     }""")
     print(data,flush=True)
-    assert data['modules']>=201 and data['steps']>=1200
+    assert data['modules']==276 and data['steps']>=1200
 
 def check_linework(page):
     # Before colour starts the complete linework must be pixel-identical
@@ -77,7 +77,7 @@ def check_linework(page):
       return {total,min,max,count:RitLinjer.plans.size};
     }""")
     print(report,flush=True)
-    assert report['count']==63 and report['min']>=10 and report['total']==950
+    assert report['count']==88 and report['min']>=10 and report['total']>950
 
 def check_page(br,theme,w,h):
     p=br.new_page(viewport={'width':w,'height':h},has_touch=w<500,reduced_motion='reduce')
@@ -87,12 +87,31 @@ def check_page(br,theme,w,h):
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.add_init_script('localStorage.fpSeasonTheme="'+theme+'";sessionStorage.fpHalloweenThemeUnlocked="1";sessionStorage["fpChristmasThemeUnlocked-20261228"]="1";')
     p.goto(url)
-    assert p.locator('#cards a').count()==75
+    assert p.locator('#cards a').count()==100
+    assert p.locator('#hero h1').inner_text()=='How to Draw.'
+    assert p.locator('.new-mark').count()==25
     assert p.locator('html').get_attribute('data-tema')==theme
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
     if w==390 and theme=='standard':
         check_art(p)
         check_linework(p)
+        # Compare frames with and without the yellow pencil at an exact active
+        # stroke endpoint; completed drawings must not include the pencil.
+        assert p.evaluate("""()=>{
+          const c=document.createElement('canvas');c.width=c.height=320;
+          const ctx=c.getContext('2d',{willReadFrequently:true});
+          const yellow=()=>{const d=ctx.getImageData(0,0,320,320).data;let n=0;
+            for(let i=0;i<d.length;i+=4)if(d[i]>228&&d[i+1]>140&&d[i+1]<221&&d[i+2]<110)n++;
+            return n;};
+          for(const [id] of RitLinjer.plans){
+            const draw=RitLinjer.prepare(id,'rita'),model=RitLinjer.compile(id);
+            const part=model.items.find(a=>a.i===0&&a.parts.some(p=>p.visible>20)).parts.find(p=>p.visible>20);
+            const f=(part.start+part.time*.55)/model.times[0];
+            draw(c,0,f,[]);if(yellow()<20)throw Error(id+' has no pencil');
+            draw(c,0,1,[]);if(yellow()>1)throw Error(id+' pencil remains after drawing');
+          }
+          return true
+        }""")
     p.fill('#query','Katt')
     assert p.locator('#cards a').count()==2
     p.click('[data-id=kurs-katt]')
@@ -123,6 +142,13 @@ def check_page(br,theme,w,h):
         p.wait_for_selector('#next')
         p.click('#next')
         assert 'Steg 2' in p.inner_text('#counter')
+    # All themes can search and open new motifs; the last step has its own colour instruction.
+    p.goto(url);p.fill('#query','Grävmaskin')
+    assert p.locator('#cards a').count()==1
+    p.click('[data-id=gravmaskin]');p.wait_for_selector('#next')
+    assert p.locator('#dots button').count()==16
+    p.locator('#dots button').last.click()
+    assert p.inner_text('#task')=='Färglägg bilden'
     assert not errors,errors
     print(theme,w,'OK',flush=True)
     p.close()

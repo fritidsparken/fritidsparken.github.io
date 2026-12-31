@@ -83,7 +83,7 @@ test('all standalone games and playable subpages load exactly one tracker',()=>{
   assert.match(read('games/skogsdrift/index.html'),/location\.replace\('\/games\/midnight-syndicate\//);
   assert.doesNotMatch(read('games/skogsdrift/index.html'),/activity-ranking\.js/);
 });
-test('Ritskolan keeps its historical activity and links directly to the school',async()=>{
+test('How to Draw keeps its historical activity and links directly to the school',async()=>{
   const id='rita-steg-for-steg';
   const page=browser({pathname:'/ritskolan/'});
   await page.step(30000);
@@ -93,7 +93,7 @@ test('Ritskolan keeps its historical activity and links directly to the school',
   await flush();
   const link=home.board.list.children[0].children[0];
   assert.equal(link.href,'/ritskolan/');
-  assert.match(link.title,/^Ritskolan /);
+  assert.match(link.title,/^How to Draw /);
 });
 test('direct pages send one open with the canonical ID, including all new games',async()=>{
   for(const g of games.filter(g=>g.url||g.statsPage)){

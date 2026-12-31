@@ -1,4 +1,4 @@
-/* Ritskolan. The guide, the child's strokes and optional local feedback are
+/* How to Draw. The guide, the child's strokes and optional local feedback are
    separate surfaces. Only a deliberate save writes anything to the gallery. */
 (() => {
   'use strict';
@@ -377,7 +377,7 @@
   }
   function photo({title='Min teckning'}={}) {
     const d=dialog('Tips om din teckning');
-    node(d.body,'p','info','Fota bara teckningen. Lämna namn och personer utanför bilden. Fotot stannar på enheten och sparas inte i Ritskolan.');
+    node(d.body,'p','info','Fota bara teckningen. Lämna namn och personer utanför bilden. Fotot stannar på enheten och sparas inte i How to Draw.');
     node(d.body,'p','info','Du får tips om ljus, streck och placering. Vi känner inte igen motivet.');
     const actions=node(d.body,'div','actions');
     const preview=node(d.body,'canvas','photo');

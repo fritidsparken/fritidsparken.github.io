@@ -22,7 +22,7 @@
   if(!window.RitKurs||!window.RitLektioner||!window.RitStudio||!window.RitLinjer){
     $('load-error').hidden=false;$('home').hidden=true;return;
   }
-  const groups=[...RitKurs.map(a=>[a]),...RitLektioner.library];
+  const groups=[...RitKurs.map(a=>[a]),...RitLektioner.library.filter(g=>g[0].isNew),...RitLektioner.library.filter(g=>!g[0].isNew)];
   const levels=['','Nybörjare','Fortsättning','Avancerad','Mästare'];
   const tracks={rita:'Rita',farg:'Färg',ljus:'Ljus och skugga'};
   const key=l=>l.id+'-'+(l.track||'kurs');
@@ -102,7 +102,7 @@
   function renderList(){
     const level=Number($('level').value),q=lower($('query').value);
     const matches=groups.map(g=>g.filter(l=>(!level||level===l.level)&&(category==='Alla'||l.category===category)
-      && lower([l.title,l.id==='kurs-katt'?'Katt med känslor':l.id==='katt'?'Sittande katt':'',l.category,levels[l.level],tracks[l.track]||'kurs',l.id.replace('kurs-','')].join(' ')).includes(q))).filter(g=>g.length);
+      && lower([l.title,l.isNew?'nytt nya motiv':'',l.id==='kurs-katt'?'Katt med känslor':l.id==='katt'?'Sittande katt':'',l.category,levels[l.level],tracks[l.track]||'kurs',l.id.replace('kurs-','')].join(' ')).includes(q))).filter(g=>g.length);
     categoryButtons();
     const host=$('cards');host.replaceChildren();visible.disconnect();
     $('empty').hidden=!!matches.length;
@@ -115,7 +115,7 @@
       const title=l.id==='kurs-katt'?'Katt med känslor':l.id==='katt'?'Sittande katt':l.title;
       a.innerHTML='<div class="art"><canvas width="336" height="336" aria-hidden="true"></canvas>'+
         (complete?'<span class="earned">'+icon('star')+complete+'</span>':'')+'</div>'+
-        '<div class="tile-copy"><strong>'+title+'</strong><span class="difficulty l'+l.level+'"><b></b>'+levels[l.level]+
+        '<div class="tile-copy"><strong>'+title+(l.isNew?' <span class="new-mark">Nytt</span>':'')+'</strong><span class="difficulty l'+l.level+'"><b></b>'+levels[l.level]+
         (level&&l.track?' · '+tracks[l.track]:'')+'</span></div>';
       const c=a.querySelector('canvas');c.dataset.cover=key(l);visible.observe(c);
       a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();enter(l)};
@@ -320,7 +320,7 @@
     $('back').href='/';$('back').querySelector('span').textContent='Fritidsparken';
     $('home').hidden=false;$('lesson').hidden=true;
     if(push)history.replaceState(null,'','/ritskolan/');
-    document.title='Ritskolan – lär dig rita steg för steg | Fritidsparken';
+    document.title='How to Draw – lär dig rita steg för steg | Fritidsparken';
     renderHome();window.scrollTo(0,scroll);return true;
   }
   $('back').onclick=e=>{if(current){e.preventDefault();home()}};
@@ -360,8 +360,8 @@
     picks=l.steps.map((s,i)=>continuation&&s.choices?.[resume.picks?.[i]]?Number(resume.picks[i]):0);
     $('home').hidden=true;$('lesson').hidden=false;
     $('back').href='/ritskolan/';$('back').querySelector('span').textContent='Alla motiv';
-    $('subject').textContent=l.title;$('course').textContent='Ritskolan · '+levels[l.level];
-    document.title=label(l)+' – Ritskolan | Fritidsparken';
+    $('subject').textContent=l.title;$('course').textContent='How to Draw · '+levels[l.level];
+    document.title=label(l)+' – How to Draw | Fritidsparken';
     const group=groupsById.get(l.id);$('tracks').replaceChildren();
     if(group.length>1)for(const item of group){
       const b=button($('tracks'),tracks[item.track],()=>{if(current!==item)enter(item)});
