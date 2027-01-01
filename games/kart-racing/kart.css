@@ -80,6 +80,25 @@ a {
   border-radius: 30px;
   letter-spacing: 0.02em;
 }
+#kartBoard {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  font-size: 14px;
+  color: #ffdc72;
+  background: #101623ed;
+  border-color: #ffca238c;
+}
+#kartBoard svg {
+  width: 19px;
+  height: 19px;
+}
+@media (max-width: 720px) {
+  #menu header span {
+    display: none;
+  }
+}
 .garage {
   margin: 2vh 0 24px 5vw;
   width: min(400px, 89vw);

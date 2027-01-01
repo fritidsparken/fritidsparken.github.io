@@ -13,7 +13,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131e34'/%3E%3Cpath d='M7 28V24H10V19H12V9H14V6H15L16 2L17 6H18V9H20V19H22V24H25V28' fill='%23ffcb36'/%3E%3C/svg%3E">
   <link rel="preload" as="font" href="barlow-condensed.woff" crossorigin>
   <link rel="stylesheet" href="style.css?v=saltsjon5">
-  <link rel="stylesheet" href="scores.css?v=podium-3">
+  <link rel="stylesheet" href="scores.css?v=podium-4">
 </head>
 <body data-mode="menu">
   <section id="choose" aria-label="Välj bana och spelare">
@@ -193,6 +193,10 @@
       <button type="button" data-city="paris" aria-pressed="false" aria-controls="scoresList">Paris</button>
       <button type="button" data-city="ny" aria-pressed="false" aria-controls="scoresList">New York</button>
     </div>
+    <div id="scoresPeriods" role="group" aria-label="Välj tidsperiod" hidden>
+      <button type="button" data-period="weekly" aria-pressed="false" aria-controls="scoresList">Veckan</button>
+      <button type="button" data-period="all" aria-pressed="true" aria-controls="scoresList">Genom tiderna</button>
+    </div>
     <div class="scores-body">
       <div id="scoresResult" hidden>
         <div class="scores-jump">
@@ -204,9 +208,9 @@
         </div>
         <p id="scoresNote"></p>
         <form id="scoresForm" hidden novalidate autocomplete="off">
-          <p id="scoresHint"><strong>Vill du skriva in ett smeknamn?</strong> Välj ett påhittat namn som alla får se.</p>
+          <p id="scoresHint"><strong>Vill du spara ditt hopp?</strong> Välj ett påhittat smeknamn. Alla kan se det.</p>
           <div class="scores-controls">
-            <input id="scoresName" name="nickname" type="text" aria-label="Smeknamn" placeholder="Smeknamn" aria-describedby="scoresHint scoresFeedback" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="14" minlength="2" enterkeyhint="send" required>
+            <input id="scoresName" name="nickname" type="text" aria-label="Offentligt smeknamn" placeholder="Offentligt smeknamn" aria-describedby="scoresHint scoresFeedback" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="14" minlength="2" enterkeyhint="send" required>
             <button id="scoresSubmit" type="submit" class="cue">Spara</button>
           </div>
         </form>
@@ -250,7 +254,7 @@
   <script src="harbour.js?v=saltsjon5"></script>
   <script src="engine.js?v=saltsjon5"></script>
   <script src="lite.js?v=saltsjon5"></script>
-  <script src="scores.js?v=podium-3"></script>
+  <script src="scores.js?v=podium-4"></script>
   <script src="game.js?v=podium-3"></script>
 </body>
 </html>

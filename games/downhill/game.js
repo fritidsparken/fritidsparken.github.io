@@ -129,6 +129,23 @@ const assist=document.createElement("label");
 assist.textContent="Styrhjälp";
 assist.innerHTML+='<select id="assist"><option value="yes">På</option><option value="no">Av</option></select>';
 document.querySelector(".options").append(assist);
+const boardModes = ["race", "trick", "time"];
+const boardId = (mode, assisted) =>
+  [routeID, boardModes[mode] || "race", assisted ? "assist" : "manual"].join("-");
+function nextBoard(id) {
+  const [route, mode, help] = id.split("-");
+  if (!destinations.some(d => d.id === route) || !boardModes.includes(mode)) return;
+  $("panel").close();
+  $("mode").selectedIndex = boardModes.indexOf(mode);
+  $("assist").value = help === "assist" ? "yes" : "no";
+  chooseRoute(route);
+  start();
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const button = $("downhillBoard");
+  button.hidden = !window.FPRecords;
+  button.onclick = () => window.FPRecords?.open(boardId($("mode").selectedIndex, $("assist").value === "yes"));
+});
 for (const [key, label] of [["music", "Musik"], ["effects", "Ljudeffekter"]]) {
   const button = document.createElement("button");
   button.className = "audio-option";
@@ -239,7 +256,7 @@ async function start() {
   loading = true;
   forestControl.zero();
   const startButton = $("start");
-  startButton.disabled = true;
+  startButton.disabled = $("downhillBoard").disabled = true;
   startButton.textContent = "Laddar 3D-världen…";
   // Resume audio during the user gesture, before the asynchronous model download.
   sound.init();
@@ -251,7 +268,7 @@ async function start() {
     return;
   } finally {
     loading = false;
-    startButton.disabled = false;
+    startButton.disabled = $("downhillBoard").disabled = false;
     startButton.textContent = "Starta åket  →";
   }
   dispose();
@@ -614,6 +631,11 @@ function finish() {
     dt.textContent=name; dd.textContent=value; row.append(dt,dd); $("results").append(row);
   }
   $("panel").scrollTop=0;
+  if (q.mode !== 3) window.FPRecords?.finish({
+    course: boardId(q.mode, q.assist),
+    value: q.mode === 1 ? q.score : Math.round(q.t * 1000),
+    next: nextBoard
+  });
 }
 function ground(s, l) {
   let base = c.height(s, l);

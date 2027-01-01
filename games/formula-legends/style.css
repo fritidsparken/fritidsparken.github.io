@@ -255,6 +255,24 @@ small,
   font: italic bold 0.77em Arial;
   letter-spacing: -0.03em;
 }
+.home .grid:has([data-act="board"]) .primary {
+  grid-column: span 1;
+  padding-inline: 12px;
+}
+#ui [data-act="board"] {
+  color: #ffe083;
+  background: linear-gradient(112deg, #423324f5, #171821f5);
+  border-color: #ffcd678f;
+  padding-inline: 8px;
+  text-align: center;
+}
+#ui [data-act="board"] svg {
+  color: inherit;
+  margin-right: 5px;
+}
+#ui [data-act="board"]:hover {
+  border-color: #ffe083;
+}
 .footer {
   position: absolute;
   left: var(--pad);

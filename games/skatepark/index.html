@@ -17,9 +17,10 @@ const cityRoute=new URLSearchParams(location.search).get('bana');
 if(cityRoute==='manhattan')document.documentElement.classList.add('nyc');
 if(cityRoute==='stockholm')document.documentElement.classList.add('sthlm');
 </script>
-<link rel="stylesheet" href="sf/game.css?v=sto1">
+<link rel="stylesheet" href="sf/game.css?v=hall1">
 <link rel="stylesheet" href="../shared/control-gestures.css">
 <script defer src="../shared/control-gestures.js"></script>
+<script defer src="/js/rekord.js?v=hall1"></script>
 </head>
 <body>
 <canvas id="street" aria-label="Skateboard genom San Francisco"></canvas>
@@ -35,9 +36,14 @@ if(cityRoute==='stockholm')document.documentElement.classList.add('sthlm');
     <div class="kicker"><i></i> <span id="citytitle">San Francisco</span></div>
     <h1>DOWNHILL</h1>
     <div class="sub">Nob Hill <span>⟶</span> Pier 39 <b>·</b> 1,68 km</div>
-    <div class="choices" aria-label="Välj åkare">
-      <button data-rider="0" aria-pressed="true"><i></i>Leo</button>
-      <button data-rider="1" aria-pressed="false"><i></i>Maya</button>
+    <div class="skate-menu">
+      <div class="choices" role="group" aria-label="Välj åkare">
+        <button data-rider="0" aria-pressed="true"><i></i>Leo</button>
+        <button data-rider="1" aria-pressed="false"><i></i>Maya</button>
+      </div>
+      <button id="skateBoard" aria-haspopup="dialog" type="button" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3H18V9A6 6 0 0 1 6 9ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 15V21M7 21H17"/></svg>Topplista
+      </button>
     </div>
     <div class="actions">
       <button class="primary" id="start">Starta åket <svg fill="currentColor" viewBox="0 0 34 24" aria-hidden="true"><path d="M0 2H9L17 12L9 22H0L8 12ZM15 2H24L32 12L24 22H15L23 12Z"/></svg></button>
@@ -98,6 +104,6 @@ if(cityRoute==='stockholm')document.documentElement.classList.add('sthlm');
   <div id="extra"><button id="restart">Börja om</button><button id="quit">Till menyn</button><a id="alternate" href="?bana=manhattan">New York ↗</a><a id="other" href="?bana=stockholm">Stockholm ↗</a></div>
 </dialog>
 <script src="../../js/vendor/three.min.js"></script>
-<script type="module" src="sf/main.js?v=sto1"></script>
+<script type="module" src="sf/main.js?v=hall1"></script>
 <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script>
 </body></html>

@@ -107,3 +107,14 @@ h2{font-size:42px;line-height:1.05;margin:19px 0}
  #detail p{margin:6px 0}
  #quit{min-height:38px}
 }
+#practiceList,#postPractice,#pauseRecord{color:var(--cyan);border-color:#69f1ff66;background:#072238ec}
+#practiceList,#pauseRecord{width:100%;margin-top:10px}
+#practiceList{justify-content:space-between;padding:0 22px}
+#practiceList span{font-size:13px;font-weight:500;color:#d4efff}
+#postPractice{position:absolute;top:calc(25% + 50px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:auto}
+@media(hover:hover){:is(#practiceList,#postPractice,#pauseRecord):hover{background:#193e5d}}
+@media(max-height:560px) and (orientation:landscape){
+ #practiceList,#pauseRecord{min-height:38px;margin-top:6px;font-size:15px}
+ #postPractice{top:calc(22% + 32px);min-height:36px;font-size:14px}
+ #menu h1{font-size:12vh}
+}

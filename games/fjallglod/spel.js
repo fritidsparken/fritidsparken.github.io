@@ -96,6 +96,7 @@ function clip(key, data) {
   });
 }
 const recordKey = (id, aid = db.aid) => "g31-" + id + "-" + aid;
+const skiBoard = (id) => "p" + (id + 1) + "-a" + db.aid;
 const logo =
   '<div class="brand"><svg viewBox="0 0 84 44"><circle cx="53" cy="17" r="15" fill="#ffb434"/><path d="M1 42 32 5l17 20 9-9 25 26H1" fill="#fffdf3"/><path d="M14 42 32 15 26 32l10-5 14 15M47 31l11-8 14 19-16-10 4 10" fill="#123d43"/></svg>GLIMMERDAL</div>';
 const awards = ["Solgul", "Glaciär", "Rönnbär", "Himmel", "Ljung"],
@@ -282,7 +283,9 @@ function menu() {
     btn("Bygg skidorten", "buildView()", "", "build") +
     btn("Fjällcupen", "choose(1)", "", "trophy") +
     btn("Turas om", "choose(2)", "", "friends") +
-    '</div></div><div class="corner"><a class="fp-exit" href="/?view=games" aria-label="Tillbaka till spelmenyn på Fritidsparken"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg></a>' +
+    "</div></div>" +
+    btn("Topplista", "window.FPRecords?.open(skiBoard(db.last))", "ski-hall", "trophy") +
+    '<div class="corner"><a class="fp-exit" href="/?view=games" aria-label="Tillbaka till spelmenyn på Fritidsparken"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg></a>' +
     (document.fullscreenEnabled ? ib("Helskärm", "full", "fullscreen()") : "") +
     ib("Inställningar", "gear", "settings()") +
     '</div><div class="place">' +
@@ -485,6 +488,7 @@ function choose(which = 0, id = selected) {
         "primary",
         "play",
       ) +
+      (which === 0 ? btn("Topplista", "window.FPRecords?.open(skiBoard(selected))", "", "trophy") : "") +
       "</div>" +
       controls +
       "</div></div>",
@@ -905,6 +909,8 @@ function endRun() {
   [392, 494, 587, 784].forEach((f, i) => audioGame.note(f, 0.62, 0.18, i * 0.135));
 }
 function result() {
+  // A replay also returns to this screen. Only a full solo run may rank.
+  const rankRun = page === "end" && mode === "race" && race.done && race.section === 0;
   page = "result";
   if (extraResult()) return;
   let { p, v, time, pb } = finish,
@@ -1008,6 +1014,18 @@ function result() {
     free ? "I mål!" : mode === "multi" && mp.length === people ? "Prispallen" : medal(p) + "!",
     text,
   );
+  if (rankRun && runs[c.id] === c) {
+    const available = runs.map((run) => skiBoard(run.id));
+    window.FPRecords?.finish({
+      course: available[c.id],
+      value: round(time * 100) * 10, // Same hundredths and gate penalties as Sluttid.
+      available,
+      next(id) {
+        const index = available.indexOf(id);
+        if (index >= 0 && page === "result") start(index);
+      },
+    });
+  }
 }
 let replayT = 0;
 function replay() {

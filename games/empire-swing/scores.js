@@ -1,4 +1,4 @@
-/* One shared board per city, independent of the local height and jump records. */
+/* Shared weekly and all-time boards per city. Local jump records stay separate. */
 (()=>{
   'use strict';
   const endpoint='https://bglrvlswqsuahqyytvny.supabase.co/functions/v1/swing-scores';
@@ -9,9 +9,11 @@
   const feedback=$('Feedback'),status=$('Status'),refresh=$('Refresh'),submit=$('Submit');
   const metres=dm=>(dm/10).toFixed(1).replace('.',',')+' m';
   const tabs=[...$('Tabs').querySelectorAll('[data-city]')];
+  const periods=[...$('Periods').querySelectorAll('[data-period]')];
   const destinations=[...$('Next').querySelectorAll('[data-play-city]')];
   const sparks=dialog.querySelector('.scores-sparks');
   let landing=null,view=null,city='stockholm',boards=null,readToken=0,poll=0;
+  let weekly=null,period='all';
   let loadError=false,flightRead=null;
   function uuid(){
     if(crypto.randomUUID)return crypto.randomUUID();
@@ -29,8 +31,9 @@
       });
       const data=await response.json();
       if(!response.ok)throw Error(data.error||'unavailable');
-      for(const key of Object.keys(cities)){
-        const rows=data.boards?.[key];
+      const sets=data.weekly==null?[data.boards]:[data.boards,data.weekly];
+      for(const set of sets)for(const key of Object.keys(cities)){
+        const rows=set?.[key];
         if(!Array.isArray(rows)||rows.length>5||!rows.every((row,i)=>
           typeof row.name==='string'&&row.city===key&&Number.isInteger(row.dm)&&
           row.dm>0&&(!i||row.dm<=rows[i-1].dm)
@@ -56,6 +59,21 @@
   }
   // Earlier jumps win ties. Only the server can confirm the place when saving.
   const possibleRank=(rows,dm)=>1+rows.filter(row=>row.dm>=dm).length;
+  const savedRank=(rows,entry)=>rows.findIndex(r=>r.name===entry.savedName&&r.dm===entry.dm)+1;
+  const activeRows=(key=city,which=period)=>(which==='weekly'?weekly:boards)?.[key];
+  function updateBoards(data){
+    const first=!boards;
+    boards=data.boards;weekly=data.weekly||null;loadError=false;
+    if(!weekly){period='all';return}
+    if(!view||(!first&&data.result!=='saved'))return;
+    // Show a qualifying period on touchdown, after a save or on reopening.
+    // Polls and manual refreshes must respect the player's period selection.
+    const qualifies=rows=>view.savedName?savedRank(rows,view)>0:possibleRank(rows,view.dm)<=5;
+    if(!qualifies(activeRows(view.city))){
+      const other=period==='all'?'weekly':'all';
+      if(qualifies(activeRows(view.city,other)))period=other;
+    }
+  }
   function showResult(rows){
     $('Next').hidden=!view;
     for(const button of destinations){
@@ -67,23 +85,29 @@
     if(!active)return;
     const {dm,busy,done,savedName}=view;
     const eligible=rows&&possibleRank(rows,dm)<=5;
-    const canSave=eligible&&!done&&view.proof!==null;
+    const other=weekly&&(period==='all'?weekly:boards)[city];
+    const otherRank=other&&(savedName?savedRank(other,view):possibleRank(other,dm));
+    const qualifiesElsewhere=otherRank>0&&otherRank<=5;
+    const otherPlace='Plats '+otherRank+(period==='all'?' den här veckan.':' genom tiderna.');
+    const canSave=(eligible||qualifiesElsewhere)&&!done&&view.proof!==null;
     let place='Kollar placering…',note='';
     if(!rows){
       if(loadError)place='Ingen kontakt';
     }else if(savedName){
-      const rank=rows.findIndex(r=>r.name===savedName&&r.dm===dm)+1;
-      place=rank?'Plats '+rank+' av 5':'Sparat hopp';
-      note=rank?'Sparat! Du syns som '+savedName+' på listan.':'Ditt hopp har passerats.';
+      const rank=savedRank(rows,view);
+      place=rank?'Plats '+rank+' av 5':'Utanför topp 5';
+      if(rank&&qualifiesElsewhere)note='Du syns som '+savedName+' på båda listorna! '+otherPlace;
+      else if(rank)note='Sparat! Du syns som '+savedName+' på listan.';
+      else note=qualifiesElsewhere?'Sparat som '+savedName+'. '+otherPlace:'Ditt hopp har passerats.';
     }else if(!eligible){
       place='Utanför topp 5';
-      note='Hoppa '+metres(rows[4].dm+1-dm)+' längre för att nå plats 5.';
+      note=qualifiesElsewhere?otherPlace:'Hoppa '+metres(rows[4].dm+1-dm)+' längre för att nå plats 5.';
     }else{
       place='Plats '+possibleRank(rows,dm)+' av 5';
-      if(canSave)note='Din plats är preliminär tills du sparar.';
+      if(canSave)note=qualifiesElsewhere?'Du kan nå båda listorna! '+otherPlace:'Din plats är preliminär tills du sparar.';
     }
     $('Place').textContent=place;
-    $('Result').classList.toggle('is-saved',!!savedName);
+    $('Result').classList.toggle('is-saved',!!savedName&&!!rows&&savedRank(rows,view)>0);
     $('Note').textContent=note;
     $('Jump').textContent=metres(dm);
     $('City').textContent=cities[city];
@@ -113,11 +137,14 @@
     return item;
   }
   function render(){
-    const rows=boards?.[city];
+    const rows=activeRows();
+    $('Periods').hidden=!weekly;
+    for(const button of periods)button.setAttribute('aria-pressed',String(button.dataset.period===period));
+    list.setAttribute('aria-label','Längsta hoppen i '+cities[city]+(period==='weekly'?' den här veckan':' genom tiderna'));
     showResult(rows);
     status.textContent=loadError?(rows?'Kunde inte uppdatera. Visar senaste listan.':
       'Kunde inte hämta listan. Tryck på uppdatera för att försöka igen.'):
-      !rows?'Hämtar topplistan …':rows.length?'':'Ingen har sparat ett hopp i '+cities[city]+' än.';
+      !rows?'Hämtar topplistan …':rows.length?'':'Ingen har sparat ett hopp i '+cities[city]+(period==='weekly'?' den här veckan.':' än.');
     list.replaceChildren(...(rows||[]).map((row,i)=>podiumStep(i+1,row)));
     $('Vacant').replaceChildren();
     if(rows)for(let rank=rows.length+1;rank<=3;rank++)$('Vacant').append(podiumStep(rank));
@@ -127,7 +154,6 @@
     dialog.dataset.city=city;
     for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.city===key));
     $('Scope').textContent='Topp 5 · '+cities[key];
-    list.setAttribute('aria-label','Längsta hoppen i '+cities[key]);
     render();
     dialog.scrollTop=0;
   }
@@ -140,7 +166,7 @@
       flightRead=null;
       const data=(prepared&&await prepared)||await request();
       if(token!==readToken)return;
-      boards=data.boards;loadError=false;
+      updateBoards(data);
     }catch{
       if(token!==readToken)return;
       loadError=true;
@@ -148,7 +174,7 @@
     refresh.disabled=false;render();
   }
   function open(jump){
-    view=jump;boards=null;loadError=false;readToken++;
+    view=jump;boards=null;weekly=null;period='all';loadError=false;readToken++;
     refresh.disabled=!!jump?.busy;
     input.value=jump?.draft||'';input.removeAttribute('aria-invalid');
     select(jump?.city||document.querySelector('[data-map][aria-pressed=true]')?.dataset.map||'stockholm');
@@ -162,6 +188,10 @@
     if(focus)tab.focus({preventScroll:true});
   }
   for(const tab of tabs)tab.onclick=()=>select(tab.dataset.city);
+  for(const button of periods)button.onclick=()=>{
+    if(!weekly)return;
+    period=button.dataset.period;render();dialog.scrollTop=0;
+  };
   $('Tabs').addEventListener('keydown',e=>{
     if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
     e.preventDefault();step(e.key==='ArrowRight'?1:-1,true);
@@ -206,11 +236,10 @@
     }
     const {attempt,dm,proof}=entry;
     entry.draft=name;entry.busy=true;entry.message='Kontrollerar hoppet …';readToken++;
-    refresh.disabled=true;showResult(boards[city]);
+    refresh.disabled=true;showResult(activeRows());
     try{
       const data=await request({attempt,city:entry.city,dm,proof,name});
       if(!['saved','shorter','outside'].includes(data.result))throw Error('unavailable');
-      if(view===entry){boards=data.boards;loadError=false}
       entry.message='';
       if(data.result==='shorter'){
         entry.message='Det smeknamnet har redan ett lika långt eller längre hopp här. Välj ett annat om det inte är ditt.';
@@ -221,6 +250,7 @@
           if(view===entry&&city===entry.city)celebrate();
         }
       }
+      if(view===entry)updateBoards(data);
     }catch(err){
       entry.message=({
         nickname:'Välj ett annat smeknamn och försök igen.',

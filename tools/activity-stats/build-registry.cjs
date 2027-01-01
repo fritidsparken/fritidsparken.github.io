@@ -106,6 +106,13 @@ function inject(html,version){
   const closing=/<\/(?:head|body|html)\s*>/i;
   return closing.test(html)?html.replace(closing,m=>tags+'\n'+m):html+'\n'+tags+'\n';
 }
+// Attach the records adapter without rewriting the multi-megabyte game source.
+function attachTruckRecords(html){
+  const records=/<script\b[^>]*\ssrc\s*=\s*["']\/(?:js|games\/monster-truck-legends)\/rekord\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script\s*>\r?\n?/gi;
+  const scripts='<script defer src="/js/rekord.js?v=hall1"></script>\n'+
+    '<script defer src="/games/monster-truck-legends/rekord.js?v=hall1"></script>\n';
+  return html.replace(records,'').replace(/<\/head>/i,closing=>scripts+closing);
+}
 function build(root){
   const {games,pages}=collect(root);
   const registry='window.FPActivityRegistry='+JSON.stringify(games)+';\n';
@@ -119,7 +126,8 @@ function build(root){
   for(const file of pages){
     const target=path.join(root,file);
     const original=fs.readFileSync(target,'utf8');
-    const changed=inject(original,version);
+    const tracked=inject(original,version);
+    const changed=file==='games/monster-truck-legends/index.html'?attachTruckRecords(tracked):tracked;
     if((changed.match(VISITOR)||[]).length!==1)throw Error('Missing or duplicate visitor timer: '+file);
     if(changed!==original)fs.writeFileSync(target,changed);
   }

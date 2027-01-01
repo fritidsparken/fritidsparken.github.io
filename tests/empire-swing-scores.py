@@ -13,6 +13,7 @@ boards = {
     'paris': [{'city': 'paris', 'name': 'Falk', 'dm': 11080}],
     'ny': [{'city': 'ny', 'name': 'Uggla', 'dm': 11070}],
 }
+weekly = None
 attempts = []
 fail = False
 
@@ -23,6 +24,8 @@ def local(route):
     if parsed.path == '/functions/v1/swing-scores':
         headers = {'Access-Control-Allow-Origin': 'https://fritidsparken.se'}
         response = {'boards': boards, 'rows': []}
+        if weekly is not None:
+            response['weekly'] = weekly
         if req.method == 'POST':
             data = req.post_data_json
             assert set(data) == {'name', 'dm', 'city', 'proof', 'attempt'}
@@ -30,7 +33,15 @@ def local(route):
             attempts.append(data['attempt'])
             if fail:
                 return route.abort()
-            boards['stockholm'].append({k: data[k] for k in ('city', 'name', 'dm')})
+            row = {k: data[k] for k in ('city', 'name', 'dm')}
+            for scores in [boards, weekly]:
+                if scores is None:
+                    continue
+                rows = scores['stockholm']
+                if len(rows) < 5 or rows[-1]['dm'] < row['dm']:
+                    rows.append(row)
+                    rows.sort(key=lambda r: -r['dm'])
+                    del rows[5:]
             response['result'] = 'saved'
         return route.fulfill(json=response, headers=headers)
     f = (ROOT / parsed.path.lstrip('/')).resolve()
@@ -108,6 +119,7 @@ with sync_playwright() as pw:
     selected(p, 'stockholm')
     expect(p.locator('#scoresList li')).to_have_count(0)
     expect(p.locator('#scoresVacant [data-rank]')).to_have_count(3)
+    expect(p.locator('#scoresPeriods')).to_be_hidden()
     expect(p.locator('#scoresForm')).to_be_hidden()
     expect(p.locator('#scoresNext')).to_be_hidden()
     browse(p, 'paris', 'Falk')
@@ -203,5 +215,48 @@ with sync_playwright() as pw:
     expect(small.locator('#scoresForm')).to_be_hidden()
     switch_city(small, 'ny', 'paris')
     assert len(attempts) == 2 and not errors, errors
+    small.close()
+
+    # A weekly-only jump still qualifies for submission while viewing all-time.
+    # A single submission can also make both boards, independently of the city tabs.
+    for both, viewport in [(False, (844, 390)), (True, (390, 844))]:
+        boards['stockholm'] = [] if both else [
+            {'city': 'stockholm', 'name': 'Räv' + str(i), 'dm': 11080-i} for i in range(5)]
+        weekly = {city: [] for city in cities}
+        weekly['paris'] = [{'city': 'paris', 'name': 'Apa', 'dm': 1}]
+        mobile = visit(*viewport)
+        mobile.click('#scoresMenu')
+        mobile.click('[data-period=weekly]')
+        browse(mobile, 'paris', 'Apa')
+        mobile.click('[data-period=all]')
+        expect(mobile.locator('#scoresList')).to_contain_text('Falk')
+        mobile.click('#scoresClose')
+        jump(mobile, 'stockholm', 1)
+        period = mobile.locator('#scoresPeriods [aria-pressed=true]')
+        expect(period).to_have_attribute('data-period', 'all' if both else 'weekly')
+        expect(mobile.locator('#scoresName')).to_have_accessible_name('Offentligt smeknamn')
+        mobile.fill('#scoresName', 'TestSvala')
+        mobile.click('[data-period=all]')
+        if not both:
+            expect(mobile.locator('#scoresPlace')).to_contain_text('Utanför topp 5')
+            expect(mobile.locator('#scoresNote')).to_contain_text('Plats 1 den här veckan')
+        expect(mobile.locator('#scoresName')).to_have_value('TestSvala')
+        mobile.click('#scoresSubmit')
+        expect(mobile.locator('#scoresList li.mine')).to_contain_text('TestSvala')
+        expect(period).to_have_attribute('data-period', 'all' if both else 'weekly')
+        if both:
+            expect(mobile.locator('#scoresNote')).to_contain_text('på båda listorna')
+        mobile.click('[data-period=weekly]')
+        expect(mobile.locator('#scoresList li.mine')).to_contain_text('TestSvala')
+        mobile.click('[data-period=all]')
+        expect(mobile.locator('#scoresList li.mine')).to_have_count(int(both))
+        expect(mobile.locator('#scoresForm')).to_be_hidden()
+        mobile.click('#scoresClose')
+        mobile.click('#scoresSave')
+        expect(mobile.locator('#scoresList li.mine')).to_contain_text('TestSvala')
+        expect(mobile.locator('#scoresForm')).to_be_hidden()
+        switch_city(mobile, 'stockholm', 'paris')
+        mobile.close()
+    assert len(attempts) == 4 and len(set(attempts)) == 3 and not errors, errors
     br.close()
-    print('PASS all boards, ranks, skip, retry, replay, independent readers, fifth-place tie, direct city switches')
+    print('PASS weekly, all-time, legacy, ranks, skip, retry, replay, independent readers, fifth-place tie, direct city switches')

@@ -1,0 +1,33 @@
+/* Neon and Lekfull already show the ranking panel on the home page. */
+.wrap > .fp-records-link {display:none}
+body.std-home:not(.fp-neon,.fp-v2) .wrap > .fp-records-link {display:flex;margin:0 0 16px}
+.fp-v2 .fp-records-link {--record-start:#5820bd;--record-end:#8835ce}
+.fp-neon .fp-records-link {--record-start:#342497;--record-end:#1453b6}
+.halloween .fp-records-link {--record-start:#351559;--record-end:#83267d}
+.christmas .fp-records-link {--record-start:#07513e;--record-end:#0d7751}
+.wrap > button.fp-records-link, #fp-board .fp-records-link {
+  flex:0 0 100%;
+  align-items:center;
+  justify-content:center;
+  align-self:center;
+  gap:12px;
+  box-sizing:border-box;
+  width:100%;
+  padding:10px 14px;
+  cursor:pointer;
+  border:1px solid #ffffff52;
+  border-radius:18px;
+  color:#fff;
+  background:linear-gradient(115deg,var(--record-start,#093962),var(--record-end,#006c77));
+  box-shadow:inset 0 1px 0 #ffffff35,0 3px 8px #08163322;
+  text-align:left;
+  white-space:normal;
+  font:inherit;
+  line-height:1.2;
+}
+#fp-board .fp-records-link {display:flex}
+.fp-records-link > svg {flex:none}
+.fp-records-link strong {display:block;font-size:18px;font-weight:900}
+.fp-records-link small {display:block;font-size:14px;font-weight:700}
+.fp-records-link:hover {filter:brightness(1.1)}
+body.std-design button.fp-records-link:focus-visible {outline:3px solid var(--ink);outline-offset:3px}

@@ -87,6 +87,19 @@ const modes = {
 const phases = ['Träning', 'Kval', 'Huvudlopp'],
   levels = ['Lätt', 'Medel', 'Simulator'],
   graphics = ['Låg', 'Medel', 'Hög', 'Ultra', 'Cinematic']
+const boardTracks = [
+  'monaco', 'silverstone', 'spa', 'monza', 'suzuka', 'singapore', 'vegas', 'abudhabi', 'interlagos', 'berg',
+]
+const boardLevels = ['easy', 'medium', 'sim']
+const boardId = () => boardTracks[opt.track] + '-' + boardLevels[opt.level]
+function nextTrial(id) {
+  const [track, level] = id.split('-')
+  if (!boardTracks.includes(track) || !boardLevels.includes(level)) return
+  opt.track = boardTracks.indexOf(track)
+  opt.level = boardLevels.indexOf(level)
+  mode = 'time'
+  act('start')
+}
 const icons = {
   back: 'M19 12H5m7-7-7 7 7 7',
   play: 'M6 4v16l13-8Z',
@@ -107,6 +120,7 @@ const icons = {
 }
 const icon = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[k] + '"/></svg>'
 const btn = (a, t, c = '') => '<button class="' + c + '" data-act="' + a + '">' + t + '</button>'
+const boardButton = () => window.FPRecords ? btn('board', icon('records') + 'Topplista') : ''
 const tool = (a, k, title) =>
   '<button data-act="' + a + '" title="' + title + '" aria-label="' + title + '">' + icon(k) + '</button>'
 const tools = () =>
@@ -388,6 +402,7 @@ function home() {
       tools() +
       '<main class="home"><div class="eyebrow">Fritidsparken &nbsp; / &nbsp; Racing</div><h1 class="logo">FORMULA<br><em>LEGENDS</em></h1><div class="grid">' +
       btn('quick', 'Spela <span>››</span>', 'primary') +
+      boardButton() +
       ['gp', 'time', 'season', 'garage', 'tracks', 'records', 'options']
         .slice(0, 6)
         .map((k, i) =>
@@ -538,7 +553,7 @@ function setup() {
   let id = opt.id,
     desc = {
       quick: 'Välj bana och kör direkt.',
-      time: 'Jaga ditt bästa giltiga varv.',
+      time: 'Ditt snabbaste giltiga varv räknas när du kört klart.',
       free: 'Kör så länge du vill utan tidtagning.',
       gp: 'Ett träningsvarv, ett kvalvarv och sedan huvudlopp.',
       ghost: 'Kör mot ditt snabbaste sparade varv.',
@@ -566,6 +581,7 @@ function setup() {
         (season
           ? '<h3>1 / 10 · Monaco</h3>'
           : select('track', 'Bana', mode === 'ghost' && available.length ? available : trackOptions)) +
+        (mode === 'time' ? boardButton() : '') +
         btn('garage', number(id) + ' · ' + driver(id) + ' &nbsp; / &nbsp; ' + team(id)[0] + ' ›') +
         select('level', 'Svårighet', levels) +
         select('weather', 'Väder', weather) +
@@ -629,7 +645,8 @@ function records() {
     'records',
     sheet(
       'Rekord',
-      '<p>' +
+      boardButton() +
+        '<p>' +
         opt.races +
         ' lopp  ·  ' +
         opt.wins +
@@ -891,6 +908,10 @@ function finish() {
   save()
   sound.radio(pos === 0 && !sim.solo ? 'Vi vann loppet!' : 'Bra jobbat. Du är i mål.')
   results()
+  // Only the final classification counts. Replaying a race also opens results().
+  if (mode === 'time' && sim.solo && Number.isFinite(a.best) && a.best > 0) {
+    window.FPRecords?.finish({ course: boardId(), value: Math.round(a.best * 1000), next: nextTrial })
+  }
 }
 function results() {
   let pos = sim.rank.indexOf(sim.player),
@@ -1023,6 +1044,7 @@ async function full() {
   }
 }
 function command(key) {
+  if (document.querySelector('dialog[open]')) return
   if (key === 'bound') {
     save()
     options(true)
@@ -1064,6 +1086,7 @@ function command(key) {
 function act(key) {
   let [k, v] = key.split('-')
   if (k === 'home') home()
+  else if (k === 'board') window.FPRecords?.open(boardId())
   else if (k === 'sound') {
     opt.volume = opt.volume ? 0 : 0.68
     save()

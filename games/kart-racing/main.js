@@ -146,6 +146,27 @@ for (let [i, c] of paints.entries()) {
 function selected() {
   return cfg.mode === "gp" ? cfg.cup * 4 + (gp?.round || 0) : cfg.track;
 }
+const boardTracks = [
+  "tropical", "alpine", "neon", "jungle", "desert", "candy",
+  "volcano", "winter", "sky", "pirate", "moon", "rainbow",
+];
+$("kartBoard").hidden = !window.FPRecords;
+$("kartBoard").onclick = () => window.FPRecords?.open(boardTracks[selected()]);
+function nextTrial(id) {
+  const track = boardTracks.indexOf(id);
+  if (track < 0) return;
+  cfg.track = track;
+  $("track").value = track;
+  refresh();
+  save();
+  start();
+}
+function lapTime(seconds) {
+  const ms = Math.round(seconds * 1000);
+  return Math.floor(ms / 60000) + ":" +
+    String(Math.floor(ms / 1000) % 60).padStart(2, "0") + "." +
+    String(ms % 1000).padStart(3, "0");
+}
 function refresh() {
   let t = tracks[selected()];
   $("preview").src = "refs/" + String(t.id + 1).padStart(2, "0") + ".webp";
@@ -449,11 +470,11 @@ function results() {
       "</h2><p>Total tid " +
       fmt(r.done) +
       " · Bästa varv " +
-      fmt(lap) +
+      lapTime(lap) +
       "<br>Banrekord " +
       fmt(records[key].time) +
       " · Varvrekord " +
-      fmt(records[key].lap) +
+      lapTime(records[key].lap) +
       "</p>",
     buttons = [];
   if (gp) {
@@ -501,6 +522,14 @@ function results() {
   sound.pause();
   $("count").textContent = "";
   dialog(html, buttons);
+  if (!gp && race.settings.mode === "time" && r.laps.length === race.settings.laps &&
+      Number.isFinite(lap) && lap > 0) {
+    window.FPRecords?.finish({
+      course: boardTracks[race.track.id],
+      value: Math.round(lap * 1000),
+      next: nextTrial,
+    });
+  }
 }
 $("go").onclick = () => start();
 $("pause").onclick = pause;

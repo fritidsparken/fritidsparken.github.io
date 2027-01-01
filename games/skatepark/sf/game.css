@@ -342,3 +342,15 @@ html.sthlm{--cover:url(stockholm.webp);--coral:#ffc93a;--gold:#ffda50}
 @media(min-aspect-ratio:4/5) and (min-width:1400px){
  .sthlm .cities{left:27vw;transform:none}
 }
+
+.skate-menu{display:flex;align-items:center;gap:9px;margin-block:clamp(19px,5vh,60px) 15px}
+.skate-menu .choices{margin:0}
+#skateBoard{display:flex;align-items:center;gap:6px;border:1px solid #ffc062b8;border-radius:22px;padding:.56em .9em;font-weight:800;font-size:clamp(14px,1.15vw,19px);color:#ffe18a;background:#0d171be6}
+#skateBoard svg{width:1.28em;height:1.28em}
+#skateBoard:hover{color:white;border-color:white}
+@media(max-aspect-ratio:4/5){.skate-menu{margin:3.2vh 0 12px}}
+@media(max-width:390px),(max-aspect-ratio:4/5) and (max-width:435px),(max-width:478px) and (min-aspect-ratio:4/5){
+ .skate-menu,.skate-menu .choices{gap:5px}
+ .skate-menu .choices button,#skateBoard{min-width:0;gap:5px;padding:10px 9px;font-size:13px}
+}
+@media(max-height:540px) and (orientation:landscape){.skate-menu{margin:3.5vh 0 8px}#skateBoard{padding:6px 11px;font-size:12px}}

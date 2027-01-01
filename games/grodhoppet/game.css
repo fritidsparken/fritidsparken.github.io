@@ -25,3 +25,8 @@
 /* Sunny park: quiet translucent controls leave the world in view. */
 #controls button{background:rgba(60,78,43,.44);color:#fffef3;border:1px solid rgba(247,255,216,.58);box-shadow:0 3px 10px #15230c40,inset 0 1px 0 #ffffff35;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border-radius:17px;text-shadow:0 1px 3px #24311170}
 #controls button:active{background:rgba(190,211,133,.6);transform:translateY(2px)}
+
+.record-bar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;margin:10px 0}
+.record-bar .subtitle{margin:0}
+.panel :is(#frogList,#frogResult){color:white;background:#236a49}
+.panel #frogList{font-size:.875rem;min-height:40px;padding:8px 13px;margin:0}

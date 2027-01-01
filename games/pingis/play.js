@@ -3,6 +3,19 @@
 const $=id=>document.getElementById(id);
 const levels=['Lätt','Medel','Proffs'],keys=new Set();
 let game,arena,paused=false,level=0,best=0,muted=false,dialog,flash=0;
+const practiceIds=['easy','medium','pro'];
+let practiceResult=null,autoShown=false;
+function nextPractice(id){
+ const i=practiceIds.indexOf(id);
+ if(i<0)return;
+ buttons[i].click();start(true)
+}
+function showPracticeResult(){
+ if(!practiceResult)return;
+ window.FPRecords?.finish(practiceResult)
+}
+$('practiceList').onclick=()=>window.FPRecords?.open(practiceIds[level]);
+$('postPractice').onclick=$('pauseRecord').onclick=showPracticeResult;
 let ctx,bus,ambience,alternate=0,legacy=false;
 const audio={},fallback={};
 const effects={cheer:'cheer.mp3',crowd:'../strafflaggaren/sound/crowd.mp3'};
@@ -81,6 +94,12 @@ function board(){
 function event(e){
  if(!game)return;
  if(e==='ready'){
+  // Practice always waits for the player's serve. Prompt between rallies
+  // only once per session, and leave the best completed rally accessible.
+  $('postPractice').hidden=!practiceResult;
+  if(practiceResult?.value>=5&&!autoShown){
+   autoShown=true;showPracticeResult()
+  }
   board();$('call').textContent=game.server>0?'Din serve':'Datorn servar';
   $('tip').textContent=game.server>0?'Tryck eller använd mellanslag för att serva':'Flytta racket dit bollen kommer'
  }
@@ -91,6 +110,7 @@ function event(e){
   board()
  }
  if(e==='hit'||e==='smash'){
+  $('postPractice').hidden=true;
   $('call').textContent='';$('tip').textContent=game.hits<=1&&game.score[0]+game.score[1]<2?(game.level===2&&!game.practice?'Följ bollen i sidled':'Följ ringen och svep för att skruva'):'';
   const hard=e==='smash',near=game.direction<0;
   const clip=hard?'smash':Math.abs(game.spin)>.48?'spin':game.serving?'tap':near?'drive':'tap2';
@@ -99,6 +119,10 @@ function event(e){
  }
  if(e==='bounce'){arena.bounce(game.ball);sample(alternate++%2?'bounce':'bounce2',game.ball.z>0?.69:.58,1.54+Math.random()*.08)}
  if(e==='point'){
+  if(game.practice&&game.streak>(practiceResult?.value||0)){
+   practiceResult={course:practiceIds[level],value:game.streak,next:nextPractice};
+   $('postPractice').textContent=$('pauseRecord').textContent='Topplista · '+game.streak+(game.streak===1?' retur':' returer')
+  }
   board();$('tip').textContent='';
   $('call').textContent=game.practice?(game.streak===1?'1 retur':game.streak+' returer'):(game.winner>0?'Din poäng!':'Poäng till datorn');
   if(game.winner>0||game.streak>5)sample('cheer',.43)
@@ -106,6 +130,7 @@ function event(e){
  if(e==='done')show('done')
 }
 function start(practice){
+ practiceResult=null;autoShown=false;$('postPractice').hidden=true;
  paused=false;game=null;keys.clear();flash=0;$('power').hidden=true;
  game=new Rally(level,practice,event);
  $('menu').hidden=$('overlay').hidden=true;$('hud').hidden=$('pause').hidden=false;
@@ -124,6 +149,7 @@ function show(kind){
  end?'<p><b>'+game.score.join(' – ')+'</b> · '+levels[level]+'</p>Längsta serie med egna returer · '+game.best:
  '<p>Flytta racket i sidled. Svep uppåt eller tryck precis innan träffen för att smasha.</p><p>'+levels[level]+' · '+(game.practice?'Träning':'Match till 11')+'</p>';
  $('resume').textContent=end?'Spela igen':game?'Fortsätt':'Tillbaka';
+ $('pauseRecord').hidden=!game?.practice||!practiceResult;
  $('quit').hidden=!game;$('resume').focus({preventScroll:true})
 }
 function resume(){
@@ -137,7 +163,7 @@ const buttons=[...$('levels').children];buttons.forEach((b,i)=>b.onclick=()=>{le
 $('play').onclick=()=>start(false);$('train').onclick=()=>start(true);
 function action(){
  if(!game||paused)return;
- if(game.phase==='ready'&&game.server>0){game.serve();$('call').textContent=$('tip').textContent=''}
+ if(game.phase==='ready'&&game.server>0){$('postPractice').hidden=true;game.serve();$('call').textContent=$('tip').textContent=''}
  else game.smash()
 }
 let touchY=0,touchOffset=0;
@@ -159,6 +185,8 @@ $('court').onpointerdown=e=>{
 $('court').onpointermove=move;
 $('court').onlostpointercapture=()=>{touchOffset=0};
 window.addEventListener('keydown',e=>{
+ if(document.querySelector('#fp-records[open]'))return;
+ if(e.code==='Space'&&e.target===$('postPractice'))return;
  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat){if(paused&&dialog!=='done')resume();else if(game&&!paused)show('pause')}return}
  if(!game||paused)return;
  if(['ArrowLeft','ArrowRight','KeyA','KeyD','Space'].includes(e.code)){

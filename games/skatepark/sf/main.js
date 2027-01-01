@@ -25,6 +25,17 @@ if(sthlm){
  $('eyebrow').textContent='Skatepark / Manhattan';
  $('loader').querySelector('span').textContent='Bygger Manhattan';
 }
+const scoreCity=sthlm?'stockholm':nyc?'manhattan':'sf';
+const scoreCourse=help=>scoreCity+(help?'-assist':'-manual');
+function nextCourse(id){
+ const route=/^(stockholm|manhattan|sf)-(assist|manual)$/.exec(id);
+ if(!route)return;
+ state.help=route[2]==='assist';
+ renderSettings();
+ if(route[1]===scoreCity){back();return}
+ // Reload so only one city's textures are held in memory at a time.
+ location.assign($(route[1]==='stockholm'?'sto':route[1]==='manhattan'?'ny':'sf').href);
+}
 const state={rider:0,camera:0,help:true,audio:true,best:0};
 try{
  const saved=JSON.parse(localStorage.getItem(dataKey));
@@ -50,6 +61,9 @@ function renderSettings(){
  try{localStorage.setItem(dataKey,JSON.stringify(state));const {best,...preferences}=state;localStorage.setItem("fp-downhill-prefs",JSON.stringify(preferences))}catch{}
 }
 renderSettings();
+const board=$('skateBoard');
+board.hidden=!window.FPRecords;
+board.onclick=()=>window.FPRecords?.open(scoreCourse(state.help));
 for(const b of document.querySelectorAll('[data-rider]'))b.onclick=()=>{state.rider=+b.dataset.rider;renderSettings()};
 function clear(){
  keySet.clear();controlId=null;queue.length=0;analogX=analogY=0;stick.querySelector('i').style.transform='';
@@ -103,14 +117,14 @@ function ui(){
  $('advice').textContent=text;
 }
 function play(){
- run=makeRun(state.help);expiry=awardUntil=0;notice='';$('arrival').hidden=true;$('hud').classList.remove('crossed');ui();
+ run=makeRun(state.help);run.usedHelp=state.help;expiry=awardUntil=0;notice='';$('arrival').hidden=true;$('hud').classList.remove('crossed');ui();
  if(dialog.open)dialog.close();
  scene.resize();scene.draw(run,state.rider,state.camera,0);setMode('play');
 }
 async function start(){
  if(loading||mode!=='menu')return;loading=true;
  if(state.audio)try{sound.unlock()}catch{state.audio=false;renderSettings()}
- $('fault').textContent='';$('start').disabled=true;$('showguide').disabled=true;
+ $('fault').textContent='';$('start').disabled=true;$('showguide').disabled=board.disabled=true;
  try{
    if(!scene){
      $('loader').hidden=false;
@@ -121,7 +135,7 @@ async function start(){
    console.error(e);setMode('menu');
    $('fault').textContent=/WebGL/i.test(String(e))?'Spelet behöver WebGL. Öppna sidan i en webbläsare med grafikacceleration.':'3D-vyn kunde inte starta. Ladda om sidan eller öppna skateparkerna.';
  }finally{
-   $('loader').hidden=true;$('start').disabled=$('showguide').disabled=false;loading=false
+   $('loader').hidden=true;$('start').disabled=$('showguide').disabled=board.disabled=false;loading=false
  }
 }
 function loop(ms){
@@ -179,7 +193,7 @@ function finish(){
  const stats=[['Tid',timeText(p.finishTime)],['Toppfart',fmt(p.peak*3.6)+' km/h'],['Bästa kombo','×'+p.maxCombo],['Längst i luften',p.longest.toFixed(2).replace('.',',')+' s'],
  ['Hopp',p.jumps],['Bilar',p.cars],...(sthlm?[['Spårvagnar',p.trams],['Bussar',p.buses],['Bänkar',p.benches],['Avancerade',p.stunts]]:nyc?[['Taxi',p.taxis],['Bussar',p.buses],['Bänkar',p.benches],['Avancerade',p.stunts]]:[['Spårvagnar',p.trams]]),['Räcken',p.grinds],['Takhopp',p.roofs],['Wallrides',p.slides],['Special',p.specials],['Krockar',p.crashes]];
  $('results').innerHTML='<div class="total"><strong>'+fmt(p.points)+' p</strong><span>'+(win?'Nytt rekord!':'Rekord '+fmt(state.best)+' p')+'</span></div>'+
-   '<div class="summary">'+(state.rider?'Maya':'Leo')+' · '+fmt(END)+' m · Hopphjälp '+(p.assist?'på':'av')+'</div>'+
+   '<div class="summary">'+(state.rider?'Maya':'Leo')+' · '+fmt(END)+' m · Hopphjälp '+(p.usedHelp?'på':'av')+'</div>'+
    '<div class="stats">'+stats.map(([name,value])=>'<div>'+name+'<b>'+value+'</b></div>').join('')+'</div>'+
    '<h3>Uppdrag <span>'+g.filter(Boolean).length+' / 3</span></h3><ul>'+goalNames.map((text,i)=>'<li class="'+(g[i]?'ok':'')+'">'+(g[i]?'✓ ':'○ ')+text+'</li>').join('')+'</ul>'+
    '<h3>Alla poäng <span>inkl. kombobonus</span></h3>'+
@@ -188,6 +202,7 @@ function finish(){
    '</tbody><tfoot><tr><th colspan="2">Totalt</th><th>'+fmt(p.points)+' p</th></tr></tfoot></table>';
  scene.draw(p,state.rider,state.camera,STEP);
  panel('finish');dialog.scrollTop=0;
+ window.FPRecords?.finish({course:scoreCourse(p.usedHelp),value:Math.round(p.points),next:nextCourse});
 }
 function changeCamera(){
  state.camera=(state.camera+1)%3;renderSettings();if(mode==='play')note($('view').textContent)
@@ -243,7 +258,12 @@ for(const b of document.querySelectorAll('[data-act]')){
 $('camera').onclick=$('view').onclick=changeCamera;
 $('start').onclick=start;$('showguide').onclick=()=>panel('guide');$('pause').onclick=()=>panel('paused');
 $('sound').onclick=()=>{state.audio=!state.audio;if(state.audio)sound.unlock();renderSettings()};
-$('assist').onclick=()=>{state.help=!state.help;if(run)run.assist=state.help;renderSettings()};
+$('assist').onclick=()=>{
+ state.help=!state.help;
+ // Turning help off before the line cannot turn an assisted run into a manual one.
+ if(mode==='paused'){run.assist=state.help;run.usedHelp ||= state.help}
+ renderSettings()
+};
 $('resume').onclick=back;$('restart').onclick=play;$('quit').onclick=()=>{dialog.close();setMode('menu')};
 dialog.oncancel=e=>{e.preventDefault();if(mode==='finish')$('quit').click();else back()};
 $('street').addEventListener('webglcontextlost',e=>{e.preventDefault();if(mode==='play')panel('paused')});

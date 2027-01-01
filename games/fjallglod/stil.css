@@ -976,3 +976,22 @@ progress {
   background: #063239da;
   color: #ffdd7d;
 }
+
+.start .ski-hall {
+  position: absolute;
+  right: var(--pad);
+  top: max(76px, calc(env(safe-area-inset-top) + 58px));
+  background: #092d30e6;
+  color: #ffce65;
+  border-color: #ffce6577;
+}
+.start .ski-hall:hover {
+  background: #176368;
+}
+@media (orientation: portrait) {
+  .start .ski-hall {
+    left: 6%;
+    right: auto;
+    top: max(23%, calc(env(safe-area-inset-top) + 124px));
+  }
+}

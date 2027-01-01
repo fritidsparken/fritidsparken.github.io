@@ -373,7 +373,7 @@ h1 {letter-spacing:.002em;font-size:min(7.7vw,85px);-webkit-text-stroke:0}
 @media (orientation:landscape) and (max-height:580px){
  #routes{margin:0 0 8px}#routes button{font-size:13px;padding:7px 3px}
  #lobby #name{font-size:12px;max-width:33vw}
- .location{left:34vw;top:56px}#modeHint{margin:3px 0}
+ .location{left:34vw;top:56px;margin:0}#modeHint{margin:3px 0}
  .setup{padding-top:52px} .options{gap:4px} #tilt{padding:6px}
  .actions button {padding:8px 3px}
 }
@@ -411,3 +411,12 @@ h1 {letter-spacing:.002em;font-size:min(7.7vw,85px);-webkit-text-stroke:0}
  #choices{margin-top:7px;gap:6px}
  #choices button{min-height:40px;padding:8px 13px}
 }
+
+#downhillBoard:not([hidden]) {
+  position:absolute;top:max(12px,env(safe-area-inset-top));right:max(4vw,env(safe-area-inset-right));
+  display:flex;gap:7px;align-items:center;padding:10px 15px;
+  color:#ffe087;background:#091114ed;border-color:#ffc062a1;box-shadow:0 3px 14px #0004;
+}
+#downhillBoard svg {width:20px;height:20px}
+@media (min-height:581px) and (min-width:761px) {#lobby header {right:calc(4vw + 160px);top:max(22px,env(safe-area-inset-top))}}
+@media (max-height:580px) {#downhillBoard:not([hidden]) {padding:8px 12px;font-size:14px;top:max(7px,env(safe-area-inset-top))}}
