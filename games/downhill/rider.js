@@ -1,7 +1,7 @@
 // Blender-authored rigid articulation. Metres, Y up, forward -Z.
 // Named pivots are driven by the responsive
 // runtime pose below, which synchronizes wheel travel and pedal contacts exactly.
-function rider(parent, model, color) {
+function rider(parent, model, color, raceNumber) {
   const source = DownhillAssets.get("rider");
   if (!source) throw new Error("Cyklistens 3D-modell är inte laddad");
   const group = new T.Group(), rig = source.clone(true);
@@ -34,7 +34,7 @@ function rider(parent, model, color) {
   // Raised woven panels and the printed race number follow the actual folds in the mesh.
   const number=document.createElement("canvas");number.width=384;number.height=256;
   const ink=number.getContext("2d");
-  ink.fillStyle="#fff";ink.font="900 italic 224px Arial";ink.textAlign="center";ink.fillText("17",185,205);
+  ink.fillStyle="#fff";ink.font="900 italic 224px Arial";ink.textAlign="center";ink.fillText(String(raceNumber ?? 17),185,205);
   const print=new T.CanvasTexture(number);
   const fabrics=new Map();
   rig.traverse(o=>{
@@ -44,6 +44,7 @@ function rider(parent, model, color) {
     const key=source.name+(back?"17":"");
     if(!fabrics.has(key)){
       const mat=source.clone();
+      if (raceNumber && source.name==="Flame") mat.color.set(color);
       mat.userData.downhillShared=false;
       mat.userData.print=print;
       mat.onBeforeCompile=shader=>{

@@ -420,3 +420,21 @@ h1 {letter-spacing:.002em;font-size:min(7.7vw,85px);-webkit-text-stroke:0}
 #downhillBoard svg {width:20px;height:20px}
 @media (min-height:581px) and (min-width:761px) {#lobby header {right:calc(4vw + 160px);top:max(22px,env(safe-area-inset-top))}}
 @media (max-height:580px) {#downhillBoard:not([hidden]) {padding:8px 12px;font-size:14px;top:max(7px,env(safe-area-inset-top))}}
+#downhillTogether:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:.45em;line-height:1.15;
+  background:linear-gradient(120deg,#9bf9dc,#54e3cc);border:none;color:#082825;padding-inline:.45em;
+}
+#downhillTogether svg {width:1.4em;flex:none}
+.actions:has(#downhillTogether:not([hidden])) {
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  & button {grid-column:span 2;font-size:13px;padding:8px 3px}
+  & :is(#start,#downhillTogether) {grid-column:span 3;min-height:48px;font-size:clamp(14px,1.42vw,16px)}
+}
+@media(max-width:370px),(orientation:landscape) and (max-height:580px) {
+  .actions:has(#downhillTogether:not([hidden])) {
+    gap:4px;
+    & button {font-size:11px;padding:6px 2px}
+    & :is(#start,#downhillTogether) {font-size:13px;min-height:40px;padding-block:4px}
+    & .audio-option:before {display:none}
+  }
+}

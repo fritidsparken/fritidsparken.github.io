@@ -8,8 +8,12 @@ const keys={ArrowUp:1,KeyW:1,ArrowDown:-1,KeyS:-1};
 const pressed=new Map();
 let sync=()=>{},pressStart=0,active=0,started=false,audio,time=0,noticeUntil=0,goal=false;
 let best=0,saved=0,lastSaved=0,longJump=0,jump=null,replay=false;
+let session=null,tries=0,pending=false,menuMap,disposeRound,generation=0;
+const towerNY=$('sil').getAttribute('d');
+const recordLabel=document.querySelector('.record-label');
 const mode=name=>{document.body.dataset.mode=name};
-const playing=()=>started&&!jump;
+const running=()=>started&&(!session||session.started());
+const playing=()=>running()&&!jump;
 let shownEstimate=-1,previousHeight=-1,prevDirection=0;
 const format=metres=>metres.toFixed(1).replace('.',',');
 function read(key){try{return localStorage.getItem('empireSwing'+key)}catch{return null}}
@@ -26,7 +30,7 @@ let map=known(requested)?requested:known(savedMap)?savedMap:'stockholm';
 // Consume the one-shot rider parameter before launching. Reloading or
 // sharing the resulting ?bana= link should still open the selection screen.
 const nextRider=params.get('startaMed');
-const direct=known(requested)&&(nextRider==='leo'||nextRider==='mila');
+const direct=!location.hash.startsWith('#rum=')&&known(requested)&&(nextRider==='leo'||nextRider==='mila');
 let person=direct?nextRider:read('Player')==='leo'?'leo':'mila';
 if(direct){
   const address=new URL(location.href);
@@ -48,7 +52,7 @@ document.querySelectorAll('[data-map],[data-person]').forEach(b=>b.onclick=()=>{
 });
 select();
 function save(){
-  if(!recordKey||best<=saved)return;
+  if(session||!recordKey||best<=saved)return;
   best=Math.max(best,Number(read(recordKey))||0);
   write(recordKey,best);saved=best;lastSaved=time;
 }
@@ -78,18 +82,46 @@ function hop(){
   $('measure').textContent='HOPPLÄNGD';$('distance').textContent='0,0';
   playClink(.48);
   mode('flight');
-  window.SwingScores?.prepare();
-  recorder?.start($('game'),map,person);
+  if(!session){
+    window.SwingScores?.prepare();
+    recorder?.start($('game'),map,person);
+  }
 }
 function land(){
   mode('land');$('measure').textContent='DU FLÖG';
+  audio?.landing(jump.speed);
+  if(session){
+    // Keep an attempt pending until the server has replayed and confirmed it.
+    const proof=state.proof();
+    pending=true;
+    $('again').disabled=true;
+    update('again','Mäter hoppet …');
+    update('longest','Hopp '+(tries+1)+' av 3');
+    if(proof===null)retryHop();
+    else session.finish(Math.round(jump.total*10),proof);
+    return;
+  }
   const score=Math.round(jump.total*10)/10;
   longJump=Math.max(longJump,Number(read(distKey))||0);
   const win=!replay&&score>longJump;
   if(win){longJump=score;write(distKey,longJump)}
   $('longest').textContent=win?'Nytt hopprekord!':'Hopprekord '+format(longJump)+' m';
   if(!replay)window.SwingScores?.landed(map,Math.round(jump.total*10),state.proof());
-  audio?.landing(jump.speed);
+}
+function acceptHop(count,dm){
+  if(!session||!pending||count!==tries+1)return;
+  pending=false;tries=count;
+  update('longest','Hopp '+tries+' av 3 · Ditt bästa '+format(dm/10)+' m');
+  update('best',format(dm/10));
+  $('again').disabled=tries===3;
+  update('again',tries===3?'Tre hopp klara!':'Nästa hopp · '+(tries+1)+'/3');
+}
+function retryHop(){
+  if(!session||!pending)return;
+  pending=false;
+  update('longest','Hoppet kunde inte mätas.');
+  update('again','Gör om hopp '+(tries+1));
+  $('again').disabled=false;
 }
 // Capture the speed on contact, not on finger lift. Also support keyboard
 // and assistive technologies that dispatch a click without a pointer event.
@@ -98,18 +130,19 @@ $('hop').addEventListener('pointerdown',e=>{
 });
 $('hop').addEventListener('click',hop);
 $('again').onclick=()=>{
-  if(!jump||jump.landTime<0)return;
+  if(!jump||jump.landTime<0||pending||tries>=3||!running())return;
   sync();recorder?.reset();jump=null;goal=false;noticeUntil=0;
   Object.assign(state,new Swing(true));pressed.clear();control();mode('swing');hud();
 };
 $('rewind').onclick=()=>{
-  if(!jump||jump.landTime<0)return;
+  if(session||!jump||jump.landTime<0)return;
   sync();replay=true;jump.sample(0);
   $('cameraName').textContent='REPRIS';$('longest').textContent=Math.round(jump.speed*3.6)+' km/h vid hoppet';
   $('measure').textContent='HOPPLÄNGD';$('distance').textContent='0,0';
   mode('flight');
 };
 function leaveCity(next){
+  if(session)return session.leave();
   releaseAll();recorder?.reset();started=false;audio?.ctx.close().catch(()=>{});
   // Release the two render targets and the entire city when changing maps.
   if(!next)return location.reload();
@@ -271,7 +304,7 @@ function hud(){
   }
   $('tips').style.opacity=state.running&&state.time>5.8?'0':'1';
   if(time>noticeUntil)$('award').classList.remove('on');
-  if(h>best){best=h;update('best',best)}
+  if(!session&&h>best){best=h;update('best',best)}
   if(time-lastSaved>1)save();
   // Avoid rebuilding an entire SVG clip path on every animation callback.
   if((Math.abs(height-previousHeight)<.22&&height!==0)||height===previousHeight)return;
@@ -298,7 +331,7 @@ async function loadAsset(name) {
   img.anisotropy=name==='sky.webp'?1:4;
   return img;
 }
-async function build3D(canvas,context){
+async function build3D(canvas,context,current){
   const r=new T.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
   // A device can expose WebGL 2 but reject a material program. Stop the
   // first paint in that case so the compatibility renderer can take over.
@@ -322,7 +355,7 @@ async function build3D(canvas,context){
     r.setSize(W,H,false);
   }
   let total=0;
-  const loading=n=>{$('loading').style.width=n+'%'};
+  const loading=n=>{if(current())$('loading').style.width=n+'%'};
   const files={sky:'sky.webp',portrait:person+'.webp',...(map==='ny'?
     {walls:'walls.webp',roofs:'roofs.webp',empire:'empire.bin'}:map==='stockholm'?
     {sthlmWall:'sthlm-wall.webp',deck:'deck.webp'}:{parisWall:'paris-wall.webp'})};
@@ -379,15 +412,16 @@ async function build3D(canvas,context){
     return false;
   }};
 }
-async function main(){
-  let canvas=$('game'),renderer;
+async function main(current){
+  let canvas=$('game'),renderer,clock,raf;
   const context=T&&canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:true});
   if(context){
     try{
-      renderer=await build3D(canvas,context);
+      renderer=await build3D(canvas,context,current);
     }catch(error){
       console.warn('3D',error);
       context.getExtension('WEBGL_lose_context')?.loseContext();
+      if(!current())return;
       const next=canvas.cloneNode(false);canvas.replaceWith(next);ui.game=canvas=next;
       renderer=null;
     }
@@ -397,12 +431,22 @@ async function main(){
     renderer={draw:await makeLite(canvas,state,map,person)};
   }
   let switching=false,backup=null;
+  function dispose(){
+    cancelAnimationFrame(raf);clearInterval(clock);
+    renderer.dispose?.();renderer.draw.dispose?.();backup?.draw.dispose?.();
+  }
+  // The host can return to the lobby while a slow device is loading.
+  if(!current()){dispose();return}
+  disposeRound=dispose;
   async function prepareBackup(){
     // If even half resolution is too slow, preload the compatibility view
     // offscreen. Switch only on a complete frame and never during recording.
     switching=true;
     const next=canvas.cloneNode(false);
-    try{backup={next,draw:await makeLite(next,state,map,person)}}
+    try{
+      const draw=await makeLite(next,state,map,person);
+      if(!current())draw.dispose?.();else backup={next,draw};
+    }
     catch(error){console.warn('Reservläge',error)}
   }
   function draw(){
@@ -414,7 +458,7 @@ async function main(){
     }
     renderer.draw(time,jump);
     if(jump){
-      recorder?.frame(jump,avg);
+      if(!session)recorder?.frame(jump,avg);
       update('distance',format(jump.distance));
     }else hud();
   }
@@ -426,7 +470,12 @@ async function main(){
   sync=()=>{
     const now=performance.now(),dt=(now-then)*.001;
     then=now;
-    if(document.hidden||!started||dt<=0||dt>2)return;
+    if(document.hidden||!running()){
+      // Releasing a key over the reconnect dialog may not reach the game.
+      if(pressed.size){pressed.clear();control()}
+      return;
+    }
+    if(dt<=0||dt>2)return;
     time+=dt;
     if(jump){
       const flying=jump.landTime<0;
@@ -445,30 +494,36 @@ async function main(){
     avg+=(1-Math.exp(-ms/355))*(ms-avg);
     if(renderer.adapt?.(avg,ms*.001,time)&&!switching&&!jump)prepareBackup();
   }
-  function frame(){render();requestAnimationFrame(frame)}
+  function frame(){if(current()){render();raf=requestAnimationFrame(frame)}}
   $('load').setAttribute('aria-hidden','true'); $('load').classList.add('done');
   started=true;mode('swing');
-  requestAnimationFrame(frame);
+  raf=requestAnimationFrame(frame);
   function ensureClock(){
-    setInterval(()=>{
+    clock=setInterval(()=>{
       if(!document.hidden&&performance.now()-painted>40)render();
     },22);
   }
   if(!renderer.adapt)ensureClock();
 }
 async function begin(){
+  const id=++generation,current=()=>id===generation;
   $('begin').disabled=true;
+  $('load').className='';$('load').removeAttribute('aria-hidden');
+  $('loading').style.width='5%';
   const paris=map==='paris',city=maps[map].name;
-  if(known(requested)&&requested!==map){
+  if(!session&&known(requested)&&requested!==map){
     const address=new URL(location.href);address.searchParams.set('bana',map);
     history.replaceState(null,'',address);
   }
-  write('Map',map);write('Player',person);
+  if(!session){write('Map',map);write('Player',person)}
   recordKey=maps[map].record;distKey='Jump-'+map;summit=maps[map].height;
-  best=saved=Number(read(recordKey))||0;
+  best=saved=session?0:Number(read(recordKey))||0;
+  recordLabel.textContent=session?'BÄSTA HOPP':'HÖJDREKORD';
   $('best').textContent=best;
   $('location').textContent=city.toUpperCase();
   $('game').setAttribute('aria-label','Gunga i '+city+' med '+(person==='leo'?'Leo':'Mila'));
+  $('sil').setAttribute('d',towerNY);
+  $('sil').removeAttribute('fill-rule');$('sil').removeAttribute('clip-rule');
   if(map==='stockholm'){
     $('sil').setAttribute('d','M11 214L14 204H22V67L18 60L2 66L0 61L17 50H22V31H16L21 23L24 15L28 12L30 1L32 12L36 15L39 23L44 31H38V50H43L60 61L58 66L42 60L38 67V204H46L49 214Z');
   }else if(paris){
@@ -478,12 +533,46 @@ async function begin(){
   }
   $('loadText').textContent='Bygger '+city;
   mode('loading');
-  try{await main()}catch(e){
+  try{await main(current)}catch(e){
+    if(!current())return;
+    if(session)throw e;
     console.error(e);
     $('loadText').textContent='Det gick inte att ladda '+city+'. Försök igen.';
     $('load').className='error';
   }
 }
+function stopMatch(){
+  if(!session)return;
+  generation++;started=false;sync=()=>{};
+  disposeRound?.();disposeRound=null;
+  const canvas=$('game'),next=canvas.cloneNode(false);
+  canvas.replaceWith(next);ui.game=next;
+  audio?.ctx.close().catch(()=>{});audio=null;
+  recorder?.reset();pressed.clear();control();
+  jump=null;replay=goal=pending=false;
+  recordKey=distKey=null;
+  time=lastSaved=best=saved=longJump=noticeUntil=tries=prevDirection=0;
+  shownEstimate=previousHeight=-1;
+  Object.assign(state,new Swing(true));
+  $('begin').disabled=$('again').disabled=false;
+  $('award').classList.remove('on');update('again','Gunga igen');
+  session=null;map=menuMap;select();
+  document.body.classList.remove('in-room');mode('menu');
+}
+addEventListener('DOMContentLoaded',()=>{
+  if(!window.FPTogether)return;
+  window.FPTogether.register({
+    game:'empire-swing',button:$('together'),
+    tracks:Object.entries(maps).map(([id,m])=>({id,label:m.name})),selected:()=>map,
+    start(match){
+      stopMatch();menuMap=map;map=match.track;session=match;
+      document.body.classList.add('in-room');
+      return begin();
+    },
+    accepted:acceptHop,invalid:retryHop,stop:stopMatch
+  });
+  $('together').hidden=false;
+});
 $('begin').onclick=begin;
 if(direct)begin();
 })();

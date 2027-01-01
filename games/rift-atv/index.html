@@ -9,7 +9,8 @@
 <script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
 <script defer src="../../js/activity-ranking.js?v=rift-atv-20261222"></script>
 <script defer src="/js/rekord.js?v=hall2"></script>
-<link rel="stylesheet" href="rekord.css?v=atv1">
+<script defer src="/games/shared/together.js?v=1"></script>
+<link rel="stylesheet" href="rekord.css?v=together1">
 <script>
 function placeHubButton(){
  const b=document.getElementById('fp-game-menu-back'),tray=document.getElementById('tools')
@@ -346,6 +347,10 @@ h3{font-size:min(9.2vh,14vw);transform:skew(-9deg);margin:1vh 0}
  <div id="record"></div>
 </section>
 <div id="bay">
+ <button id="atvTogether" type="button" aria-haspopup="dialog" hidden>
+  <svg viewBox="0 0 24 24" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6m2 3q4 1 4 5v1"/></svg>
+  Spela tillsammans
+ </button>
  <div id="turn" tabindex="0" role="group" aria-label="Vrid fyrhjulingen med fingret, musen eller piltangenterna"><span><svg viewBox="0 0 32 22"><path d="M12 17C-3 16-2 6 16 6s19 10 5 11m-10-4 4 4-4 4"/></svg>Dra för att vrida</span></div>
  <div id="paint" role="group" aria-label="Välj lack"><span>QX 450<small id="paintname">Lava metallic</small></span><button aria-label="Lava" class="on" style="--chip:#ff400b"></button><button aria-label="Isblå" style="--chip:#00a5ed"></button><button aria-label="Lime" style="--chip:#b7ee12"></button><button aria-label="Violett" style="--chip:#9542ff"></button><button aria-label="Silver" style="--chip:#c7d3e2"></button><button aria-label="Grafit" style="--chip:#383e4a"></button></div>
 </div></div>
@@ -7299,9 +7304,10 @@ let cupOrder=orderForCup(historyCup),freeTrack=track.id,recordSet=false
 const newTracks=['ember','blue','coast']
 const trackLabel=c=>c.id==='ember'?'Solnedgång':c.id==='blue'?'Skymning':c.surface
 try{record=JSON.parse(localStorage.getItem('rift-korp-v1'))||{}}catch{}
+const botColors=[0x008aff,0xf5c025,0x52cc72]
 function ensureBots(){
  if(bots.length)return
- ;[0x008aff,0xf5c025,0x52cc72].forEach((col,i)=>{
+ botColors.forEach((col,i)=>{
   const num=[14,68,31][i],q=makeQuad(T,num),r=makeRider(T,num)
   q.root.add(r.root);q.paint(col);r.paint(col);q.root.visible=false;scene.add(q.root)
   bots.push({q,r});shades.push(contactShadows())
@@ -7370,12 +7376,13 @@ function resetInput(){me.taps=0;me.buffer=0;keys={};pads={};document.querySelect
 function change(next){
  state=next;let home=state==='menu',play=state==='play'
  $('home').hidden=!home;$('hud').hidden=!play;$('overlay').hidden=play||home||state==='replay';$('highlight').hidden=state!=='replay'
- $('tools').hidden=!play&&!home;$('pause').hidden=$('cam').hidden=!play;$('placing').hidden=solo
+ $('tools').hidden=!play&&!home;$('cam').hidden=!play;$('pause').hidden=!play||!!atvRace;$('placing').hidden=solo
  pending=true;last=0;resetInput()
  if(!play)sound.update({...me,active:false,dt:STEP})
 }
-function start(){
+async function start(){
  if(!['menu','pause','result'].includes(state))return
+ const race=atvRace
  sound.start()
  if(state==='pause'||(state==='result'&&!tournament)){startRace();return}
  if(state==='result'){
@@ -7386,14 +7393,17 @@ function start(){
  $('loading').textContent='Laddar '+track.name+'…';$('boot').hidden=false
  $('overlay').hidden=true;$('tools').hidden=true;$('home').inert=true
  // Give the browser a paint before generating the chosen course.
- requestAnimationFrame(()=>setTimeout(()=>{
-  try{
-   garage.release();buildWorld();reduceAmbient();startRace()
-   tick(0,control());render()
-   $('home').inert=false;$('boot').hidden=true;last=0
-   if(document.hidden)pause()
-  }catch(err){console.error(err);showIssue()}
- },0))
+ await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+ if(race!==atvRace)return
+ try{
+  garage.release();buildWorld();reduceAmbient();startRace()
+  tick(0,control());render()
+  $('home').inert=false;$('boot').hidden=true;last=0
+  if(document.hidden)pause()
+ }catch(err){
+  if(race)throw err
+  console.error(err);showIssue()
+ }
 }
 let atvResult=null
 const atvKey=()=>track.id+'-'+(tournament?'cup':solo?'solo':'race')
@@ -7419,19 +7429,98 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('atvBoard').hidden=!window.FPRecords
  $('atvBoard').onclick=()=>window.FPRecords?.open(atvKey()+'-time')
  $('atvResult').onclick=()=>{if(atvResult&&state==='result')window.FPRecords?.finish(atvResult)}
+ if(!window.FPTogether)return
+ window.FPTogether.register({
+  game:'rift-atv',button:$('atvTogether'),
+  tracks:[...originalOrder.filter(id=>!newTracks.includes(id)),...newTracks].map(id=>({id,label:routes.get(id).name})),
+  selected:()=>track.id,
+  start:async session=>{
+   if(state!=='menu'||atvRace||!routes.has(session.track))throw Error('Kan inte starta loppet.')
+   atvRace={session,freeTrack,solo,tournament,cam,others:[],sent:-Infinity}
+   freeTrack=session.track;choose(true)
+   // Start with a clear view of the grid. The camera button remains available.
+   changeCamera(0)
+   await start()
+  },
+  stop:()=>{
+   if(!atvRace)return
+   const saved=atvRace;atvRace=null
+   freeTrack=saved.freeTrack;solo=saved.solo;tournament=saved.tournament
+   changeCamera(saved.cam)
+   bots.forEach(({q,r},i)=>{q.paint(botColors[i]);r.paint(botColors[i]);q.root.visible=false;shades[i+1](null)})
+   document.querySelector('#paint button.on').click()
+   $('home').inert=false;$('boot').hidden=true
+   home()
+  },
+  peer:(id,pose)=>{
+   const other=atvRace?.others.find(p=>p?.id===id)
+   if(other&&Array.isArray(pose)&&pose.length===16&&pose.every(Number.isFinite))other.target=pose
+  },
+  left:id=>{
+   const i=atvRace?.others.findIndex(p=>p?.id===id)
+   if(i>=0){atvRace.others[i]=null;bots[i].q.root.visible=false;shades[i+1](null)}
+  }
+ })
+ $('atvTogether').hidden=false
 })
+// Human opponents only use the spare vehicle meshes. The local physics field
+// contains one bike, so no remote input can drive or collide with the player.
+let atvRace=null
+function prepareAtvGrid(){
+ ensureBots()
+ const {session,others}=atvRace
+ session.players.forEach(({id,color},i)=>{
+  const paint=parseInt(color.slice(1),16),lane=(i-(session.players.length-1)/2)*1.8
+  if(id===session.id){
+   quad.paint(paint);rider.paint(paint);atvRace.lane=lane
+  }else{
+   const {q,r}=bots[others.length]
+   q.paint(paint);r.paint(paint)
+   others.push({id,lane,bike:newBike(track)})
+  }
+ })
+}
+function syncAtvRace(dt){
+ const {session,others}=atvRace,now=performance.now()
+ if(now-atvRace.sent>=100){
+  atvRace.sent=now
+  session.send([clamp(me.s/track.length),me.x,me.y,me.angle,me.pitch,me.roll,me.speed,me.steer,
+   me.throttle,me.brake,me.air,me.bump,me.trickIndex,me.trick,me.grime,me.wet])
+ }
+ for(const other of others){
+  if(!other?.target)continue
+  const {bike:p,target:v}=other,s=clamp(v[0])*track.length
+  const t=Math.abs(p.s-s)>15?1:1-Math.exp(-dt*17)
+  p.s=mix(p.s,s,t)
+  const fields=['x','y','angle','pitch','roll','speed','steer','throttle','brake','air','bump']
+  fields.forEach((key,i)=>p[key]=mix(p[key],v[i+1],t))
+  p.poseWeights.forEach((weight,i)=>p.poseWeights[i]=mix(weight,i===v[12]?v[13]:0,t))
+  p.grime=v[14];p.wet=v[15];p.time+=dt;p.spin+=dt*p.speed/.32
+  p.travel.fill(mix(.05*p.bump,-.11,p.air))
+ }
+}
+// Graphics-only offsets at the start keep all four riders visible without
+// giving the inside lane any advantage in a timed race.
+function atvGridPose(p,lane){
+ if(p.s>=24)return p
+ const x=p.x+lane*(1-smooth(p.s/24))
+ return {...p,x,y:p.y+track.height(p.s,x)-track.height(p.s,p.x)}
+}
 function startRace(){
  atvResult=null;$('atvResult').hidden=true
  goggleMud.length=0;
  if(!solo)ensureBots()
- field=raceField(track,solo);me=field[0];spray.clear();trails.clear();carry=0;count=2.65
- reel.reset(field);clip=null;playbackField=null
+ field=raceField(track,solo);me=field[0];spray.clear();trails.clear();carry=0;count=atvRace?0:2.65
+ if(atvRace)prepareAtvGrid()
+ else reel.reset(field)
+ clip=null;playbackField=null
  $('roundHUD').hidden=!tournament;$('roundHUD').textContent='RIFT-cupen　'+(round+1)+' / '+cupOrder.length
  $('standings').hidden=$('again').hidden=true;$('box').classList.remove('cupResult')
  sound.update({...me,active:false,dt:STEP});change('play')
 }
 function pause(){
  if(state!=='play')return
+ if(atvRace){resetInput();return}
  change('pause')
  $('result').textContent='Paus';$('summary').innerHTML='Tryck flera gånger i luften för att kombinera trick.<br>Varje nytt trick ger 125 extra poäng när du landar.'
  $('resume').hidden=false;$('restart').textContent='Starta om'
@@ -7439,6 +7528,13 @@ function pause(){
 function resume(){if(state==='pause'){sound.start();change('play')}}
 function finish(){
  if(state!=='play')return
+ if(atvRace){
+  state='multiplayer-result';resetInput()
+  $('hud').hidden=$('tools').hidden=true
+  sound.update({...me,active:false,dt:STEP})
+  atvRace.session.finish(Math.round(me.finishTime*1000))
+  return
+ }
  recordSet=!record[modeKey]||record[modeKey]>me.finishTime
  if(recordSet){record[modeKey]=me.finishTime;try{localStorage.setItem('rift-korp-v1',JSON.stringify(record))}catch{}}
  if(tournament){
@@ -7539,7 +7635,7 @@ for(let b of document.querySelectorAll('#paint button'))b.onclick=()=>{
  quad.paint(hex);rider.paint(hex);pending=true
 }
 for(let b of document.querySelectorAll('#pad button')){
- b.onpointerdown=e=>{e.preventDefault();if(b.id==='trick'&&state==='play'&&!count)tapTrick(me);b.setPointerCapture(e.pointerId);pads[e.pointerId]=b.id;b.classList.add('down')}
+ b.onpointerdown=e=>{e.preventDefault();if(b.id==='trick'&&state==='play'&&!count&&(!atvRace||atvRace.session.started()))tapTrick(me);b.setPointerCapture(e.pointerId);pads[e.pointerId]=b.id;b.classList.add('down')}
  b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{delete pads[e.pointerId];b.classList.toggle('down',Object.values(pads).includes(b.id))}
 }
 function control(){
@@ -7554,9 +7650,9 @@ window.addEventListener('keydown',e=>{
   return
  }
  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat)state==='play'?pause():resume();return}
- if(e.code==='Enter'&&!e.repeat&&state==='menu'&&document.activeElement.tagName!=='BUTTON'){start();return}
+ if(e.code==='Enter'&&!e.repeat&&state==='menu'&&document.activeElement===document.body&&!document.querySelector('dialog[open]')){start();return}
  if(state!=='play')return
- if(e.code==='Space'&&!e.repeat&&!keys.Space&&!count)tapTrick(me)
+ if(e.code==='Space'&&!e.repeat&&!keys.Space&&!count&&(!atvRace||atvRace.session.started()))tapTrick(me)
  if(e.code==='KeyV'&&!e.repeat)changeCamera(cam===3?0:3)
  if(e.code==='KeyC'&&!e.repeat)$('cam').click()
  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
@@ -7572,12 +7668,14 @@ function tick(dt,u){
  else{
   carry+=dt
   while(carry>=STEP){
-   runStep(field,u,track);reel.record(field);field.forEach((p,i)=>{trails.mark(p,i);trails.head.setComponent(i,p.s-.63)});impact=Math.max(impact,me.impact)
+   runStep(field,u,track)
+   if(!atvRace)reel.record(field)
+   field.forEach((p,i)=>{trails.mark(p,i);trails.head.setComponent(i,p.s-.63)});impact=Math.max(impact,me.impact)
    carry-=STEP
    if(me.s>=track.length){finish();return}
   }
  }
- sound.update({...me,impact,active:true,dt})
+ sound.update({...me,impact,active:!atvRace||atvRace.session.started(),dt})
  field.forEach((p,i)=>{if(!i||Math.abs(me.s-p.s)<30)spray.emit(p,dt,i?.43:1)})
  spray.advance(dt)
  $('speed').textContent=Math.round(me.speed*3.6);$('gear').textContent=sound.gear()
@@ -7586,19 +7684,20 @@ function tick(dt,u){
  $('distance').textContent=Math.ceil(track.length-me.s)+' M KVAR'
  $('fill').style.width=(me.s/track.length*100)+'%'
  $('tips').hidden=me.time>3
- $('prompt').textContent=count?Math.ceil(count):me.time<.72?'Kör!':me.time<2.8&&me.speed<1?'Håll in gasen':
+ $('prompt').textContent=atvRace&&!atvRace.session.started()?'':count?Math.ceil(count):me.time<.72?'Kör!':me.time<2.8&&me.speed<1?'Håll in gasen':
   me.combo?(TRICKS[me.trickIndex]+'  ×'+me.combo+'   +'+trickAward(me)):me.off>.12?(small?'Tryck flera gånger på trick':'Tryck flera gånger på mellanslag'):me.boost>.45?('Boost!  +'+me.lastAward):Math.abs(me.x)>5.25?'Styr mot mitten':''
 }
 function render(){
  if(state==='menu'){garage.draw(displayTime);return}
  if(state==='loading')return
  const replaying=state==='replay'||state==='result'&&playbackField!==null
- const pack=replaying?playbackField:field,player=pack[0]
+ const pack=replaying?playbackField:field,player=atvRace?atvGridPose(me,atvRace.lane):pack[0]
  if(replaying){player.replaySide=clip.side;player.replayPhase=clipTime/clip.duration}
  shades[0](player)
  bots.forEach(({q,r},i)=>{
-  let p=pack[i+1],d=p?p.s-player.s:-1e4
-  q.root.visible=d>-4&&d<105
+  const peer=atvRace?.others[i]
+  const p=atvRace?(peer&&atvGridPose(peer.bike,peer.lane)):pack[i+1],d=p?p.s-player.s:-1e4
+  q.root.visible=d>-4&&d<105&&(!atvRace||d>2||Math.abs(p.x-player.x)>1.39||Math.abs(p.y-player.y)>2)
   if(q.root.visible){locate(q,p);r.update(p)}
   shades[i+1](q.root.visible&&d<22?p:null)
  })
@@ -7613,7 +7712,12 @@ function frame(t){
  last=t;displayTime+=dt
  if(state==='replay'){playFrame(dt)}
  else if(state==='play'){
+  if(atvRace&&!atvRace.session.started()){
+   if(pending){pending=false;render()}
+   return
+  }
   tick(dt,control())
+  if(atvRace&&state==='play')syncAtvRace(dt)
   if(dt>0&&!ultra){
    avg+=dt;frameCount++
    if(frameCount===70){

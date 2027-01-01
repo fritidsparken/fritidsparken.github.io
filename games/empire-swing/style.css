@@ -103,8 +103,14 @@ legend{font-size:clamp(14px,4.05cqw,20px);padding:0;margin:0 0 clamp(7px,1.28vh,
 .player img{object-position:center 0%}
 .player:before{background:linear-gradient(35deg,#0b1128df 2%,transparent 51%)}
 @media (hover:hover){.tile:hover img{transform:scale(1.055)}.tile:hover{border-color:white}.cue:hover{filter:brightness(1.07)}}
-#begin{width:100%;max-width:none;border-radius:clamp(12px,3.85cqw,20px);font-size:clamp(17px,5.2cqw,24px);height:clamp(46px,8.4vh,75px);gap:.52em}
+.play-modes{display:flex;gap:2.55%}
+.play-modes button{min-width:0;max-width:none;padding:0 3px;border-radius:clamp(12px,3.85cqw,20px);font-size:clamp(12px,4cqw,20px);line-height:1.13;height:clamp(46px,8.4vh,75px);gap:.4em}
+#begin{flex:1}
 #begin svg{width:1.08em}
+#together{width:56%;background:linear-gradient(#216787,#133b65);border-color:#8ef0fa;box-shadow:0 3px 0 #09203e,inset 0 1px 0 #bbebff4a}
+#together svg{width:1.34em;stroke-width:2.1;color:#92f7ff;flex:none}
+#together:hover{filter:brightness(1.14)}
+@container (max-width:305px){#together svg,#begin svg{display:none}}
 button:not(.tile):active{transform:translateY(2px)}
 #load{background:radial-gradient(ellipse at 60% 10%,#253855 0,#0a1428 78%)}
 #load.done{visibility:hidden;transition:visibility 0s .4s,opacity .38s}
@@ -127,7 +133,7 @@ button:not(.tile):active{transform:translateY(2px)}
  .choices{position:absolute;bottom:max(calc(env(safe-area-inset-bottom) + 12px),3.7vh);width:100%;gap:2.1vh}
  .tile{height:clamp(60px,11.9vh,128px)}
  legend{margin-bottom:1vh;text-shadow:0 2px 4px #0009}
- #begin{height:clamp(44px,6.8vh,68px)}
+ .play-modes button{height:clamp(44px,6.8vh,68px)}
 }
 @media (max-height:540px) and (orientation:landscape){
  #choose{--side:max(5vw,calc(env(safe-area-inset-left) + 10px));--panel:min(43vw,79vh)}
@@ -135,7 +141,7 @@ button:not(.tile):active{transform:translateY(2px)}
  .selection{top:49%}
  .wordmark{width:83%;margin-bottom:4vh}.wordmark h1{font-size:17cqw}
  .choices{gap:3vh}.tile{height:18vh}.tile span{font-size:14px}
- legend{font-size:13px;margin-bottom:1.7vh}#begin{height:11.5vh;font-size:16px}
+ legend{font-size:13px;margin-bottom:1.7vh}.play-modes button{height:max(40px,11.5vh)}
 }
 @media (max-height:375px) and (orientation:landscape){.tile{height:16vh}.wordmark{margin-bottom:3vh}.choices{gap:2.35vh}}
 /* On the swing and in the orbiting camera */
@@ -187,3 +193,8 @@ button:not(.tile):active{transform:translateY(2px)}
 .tile[data-map=stockholm] img{object-position:48% 41%}
 @media (max-aspect-ratio:4/5){.tile[data-map]{height:clamp(61px,11.9vh,122px)}}
 @media (orientation:landscape) and (max-height:520px){.tile[data-map]{height:17vh}.tile[data-map] span{font-size:clamp(11px,4cqw,15px)}}
+/* The room has its own leave control and final standings. */
+body.in-room :is(#scoresSave,#clip,#rewind,.choose-again){display:none}
+body.in-room .actions #again{width:clamp(178px,44vw,250px)}
+body.in-room .gauge{left:max(56px,calc(env(safe-area-inset-left) + 52px),var(--gap))}
+body.in-room .record-label{letter-spacing:.08em}

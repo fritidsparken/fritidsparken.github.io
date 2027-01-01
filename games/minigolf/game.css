@@ -4,3 +4,9 @@ button{background:linear-gradient(145deg,#264b4bef,#152e32ed);border-color:#dce7
 @media(max-width:700px){.info{top:68px;left:10px;padding:10px 13px;max-width:65vw}.info h2{font-size:16px;margin:4px 0}.info small{font-size:8px;letter-spacing:1px}#numbers{font-size:10px}nav{bottom:auto;top:70px;right:8px;gap:5px}nav button{font-size:10px;min-height:36px;padding:7px 9px;border-radius:10px}#controls{bottom:max(10px,env(safe-area-inset-bottom));padding:10px 14px;width:min(360px,92vw)}#controls p{font-size:12px}.panel{border-radius:22px}}
 @media(max-height:500px){.info{top:61px}nav{top:62px;flex-direction:row}#controls{padding:7px 12px}.info small{display:none}}
 @media(prefers-reduced-motion:reduce){.panel{animation:none}button{transition:none}}
+.startModes{display:flex;align-items:stretch;justify-content:center;gap:14px;margin:22px 0 24px;flex-wrap:wrap}
+.startModes button{margin:0;padding:15px 20px}
+#golfTogether{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:17px;font-weight:800;letter-spacing:-.3px;background:linear-gradient(135deg,#b3f6e2,#70d8c8);border-color:#d6fff5;color:#103d3c;box-shadow:0 6px 0 #338780}
+#golfTogether:active{box-shadow:0 3px 0 #338780;transform:translateY(3px)}
+@media(max-width:520px){.startModes{flex-direction:column;max-width:320px;margin:18px auto 23px}.startModes button{padding:12px}.actions button{font-size:14px;padding:10px 12px}}
+@media(max-height:500px){#overlay{padding:68px 12px 10px}.panel:has(.startModes)>p{display:none}.startModes{margin:12px auto 18px}.startModes button{padding:9px 13px}.actions button{font-size:13px;padding:9px 12px}}

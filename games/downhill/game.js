@@ -130,6 +130,7 @@ assist.textContent="Styrhjälp";
 assist.innerHTML+='<select id="assist"><option value="yes">På</option><option value="no">Av</option></select>';
 document.querySelector(".options").append(assist);
 const boardModes = ["race", "trick", "time"];
+let bikeRace = null;
 const boardId = (mode, assisted) =>
   [routeID, boardModes[mode] || "race", assisted ? "assist" : "manual"].join("-");
 function nextBoard(id) {
@@ -145,6 +146,38 @@ document.addEventListener("DOMContentLoaded", () => {
   const button = $("downhillBoard");
   button.hidden = !window.FPRecords;
   button.onclick = () => window.FPRecords?.open(boardId($("mode").selectedIndex, $("assist").value === "yes"));
+  const together = $("downhillTogether");
+  if (!window.FPTogether) return;
+  window.FPTogether.register({
+    game: "downhill", button: together,
+    tracks: destinations.map(({ id, name }) => ({ id, label: name })),
+    selected: () => routeID,
+    start: async session => {
+      if (loading || bikeRace || !destinations.some(d => d.id === session.track))
+        throw new Error("Kan inte starta loppet.");
+      bikeRace = { session, others: new Map(), sent: -Infinity };
+      await start();
+    },
+    stop: () => {
+      if (!bikeRace) return;
+      bikeRace = null;
+      setLoading(false);
+      leave();
+    },
+    peer: (id, pose) => {
+      const peer = bikeRace?.others.get(id);
+      if (peer && Array.isArray(pose) && pose.length === 14 && pose.every(Number.isFinite))
+        peer.target = pose;
+    },
+    left: id => {
+      const peer = bikeRace?.others.get(id);
+      if (peer) {
+        peer.bike.group.visible = false;
+        bikeRace.others.delete(id);
+      }
+    },
+  });
+  together.hidden = false;
 });
 for (const [key, label] of [["music", "Musik"], ["effects", "Ljudeffekter"]]) {
   const button = document.createElement("button");
@@ -251,29 +284,32 @@ function leave() {
   sound.quiet();
   preview();
 }
+function setLoading(value) {
+  loading = value;
+  $("start").disabled = $("downhillBoard").disabled = $("downhillTogether").disabled = value;
+  $("start").textContent = value ? "Laddar 3D-världen…" : "Starta åket  →";
+}
 async function start() {
   if (loading) return;
-  loading = true;
+  const race = bikeRace;
+  setLoading(true);
   forestControl.zero();
-  const startButton = $("start");
-  startButton.disabled = $("downhillBoard").disabled = true;
-  startButton.textContent = "Laddar 3D-världen…";
   // Resume audio during the user gesture, before the asynchronous model download.
   sound.init();
   sound.quiet();
   try { await window.DownhillAssets.load(); }
   catch (error) {
+    if (race) throw error;
     console.error("Downhill assets could not load", error);
     dialog("Modellerna kunde inte laddas", "Kontrollera anslutningen och försök igen.", [["Försök igen", start], ["Tillbaka", leave]]);
     return;
   } finally {
-    loading = false;
-    startButton.disabled = $("downhillBoard").disabled = false;
-    startButton.textContent = "Starta åket  →";
+    if (race === bikeRace) setLoading(false);
   }
+  if (race !== bikeRace) return;
   dispose();
   clearInput();
-  c = course(routeID);
+  c = course(race ? race.session.track : routeID);
   try {
     if (!renderer) {
       renderer = new T.WebGLRenderer({
@@ -288,6 +324,7 @@ async function start() {
       $("viewport").append(renderer.domElement);
     }
   } catch {
+    if (race) throw new Error("Webbläsaren behöver WebGL för att visa Downhill.");
     dialog(
       "3D kunde inte starta",
       "Webbläsaren behöver WebGL för att visa Downhill.",
@@ -300,7 +337,21 @@ async function start() {
   scene = new T.Scene();
   cam = new T.PerspectiveCamera(63, 1, 0.08, 620);
   env = world(scene, c);
-  mount = rider(scene, +$("bikes").value, $("color").value);
+  const model = race ? 0 : +$("bikes").value;
+  if (race) {
+    const { players, id } = race.session;
+    players.forEach((player, index) => {
+      const bike = rider(scene, model, player.color, index + 1);
+      const lane = (index - (players.length - 1) / 2) * .7;
+      if (player.id === id) {
+        mount = bike;
+        race.lane = lane;
+      } else {
+        bike.group.traverse(o => { o.castShadow = false; });
+        race.others.set(player.id, { bike, lane });
+      }
+    });
+  } else mount = rider(scene, model, $("color").value);
   run = {
     s: 0,
     l: 0,
@@ -323,11 +374,11 @@ async function start() {
     airStart: 0,
     lock: 0,
     clean: 0,
-    mode: $("mode").selectedIndex,
-    b: bikes[+$("bikes").value],
+    mode: race ? 0 : $("mode").selectedIndex,
+    b: bikes[model],
     pitch: 0,
     airX: 0, airZ: 0, airVX: 0, airVZ: 0, airYaw: 0, airTilt: 0, airTime: 0,
-    assist: $("assist").value==="yes",
+    assist: !!race || $("assist").value==="yes",
     peak: 0, longest: 0, maxChain: 0, landed: 0, tricks: 0,
     roll: 0, entrySpeed: 0, trickCounts: {}, groundYaw: trailYaw(0),
   };
@@ -351,6 +402,7 @@ async function start() {
   }
   renderer.shadowMap.autoUpdate = true;
   $("arrival").hidden=true;
+  $("pause").hidden = $("raceGoal").hidden = !!race;
   $("stage").classList.remove("rolling");
   state = "ride";
   view = 0;
@@ -376,7 +428,8 @@ async function start() {
             ? "Rekord " + best.score + " p"
             : "Landa trick för poäng"
           : "Utforska fritt";
-  toast(forestControl.enabled ? "Luta framåt för fart" : matchMedia("(pointer: coarse)").matches ? "Spak uppåt: fart · Nedåt: broms" : c.name + " · Kör!", 3);
+  if (race) $("toast").textContent = "";
+  else toast(forestControl.enabled ? "Luta framåt för fart" : matchMedia("(pointer: coarse)").matches ? "Spak uppåt: fart · Nedåt: broms" : c.name + " · Kör!", 3);
   renderRide(1, true);
   frame = requestAnimationFrame(loop);
 }
@@ -438,6 +491,7 @@ function trick(index) {
 }
 function act(k, down, source) {
   if (state !== "ride") return;
+  if (bikeRace && !bikeRace.session.started() && k !== "pedal" && k !== "brake") return;
   if (down) {
     if (held.has(source)) return;
     held.set(source, k);
@@ -506,6 +560,7 @@ function camera() {
 $("camera").onclick = camera;
 function pause() {
   if (state !== "ride") return;
+  if (bikeRace) { clearInput(); return; }
   state = "pause";
   clearInput();
   sound.quiet();
@@ -570,6 +625,7 @@ function arrive() {
   run.s=c.len;
   $("arrival").hidden=false;
   $("stage").classList.add("rolling");
+  if (bikeRace) bikeRace.session.finish(Math.round(run.t * 1000));
 }
 function coast(dt) {
   const q=run;
@@ -592,6 +648,7 @@ function finish() {
   state = "finish";
   clearInput();
   sound.quiet();
+  if (bikeRace) return;
   let q = run,
     key = saveKey(c, q.mode),
     old = record[key],
@@ -832,6 +889,45 @@ function step(dt) {
   q.peak=Math.max(q.peak,q.v);
   if (q.s >= c.len && !q.air) arrive();
 }
+// The starting grid is visual only. Everyone gets the same centre-line physics.
+function gridOffset(lane, s) {
+  return lane * (1 - ease(clamp(s / 18, 0, 1)));
+}
+function renderBikeRace(q, dt) {
+  const { session, others, lane } = bikeRace;
+  const here = mount.group.position;
+  const now = performance.now();
+  if (state === "ride" && session.started() && now - bikeRace.sent >= 100) {
+    bikeRace.sent = now;
+    session.send([clamp(q.s / c.len, 0, 1), here.x, here.y, here.z, mount.group.rotation.y,
+      q.dist, q.v, q.lean, q.pitch, q.compression, q.phase, q.trick?.i ?? -1, q.trick?.p ?? 0, +(q.power > .04)]);
+  }
+  here.x += gridOffset(lane, q.s);
+  const alpha = 1 - Math.exp(-dt * 17);
+  for (const peer of others.values()) {
+    const { bike, target } = peer;
+    if (!peer.pose) peer.pose = [0, c.center(0), c.height(0), 0, trailYaw(0), 0, 5, 0, 0, 0, 0, -1, 0, 0];
+    const p = peer.pose;
+    if (target) {
+      // Checkpoint resets should teleport, not sweep backwards through the pack.
+      const t = Math.abs(p[0] - target[0]) * c.len > 12 ? 1 : alpha;
+      for (let i = 0; i < p.length; i++) {
+        if (i === 4) p[i] += angleDifference(target[i], p[i]) * t;
+        else if (i === 11 || i === 13) p[i] = target[i];
+        else p[i] = mix(p[i], target[i], t);
+      }
+    }
+    const s = p[0] * c.len, d = s - q.s;
+    const x = p[1] + gridOffset(peer.lane, s);
+    // Keep a following rider out of the camera when two paths coincide.
+    bike.group.visible = d > -5 && d < 90 && (d > 1.4 || Math.abs(x - here.x) > .53 || Math.abs(p[2] - here.y) > 2);
+    if (!bike.group.visible) continue;
+    bike.group.position.set(x, p[2], p[3]);
+    bike.group.rotation.y = p[4];
+    const trick = tricks[p[11]] ? { type: tricks[p[11]], p: p[12] } : null;
+    bike.pose(p[5], p[6], p[7], p[8], p[9], p[10], trick, !!p[13]);
+  }
+}
 function renderRide(dt, snap = false) {
   snap = snap || cameraSnap;
   cameraSnap = false;
@@ -877,6 +973,7 @@ function renderRide(dt, snap = false) {
     q.trick,
     q.power>.04,
   );
+  if (bikeRace) renderBikeRace(q, dt);
   const rolling=q.roll>0;
   mount.group.visible = rolling || view !== 2;
   let back = view === 2 ? -0.35 : view === 1 ? (cam.aspect<.82?4.1:3.85) : 4.72 + q.v * 0.013 + (q.air ? 0.8 : 0),
@@ -948,7 +1045,7 @@ function loop(now) {
     renderRide(dt,true);
     return;
   }
-  if (state !== "ride") {
+  if (state !== "ride" || (bikeRace && !bikeRace.session.started())) {
     previous = 0;
     return;
   }
@@ -978,6 +1075,6 @@ function loop(now) {
     step(FIXED_STEP);
     acc -= FIXED_STEP;
   }
-  renderRide(dt);
+  if (scene) renderRide(dt);
   if (toastTime > 0 && (toastTime -= dt) <= 0) $("toast").textContent = "";
 }

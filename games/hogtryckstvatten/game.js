@@ -17,6 +17,115 @@ const kit=[{name:'Standard',symbol:'💧',radius:25,power:1,need:0,desc:'En stad
 let level=0,img=null,ready=false,playing=false,done=false,elapsed=0,percent=0,initial=1,holding=false,last=null,aim={x:950,y:480},particles=[],clock=performance.now(),lastMeasure=0,lastSave=0,highlight=0,transform={sx:1,sy:1,x:0,y:0},audio=null,noise=null,gain=null,muted=save.sound===false,keys=new Set(),toastTime=0;
 let currentSnapshot=null,loadedToken=0;const images=new Map();
 
+// Every device uses the same image space, brush size and rounded stroke.
+// Each packet starts with its own first point, even when a drag continues.
+let team=null;
+const togetherButton=$('washTogether');
+function soloIndex(){
+ const i=levels.findIndex(l=>l.id===save.active?.id);
+ return i<0?0:i;
+}
+async function startTogether(session){
+ const i=Number(session.track);
+ if(!Number.isInteger(i)||!levels[i])throw new Error('Välj ett uppdrag i listan.');
+ release();keys.clear();snapshot();
+ team={session,seq:0,path:[],lastSent:-Infinity,startedAt:null,seen:new Map(),jets:new Map()};
+ $('app').classList.add('cooperative');
+ $('toast').style.opacity=0;
+ await load(i);
+}
+function stopTogether(){
+ if(!team)return;
+ loadedToken++;
+ team=null;ready=false;playing=false;done=false;
+ release();keys.clear();img=null;level=soloIndex();maskBounds=null;
+ elapsed=percent=highlight=0;
+ $('progressLabel').textContent='Dags att göra fint!';
+ $('fill').style.width='0%';
+ $('loading').hidden=true;
+ $('app').classList.remove('cooperative');
+ welcome();
+}
+function applyStroke(path){
+ const r=brushRadius();
+ dc.save();dc.globalCompositeOperation='destination-out';dc.lineWidth=2*r;
+ dc.lineCap=dc.lineJoin='round';dc.strokeStyle='#fff';
+ dc.beginPath();dc.moveTo(path[0]*W/10000,path[1]*H/10000);
+ for(let i=2;i<path.length;i+=2)dc.lineTo(path[i]*W/10000,path[i+1]*H/10000);
+ dc.stroke();dc.restore();
+}
+function collectPoint(p){
+ const x=Math.round(p.x*10000/W),y=Math.round(p.y*10000/H);
+ const path=team.path;
+ if(path.length===0)path.push(...(last?[last.x,last.y]:[x,y]));
+ if(path.length===14)path.length=12;
+ path.push(x,y);last={x,y};
+}
+function flushStroke(now,complete=false){
+ if(!team||(!team.path.length&&!complete)||!team.session.started())return;
+ // Finish also needs an up-to-date progress report when a teammate
+ // washed the very last spot. Send a stationary tip in that case.
+ const path=team.path.length?team.path:[0,0,0,0];
+ if(team.path.length)applyStroke(path);
+ team.path=[];team.lastSent=now;
+ team.session.send([complete?100:Math.floor(percent),++team.seq,...path]);
+}
+function receiveStroke(id,pose){
+ if(!team||!ready||done||id===team.session.id)return;
+ const player=team.session.players.find(p=>p.id===id);
+ if(!player||!Array.isArray(pose)||pose.length<6||pose.length>16||pose.length%2)return;
+ const [,seq,...path]=pose;
+ if(!Number.isSafeInteger(seq)||seq<=(team.seen.get(id)||0))return;
+ if(path.some(n=>!Number.isInteger(n)||n<0||n>10000))return;
+ team.seen.set(id,seq);
+ if(pose[0]===100&&path.every(n=>n===0))return;
+ applyStroke(path);
+ team.jets.set(id,{player,x:path[path.length-2]*W/10000,y:path[path.length-1]*H/10000,at:performance.now()});
+}
+function drawTeamJets(now,layout,width){
+ const r=brushRadius()*layout.s;
+ for(const [id,p] of team.jets){
+  const age=now-p.at;
+  if(age>650){team.jets.delete(id);continue}
+  const target={x:layout.x+p.x*layout.s,y:layout.y+p.y*layout.s};
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,(650-age)/320);
+  const x=target.x,y=target.y,color=p.player.color;
+  const dx=x>width*.6?-1:1;
+  if(age<240)jet({x:x+dx*45,y:y+46},target,r,now);
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.strokeStyle='#12335d';ctx.lineWidth=4;ctx.stroke();
+  ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.stroke();
+  ctx.font='800 12px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  const w=Math.min(148,Math.ceil(ctx.measureText(p.player.name).width)+18);
+  const center=Math.min(width-w/2-6,Math.max(w/2+6,x));
+  const top=y-r<layout.target.y+26?y+r+6:y-r-28;
+  ctx.fillStyle='#092d50';ctx.lineWidth=23;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(center-w/2+11,top+11);ctx.lineTo(center+w/2-11,top+11);ctx.stroke();
+  ctx.fillText(p.player.name,center,top+11,w-12);ctx.restore();
+ }
+}
+function tickTogether(now){
+ playing=!done&&team.session.started();
+ if(!playing){
+  if(holding)release();
+  keys.clear();
+  return;
+ }
+ if(team.startedAt===null)team.startedAt=now;
+ elapsed=Math.max(0,now-team.startedAt)/1000;
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ if(!window.FPTogether)return;
+ window.FPTogether.register({
+  game:'hogtryckstvatten',button:togetherButton,
+  tracks:levels.map((l,i)=>({id:String(i),label:(i+1)+'. '+l.name})),
+  selected:()=>String(soloIndex()),start:startTogether,stop:stopTogether,
+  peer:receiveStroke,left:id=>team?.jets.delete(id)
+ });
+ togetherButton.hidden=false;
+});
+
 let menuPage=0, cameraX=800, pointerScreen=null;
 // Single atlas rig owns both hands, torso and nozzle origin.
 const washerRig=new window.WasherRig();let sprayAim={x:950,y:480};
@@ -24,7 +133,7 @@ function drawWasher(x,y,w,h,target,dt){return washerRig.draw(ctx,x,y,h,target,dt
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(save))}catch{}}
 function golds(){return levels.filter(l=>Number.isFinite(save.best[l.id])&&save.best[l.id]<=l.goal).length}
 function unlocked(i){return i===0||Number.isFinite(save.best[levels[i-1].id])}
-function tool(){if(!kit[save.tool]||golds()<kit[save.tool].need)save.tool=0;return kit[save.tool]}
+function tool(){if(team)return kit[0];if(!kit[save.tool]||golds()<kit[save.tool].need)save.tool=0;return kit[save.tool]}
 function time(n){return `${Math.floor(n/60)}:${String(Math.floor(n%60)).padStart(2,'0')}`}
 function stars(i,t){return t<=levels[i].goal?3:t<=levels[i].goal*1.6?2:1}
 function toast(s){$('toast').textContent=s;$('toast').style.opacity=1;toastTime=3}
@@ -92,7 +201,7 @@ function makeForeground(){
  }
 }
 function mass(layer=dirt){sc.clearRect(0,0,200,113);sc.drawImage(layer,0,0,200,113);let sum=0;const data=sc.getImageData(0,0,200,113).data;for(let i=3;i<data.length;i+=4)sum+=data[i];return sum}
-function updateStage(){$('hint').textContent='Håll in och dra för att tvätta bort smutsen.';}
+function updateStage(){$('hint').textContent=team?'Hjälps åt att tvätta hela bilden!':'Håll in och dra för att tvätta bort smutsen.';}
 let hintRegions=[];
 function remainingPixels(makeGlow=false){
  const image=dc.getImageData(0,0,W,H),pixels=image.data;let remaining=false;
@@ -133,14 +242,15 @@ function measure(){
  if(!done)percent=Math.min(percent,99.9);
  $('fill').style.width=percent+'%';$('progressLabel').textContent=`Rent: ${Math.floor(percent)}%`;
 }
-async function load(i,resume=false){const token=++loadedToken;playing=false;holding=false;ready=false;$('loading').hidden=false;if($('panel').open)$('panel').close();try{const [im,wide,backdrop,mask]=await Promise.all([getImage(levels[i].id),levels[i].id==='house'?getImage('house-wide'):Promise.resolve(null),levels[i].backdrop?getImage(levels[i].backdrop,!levels[i].sceneAnchor):Promise.resolve(null),usesAlignedMask(i)?getImage('masks/'+levels[i].id):Promise.resolve(null),window.WasherRig.ready]);if(token!==loadedToken)return;level=i;houseWide=wide;backdropImage=backdrop;alignedMaskImage=mask;W=im.naturalWidth;H=im.naturalHeight;dirt.width=W;dirt.height=H;cameraX=800;pointerScreen=null;img=im;elapsed=0;percent=0;done=false;last=null;particles=[];droplets.length=0;aim={x:800,y:450};sprayAim={...aim};makeDirt();makeForeground();
+async function load(i,resume=false){const token=++loadedToken;highlight=0;pointerValid=true;playing=false;holding=false;ready=false;$('loading').hidden=false;if($('panel').open)$('panel').close();try{const [im,wide,backdrop,mask]=await Promise.all([getImage(levels[i].id),levels[i].id==='house'?getImage('house-wide'):Promise.resolve(null),levels[i].backdrop?getImage(levels[i].backdrop,!levels[i].sceneAnchor):Promise.resolve(null),usesAlignedMask(i)?getImage('masks/'+levels[i].id):Promise.resolve(null),window.WasherRig.ready]);if(token!==loadedToken)return;level=i;houseWide=wide;backdropImage=backdrop;alignedMaskImage=mask;W=im.naturalWidth;H=im.naturalHeight;dirt.width=W;dirt.height=H;cameraX=800;pointerScreen=null;img=im;elapsed=0;percent=0;done=false;last=null;particles=[];droplets.length=0;aim={x:800,y:450};sprayAim={...aim};makeDirt();makeForeground();
  sc.clearRect(0,0,200,113);sc.drawImage(dirt,0,0,200,113);areaMask=sc.getImageData(0,0,200,113).data;
- if(resume&&save.active?.id===levels[i].id&&save.active.mask&&save.active.version===saveMaskVersion(i)){elapsed=Number(save.active.elapsed)||0;const snap=new Image();await new Promise(resolve=>{snap.onload=()=>{dc.clearRect(0,0,W,H);dc.drawImage(snap,0,0,W,H);resolve()};snap.onerror=resolve;snap.src=save.active.mask});}
- ready=true;measure();$('levelName').textContent=levels[i].name;$('target').textContent=`★ Tidsmål ${time(levels[i].goal)}`;$('hint').style.opacity=1;updateStage();updateTool();$('loading').hidden=true;if(!done){playing=true;clock=performance.now()}if(i+1<levels.length)getImage(levels[i+1].id).catch(()=>{});
- }catch{$('loading').hidden=true;openPanel('<h2>Bilden kunde inte laddas</h2><p>Kontrollera anslutningen och försök igen.</p><div class="actions"><button class="primary" data-retry="'+i+'">Försök igen</button></div>')}}
-function snapshot(){if(!ready||done)return;save.active={version:saveMaskVersion(level),id:levels[level].id,elapsed,mask:dirt.toDataURL('image/png')};persist()}
+ if(resume&&save.active?.id===levels[i].id&&save.active.mask&&save.active.version===saveMaskVersion(i)){elapsed=Number(save.active.elapsed)||0;const snap=new Image();await new Promise(resolve=>{snap.onload=()=>{if(token!==loadedToken)return resolve();dc.clearRect(0,0,W,H);dc.drawImage(snap,0,0,W,H);resolve()};snap.onerror=resolve;snap.src=save.active.mask});}
+ if(token!==loadedToken)return;
+ ready=true;measure();$('levelName').textContent=levels[i].name;$('target').textContent=team?'Tillsammans':`★ Tidsmål ${time(levels[i].goal)}`;$('hint').style.opacity=1;updateStage();updateTool();$('loading').hidden=true;if(!done){playing=!team;clock=performance.now()}if(i+1<levels.length)getImage(levels[i+1].id).catch(()=>{});
+ }catch{if(token!==loadedToken)return;$('loading').hidden=true;if(team)throw new Error('Bilden kunde inte laddas. Kontrollera anslutningen och försök igen.');openPanel('<h2>Bilden kunde inte laddas</h2><p>Kontrollera anslutningen och försök igen.</p><div class="actions"><button class="primary" data-retry="'+i+'">Försök igen</button></div>')}}
+function snapshot(){if(team||!ready||done)return;save.active={version:saveMaskVersion(level),id:levels[level].id,elapsed,mask:dirt.toDataURL('image/png')};persist()}
 function updateTool(){tool();updateStage();$('sound').textContent=muted?'♫':'♪';$('sound').setAttribute('aria-label',muted?'Slå på ljud':'Stäng av ljud')}
-function openPanel(html){holding=false;last=null;playing=false;setNoise(false);$('panelBody').innerHTML=html;if(!$('panel').open)$('panel').showModal()}
+function openPanel(html){if(team)return;holding=false;last=null;playing=false;setNoise(false);$('panelBody').innerHTML=html;if(!$('panel').open)$('panel').showModal()}
 function levelCard(l,i){
  const best=save.best[l.id],available=unlocked(i);
  const location=l.country?(l.city===l.country?l.country:`${l.city}, ${l.country}`):'';
@@ -153,12 +263,20 @@ function menu(page=menuPage){
  openPanel(`<h2>Välj ditt nästa uppdrag</h2><p>Gör allt rent för att öppna nästa bana. Klara tidsmålet för tre stjärnor och nya tillbehör.</p><div class="cards">${levels.slice(menuPage*6,menuPage*6+6).map((l,n)=>levelCard(l,menuPage*6+n)).join('')}</div><div class="actions"><button class="secondary" data-page="${menuPage-1}" ${menuPage===0?'disabled':''}>← Föregående</button><span>Sida ${menuPage+1} / ${Math.ceil(levels.length/6)}</span><button class="secondary" data-page="${menuPage+1}" ${menuPage>=Math.ceil(levels.length/6)-1?'disabled':''}>Nästa →</button></div>`);
 }
 function toolsMenu(){openPanel(`<h2>Din högtryckstvätt</h2><p>${golds()} av ${levels.length} tidsmål klarade. Klara tidsmålen på olika banor för att låsa upp mer kraft.</p><div class="tool-grid">${kit.map((k,i)=>`<button class="card tool-card ${save.tool===i?'selected':''}" data-tool="${i}" ${golds()<k.need?'disabled':''}>${k.symbol?`<div class="symbol">${k.symbol}</div>`:''}<strong>${k.name}${save.tool===i?' ✓':''}</strong><p>${k.desc}</p><small>${golds()>=k.need?'Välj munstycke':`🔒 Klara ${k.need} olika tidsmål`}</small></button>`).join('')}</div>`)}
-function finish(){done=true;playing=false;holding=false;percent=100;dc.clearRect(0,0,W,H);const l=levels[level],oldGold=golds();save.best[l.id]=Math.min(save.best[l.id]??Infinity,elapsed);delete save.active;persist();setNoise(false);chime();const newly=kit.filter(k=>k.need>oldGold&&k.need<=golds());openPanel(`<div class="welcome"><div class="big">✨</div><h2>Skinande rent!</h2><div class="stars" style="font-size:42px">${'★'.repeat(stars(level,elapsed))}${'☆'.repeat(3-stars(level,elapsed))}</div><p><b>${l.name}</b> är klar på <b>${time(elapsed)}</b>.<br>Tidsmål: ${time(l.goal)} · Ditt rekord: ${time(save.best[l.id])}</p>${newly.length?`<p><b>🔓 ${newly.map(k=>k.name).join(', ')} upplåst!</b></p>`:elapsed>l.goal?'<p>Testa igen och slå tidsmålet för att låsa upp bättre tillbehör.</p>':'<p>Du klarade tidsmålet. Snyggt tvättat!</p>'}<div class="actions">${level<levels.length-1?`<button class="primary" data-level="${level+1}">Nästa uppdrag →</button>`:'<button class="primary" data-menu>Alla uppdrag</button>'}<button class="secondary" data-level="${level}">Spela igen</button><button class="secondary" data-tools>Verktyg</button></div></div>`)}
+function finish(){
+ if(team){
+  if(!team.session.started())return;
+  flushStroke(performance.now(),true);
+  done=true;playing=false;percent=100;release();chime();
+  team.session.finish(Math.max(1,Math.round(elapsed*1000)));
+  return;
+ }
+ done=true;playing=false;holding=false;percent=100;dc.clearRect(0,0,W,H);const l=levels[level],oldGold=golds();save.best[l.id]=Math.min(save.best[l.id]??Infinity,elapsed);delete save.active;persist();setNoise(false);chime();const newly=kit.filter(k=>k.need>oldGold&&k.need<=golds());openPanel(`<div class="welcome"><div class="big">✨</div><h2>Skinande rent!</h2><div class="stars" style="font-size:42px">${'★'.repeat(stars(level,elapsed))}${'☆'.repeat(3-stars(level,elapsed))}</div><p><b>${l.name}</b> är klar på <b>${time(elapsed)}</b>.<br>Tidsmål: ${time(l.goal)} · Ditt rekord: ${time(save.best[l.id])}</p>${newly.length?`<p><b>🔓 ${newly.map(k=>k.name).join(', ')} upplåst!</b></p>`:elapsed>l.goal?'<p>Testa igen och slå tidsmålet för att låsa upp bättre tillbehör.</p>':'<p>Du klarade tidsmålet. Snyggt tvättat!</p>'}<div class="actions">${level<levels.length-1?`<button class="primary" data-level="${level+1}">Nästa uppdrag →</button>`:'<button class="primary" data-menu>Alla uppdrag</button>'}<button class="secondary" data-level="${level}">Spela igen</button><button class="secondary" data-tools>Verktyg</button></div></div>`)}
 let sprayFilter,sprayKey=-1;
 function initAudio(){if(audio)return;try{audio=new(window.AudioContext||window.webkitAudioContext)();let b=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate);let d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*.25;noise=audio.createBufferSource();noise.buffer=b;noise.loop=true;let filter=sprayFilter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=1600;gain=audio.createGain();gain.gain.value=0;noise.connect(filter).connect(gain).connect(globalThis.FPGameAudio?.output(audio) || audio.destination);noise.start()}catch{}}
 function setNoise(on){
  if(!gain)return;
- const nozzle=on&&!muted&&!document.hidden ? Number(save.tool) : -1;
+ const nozzle=on&&!muted&&!document.hidden ? (team?0:Number(save.tool)) : -1;
  if(sprayKey===nozzle)return;
  sprayKey=nozzle;
  const t=audio.currentTime;
@@ -170,7 +288,7 @@ function setNoise(on){
  gain.gain.setTargetAtTime(nozzle<0?0:([.34,.42,.29,.37][nozzle]||.3),t,nozzle<0?.045:.018);
 }
 function chime(){if(muted||!audio)return;[523,659,784,1046].forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.12,audio.currentTime+i*.12);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+i*.12+.6);o.connect(g).connect(globalThis.FPGameAudio?.output(audio) || audio.destination);o.start(audio.currentTime+i*.12);o.stop(audio.currentTime+i*.12+.7)})}
-function brushRadius(){const desktop=matchMedia('(hover: hover) and (pointer: fine)').matches;return desktop?Math.max(tool().radius*.30,2.5/Math.max(.1,transform.sx)):Math.max(tool().radius*1.5,13/Math.max(.1,transform.sx));}
+function brushRadius(){if(team)return Math.max(12,Math.min(W,H)*.028);const desktop=matchMedia('(hover: hover) and (pointer: fine)').matches;return desktop?Math.max(tool().radius*.30,2.5/Math.max(.1,transform.sx)):Math.max(tool().radius*1.5,13/Math.max(.1,transform.sx));}
 // A fan of jets expands from the actual nozzle to the active brush radius.
 // Wet highlights live outside the scoring mask, and fade on their own.
 const droplets=[],lessMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -220,12 +338,17 @@ function runoff(dt){
  ctx.globalAlpha=1;
 }
 function wash(dt,p=aim){
- const r=brushRadius(),from=last||p,dist=Math.hypot(p.x-from.x,p.y-from.y),steps=Math.max(1,Math.ceil(dist/(r*.3))),k=tool();
+ const r=brushRadius();
+ if(team)collectPoint(p);
+ else{
+  const from=last||p,dist=Math.hypot(p.x-from.x,p.y-from.y),steps=Math.max(1,Math.ceil(dist/(r*.3)));
  dc.save();dc.globalCompositeOperation='destination-out';for(let n=0;n<=steps;n++){const x=from.x+(p.x-from.x)*n/steps,y=from.y+(p.y-from.y)*n/steps;const g=dc.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.75,'rgba(255,255,255,1)');g.addColorStop(1,'transparent');dc.fillStyle=g;dc.fillRect(x-r,y-r,r*2,r*2);}dc.restore();
+ last={...p};
+ }
  if(!lessMotion&&droplets.length<68&&Math.random()<dt*22){
    droplets.push({x:p.x+(Math.random()-.5)*r*1.5,y:p.y+r*.48,r:2.5+Math.random()*4.1,speed:Math.random()*19,life:.45+Math.random()*1.25});
  }
- last={...p};for(let n=0;n<(lessMotion?1:4)&&particles.length<180;n++)particles.push({x:p.x+(Math.random()-.5)*r,y:p.y+(Math.random()-.5)*r,vx:(Math.random()-.5)*110,vy:-80-Math.random()*110,life:.4+Math.random()*.35,max:.75,bubble:false});
+ for(let n=0;n<(lessMotion?1:4)&&particles.length<180;n++)particles.push({x:p.x+(Math.random()-.5)*r,y:p.y+(Math.random()-.5)*r,vx:(Math.random()-.5)*110,vy:-80-Math.random()*110,life:.4+Math.random()*.35,max:.75,bubble:false});
 }
 function rotationNotice(){return mobileLandscape?.matches===true;}
 function resize(){const b=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.round(b.width*d));canvas.height=Math.max(1,Math.round(b.height*d));last=null;}
@@ -305,7 +428,15 @@ function render(now){
  transform={sx:scale,sy:scale,x:ox,y:oy};ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,b.width,b.height);
  if(img){
   drawScenery(layout,b.width,b.height);
-  if(playing&&!done&&!rotationNotice()){elapsed+=wallDt;const speed=420*dt;if(keys.has('ArrowLeft'))aim.x-=speed;if(keys.has('ArrowRight'))aim.x+=speed;if(keys.has('ArrowUp'))aim.y-=speed;if(keys.has('ArrowDown'))aim.y+=speed;aim.x=Math.max(0,Math.min(W,aim.x));aim.y=Math.max(0,Math.min(H,aim.y));const follow=1-Math.exp(-24*dt);sprayAim.x+=(aim.x-sprayAim.x)*follow;sprayAim.y+=(aim.y-sprayAim.y)*follow;if(holding&&pointerValid)wash(dt,sprayAim);if(now-lastMeasure>200){measure();lastMeasure=now}if(now-lastSave>7000){snapshot();lastSave=now}}
+  if(team&&ready)tickTogether(now);
+  if(playing&&!done&&!rotationNotice()){
+   if(!team)elapsed+=wallDt;
+   const speed=420*dt;if(keys.has('ArrowLeft'))aim.x-=speed;if(keys.has('ArrowRight'))aim.x+=speed;if(keys.has('ArrowUp'))aim.y-=speed;if(keys.has('ArrowDown'))aim.y+=speed;aim.x=Math.max(0,Math.min(W,aim.x));aim.y=Math.max(0,Math.min(H,aim.y));const follow=1-Math.exp(-24*dt);sprayAim.x+=(aim.x-sprayAim.x)*follow;sprayAim.y+=(aim.y-sprayAim.y)*follow;
+   if(holding&&pointerValid)wash(dt,sprayAim);
+   if(team&&now-team.lastSent>=76)flushStroke(now);
+   if(now-lastMeasure>200){measure();lastMeasure=now}
+   if(!team&&now-lastSave>7000){snapshot();lastSave=now}
+  }
   ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.beginPath();ctx.rect(layout.bounds.x,layout.bounds.y,layout.bounds.w,layout.bounds.h);ctx.clip();ctx.save();ctx.globalCompositeOperation='multiply';ctx.drawImage(dirt,0,0);ctx.restore();
   if(highlight>0){highlight-=dt;ctx.save();ctx.globalAlpha=.65;ctx.drawImage(glow,0,0);ctx.restore();}
   runoff(dt);particles=particles.filter(p=>p.life>0);for(const p of particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(!p.bubble)p.vy+=350*dt;ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.bubble?'#f8fdff':'#ceefff';ctx.beginPath();ctx.arc(p.x,p.y,p.bubble?5:2.5,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;
@@ -321,20 +452,24 @@ function render(now){
    ctx.restore();
   }
   const a=layout.actor;ctx.save();ctx.beginPath();ctx.rect(a.x,a.y,a.w,a.h);ctx.clip();const charH=a.h*.96;const target={x:ox+sprayAim.x*scale,y:oy+sprayAim.y*scale};const pose=drawWasher(a.x,a.y+a.h-charH,charH*.4,charH,target,dt);ctx.restore();
+  if(team)drawTeamJets(now,layout,b.width);
   if(holding&&playing&&pointerValid){ctx.save();ctx.beginPath();ctx.rect(0,0,b.width,b.height);ctx.clip();jet(pose,target,brushRadius()*scale,now);ctx.restore();}
  }
  $('timer').textContent=time(elapsed);setNoise(holding&&playing);if(toastTime>0){toastTime-=dt;if(toastTime<=0){$('toast').textContent='';$('toast').style.opacity=0}}requestAnimationFrame(render);
 }
 function pointer(e){const r=canvas.getBoundingClientRect();const x=(e.clientX-r.left-transform.x)/transform.sx,y=(e.clientY-r.top-transform.y)/transform.sy;pointerValid=x>=0&&x<=W&&y>=0&&y<=H;if(pointerValid){pointerScreen={x:e.clientX-r.left,y:e.clientY-r.top};aim={x,y};}return pointerValid;}
-canvas.addEventListener('pointerdown',e=>{if(!playing||!ready||!pointer(e))return;e.preventDefault();canvas.setPointerCapture(e.pointerId);holding=true;last=null;initAudio();audio?.resume();canvas.focus({preventScroll:true})});canvas.addEventListener('pointermove',e=>{if(!playing)return;if(!pointer(e)){last=null;return;} });function release(){pointerScreen=null;holding=false;last=null;setNoise(false)}canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);window.addEventListener('blur',()=>{release();keys.clear();if(playing)pause()});
+canvas.addEventListener('pointerdown',e=>{if(!playing||!ready||!pointer(e))return;e.preventDefault();canvas.setPointerCapture(e.pointerId);holding=true;last=null;if(team){sprayAim={...aim};collectPoint(aim)}initAudio();audio?.resume();canvas.focus({preventScroll:true})});canvas.addEventListener('pointermove',e=>{if(!playing)return;if(!pointer(e)){flushStroke(performance.now());last=null;return;} });function release(){flushStroke(performance.now());pointerScreen=null;holding=false;last=null;setNoise(false)}canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);window.addEventListener('blur',()=>{release();keys.clear();if(playing)pause()});
 canvas.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)){e.preventDefault();keys.add(e.key);if(e.key===' '&&playing){pointerScreen=null;pointerValid=true;holding=true;initAudio();audio?.resume()}}});canvas.addEventListener('keyup',e=>{keys.delete(e.key);if(e.key===' ')release()});
-function pause(){snapshot();openPanel('<div class="welcome"><div class="big">💧</div><h2>En liten tvättpaus</h2><p>Din tid står stilla. Fortsätt precis där du var.</p><div class="actions"><button class="primary" data-resume>Fortsätt tvätta</button><button class="secondary" data-menu>Uppdrag</button><button class="secondary" data-restart>Börja om banan</button></div></div>')}
+function pause(){if(team)return;snapshot();openPanel('<div class="welcome"><div class="big">💧</div><h2>En liten tvättpaus</h2><p>Din tid står stilla. Fortsätt precis där du var.</p><div class="actions"><button class="primary" data-resume>Fortsätt tvätta</button><button class="secondary" data-menu>Uppdrag</button><button class="secondary" data-restart>Börja om banan</button></div></div>')}
 function resume(){if(!ready||done){menu();return}$('panel').close();playing=true;clock=performance.now();canvas.focus({preventScroll:true})}
 $('panelBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-page'))return menu(+b.dataset.page);if(b.hasAttribute('data-level')){const i=+b.dataset.level;if(unlocked(i))load(i,save.active?.id===levels[i].id);return}if(b.hasAttribute('data-retry'))return load(+b.dataset.retry);if(b.hasAttribute('data-menu'))return menu();if(b.hasAttribute('data-tools'))return toolsMenu();if(b.hasAttribute('data-resume'))return resume();if(b.hasAttribute('data-start')){const i=levels.findIndex(l=>l.id===save.active?.id);return load(i<0?0:i,i>=0)}if(b.hasAttribute('data-restart'))return openPanel('<h2>Börja om uppdraget?</h2><p>Smutsen och tiden på den här banan börjar om. Dina rekord och verktyg finns kvar.</p><div class="actions"><button class="secondary" data-resume>Fortsätt</button><button class="primary" data-confirm-restart>Börja om</button></div>');if(b.hasAttribute('data-confirm-restart')){delete save.active;persist();return load(level)}if(b.hasAttribute('data-tool')){const i=+b.dataset.tool;if(golds()>=kit[i].need){save.tool=i;persist();updateTool();toast(kit[i].name+' valt');ready&&!done?resume():toolsMenu()}}});
-function closePanel(){release();$('panel').close();if(ready){playing=!done;clock=performance.now();canvas.focus({preventScroll:true});}else{const i=levels.findIndex(l=>l.id===save.active?.id);return load(i<0?0:i,i>=0);}}
+function closePanel(){if(team)return;release();$('panel').close();if(ready){playing=!done;clock=performance.now();canvas.focus({preventScroll:true});}else{const i=levels.findIndex(l=>l.id===save.active?.id);return load(i<0?0:i,i>=0);}}
 $('closePanel').onclick=closePanel;$('panel').addEventListener('cancel',e=>{e.preventDefault();closePanel()});$('levels').onclick=()=>menu(Math.floor(level/6));$('tools').onclick=toolsMenu;$('pause').onclick=pause;$('reveal').onclick=()=>{if(!ready)return;highlight=4;remainingPixels(true);toast('Rosa ringar visar smutsen som finns kvar')};$('sound').onclick=()=>{muted=!muted;save.sound=!muted;persist();initAudio();audio?.resume();updateTool()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){snapshot();release();keys.clear();if(playing)pause()}});window.addEventListener('pagehide',snapshot);
-updateTool();openPanel(`<div class="welcome"><div class="big">💦</div><h2>Lite smuts.<br>Massor av tvättglädje.</h2><p>${levels.length} soliga uppdrag väntar. Spruta bort smutsen med högtryckstvätten! Slå tidsmålen för att låsa upp bättre munstycken.</p><div class="actions"><button class="primary" data-start>${save.active?'Fortsätt tvätta':'Nu gör vi rent!'} →</button><button class="secondary" data-menu>Välj uppdrag</button></div><p><small>Mus eller finger · Pilar + mellanslag · Sparas på denna enhet</small></p></div>`);requestAnimationFrame(render);
+function welcome(){updateTool();openPanel(`<div class="welcome"><div class="big">💦</div><h2>Lite smuts.<br>Massor av tvättglädje.</h2><p>${levels.length} soliga uppdrag väntar. Spruta bort smutsen med högtryckstvätten! Slå tidsmålen för att låsa upp bättre munstycken.</p><div class="actions"><button class="primary" data-start>${save.active?'Fortsätt tvätta':'Nu gör vi rent!'} →</button><button class="secondary" data-menu>Välj uppdrag</button></div><p><small>Mus eller finger · Pilar + mellanslag · Sparas på denna enhet</small></p></div>`);
+ $('panelBody').querySelector('.actions').after(togetherButton);
+}
+welcome();requestAnimationFrame(render);
 })();
 
 
