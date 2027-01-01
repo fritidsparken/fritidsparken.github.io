@@ -4,14 +4,14 @@
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs');
 const path=require('node:path');
-const baseline='08c65e046dbdc0644d4a1303789e4e9982945389';
+const baseline='c07a6f4248b8b707e15deb2c947cb17d9134edff';
 
 function history(root,base=baseline){
   const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',timeout:90000,
     maxBuffer:32*1024*1024,stdio:['ignore','pipe','pipe']}).trim();
   if(git('rev-parse','--is-shallow-repository')==='true' && process.env.GITHUB_ACTIONS==='true'){
     // Pages checks out just the tip. Use only commits and trees, never old game media.
-    git('fetch','--no-tags','--filter=blob:none','--shallow-since=2026-12-27T00:00:00Z','origin',git('rev-parse','HEAD'));
+    git('fetch','--no-tags','--filter=blob:none','--shallow-since=2026-12-31T00:00:00Z','origin',git('rev-parse','HEAD'));
   }
   git('merge-base','--is-ancestor',base,'HEAD');
   const log=git('log','--first-parent','--diff-merges=first-parent','--no-renames',
@@ -93,15 +93,29 @@ function write(root,updates){
   if(!slot.test(source))throw Error('Missing game-releases data slot');
   const js=source.replace(slot,'/* game-releases */ '+JSON.stringify(updates));
   const version=require('node:crypto').createHash('sha256').update(js).digest('hex').slice(0,16);
-  const html=fs.readFileSync(index,'utf8').replace(/js\/game-hub\.js(?:\?v=[^"']*)?/, 'js/game-hub.js?v='+version);
   fs.writeFileSync(hub,js);
-  fs.writeFileSync(index,html);
+  // Category pages are generated before releases. Keep their script URLs
+  // synchronized with the home page even when only promotions have changed.
+  const routes=path.join(path.resolve(root),'js/category-routes.js');
+  const pages=[index];
+  if(fs.existsSync(routes)){
+    for(const route of require(routes).generated){
+      const file=path.join(root,route.path.slice(1),'index.html');
+      if(fs.existsSync(file))pages.push(file);
+    }
+  }
+  for(const file of pages){
+    const original=fs.readFileSync(file,'utf8');
+    const html=original.replace(/js\/game-hub\.js(?:\?v=[^"']*)?/g,'js/game-hub.js?v='+version);
+    if(html!==original)fs.writeFileSync(file,html);
+  }
 }
 function build(root,games){
   let commits;
   try {commits=history(root);}
   catch(error){
     console.warn('Game release history unavailable. Using checked-in order.',error.code||error.status);
+    write(root,[]);
     return;
   }
   const updates=releases(games,commits);

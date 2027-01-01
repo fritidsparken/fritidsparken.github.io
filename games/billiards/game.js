@@ -112,7 +112,8 @@ function onBlack(){return !nine&&!!teams[turn]&&goals(bs,false,teams[turn])[0]?.
 function hud(){
  let txt='',tools='';
  if(mode==='practice'){
-  txt='<b>Träning</b> '+bs.filter(b=>b.n&&b.p>=0).length+' sänkta';
+  const sunk=bs.filter(b=>b.n&&b.p>=0).length;
+  txt='<b>Träning</b> '+sunk+(sunk===1?' sänkt':' sänkta');
   if(before.length)tools+=tool('undo','Ångra stöt');tools+=tool('edit','Flytta eller lägg till klot')
  }else if(mode==='task'){
   let p=puzzles[task];txt=(task+1)+'. '+p[0]+' <em>'+strokes+' / '+(p[2]+2)+'</em>';tools+=tool('restart','Börja om')

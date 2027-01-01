@@ -63,9 +63,13 @@ test('a later update leads the real gallery once and leaves other launch routes 
   const last=before.at(-1),first=before[0];
   const updates=[{id:last.id,graphics:true},{id:first.id,graphics:false}];
   const old=read('index.html');
+  fs.copyFileSync(path.join(__dirname,'../js/category-routes.js'),path.join(root,'js/category-routes.js'));
+  fs.mkdirSync(path.join(root,'spel'));
+  fs.writeFileSync(path.join(root,'spel/index.html'),old);
   write(root,updates);
   const html=read('index.html');
   assert.notEqual(html,old);
+  assert.equal(read('spel/index.html'),html);
   const hub=load();
   assert.equal(hub.games[0].graphicsUpdate,true);
   assert.equal(hub.games[1].graphicsUpdate,false);
@@ -74,7 +78,7 @@ test('a later update leads the real gallery once and leaves other launch routes 
   assert.match(hub.releaseBadge(hub.games[0]),/data-release="graphics">Ny grafik<\/span>/);
   assert.match(hub.releaseBadge(hub.games[1]),/data-release="new">Nytt<\/span>/);
   assert.equal(hub.releaseBadge({id:'older-game'}),'');
-  assert.equal(hub.releaseLabel(before.find(g=>g.id==='pingis')),'Nytt');
+  assert.equal(hub.releaseLabel(before.find(g=>g.id==='pingis')),'Ny grafik');
   assert.equal(hub.releaseLabel(before.find(g=>g.id==='sky-swing')),'Ny grafik');
   assert.match(hub.gallery(),/data-release="graphics">Ny grafik<\/span>/);
   assert.match(hub.gallery(),/data-release="new">Nytt<\/span>/);

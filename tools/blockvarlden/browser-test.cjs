@@ -19,6 +19,12 @@ async function test([name,type,device]){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|THREE|Uncaught/i.test(m.text()))errors.push(m.text())});
  try{
+  // A local gameplay run must not record a real visitor or alter the live ranking.
+  // Keep the normal error checks in every browser, including WebKit.
+  await page.route('**/functions/v1/activity-stats',route=>route.fulfill({
+   status:204,headers:{'access-control-allow-origin':'http://127.0.0.1:8124',
+    'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type'}
+  }));
   await page.goto('http://127.0.0.1:8124/games/blockvarlden/'+entry);
   await page.getByRole('button',{name:'Spela',exact:false}).first().click();
   const seedField=page.getByLabel('Världsfrö');
