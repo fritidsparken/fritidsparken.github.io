@@ -12,6 +12,10 @@
       {
         "name": "SKATE",
         "class_name": "SkateRoom"
+      },
+      {
+        "name": "TOGETHER",
+        "class_name": "TogetherRoom"
       }
     ]
   },
@@ -26,6 +30,12 @@
       "tag": "v2",
       "new_sqlite_classes": [
         "SkateRoom"
+      ]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": [
+        "TogetherRoom"
       ]
     }
   ]

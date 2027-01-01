@@ -1,3 +1,5 @@
+import {togetherRoute} from './together.mjs';
+export {TogetherRoom} from './together.mjs';
 import {skateRoute} from './skate-room.mjs';
 export {SkateRoom} from './skate-room.mjs';
 const origins=new Set(['https://fritidsparken.se','https://www.fritidsparken.se']);
@@ -13,10 +15,11 @@ function socketError(message){const pair=new WebSocketPair();pair[1].accept();pa
 export default {
  async fetch(request,env){
   const url=new URL(request.url),path=url.pathname;
-  if(path==='/health')return Response.json({service:'blockvarlden-room',protocol:3});
+  if(path==='/health')return Response.json({service:'blockvarlden-room',protocol:3,together:1});
   if(!origins.has(request.headers.get('Origin')))return new Response('Forbidden',{status:403});
   if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});
   if(path.startsWith('/skate/'))return skateRoute(url,env);
+  if(path.startsWith('/together/'))return togetherRoute(url,env);
   const create=path==='/create'||path.startsWith('/create/');
   if(create&&url.searchParams.get('v')!=='3')return socketError('Ladda om Blockvärlden för att skapa en värld med de nya inställningarna.');
   let rawCode=path.startsWith('/create/')?path.slice(8):path.slice(1);
