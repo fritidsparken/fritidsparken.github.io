@@ -131,3 +131,59 @@ body.std-design.christmas .fp-visitor-tools{order:5}
     }
   }
 }
+
+/* The same square and name stay together before and after the header loads. */
+.topin {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:7px clamp(10px,1.35vw,26px);background:#207cd9;color:#fff
+}
+header .fp-brand {
+  display:inline-flex;align-items:center;flex:none;gap:clamp(5px,.6vw,11px);
+  min-height:44px;white-space:nowrap;color:#fff;text-decoration:none;
+  font:900 clamp(18px,1.83vw,33px)/1.1 FPStandardNunito,system-ui,sans-serif;
+  letter-spacing:-.04em;text-shadow:0 2px 2px #001c5a60;
+  -webkit-text-stroke:.09em #143884;paint-order:stroke fill
+}
+header .fp-brand img {
+  flex:none;width:clamp(36px,3.2vw,46px);height:auto;aspect-ratio:1;
+  border-radius:21%;box-shadow:0 0 0 1px #ffffff90,0 2px 5px #07174740
+}
+header button.std-plugg {
+  display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;
+  border:0;background:transparent;padding:0;color:inherit;font-family:inherit;font-weight:800
+}
+header :is(.fp-brand,.std-plugg):focus-visible {outline:3px solid #ffcf52;outline-offset:2px;border-radius:10px}
+@media(max-width:759px) {
+  header .fp-brand {font-size:clamp(14px,3.95vw,21px)}
+  header .fp-brand img {width:clamp(30px,8.5vw,39px)}
+  .topin {padding:5px 1.5vw;gap:5px}
+  .topin .std-plugg {font-size:12px}
+  .topin .std-plugg img {width:28px;height:28px}
+}
+
+/* Pluggparken is always a deliberate choice. */
+html:has(dialog.fp-leave[open]) {overflow:hidden}
+dialog.fp-leave {
+  box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;
+  width:min(420px,calc(100% - 28px));max-width:none;max-height:calc(100% - 28px);
+  border:0;border-radius:26px;box-shadow:0 16px 70px #05134260;
+  color:#112451;background:#fff;font-family:FPStandardNunito,system-ui,sans-serif
+}
+dialog.fp-leave::backdrop {background:#06183aab;backdrop-filter:blur(4px)}
+.fp-leave form {margin:0;padding:28px 20px 22px;text-align:center;background:linear-gradient(#ecf5ff,#fff 62%)}
+.fp-leave-icons,.fp-leave-actions {display:flex;align-items:center;justify-content:center;gap:12px}
+.fp-leave-icons {color:#3261cb}
+.fp-leave-icons img {border-radius:21%;box-shadow:0 4px 10px #06183a25}
+.fp-leave h2 {max-width:16ch;margin:18px auto 22px;font-size:clamp(22px,6vw,28px);font-weight:900;line-height:1.15;letter-spacing:-.03em}
+.fp-leave-actions {flex-wrap:wrap}
+.fp-leave-actions :is(a,button) {
+  box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+  flex:1 0 auto;min-height:48px;padding:12px 15px;border-radius:15px;cursor:pointer;
+  font:800 16px/1.2 FPStandardNunito,system-ui,sans-serif;text-decoration:none
+}
+.fp-leave-actions button {color:#fff;background:#254edb;border:2px solid #254edb}
+.fp-leave-actions a {color:#183d99;background:#f2f6ff;border:2px solid #c8d9ff}
+.fp-leave-actions :is(a,button):focus-visible {outline:3px solid #e08c00;outline-offset:3px}
+.fp-leave-actions :is(a,button):hover {filter:brightness(.94)}
+@media(max-width:395px) {.fp-leave-actions {flex-direction:column;align-items:stretch}}
+@media(max-height:340px) {.fp-leave-icons {display:none}.fp-leave form {padding:12px 20px}}

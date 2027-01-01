@@ -37,6 +37,31 @@ def local(route, calls):
 
 def check_header(page):
     header = page.locator('.std-header')
+    home = header.locator('.fp-brand')
+    expect(home).to_have_count(1)
+    expect(home).to_have_attribute('href', '/')
+    expect(home).to_have_text('Fritidsparken')
+    logo = home.locator('img')
+    expect(logo).to_have_attribute('src', re.compile(r'^/assets/fritidsparken-logo\.jpg'))
+    box = logo.bounding_box()
+    assert box and box['width'] >= 26 and abs(box['width'] - box['height']) < 1
+    assert home.evaluate("el => getComputedStyle(el).flexDirection === 'row'")
+    plugg = header.get_by_role('button', name='Pluggparken.se')
+    prompt = page.get_by_role('dialog', name='Vill du lämna Fritidsparken?')
+    start = page.url
+    plugg.locator('img').click()
+    expect(prompt).to_be_visible()
+    stay = prompt.get_by_role('button', name='Stanna kvar')
+    expect(stay).to_be_focused()
+    expect(prompt.get_by_role('link', name='Gå till Pluggparken')).to_have_attribute('href', 'https://pluggparken.se/')
+    stay.click()
+    expect(prompt).to_be_hidden()
+    expect(plugg).to_be_focused()
+    plugg.press('Enter')
+    expect(prompt).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(prompt).to_be_hidden()
+    expect(page).to_have_url(start)
     expect(header.locator('#fpSiteLike')).to_be_visible()
     expect(header.locator('.fp-site-like-count')).to_have_text('17')
     controls = [header.locator(s).bounding_box() for s in

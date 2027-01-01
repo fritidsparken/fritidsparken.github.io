@@ -254,7 +254,7 @@ function updateSeasonMenu(){
   const current=currentTheme();
   $("#seasonMenu").innerHTML=seasonChoices.map(([key,label,icon])=>{
     const art=icon ? '<span class="theme-option-icon" aria-hidden="true">'+icon+'</span>' :
-      '<img class="theme-option-icon" src="./assets/fritidsparken-logo.jpg" alt="">';
+      '<img class="theme-option-icon" src="./assets/fritidsparken-logo.jpg?v=park-logo-20270102-1" alt="">';
     return '<button type="button" data-season-action="'+key+'" aria-pressed="'+(current===key)+'">'+art+label+'</button>';
   }).join("");
 }

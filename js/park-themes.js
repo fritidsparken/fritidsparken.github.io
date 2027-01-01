@@ -39,10 +39,7 @@
   const drawing = ['drawing','How to Draw','data-standard-category="Rita steg-för-steg"'];
   const daily = ['daily','Dagens utmaning','data-standard-category="daily"'];
   const coloring = ['star','Färglägga','data-standard-category="Mandala"'];
-  header.insertAdjacentHTML('afterbegin',`
-    <a class="park-brand" aria-label="Fritidsparken.se" href="/" data-standard-category="Alla">${icon('play')}${icon('game')}<span>Fritidsparken<small>.se</small></span></a>`);
-  const lastBrand = header.querySelector('.std-plugg') || header.querySelector('.park-brand');
-  header.querySelector('.std-plugg')?.setAttribute('aria-label','Pluggparken.se');
+  const lastBrand = header.querySelector('.std-plugg') || header.querySelector('.fp-brand');
   lastBrand.insertAdjacentHTML('afterend',`
     <nav class="park-nav" aria-label="Huvudmeny">${[['home','Hem','data-standard-category="Alla"'],...links,daily,drawing].map(navButton).join('')}</nav>`);
   // On phones, one action takes the space between the brands and controls.

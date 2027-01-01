@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><script src="/games/shared/game-audio.js?v=scen-20270101-1"></script><script src="/games/shared/adventure-light.js?v=scen-20270101-1"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f4ec"><link rel="canonical" href="https://fritidsparken.se/">
-<link rel="icon" href="/assets/fritidsparken-logo.jpg" type="image/jpeg">
+<link rel="icon" href="/assets/fritidsparken-logo.jpg?v=park-logo-20270102-1" type="image/jpeg">
 <meta property="og:locale" content="sv_SE">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Fritidsparken">
@@ -34,9 +34,8 @@
 <link rel="stylesheet" href="./css/advent-calendar.css?v=restore-opening-20261112">
 <link rel="stylesheet" href="./css/spin-wheel.css?v=20261023-4">
 <link rel="stylesheet" href="./css/standard-home.css?v=topplistan-20270101-1">
-<style id="initial-brand-size">.top .site-logo img,.top .plugg-icon img{width:38px;height:38px;max-width:38px;object-fit:contain}.topin{display:flex;align-items:center;gap:12px}.site-logo,.plugg-icon{display:inline-flex;width:38px;height:38px;flex:0 0 38px}</style>
 <link rel="stylesheet" href="./css/visitor-time.css?v=topplistan-20270101-1">
-<link rel="stylesheet" href="./css/site-header.css?v=lekfull-20270101-1"><link rel="stylesheet" href="./games/shared/control-gestures.css"><script defer src="./games/shared/control-gestures.js"></script><style>
+<link rel="stylesheet" href="./css/site-header.css?v=park-logo-20270102-1"><link rel="stylesheet" href="./games/shared/control-gestures.css"><script defer src="./games/shared/control-gestures.js"></script><style>
 .fp-about{max-width:70ch;margin:32px auto 20px;color:var(--ink);line-height:1.65}.fp-about h2{font-size:clamp(20px,3vw,26px);line-height:1.25}.fp-about a{color:inherit;text-decoration:underline;text-underline-offset:3px}.fp-about nav{line-height:2}
 #fp-ranking{background:var(--paper,#fff);color:var(--ink,inherit);border:1px solid var(--line,#ddd);border-radius:16px;padding:.85rem;margin:.5rem 0 1rem}
 #fp-ranking ol{list-style:none;display:flex;flex-flow:row nowrap;direction:ltr;justify-content:flex-start;gap:1rem;overflow-x:auto;scroll-snap-type:x proximity;padding:4px;margin:0}
@@ -73,15 +72,17 @@ body.std-design .std-origami-embed iframe{
 }
 body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f1!important}
 </style>
-<link rel="stylesheet" href="./css/park-themes.css?v=slumpa-20270101-3">
+<link rel="stylesheet" href="./css/park-themes.css?v=park-logo-20270102-1">
 <link rel="stylesheet" href="./css/theme-ranking.css?v=topplistan-20270101-1">
 <link rel="stylesheet" href="/css/rekord-lankar.css?v=hall1">
 <script defer src="/js/rekord.js?v=hall2"></script>
 <script defer src="/js/rekord-links.js?v=hall1"></script>
 <script defer src="/js/category-scroll.js?v=20261231-1"></script>
+<script defer src="/js/pluggparken.js?v=park-logo-20270102-1"></script>
 </head>
 <body>
-<header class="top"><div class="topin"><a class="brand" href="https://fritidsparken.se/" aria-label="Gå till Fritidsparken.se"><span class="site-logo"><img src="./assets/fritidsparken-logo.jpg" alt="" width="38" height="38"></span><span class="site-name">Fritidsparken.se</span></a><span class="brand-switch" aria-hidden="true"></span><a class="brand plugg-brand" href="https://pluggparken.se/" aria-label="Gå till Pluggparken.se"><span class="plugg-icon"><img src="./assets/pluggparken-icon.svg" alt="" width="38" height="38"></span><span class="plugg-name">Pluggparken.se</span></a><button type="button" class="iconbtn" id="theme" aria-label="Byt tema" aria-pressed="false">🌙</button><button type="button" class="iconbtn season-picker" id="seasonPicker" aria-label="Välj säsongstema" aria-expanded="false" title="Välj säsongstema">🎃</button><button type="button" class="iconbtn halloween-sound" id="halloweenSound" aria-label="Stäng av Halloween-ljud" aria-pressed="true" title="Stäng av Halloween-ljud" disabled>🔊</button></div></header><div id="seasonMenu" class="season-menu" hidden></div>
+<header class="top"><div class="topin"><a class="fp-brand" href="/" aria-label="Fritidsparken – startsida" data-standard-category="Alla"><img src="/assets/fritidsparken-logo.jpg?v=park-logo-20270102-1" width="44" height="44" alt="" fetchpriority="high">Fritidsparken</a>
+<button class="std-plugg" type="button" aria-label="Pluggparken.se" aria-haspopup="dialog"><img src="/assets/pluggparken-icon.svg" alt="" width="38" height="38">Pluggparken.se</button><button type="button" class="iconbtn" id="theme" aria-label="Byt tema" aria-pressed="false">🌙</button><button type="button" class="iconbtn season-picker" id="seasonPicker" aria-label="Välj säsongstema" aria-expanded="false" title="Välj säsongstema">🎃</button><button type="button" class="iconbtn halloween-sound" id="halloweenSound" aria-label="Stäng av Halloween-ljud" aria-pressed="true" title="Stäng av Halloween-ljud" disabled>🔊</button></div></header><div id="seasonMenu" class="season-menu" hidden></div>
 <main class="wrap">
 <section class="hero"><div><div class="eyebrow">Välkommen till Fritidsparken</div><h1>Fritidsparken – vad vill du <span class="halloween-highlight">hitta på?</span></h1><p>Spela gratis spel, måla online och upptäck pyssel och aktiviteter för barn 6–12 år.</p><a class="halloween-cta seasonal-craft-cta" id="seasonalCraftCta" href="#catalog" data-open-seasonal>Halloweenpyssel</a></div><div class="heroart" aria-hidden="true">🦊</div></section>
 <div class="sectionhead" id="Aktiviteter"><div><h2>Utforska aktiviteter</h2><p>Små och stora idéer för en rolig stund på fritids.</p></div><div class="tools"><input class="search" id="search" placeholder="🔎 Sök aktivitet…" aria-label="Sök aktivitet"></div></div>
@@ -116,7 +117,7 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script src="./ritskolan/linjer.js?v=steg-20261231-4"></script>
 <script src="./ritskolan/linjer-e.js?v=steg-20261231-4"></script>
 <script src="./ritskolan/kurs.js?v=steg-20261231-4"></script>
-<script src="./js/site.js?v=lekfull-20270101-1"></script>
+<script src="./js/site.js?v=park-logo-20270102-1"></script>
 <script src="./js/data/coloring-expansion.js?v=omritade-20261124-slut"></script>
 <script src="./js/four-in-row.js?v=scen-20270101-1"></script><script src="./js/flight-software-renderer.js?v=flight-adventure-20261025-2"></script><script src="./js/plane-pilot-3d.js?v=scen-20270101-4"></script><script src="./js/plane-pilot.js?v=scen-20270101-4"></script><script src="./js/stunt-bike.js?v=scen-20270101-1"></script><script src="./js/djurkliniken.js?v=scen-20270101-3"></script><script src="./js/grodhoppet.js?v=scen-20270101-1"></script><script src="./js/vattenparken.js?v=scen-20270101-1"></script><script src="./js/byggarbetsplatsen.js?v=scen-20270101-3"></script><script src="./js/crazy-bowling.js?v=scen-20270101-3"></script><script src="./js/strafflaggaren.js?v=scen-20270101-3"></script><script src="./js/minigolf.js?v=scen-20270101-3"></script><script src="./js/wash-cover.js?v=visible-20261117"></script><script src="./js/game-hub.js?v=byggordning-20270101-1"></script><script defer src="./js/vendor/three.min.js?v=r160" onload="window.dispatchEvent(new Event('fp-flight-engine-ready'))"></script><script src="./assets/coloring-originals-2026/cheerful-ghost-20261020/ghost-reference-v2.js?v=3"></script><script src="assets/coloring-originals-2026/halloween-horse-20261020/horses-reference-v1.js?v=2"></script>
 <script src="./assets/mandala-halloween-2026/castle-reference-v1.js?v=1"></script>
@@ -124,9 +125,9 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script src="./js/advent-calendar-data.js?v=20261023-winter-1"></script>
 <script src="./js/advent-calendar.js?v=datumlas-20261128"></script>
 <script src="/js/daily-challenge.js?v=dagens-20261231-2"></script>
-<script src="./js/standard-home.js?v=dagens-20261231-2"></script>
+<script src="./js/standard-home.js?v=park-logo-20270102-1"></script>
 <script src="./js/game-navigation.js?v=home-left-20261113"></script><script src="./js/visitor-time.js?v=lekfull-20270101-1"></script>
-<script src="./js/park-themes.js?v=slumpa-20270101-4"></script>
+<script src="./js/park-themes.js?v=park-logo-20270102-1"></script>
 <script src="./js/theme-ranking.js?v=topplistan-20270101-1"></script>
 <script defer src="/js/activity-ranking.js?v=category-links-20261231-1"></script><script id="coloring-image-no-click-20261122">
 /* Preview images are display-only; use Måla online or Skriv ut instead. */
