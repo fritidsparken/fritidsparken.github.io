@@ -11,7 +11,18 @@
     };
   }
   const timeLimit=3600000;
-  let add=game('skatepark','Skatepark','Flest trickpoäng på en hel bana','sf/icon.webp','p');
+  let add=game('rift-atv','RIFT ATV','Snabbaste tid eller flest trickpoäng','icon.webp','ms');
+  const atvTracks=[
+    ['mud','Svartmyren',27],['ridge','Kopparpasset',36],['korp','Korpåsen',32],
+    ['ember','Glödpasset',41],['blue','Månskogen',32],['coast','Havsbranten',36]
+  ];
+  for(const [mode,label] of [['race','Tävling'],['solo','Tidsträning'],['cup','Turnering']]){
+    for(const [id,title,minSeconds] of atvTracks){
+      add(id+'-'+mode+'-time',title,minSeconds*1000,timeLimit,label+' · Tid','ms',10);
+      add(id+'-'+mode+'-trick',title,75,150000,label+' · Trickpoäng','p',5);
+    }
+  }
+  add=game('skatepark','Skatepark','Flest trickpoäng på en hel bana','sf/icon.webp','p');
   for(const [a,aid] of [['assist','Med hopphjälp'],['manual','Utan hopphjälp']])
     for(const [k,v] of [['stockholm','Stockholm'],['sf','San Francisco'],['manhattan','New York']])
       add(k+'-'+a,v,1,10000000,aid);

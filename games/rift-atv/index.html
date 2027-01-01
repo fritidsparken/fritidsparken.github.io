@@ -8,6 +8,8 @@
 <script defer src="../../js/game-navigation.js?v=home-left-20261113"></script>
 <script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
 <script defer src="../../js/activity-ranking.js?v=rift-atv-20261222"></script>
+<script defer src="/js/rekord.js?v=hall2"></script>
+<link rel="stylesheet" href="rekord.css?v=atv1">
 <script>
 function placeHubButton(){
  const b=document.getElementById('fp-game-menu-back'),tray=document.getElementById('tools')
@@ -335,7 +337,12 @@ h3{font-size:min(9.2vh,14vw);transform:skew(-9deg);margin:1vh 0}
  <div id="sets"><button id="classic">Original</button><button id="fresh">Nya banor</button></div>
  <section id="cupInfo" hidden><div id="nextStop"><small id="roundTag"></small><strong id="nextName"></strong></div><div id="cupList"></div><div id="cupStatus"></div></section>
  <div id="courses" aria-label="Välj bana" role="group"></div>
- <button id="go" class="cta">Starta lopp<svg viewBox="0 0 48 26" stroke-width="4"><path d="M1 13H40 M29 2L41 13 29 24"/></svg></button>
+ <div id="startRow">
+  <button id="go" class="cta">Starta lopp<svg viewBox="0 0 48 26" stroke-width="4"><path d="M1 13H40 M29 2L41 13 29 24"/></svg></button>
+  <button id="atvBoard" type="button" aria-haspopup="dialog" hidden>
+   <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 6H2Q2 17 12 17M24 6H30Q30 17 20 17M16 19V26M10 28H22" stroke-linecap="round" stroke-width="2.6"/><path fill="currentColor" stroke="none" d="M7 3H25Q25 21 16 21Q7 21 7 3"/><path fill="#8f5006" stroke="none" d="M16 6l1.5 3 3.5.5-2.5 2.5.5 3.5-3-1.6-3 1.6.5-3.5L11 9.5l3.5-.5z"/></svg>Topplista
+  </button>
+ </div>
  <div id="record"></div>
 </section>
 <div id="bay">
@@ -363,7 +370,7 @@ h3{font-size:min(9.2vh,14vw);transform:skew(-9deg);margin:1vh 0}
  <div id="pointsPanel"><strong id="jumpScore"></strong><small id="jumpDetail"></small></div>
  <button id="skip">Resultat <svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 4v16"/></svg></button>
  <div id="timeline"></div></div>
-<div id="overlay" hidden><div id="box"><div class="tag" id="selected">Rift ATV &nbsp; / &nbsp; Korpåsen</div><h3 id="result">Paus</h3><div id="summary"></div><div id="standings" hidden></div><div id="actions"><button class="cta" id="resume">Fortsätt</button><button class="secondary" id="restart">Starta om</button><button class="secondary" id="again" hidden>Se hoppet igen</button><button class="secondary" id="rift-menu">Till menyn</button></div></div></div>
+<div id="overlay" hidden><div id="box"><div class="tag" id="selected">Rift ATV &nbsp; / &nbsp; Korpåsen</div><h3 id="result">Paus</h3><div id="summary"></div><div id="standings" hidden></div><div id="actions"><button class="cta" id="resume">Fortsätt</button><button class="secondary" id="restart">Starta om</button><button id="atvResult" type="button" aria-haspopup="dialog" hidden>Topplista</button><button class="secondary" id="again" hidden>Se hoppet igen</button><button class="secondary" id="rift-menu">Till menyn</button></div></div></div>
 <div id="boot"><div><div class="logo">RIFT<em>ATV</em></div><div id="loading" role="status">Öppnar garaget</div><button hidden id="retry" onclick="location.reload()">Försök igen</button></div></div>
 <script>
 function showIssue(){document.getElementById('boot').hidden=false;document.getElementById('loading').textContent='Grafiken kunde inte starta. Kontrollera att WebGL är aktiverat.';document.getElementById('retry').hidden=false}
@@ -6611,6 +6618,7 @@ const cfg={sun:[-.66,.54,-.58],rain:.85,fog:.0095,hemi:1.32,light:2.55,exposure:
 const $=s=>document.getElementById(s)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.075,2400),V=(...v)=>new T.Vector3(...v)
 const selectedCourse=new URLSearchParams(location.search).get('bana')
+const selectedMode=new URLSearchParams(location.search).get('lage')
 let track=createTrack(T,courses.find(d=>d.id===selectedCourse)?.id||courses[0].id)
 const small=matchMedia('(pointer:coarse)').matches
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',canvas:$('world')})
@@ -7387,7 +7395,33 @@ function start(){
   }catch(err){console.error(err);showIssue()}
  },0))
 }
+let atvResult=null
+const atvKey=()=>track.id+'-'+(tournament?'cup':solo?'solo':'race')
+function nextAtvRace(key){
+ if(state!=='result')return
+ const id=key.split('-')[0]
+ if(tournament){
+  if(cupOrder[round+1]===id)start()
+ }else if(routes.has(id)){
+  home();switchCourse(id);start()
+ }
+}
+function showAtvRecords(){
+ if(!window.FPRecords||!me.finishTime||state!=='result')return
+ const key=atvKey(),nextId=cupOrder[round+1]
+ const options=tournament?nextId?{next:nextAtvRace,available:[nextId+'-cup-time']}:{}:{next:nextAtvRace}
+ atvResult={course:key+'-time',value:Math.floor(me.finishTime*100)*10,...options}
+ if(me.points>0)atvResult.alternate={course:key+'-trick',value:me.points,...options}
+ $('atvResult').hidden=false
+ window.FPRecords.finish(atvResult)
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ $('atvBoard').hidden=!window.FPRecords
+ $('atvBoard').onclick=()=>window.FPRecords?.open(atvKey()+'-time')
+ $('atvResult').onclick=()=>{if(atvResult&&state==='result')window.FPRecords?.finish(atvResult)}
+})
 function startRace(){
+ atvResult=null;$('atvResult').hidden=true
  goggleMud.length=0;
  if(!solo)ensureBots()
  field=raceField(track,solo);me=field[0];spray.clear();trails.clear();carry=0;count=2.65
@@ -7457,6 +7491,8 @@ function showResults(){
  $('resume').hidden=true;$('again').hidden=!clip
  $('restart').textContent=lastRound?'Ny turnering':tournament?'Nästa lopp · '+routes.get(cupOrder[round+1]).name:'Kör igen'
  $('box').scrollTop=0
+ // Show the board only once, after the initial highlight. A replay is the same attempt.
+ if(!atvResult)showAtvRecords()
 }
 function home(){
  goggleMud.length=0;
@@ -7591,5 +7627,5 @@ function frame(t){
 }
 ;[...originalOrder.filter(id=>!newTracks.includes(id)),...newTracks].forEach(id=>courseButton(routes.get(id)))
 for(const sw of document.querySelectorAll('#paint button'))sw.setAttribute('aria-pressed',String(sw.classList.contains('on')))
-changeCamera(3);reduceAmbient();choose(false);render();$('boot').hidden=true;requestAnimationFrame(frame)
+changeCamera(3);reduceAmbient();choose(selectedMode==='solo',selectedMode==='cup');render();$('boot').hidden=true;requestAnimationFrame(frame)
 </script></body></html>

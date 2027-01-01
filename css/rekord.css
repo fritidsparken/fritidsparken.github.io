@@ -49,6 +49,7 @@ select,input{width:100%;min-width:0;height:43px;padding:0 9px;border-radius:11px
 .outcome b{font-size:22px;font-weight:900;letter-spacing:-.045em;white-space:nowrap}
 p,#message{font-weight:500;line-height:1.34;font-size:14px;color:#d3dff7}
 #note{margin-top:5px}
+#alternate{margin-top:8px;width:100%;font-size:14px;color:#ffe485;background:#132747;border-color:#688fc9}
 #form{margin-top:10px}
 #form label{display:block;font-weight:800}
 #privacy{margin:3px 0 9px}

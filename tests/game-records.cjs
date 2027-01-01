@@ -24,7 +24,8 @@ const request=(game,body,origin='https://fritidsparken.se')=>handler(new Request
 }));
 const attempt={name:'Örnen7',attempt:'d51581b4-9eb3-404f-bb3a-18b91499be8a'};
 test('every ranked course has a distinct server-validated ID, unit and direction',async()=>{
-  assert.equal(Object.keys(games).length,11);
+  assert.equal(Object.keys(games).length,12);
+  assert.equal(games['rift-atv'].courses.length,36);
   for(const [id,g] of Object.entries(games)){
     assert.equal(new Set(g.courses.map(c=>c.key)).size,g.courses.length);
     assert.equal((await request(id)).status,200);
@@ -44,6 +45,18 @@ test('every ranked course has a distinct server-validated ID, unit and direction
         assert.equal((await request(id,{...input,value})).status,400);
       }
     }
+  }
+});
+test('ATV accepts only completed times in hundredths and real trick point increments',async()=>{
+  const atv=body=>request('rift-atv',{...attempt,...body});
+  for(const mode of ['race','solo','cup']){
+    const time='mud-'+mode+'-time',trick='mud-'+mode+'-trick';
+    assert.equal((await atv({course:time,value:53210})).status,200);
+    assert.equal(calls.at(-1).args.p_points,-53210);
+    assert.equal((await atv({course:trick,value:525})).status,200);
+    assert.equal(calls.at(-1).args.p_points,525);
+    for(const value of [9990,53211])assert.equal((await atv({course:time,value})).status,400);
+    for(const value of [0,524,9999995])assert.equal((await atv({course:trick,value})).status,400);
   }
 });
 test('rejects unknown boards, wrong step, invalid names and off-site submissions before RPC',async()=>{

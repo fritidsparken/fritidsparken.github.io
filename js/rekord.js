@@ -1,4 +1,4 @@
-// One entry point for the home page and the ten standalone games.
+// One entry point for the home page and the standalone games.
 // The game's own finish screen stays underneath the modal.
 (() => {
   'use strict';
@@ -27,7 +27,7 @@
   document.body.append(dialog);
   const root=host.attachShadow({mode:'open'});
   root.innerHTML=`
-    <link rel="stylesheet" href="/css/rekord.css?v=hall1">
+    <link rel="stylesheet" href="/css/rekord.css?v=hall2">
     <div id="shell">
       <div class="top">
         <svg id="cup" aria-hidden="true" viewBox="0 0 64 64">
@@ -65,6 +65,7 @@
         <div id="layout">
           <div id="result" hidden>
             <div class="outcome"><h3 id="place" role="status"></h3><b id="score"></b></div>
+            <button type="button" id="alternate" hidden></button>
             <p id="note"></p>
             <form id="form" autocomplete="off" novalidate hidden>
               <label for="nick">Vill du spara ditt resultat?</label>
@@ -93,7 +94,7 @@
     return node;
   };
   const periods=[...root.querySelectorAll('[data-period]')];
-  let catalog,loading,game,course,entry,data,period='week',error=false,version=0,interval;
+  let catalog,loading,game,course,entry,pair,data,period='week',error=false,version=0,interval;
   const valid=(c,value)=>Number.isSafeInteger(value)&&value>=c.min&&value<=c.max&&(value-c.min)%c.step===0;
   function format(c,v){
     if(c.unit==='dm')return (v/10).toFixed(1).replace('.',',')+' m';
@@ -129,6 +130,14 @@
   }
   function change(c){
     course=c;
+    if(pair?.has(c.key)){
+      const selected=pair.get(c.key);
+      if(entry!==selected){
+        $('nick').value=selected.draft??entry.draft??'';
+        $('nick').removeAttribute('aria-invalid');
+        entry=selected;
+      }
+    }
     const courses=catalog[game].courses;
     const groups=[...new Set(courses.map(c=>c.group))];
     $('group').hidden=groups.length===1;
@@ -137,10 +146,14 @@
     options($('track'),same.map(x=>[x.key,x.label]),c.key);
     $('track').disabled=$('prev').hidden=$('next').hidden=same.length===1;
     $('rows').setAttribute('aria-label','Topp 5 · '+c.label+' '+c.group);
-    $('rule').textContent=game==='downhill'?(c.lower?'Snabbast i mål':'Flest trickpoäng'):catalog[game].description;
+    $('rule').textContent=game==='downhill'||game==='rift-atv'?(c.lower?'Snabbast i mål':'Flest trickpoäng'):catalog[game].description;
     if(!here){
       let path='/games/'+game+'/';
       const route=c.key.split('-')[0];
+      if(game==='rift-atv'){
+        const mode=c.key.split('-')[1];
+        path+=mode==='cup'?'?lage=cup':'?bana='+route+'&lage='+mode;
+      }
       if(game==='empire-swing'||game==='downhill'||(game==='skatepark'&&route!=='sf'))path+='?bana='+route;
       $('play').href=path;
     }
@@ -159,6 +172,15 @@
     $('result').hidden=!match;
     $('layout').classList.toggle('split',match);
     $('go').disabled=$('target').disabled=!!entry?.busy;
+    const locked=!!entry?.busy;
+    $('group').disabled=$('prev').disabled=$('next').disabled=$('alternate').disabled=locked;
+    $('track').disabled=locked||$('track').length===1;
+    const otherResult=pair&&[...pair.values()].find(r=>r!==entry);
+    $('alternate').hidden=!otherResult;
+    if(otherResult){
+      const alt=catalog[game].courses.find(c=>c.key===otherResult.course);
+      $('alternate').textContent=(alt.lower?'Se tid':'Se trickpoäng')+' · '+format(alt,otherResult.value)+' ›';
+    }
     $('back').hidden=$('play').hidden=!!here;
     $('rows').replaceChildren();
     $('message').textContent=error?(data?'Visar senaste listan. Tryck ↻ för att försöka igen.':'Ingen kontakt med listan. Tryck ↻ för att försöka igen.'):
@@ -201,8 +223,9 @@
     $('refresh').disabled=false;
     draw();
   }
-  function launch(id,key,run){
+  function launch(id,key,run,alternative){
     if(!Object.hasOwn(catalog,id))return;
+    pair=alternative?new Map([run,alternative].map(r=>[r.course,r])):null;
     game=id;entry=run;data=null;error=false;period='week';
     $('gallery').hidden=true;$('content').hidden=false;$('refresh').hidden=false;
     $('heading').textContent=catalog[id].title;
@@ -220,7 +243,7 @@
     change(initial);refresh();clearInterval(interval);interval=setInterval(refresh,30000);
   }
   function gallery(){
-    version++;game=null;entry=null;clearInterval(interval);
+    version++;game=null;entry=null;pair=null;clearInterval(interval);
     $('overline').textContent='FRITIDSPARKEN';$('heading').textContent='Rekordhallen';
     $('gallery').hidden=false;$('content').hidden=$('refresh').hidden=true;
     if(!$('cards').children.length)for(const [id,g] of Object.entries(catalog)){
@@ -231,6 +254,13 @@
     }
     dialog.scrollTop=0;
   }
+  function attemptFor(result){
+    if(!result)return;
+    const spec=catalog[here].courses.find(c=>c.key===result.course);
+    if(!spec||!valid(spec,result.value))return;
+    if(!attempts.has(result))attempts.set(result,{...result,attempt:crypto.randomUUID()});
+    return attempts.get(result);
+  }
   function open(key,result){
     if(!dialog.open)dialog.showModal();
     $('failure').textContent='';
@@ -238,7 +268,7 @@
       if(!loading){
         loading=true;
         const script=document.createElement('script');
-        script.src='/js/rekord-banor.js?v=hall1';
+        script.src='/js/rekord-banor.js?v=hall2';
         script.onload=()=>{loading=false;catalog=window.FPRecordGames;if(dialog.open&&catalog)open(key,result)};
         script.onerror=()=>{loading=false;script.remove();$('failure').textContent='Kunde inte hämta banorna. Stäng och försök igen.'};
         document.head.append(script);
@@ -248,14 +278,9 @@
     if(!here)return gallery();
     if(!catalog[here])return dialog.close();
     if(!result)return launch(here,key);
-    let run=attempts.get(result);
-    if(!run){
-      const spec=catalog[here].courses.find(c=>c.key===key);
-      if(!spec||!valid(spec,result.value))return dialog.close();
-      run={...result,attempt:crypto.randomUUID()};
-      attempts.set(result,run);
-    }
-    launch(here,key,run);
+    const run=attemptFor(result),alternative=attemptFor(result.alternate);
+    if(!run&&!alternative)return dialog.close();
+    launch(here,(run||alternative).course,run||alternative,run&&alternative);
   }
   $('form').onsubmit=async e=>{
     e.preventDefault();
@@ -302,6 +327,10 @@
   };
   $('nick').oninput=()=>{entry.draft=$('nick').value;entry.message=$('feedback').textContent='';$('nick').removeAttribute('aria-invalid')};
   $('track').onchange=()=>change(catalog[game].courses.find(c=>c.key===$('track').value));
+  $('alternate').onclick=()=>{
+    const alt=catalog[game].courses.find(c=>pair?.has(c.key)&&c.key!==entry.course);
+    if(alt&&!entry.busy)change(alt);
+  };
   $('group').onchange=()=>{
     const same=catalog[game].courses.filter(c=>c.group===$('group').value);
     change(same.find(c=>c.label===course.label)||same[0]);
@@ -324,7 +353,7 @@
     dialog.addEventListener(event,e=>e.stopPropagation());
   dialog.addEventListener('close',()=>{
     if(dialog.open)return;
-    version++;clearInterval(interval);entry=null;game=null;data=null;
+    version++;clearInterval(interval);entry=null;pair=null;game=null;data=null;
     $('nick').value='';$('content').hidden=$('gallery').hidden=$('refresh').hidden=true;
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});

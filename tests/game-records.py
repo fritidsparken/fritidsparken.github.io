@@ -75,7 +75,14 @@ with sync_playwright() as pw:
     page.close()
     page=visit('/topplistan/',1200,820)
     page.click('[data-fp-records]')
-    expect(board('#cards button')).to_have_count(11)
+    expect(board('#cards button')).to_have_count(12)
+    board('#cards button').filter(has_text='RIFT ATV').click()
+    board('#group').select_option(label='Tidsträning · Trickpoäng')
+    board('#track').select_option(label='Månskogen')
+    expect(board('#play')).to_have_attribute('href','/games/rift-atv/?bana=blue&lage=solo')
+    board('#group').select_option(label='Turnering · Tid')
+    expect(board('#play')).to_have_attribute('href','/games/rift-atv/?lage=cup')
+    board('#back').click()
     board('#cards button').filter(has_text='Downhill').click()
     board('#group').select_option(label='Tidtagning · med styrhjälp')
     expect(board('#rows')).to_contain_text('Skugga')
@@ -84,7 +91,7 @@ with sync_playwright() as pw:
     expect(board('#rows li')).to_have_count(5)
     expect(board('#play')).to_have_attribute('href','/games/downhill/?bana=london')
     board('#back').click()
-    for i in range(11):
+    for i in range(12):
         board('#cards button').nth(i).click()
         expect(board('#track')).to_be_visible()
         expect(board('#play')).to_be_visible()
@@ -103,4 +110,4 @@ with sync_playwright() as pw:
     expect(page.locator('#fp-records')).to_be_hidden()
     assert len(attempts)==1 and not errors,errors
     browser.close()
-    print('PASS all 11 games, weekly vs all-time, next, names, offline retry, second browser')
+    print('PASS all 12 games, weekly vs all-time, next, names, offline retry, second browser')
