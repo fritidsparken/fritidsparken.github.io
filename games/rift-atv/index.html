@@ -10,7 +10,7 @@
 <script defer src="../../js/activity-ranking.js?v=rift-atv-20261222"></script>
 <script defer src="/js/rekord.js?v=hall2"></script>
 <script defer src="/games/shared/together.js?v=1"></script>
-<link rel="stylesheet" href="rekord.css?v=together1">
+<link rel="stylesheet" href="rekord.css?v=startrow2">
 <script>
 function placeHubButton(){
  const b=document.getElementById('fp-game-menu-back'),tray=document.getElementById('tools')
@@ -340,6 +340,10 @@ h3{font-size:min(9.2vh,14vw);transform:skew(-9deg);margin:1vh 0}
  <div id="courses" aria-label="Välj bana" role="group"></div>
  <div id="startRow">
   <button id="go" class="cta">Starta lopp<svg viewBox="0 0 48 26" stroke-width="4"><path d="M1 13H40 M29 2L41 13 29 24"/></svg></button>
+  <button id="atvTogether" type="button" aria-haspopup="dialog" hidden>
+   <svg viewBox="0 0 24 24" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6m2 3q4 1 4 5v1"/></svg>
+   <span>Spela tillsammans</span>
+  </button>
   <button id="atvBoard" type="button" aria-haspopup="dialog" hidden>
    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 6H2Q2 17 12 17M24 6H30Q30 17 20 17M16 19V26M10 28H22" stroke-linecap="round" stroke-width="2.6"/><path fill="currentColor" stroke="none" d="M7 3H25Q25 21 16 21Q7 21 7 3"/><path fill="#8f5006" stroke="none" d="M16 6l1.5 3 3.5.5-2.5 2.5.5 3.5-3-1.6-3 1.6.5-3.5L11 9.5l3.5-.5z"/></svg>Topplista
   </button>
@@ -347,10 +351,6 @@ h3{font-size:min(9.2vh,14vw);transform:skew(-9deg);margin:1vh 0}
  <div id="record"></div>
 </section>
 <div id="bay">
- <button id="atvTogether" type="button" aria-haspopup="dialog" hidden>
-  <svg viewBox="0 0 24 24" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6m2 3q4 1 4 5v1"/></svg>
-  Spela tillsammans
- </button>
  <div id="turn" tabindex="0" role="group" aria-label="Vrid fyrhjulingen med fingret, musen eller piltangenterna"><span><svg viewBox="0 0 32 22"><path d="M12 17C-3 16-2 6 16 6s19 10 5 11m-10-4 4 4-4 4"/></svg>Dra för att vrida</span></div>
  <div id="paint" role="group" aria-label="Välj lack"><span>QX 450<small id="paintname">Lava metallic</small></span><button aria-label="Lava" class="on" style="--chip:#ff400b"></button><button aria-label="Isblå" style="--chip:#00a5ed"></button><button aria-label="Lime" style="--chip:#b7ee12"></button><button aria-label="Violett" style="--chip:#9542ff"></button><button aria-label="Silver" style="--chip:#c7d3e2"></button><button aria-label="Grafit" style="--chip:#383e4a"></button></div>
 </div></div>
