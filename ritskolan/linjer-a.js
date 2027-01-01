@@ -134,7 +134,7 @@
     s('Litet huvud','Rita ett runt huvud mitt på pappret. Spara mycket plats på båda sidorna.',o(160,118,49,41,'#f9b851')),
     s('Övre vänster vinge','Börja högt på huvudet. Gör en stor båge mot hörnet och tillbaka under kinden.',a('M127 88C38 -5 5 31 16 111Q26 172 144 161','#45362d',3.3,-4)),
     s('Övre höger vinge','Rita en lika stor vinge åt höger. Försök få vingspetsarna på samma höjd.',a('M193 88C282 -5 315 31 304 111Q294 172 176 161','#45362d',3.3,-4)),
-    s('Nedre vingar','Runda av två lite kortare vingar under de stora. Låt dem mötas under huvudet.',
+    s('Nedre vingar','Rita två lite kortare vingar under de stora. Lämna en smal öppning för kroppen i mitten.',
       ...pair(a('M75 158C-25 168 39 333 112 277Q136 257 145 179L139 161','#45362d',3,-5))),
     s('Kroppen','Rita en lång oval under huvudet som blir smal nedtill.',a('M144 157Q121 217 160 280Q199 217 176 157','#685142',3,-2)),
     s('Mjuka ringar','Dela kroppen med tre korta bågar. Alla ska böja sig åt samma håll.','M138 207Q160 222 182 207M141 230Q160 243 179 230M148 253Q160 263 172 253'),
@@ -157,7 +157,7 @@
       a('M160 40C99 40 88 83 75 116L82 113L77 126L85 124Q93 161 160 166Q227 161 235 124L243 126L238 113L245 116C232 83 221 40 160 40Z','#ffefd9')),
     s('Runda öron','Rita två runda bågar som tittar fram bakom huvudet.',...pair(a('M87 91C40 71 87 -2 126 46',charcoal,3,-2))),
     s('Små bågar','Rita en mindre rund båge i varje öra.',...pair(a('M93 75Q74 46 113 53','#ce9e7d',2.2,-1))),
-    s('En rund kropp','Dra långa böjar ner från huvudet. Låt dem mötas i en rund mage.',a('M108 155C56 210 66 284 160 285C254 284 264 210 212 155',cream,3,-5)),
+    s('En rund kropp','Dra en böjd linje ner på varje sida. Lämna plats för tassarna och rita en kort båge mitt under magen.',a('M108 155C56 210 66 284 160 285C254 284 264 210 212 155',cream,3,-5)),
     s('Stora bakben','Böj ut två runda bakben på sidorna. Låt dem vila på samma linje.',
       ...pair(a('M86 195C35 197 39 282 91 282L132 282',charcoal,3,-6))),
     s('Frambenen','Börja under kinderna. Rita två tjocka armar som når nästan ända ner.',
@@ -229,7 +229,7 @@
   ]);
 
   add('elefant',[
-    s('Ett stort huvud','Rita en stor rund form lite till vänster om mitten. Låt kinderna bukta ut.',
+    s('Ett stort huvud','Rita ett stort, runt huvud lite till vänster om mitten. Lämna en öppning nere till vänster för snabeln.',
       a('M148 46C75 42 86 104 78 132Q72 167 119 176Q166 200 209 162C245 127 218 46 148 46Z','#9a9ca2')),
     s('Vänster öra','Rita ett mjukt elefantöra som börjar vid pannan och når ner till kinden.',
       a('M106 57C55 5 0 86 30 141Q53 201 95 168','#9698a1',3,-3)),
@@ -238,7 +238,7 @@
     s('Öronens insida','Följ öronens ytterkanter och lämna en smal grå rand runt varje öra.',
       a('M97 71C61 28 20 91 43 137Q65 180 87 162','#ec999b',2.5,-2),
       a('M204 73C242 27 302 86 265 142Q238 180 214 155','#ec999b',2.5,-2)),
-    s('Rygg och mage','Rita en böjd rygg från höger kind. Runda av magen under huvudet.',
+    s('Rygg och mage','Böj ryggen ner från höger kind. Rita de bitar av magen som syns och lämna plats för benen.',
       a('M203 167Q265 195 241 246Q174 281 90 233L101 167',grey,3,-7)),
     s('Främre fötterna','Rita två stadiga framben ner till marken. Gör höger framfot lite större.',
       a('M100 170Q78 188 77 264Q79 281 119 273L128 230','#9b9ba0',3,-4),
@@ -331,7 +331,7 @@
   add('dinosaurie',[
     s('Ett stort huvud','Rita en bred form uppe till vänster. Låt nosen sticka ut åt vänster.',
       a('M102 44Q56 38 44 87C9 91 12 131 47 135Q60 170 130 147Q176 139 168 95Q161 44 102 44Z','#82bc46')),
-    s('En rund mage','Böj ryggen ut åt höger och låt den fortsätta runt magen. Anslut till hakan.',
+    s('En rund mage','Böj ryggen ut åt höger och neråt. Dra magens båge upp mot hakan. Lämna plats för benen.',
       a('M154 136C203 148 244 189 231 233Q220 270 138 249Q70 229 94 155',green,3,-5)),
     s('Svansen','Dra ut en lång svans från ryggen. Böj spetsen uppåt innan du går tillbaka till magen.',
       a('M217 183Q258 227 298 177Q306 247 222 247',green,3,-7)),
@@ -383,7 +383,7 @@
     s('Ludna toppar','Sätt en liten boll längst upp på varje horn. Gör en tofs i pannan.',
       o(135,25,10,8,patch),o(185,25,10,8,patch),
       a('M149 52Q151 39 166 43L163 47L173 46Q163 54 160 62Q158 55 149 52Z',patch,2.4)),
-    s('Väldigt lång hals','Dra två långa linjer från hakan. Sväng ut i en mjuk mage och tillbaka upp.',
+    s('Väldigt lång hals','Dra två långa linjer ner från hakan. Böj dem utåt för magen och lämna plats för benen.',
       a('M142 116C139 196 98 192 111 251Q120 286 160 282Q200 286 209 251C222 192 181 196 178 116',giraffe,3,-4)),
     s('Ljusa magen','Rita ett smalare ljust fält från halsen ner till magen.',
       a('M149 118Q151 165 136 208L154 282L166 282L184 208Q169 165 171 118',cream,2.6,-3)),

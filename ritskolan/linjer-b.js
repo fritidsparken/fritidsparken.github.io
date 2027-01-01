@@ -19,7 +19,7 @@
   };
   const sit=(fur,bib)=>{
     return [
-      s('Ryggen och sidorna','Börja under kinderna. Böj båda sidorna utåt och runda av nertill.',
+      s('Ryggen och sidorna','Börja under kinderna. Böj sidorna utåt och lämna plats för tassarna längst ner.',
         ['M119 143C87 164 67 219 80 255Q83 277 129 277L191 277Q237 277 240 255C253 219 233 164 201 143',fur,3.3,-4]),
       s('Bröstet','Följ pälsen ner mot mitten. Låt några spetsiga tofsar sticka ut.',
         ['M120 144Q105 164 114 185L118 180Q119 201 137 213L136 205L160 237L184 205L183 213Q201 201 202 180L206 185Q215 164 200 144',bib,2.6,-2]),
@@ -72,7 +72,7 @@
       ['M246 211L258 229L261 218L272 236L280 218L295 226Q300 204 293 174L281 190L282 176L254 204L255 194Z',cream,2.2,-5])
   ]);
   add('hast',[
-    s('Huvudet','Rita en stor rund form som smalnar av mot mulen till vänster.',
+    s('Huvudet','Rita huvudets runda högersida och en kort böj till vänster. Lämna plats för luggen och mulen.',
       ['M136 42C71 40 77 94 62 117Q59 152 107 155C168 158 198 127 199 95Q198 41 136 42Z','#bd5b29']),
     s('Öronen','Teckna två bladformade öron. Gör höger öra lite större.',
       ['M84 74Q62 47 85 21Q105 32 111 52','#bf622c',3,-1],
@@ -81,9 +81,9 @@
       ['M84 62L86 35L101 53',pink,2.2,-1],['M168 48L184 30L187 62',pink,2.2,-1]),
     s('Mulen','Gör en liggande oval längst ner på huvudet.',o(111,135,49,22,'#ffdea4')),
     s('Näsborrarna','Rita två små mörka ovaler i mulen.',o(85,131,5,6,ink,1),o(132,131,5,6,ink,1)),
-    s('Leendet','Gör en liten glad båge mellan näsborrarna.','M98 141Q107 149 119 141'),
+    s('Leendet','Rita en liten glad båge strax under näsborrarna.','M98 141Q107 149 119 141'),
     s('Ögonen','Rita två runda ögon med vita blänk. Gör det högra ögat lite större.',...eye(96,98,11),...eye(151,96,14)),
-    s('Pannluggen','Dra luggen snett åt vänster. Rita tre spetsar längst ner.',
+    s('Pannluggen','Dra luggen snett åt vänster. Gör några spetsiga hårslingor över pannan.',
       ['M174 49Q95 9 59 90L78 73L70 96L100 69L95 81L132 60L124 72Q145 55 174 49Z','#35313b']),
     s('Manen','Böj en stor man nerför halsen. Låt några lockar fladdra åt höger.',
       ['M191 62Q219 80 216 122L232 165L224 159L237 187L224 180L232 215L182 212L159 134','#35313b',3,-2]),
@@ -116,7 +116,7 @@
     s('Små näsborrar','Rita två små prickar en bit ovanför mitten av nosen.',o(148,115,3,4,ink,1),o(172,115,3,4,ink,1)),
     s('Leende och tänder','Gör en glad båge. Låt två små tänder sticka ner under den.','M140 123Q160 135 180 123',
       ['M145 126L149 134L153 128',white,2],['M167 128L171 134L175 126',white,2]),
-    s('Kroppen','Rita en päronform från hakan ner till marken och upp igen.',
+    s('Kroppen','Rita två böjda sidor från hakan. Låt kroppen bli bredare nertill och lämna plats för benen.',
       ['M134 134C135 174 100 197 112 248Q116 275 160 273Q204 275 208 248C220 197 185 174 186 134','#88bc48',3,-3]),
     s('Magen','Lämna plats för benen. Rita en smalare mage i mitten.',
       ['M145 139C150 168 126 197 137 244Q160 292 183 244C194 197 170 168 175 139','#f2d882',2.5,-2]),
@@ -212,7 +212,7 @@
     eyes(130,100,12,130,81),
     s('Näbben','Rita en bred näbb med mjuka hörn. Dela den med en svagt böjd linje.',
       ['M139 119Q160 101 181 119Q160 148 139 119Z','#ff912e',2.5],'M140 119Q160 125 180 119'),
-    s('En rund kropp','Fortsätt under huvudet. Gör kroppen bredare nertill och runda av.',
+    s('En rund kropp','Böj ut sidorna under huvudet. Runda av magen och lämna två öppningar för fötterna.',
       ['M116 138C66 201 78 272 160 272C242 272 254 201 204 138','#243b42',3,-2]),
     s('Den ljusa magen','Gör en mindre, mjuk rundning inuti kroppen.',
       ['M134 148C95 195 95 264 160 264C225 264 225 195 186 148',cream,2.3,-1]),
@@ -387,7 +387,7 @@
   ]);
   const wheelBolts=x=>[0,90,180,270].map(a=>o(x+8*Math.cos(a*Math.PI/180),233+8*Math.sin(a*Math.PI/180),2,2,ink,1.4));
   add('bil',[
-    s('Karossen','Rita en låg, lång bil. Runda av motorhuven till vänster och bakluckan till höger.',
+    s('Karossen','Rita bilens långa, låga form med rundade ändar. Lämna öppningar som i bilden för taket och hjulen.',
       ['M28 211Q23 157 78 149L257 149Q295 150 296 211Q295 225 283 229H42Q29 227 28 211Z','#268edc']),
     s('Taket','Dra en stor böj upp från motorhuven. Platta till taket ovanför passagerarna och runda av där bak.',
       ['M78 149Q99 65 159 65H191Q244 65 257 149','#278edb',3,-1]),
@@ -405,7 +405,7 @@
     s('Stötfångarna','Rita två små liggande rutor med runda hörn.',
       ['M50 206H27Q19 206 20 216Q20 226 27 226H50Z','#a5b0bc',2.6],
       ['M270 206H294Q302 206 302 216Q302 226 294 226H270Z','#a5b0bc',2.6]),
-    s('Däcken','Fortsätt runt båda hjulen med två lika stora cirklar.',
+    s('Däcken','Rita två lika stora cirklar i öppningarna längst ner på bilen.',
       o(87,233,38,38,'#394652'),o(233,233,38,38,'#394652')),
     s('Fälgarna','Rita en mindre cirkel i varje däck.',o(87,233,23,23,'#c6ccd1',2.6),o(233,233,23,23,'#c6ccd1',2.6)),
     s('Hjulbultarna','Sätt fyra små prickar som ett kors mitt på varje fälg.',...wheelBolts(87),...wheelBolts(233)),

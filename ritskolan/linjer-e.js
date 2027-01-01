@@ -14,7 +14,7 @@ function lesson(id,name,category,difficulty,hint,steps){
 lesson('nyckelpiga','Nyckelpiga','Djur','Lätt','Tänk på skalet som en rund boll med en rak linje i mitten.',[
  s('Runda skalet','Rita en stor oval mitt på papperet.',o(160,177,95,101,red)),
  s('Huvudet','Rita en mindre rund form ovanför skalet.',p('M104 95Q96 43 160 39Q224 43 216 95Q160 64 104 95Z',dark)),
- s('Dela vingarna','Dra ett mjukt streck från mitten av huvudet till nederkanten.','M160 77Q153 176 160 278'),
+ s('Dela vingarna','Börja mitt på skalets överkant, precis under huvudet. Dra en lätt böjd linje ner till skalets nederkant.','M160 77Q153 176 160 278'),
  s('Vänstra känselsprötet','Böj ett streck från huvudet åt vänster.','M131 43Q108 16 84 23'),
  s('Högra känselsprötet','Rita ett likadant böjt streck åt höger.','M189 43Q212 17 237 25'),
  s('Vänstra benen','Dra tre korta böjda ben från sidan.',...line('M77 128L45 115L35 128','M65 177L34 174L24 190','M82 231L49 239L45 258')),
@@ -86,7 +86,7 @@ lesson('sjohast','Sjöhäst','Djur','Svårt','Börja med en lång böjd siluett 
  s('Kropp och svans','Rita en lång rundad kropp som böjer sig till en spiralsvans.',p('M143 98C182 153 146 168 183 197C231 219 221 272 180 287C142 301 107 274 116 248Q130 222 155 246C127 238 134 268 163 263C191 259 191 235 151 222Q85 207 81 152Q79 108 143 98Z',orange)),
  s('Huvudet','Gör en hästlik form med rund panna.',p('M111 107Q76 63 118 36Q168 9 192 59L222 83L213 104L182 99Q163 127 129 122Z',yellow)),
  s('Nosen','Dra ett kort streck vid nosspetsen.','M205 89L220 91'),
- s('Ryggfenan','Rita en vågig trekant bakom ryggen.',p('M89 127Q57 115 56 145Q43 161 63 172Q60 192 89 188Z',pink,3,-1)),
+ s('Ryggfenan','Rita tre små rundade bågar som sitter ihop längs sjöhästens rygg.',p('M89 127Q57 115 56 145Q43 161 63 172Q60 192 89 188Z',pink,3,-1)),
  s('Fenans streck','Dra tre korta streck på fenan.',...line('M63 141L84 145','M60 155L81 159','M65 174L88 177')),
  s('Kronan','Rita två spetsar som en liten krona på huvudet.',p('M116 36L113 18L134 26L149 12L163 31',orange,3,-1)),
  s('Ögat','Rita ett stort öga med en ljus glimt.',...eye(159,64,13)),
@@ -110,7 +110,7 @@ lesson('flamingo','Flamingo','Djur','Medel','Se hur den långa halsen bildar ett
 ]);
 lesson('solros','Solros','Natur','Lätt','Bygg blomman från mitten och utåt.',[
  s('Blommans mitt','Rita en rund cirkel högt upp på papperet.',o(160,115,53,53,brown)),
- ...[[-90,-45], [0,45],[90,135],[180,225]].map((angles,i)=>s(['Övre kronbladen','Högra kronbladen','Nedre kronbladen','Vänstra kronbladen'][i],'Rita två spetsiga kronblad från kanten av cirkeln.',...angles.map(a=>{
+ ...[[-90,-45], [0,45],[90,135],[180,225]].map((angles,i)=>s(['Övre kronbladen','Högra kronbladen','Nedre kronbladen','Vänstra kronbladen'][i],["Rita två spetsiga kronblad från cirkeln. Rita ett rakt upp och ett snett upp åt höger.", "Rita två spetsiga kronblad från cirkeln. Rita ett åt höger och ett snett ner åt höger.", "Rita två spetsiga kronblad från cirkeln. Rita ett rakt ner och ett snett ner åt vänster.", "Rita två spetsiga kronblad från cirkeln. Rita ett åt vänster och ett snett upp åt vänster."][i],...angles.map(a=>{
    const t=a*Math.PI/180,pt=(r,b)=>[160+r*Math.cos(t+b),115+r*Math.sin(t+b)].map(v=>Math.round(v)).join(' ');
    return p('M'+pt(48,-.29)+'Q'+pt(81,-.32)+' '+pt(100,0)+'Q'+pt(80,.32)+' '+pt(48,.29)+'Z',yellow,3,-1);
  }))),
@@ -159,7 +159,7 @@ lesson('regnbage','Regnbåge','Natur','Lätt','Alla bågar har samma mittpunkt o
  s('Regndropparna','Rita tre små droppar under molnen.',...[[59,259],[108,254],[247,256]].map(([x,y])=>p(`M${x} ${y-13}Q${x-16} ${y+7} ${x} ${y+10}Q${x+16} ${y+7} ${x} ${y-13}Z`,sky,2.1)))
 ]);
 lesson('vulkan','Vulkan','Natur','Medel','Gör ett brett berg och rita lavan som rinnande floder.',[
- s('Berget','Rita ett stort berg med platt topp.',p('M27 277L119 108L197 108L294 277Z',brown)),
+ s('Berget','Rita två sneda bergssidor. Lämna en öppning för kratern högst upp och plats för stenarna längst ner.',p('M27 277L119 108L197 108L294 277Z',brown)),
  s('Kratern','Rita en oval öppning vid toppen.',o(158,108,39,11,dark)),
  s('Lavaflödet','Rita en vågig tunga ned från kratern.',p('M128 119Q134 158 117 172Q102 196 132 203Q166 207 163 243Q177 258 190 241Q201 207 171 189Q151 164 184 119Z',orange,2.8)),
  s('Lava i mitten','Följ den slingrande lavan med en tunn linje.',...line('M147 128Q155 157 139 179Q134 193 156 193Q183 205 177 233')),
@@ -195,7 +195,7 @@ lesson('ryggsack','Ryggsäck','Saker','Lätt','Låt framfickan och dragkedjan f�
  s('Sömmar','Rita några korta streck nära fickans nedre kant.',...line('M113 247H128','M139 247H154','M165 247H180','M191 247H206'))
 ]);
 lesson('sneaker','Gympasko','Saker','Medel','Rita skon från sidan, med en tjock sula och snören.',[
- s('Skons form','Rita en rund tå till höger, låg ovansida och hög häl.',p('M36 185L45 88Q67 65 93 86L135 130Q180 159 240 163Q285 169 286 212H36Z',sky)),
+ s('Skons form','Rita den höga hälen till vänster. Böj skons ovansida ner mot tån till höger. Lämna plats för öppningen och sulan.',p('M36 185L45 88Q67 65 93 86L135 130Q180 159 240 163Q285 169 286 212H36Z',sky)),
  s('Sulan','Rita en tjock rundad sula längs skons botten.',p('M33 208H287Q300 213 294 239Q291 251 273 251H50Q26 251 29 229Z',cream)),
  s('Hälens fält','Följ hälens form med en böjd linje.',p('M36 185L45 88Q67 65 93 86L103 101Q76 105 73 153L73 208H36Z',blue,2.6)),
  s('Öppningen','Rita en långsmal öppning över hälen.',p('M50 86Q69 61 94 82L117 107Q85 113 50 86Z',navy,2.5)),
@@ -221,7 +221,7 @@ lesson('kamera','Kamera','Teknik','Lätt','Börja med kamerahuset och bygg objek
 lesson('lokomotiv','Ånglok','Teknik','Medel','Börja med lokets låga bottenplatta och bygg uppåt.',[
  s('Bottenplattan','Rita en lång avrundad rektangel.',rect(34,203,250,27,6,red)),
  s('Pannan','Rita en lång rundad form för ångpannan.',rect(58,115,157,88,18,blue)),
- s('Förarhytten','Rita ett fyrkantigt hus bakom pannan.',rect(202,85,71,118,6,green)),
+ s('Förarhytten','Dra två raka linjer upp från plattan till höger om ångpannan. Lämna öppet för taket.',rect(202,85,71,118,6,green)),
  s('Taket','Rita en låg rundad kant ovanför hytten.',rect(192,75,92,18,7,navy)),
  s('Hyttens fönster','Rita en mindre rundad rektangel i hytten.',rect(215,105,43,53,7,sky)),
  s('Skorstenen','Rita två raka linjer upp från pannan och en bredare topp.',p('M85 115L80 66H114L109 115Z',dark)),
@@ -236,8 +236,8 @@ lesson('lokomotiv','Ånglok','Teknik','Medel','Börja med lokets låga bottenpla
 lesson('flygplan','Flygplan','Teknik','Medel','Jämför vingarnas lutning och den rundade nosen.',[
  s('Flygkroppen','Rita en lång smal form som rundas framtill åt vänster.',p('M23 170Q32 125 103 129L259 147L291 161L262 181L108 196Q39 197 23 170Z',cream)),
  s('Bortre vingen','Rita en kantig vinge uppåt bakom flygkroppen.',p('M109 134L171 61L203 61L168 145Z',sky,3,-1)),
- s('Stjärtfenan','Rita en spetsig fena vid flygplanets bakre del.',p('M238 148L266 91H288L269 163Z',blue,3,-1)),
- s('Främre vingen','Rita en bred vinge snett nedåt åt höger.',p('M111 178L180 257H217L168 174Z',blue)),
+ s('Stjärtfenan','Rita en sned fena längst bak på flygplanet. Gör den smalare upptill och avsluta med en rak överkant.',p('M238 148L266 91H288L269 163Z',blue,3,-1)),
+ s('Främre vingen','Rita en bred vinge snett ner åt höger. Lämna en öppning för motorn.',p('M111 178L180 257H217L168 174Z',blue)),
  s('Vingens kant','Dra ett streck längs den nedre vingkanten.',...line('M137 188L191 245H210')),
  s('Motor','Rita en avlång rundad form under vingen.',p('M146 210Q137 225 154 235H192Q205 224 192 208Z',grey)),
  s('Motoröppning','Rita en mindre stående oval framtill.',o(153,221,6,10,dark,2.2)),
@@ -291,7 +291,7 @@ lesson('robot','Robot','Figurer','Lätt','Bygg roboten av runda hörn, rektangla
  s('Högtalaren','Dra två vågräta streck under knapparna.',...line('M127 213H193','M130 218H190'))
 ]);
 lesson('astronaut','Astronaut','Figurer','Medel','Rita den stora hjälmen först och gör sedan rymddräktens delar.',[
- s('Hjälmen','Rita en stor, rund hjälm.',o(160,102,77,73,cream)),
+ s('Hjälmen','Rita en stor, rund hjälm. Lämna en öppning längst ner för kragen.',o(160,102,77,73,cream)),
  s('Visiret','Rita en stor rundad glasruta i hjälmen.',p('M103 88Q103 49 160 49Q217 49 217 88V119Q217 146 160 146Q103 146 103 119Z',navy)),
  s('Visirets blänk','Rita två avlånga mjuka blänk.',p('M119 87Q126 64 148 63L151 70Q132 74 126 95Z',sky,2),o(190,122,10,5,sky,2)),
  s('Dräkten','Rita en rundad rektangel under hjälmen.',rect(105,174,110,80,18,cream)),
@@ -326,9 +326,9 @@ lesson('riddare','Riddare','Figurer','Svårt','Rita rustningen i flera delar och
  s('Visiret','Rita en bred hjälmfront.',p('M115 76H205L197 107L160 118L123 107Z',dark)),
  s('Visirets öppningar','Dra tre korta vågräta streck i visiret.',...line('M130 87H144','M153 87H167','M176 87H190')),
  s('Plymen','Rita en mjuk böjd fjäder på hjälmens topp.',p('M151 35Q136 10 163 8Q191 0 202 20Q169 15 170 35Z',red,3,-1)),
- s('Bröstplåten','Rita en bred bröstplåt som smalnar av nedåt.',p('M112 146Q160 115 208 146L194 225H126Z',grey)),
+ s('Bröstplåten','Dra en kort båge under hjälmen. Rita de delar av bröstplåtens sidor som syns och låt dem luta inåt.',p('M112 146Q160 115 208 146L194 225H126Z',grey)),
  s('Axelplåtarna','Rita två rundade former på axlarna.',o(112,151,23,20,navy),o(208,151,23,20,navy)),
- s('Armarna','Rita den del av vänster arm som syns ovanför skölden. Böj höger arm vid armbågen.',p('M97 161L83 198L96 224L115 216L103 197L122 170Z',grey,3,-1),p('M223 161L237 198L224 224L205 216L217 197L198 170Z',grey,3,-1)),
+ s('Armarna','Rita ett litet streck under vänster axelplåt. Lämna plats för skölden. Böj höger arm vid armbågen.',p('M97 161L83 198L96 224L115 216L103 197L122 170Z',grey,3,-1),p('M223 161L237 198L224 224L205 216L217 197L198 170Z',grey,3,-1)),
  s('Bältet','Rita en bred rem tvärs över midjan.',rect(126,213,68,17,4,brown,1)),
  s('Bältespännet','Rita en liten fyrkant mitt på remmen.',rect(151,213,18,17,3,yellow,2)),
  s('Benen','Rita två rejäla rustningsben.',rect(126,229,30,54,6,grey,-1),rect(164,229,30,54,6,grey,-1)),

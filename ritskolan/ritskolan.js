@@ -49,7 +49,7 @@
   const urls=window.FPCategoryRoutes;
   const categoryFromUrl=()=>urls.fromPath(location.pathname)?.filter||'Alla';
   let category=categoryFromUrl(),current=null,step=0,mode='paper',picks=[],pad=null,paint=null,loadToken=0;
-  let scroll=0,animation=0,playing=false,progress=0,previousTime=0,voiceOn=false,utterance=null,voiceToken=0;
+  let scroll=0,animation=0,playing=false,progress=0,previousTime=0,voiceOn=false,voiceToken=0;
   const compact=matchMedia('(max-width:700px) and (orientation:portrait)');
   function focusPad(){
     if(mode==='screen'&&compact.matches){
@@ -64,7 +64,6 @@
   }
   compact.addEventListener?.('change',syncGuide);
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-  const speech=window.speechSynthesis;
   const guide=$('guide'),preview=document.createElement('canvas');
   preview.width=preview.height=800;
   function save(){
@@ -146,51 +145,62 @@
   $('start').onclick=()=>{const r=resumable();enter(r&&(category==='Alla'||r.category===category)?r:(groups.find(g=>category==='Alla'||g[0].category===category)||groups[0])[0])};
   $('gallery').onclick=()=>{pause();silence();RitStudio.gallery()};
   $('camera').onclick=()=>{pause();silence();RitStudio.photo({title:current.title,notice})};
+  let voiceDuration=0, waitingForVoice=false;
   function silence(){
     voiceToken++;
-    const talking=!!utterance;
-    utterance=null;
-    if(speech&&talking)speech.cancel();
+    voiceStatus();
+    waitingForVoice=false;
+    voiceDuration=0;
     window.RitRost?.stop();
   }
-  function voiceState(on){
+  function voiceStatus(message=''){
+    $('voice-info').textContent=message;
+    $('voice-info').hidden=!message;
+  }
+  function voiceState(on,available){
     voiceOn=on;
-    $('voice').setAttribute('aria-pressed',String(on));
-    $('voice').innerHTML=icon('sound')+(on?'Stäng av':'Lyssna');
-    $('read-all').hidden=!on;
+    const button=$('voice');
+    button.hidden=!available&&!on;
+    button.setAttribute('aria-pressed',String(on));
+    button.innerHTML=icon('sound')+(on?'Stäng av':'Lyssna');
+    button.title=on?'Stäng av uppläsning':'Lyssna på hela steget';
+    $('read-all').hidden=!on||!available;
   }
-  let voiceDuration=0;
-  function readAll(text){
-    const unavailable=()=>{
-      utterance=null;
-      notice('Ingen svensk röst kunde starta. Du kan läsa instruktionen vid bilden.');
-    };
-    if(!speech||!window.SpeechSynthesisUtterance)return unavailable();
-    const voices=speech.getVoices(),swedish=voices.filter(v=>/^sv($|[-_])/i.test(v.lang));
-    if(voices.length&&!swedish.length)return unavailable();
-    const u=new SpeechSynthesisUtterance(text);
-    u.lang='sv-SE';u.rate=.92;u.pitch=1;
-    const rank=v=>/premium|enhanced|neural|natural|siri|online/i.test(v.name)?4:/compact/i.test(v.name)?0:2;
-    if(swedish.length)u.voice=swedish.slice().sort((a,b)=>rank(b)-rank(a))[0];
-    u.onerror=e=>{if(utterance===u&&!['interrupted','canceled'].includes(e.error))unavailable()};
-    u.onend=()=>{if(utterance===u)utterance=null};
-    utterance=u;
-    try{speech.speak(u)}catch{unavailable()}
-  }
-  function speak(){
+  // Match the exact, rendered instruction including all previous choices.
+  // Never send the text to a system voice when a recording is unavailable.
+  function speak(sync=false){
     silence();
-    voiceDuration=0;
-    if(!voiceOn||!current)return;
-    const token=voiceToken,text=$('tip').textContent;
-    const clip=window.RitRost?.choose(text);
-    if(!clip)return readAll(text);
-    voiceDuration=clip.duration*1000;
-    RitRost.play(clip).catch(()=>{
-      if(current&&voiceOn&&token===voiceToken)readAll(text);
-    });
+    if(!current)return;
+    const token=voiceToken,clip=window.RitRost?.choose($('tip').textContent);
+    voiceState(voiceOn,!!clip);
+    voiceStatus(!clip?'Det här steget finns bara som text.':'');
+    if(!voiceOn||!clip)return;
+    waitingForVoice=sync;
+    const unlockPen=()=>{
+      if(token!==voiceToken)return;
+      waitingForVoice=false;
+      previousTime=0;
+    };
+    // A slow connection must not keep the pencil waiting indefinitely.
+    const delayed=setTimeout(()=>{
+      if(token!==voiceToken)return;
+      voiceStatus('Hämtar ljud …');unlockPen();
+    },550);
+    RitRost.play(clip).then(duration=>{
+      if(token!==voiceToken||!duration)return;
+      voiceDuration=duration*1000;
+      voiceStatus();
+    }).catch(()=>{
+      if(token!==voiceToken)return;
+      voiceStatus('Ljudet kunde inte spelas. Tryck på Lyssna igen.');
+    }).finally(()=>{clearTimeout(delayed);unlockPen()});
   }
-  $('voice').onclick=()=>{voiceState(!voiceOn);if(voiceOn)window.RitRost?.unlock();speak()};
-  $('read-all').onclick=speak;
+  $('voice').onclick=()=>{
+    voiceOn=!voiceOn;
+    if(voiceOn)window.RitRost?.unlock();
+    speak();
+  };
+  $('read-all').onclick=()=>speak();
   function toggleLabel(){
     $('toggle').setAttribute('aria-label',playing?'Pausa':progress>=1?'Spela från början':'Spela');
     $('toggle').innerHTML=icon(playing?'pause':'play');
@@ -205,8 +215,9 @@
   }
   function tick(now){
     if(!playing||!paint)return;
+    if(waitingForVoice){animation=requestAnimationFrame(tick);return}
     const entry=current.steps[step];
-    const duration=Math.max(voiceDuration,entry.duration||(step===current.steps.length-1?3300:current.track==='rita'?6300:4800));
+    const duration=Math.max(voiceDuration*pace,entry.duration||(step===current.steps.length-1?3300:current.track==='rita'?6300:4800));
     if(previousTime)progress=Math.min(1,progress+Math.min(80,now-previousTime)*pace/duration);
     previousTime=now;frame();
     if(progress>=1)pause();else animation=requestAnimationFrame(tick);
@@ -216,8 +227,8 @@
     pause();if(progress>=1)progress=0;
     playing=true;toggleLabel();animation=requestAnimationFrame(tick);
   }
-  $('toggle').onclick=()=>{if(playing){pause();silence()}else play()};
-  $('replay').onclick=()=>{progress=0;play();speak()};
+  $('toggle').onclick=()=>{if(playing){pause();silence()}else {const restart=progress>=1;play();if(restart)speak(true)}};
+  $('replay').onclick=()=>{progress=0;play();speak(true)};
   $('speed').value=String(pace);
   $('speed').onchange=()=>{pace=Number($('speed').value);save()};
   document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();silence()}});
@@ -247,7 +258,7 @@
     if(!current.track)paint($('reference'),current.steps.length-1,1,picks);
     progress=motion.matches||!animate?1:0;
     frame();if(progress<1)play();else toggleLabel();
-    remember();speak();focusPad();
+    remember();speak(true);focusPad();
   }
   $('prev').onclick=()=>setStep(step-1,false);
   $('next').onclick=()=>{if(!paint)return;if(step===current.steps.length-1)reward(true);else setStep(step+1)};
