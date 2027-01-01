@@ -382,8 +382,8 @@ export class Display {
     this.models = race.racers.map((r) => {
       let m = model(
         r.kart,
-        r.id ? (settings.driver + r.id) % 8 : settings.driver,
-        r.id ? paints[(settings.paint + r.id) % 8] : paints[settings.paint],
+        r.slot ?? (r.id ? (settings.driver + r.id) % 8 : settings.driver),
+        r.color ?? (r.id ? paints[(settings.paint + r.id) % 8] : paints[settings.paint]),
         !!r.id,
       );
       scene.add(m.root);

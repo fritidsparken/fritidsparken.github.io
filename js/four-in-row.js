@@ -9,7 +9,7 @@
   }
   const label = p => p === 1 ? 'Röd' : 'Gul';
   function gallery() {
-    return `<section class="four-page"><header class="four-heading"><div><h2>4 i rad<span aria-hidden="true">●●●●</span></h2><p>Klassikern där du ska få fyra i rad!</p></div><div class="four-modes" role="group" aria-label="Välj spelläge"><button class="active" data-four-mode="computer" aria-pressed="true">Mot datorn</button><button data-four-mode="local" aria-pressed="false">Två spelare</button></div></header><div class="four-arena"><div class="four-match-bar"><div class="four-player red" id="fourRedPlayer"><i></i><span id="fourRedName">Du</span><b id="fourRedScore">0</b></div><div class="four-versus">VS</div><div class="four-player yellow" id="fourYellowPlayer"><i></i><span id="fourYellowName">Datorn</span><b id="fourYellowScore">0</b></div></div><div class="four-live" aria-live="polite"><span class="four-turn-dot" id="fourTurnDot"></span><strong id="fourStatus">Din tur. Välj en kolumn.</strong></div><div class="four-board-wrap"><div class="four-drop-row" id="fourDrops" aria-label="Välj kolumn"></div><div class="four-board" id="fourBoard" role="grid" aria-label="Spelbräde med sex rader och sju kolumner"><div class="four-column-light" id="fourColumnLight"></div><div class="four-token-layer" id="fourTokens"></div><svg class="four-face" viewBox="0 0 700 600" aria-hidden="true"><defs><linearGradient id="fourBoardBlue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3298ed"/><stop offset=".45" stop-color="#086ac4"/><stop offset="1" stop-color="#003b8f"/></linearGradient><linearGradient id="fourRim" x2=".5" y2="1"><stop stop-color="#001a46"/><stop offset=".5" stop-color="#124b8d"/><stop offset="1" stop-color="#b2e6ff"/></linearGradient><mask id="fourBoardHoles"><rect width="700" height="600" fill="white"/>${Array.from({length: 42}, (_, i) => `<circle cx="${i%7*100+50}" cy="${Math.floor(i/7)*100+50}" r="40" fill="black"/>`).join('')}</mask></defs><rect width="700" height="600" rx="26" fill="url(#fourBoardBlue)" mask="url(#fourBoardHoles)"/>${Array.from({length: 42}, (_, i) => `<circle cx="${i%7*100+50}" cy="${Math.floor(i/7)*100+50}" r="41" fill="none" stroke="url(#fourRim)" stroke-width="4"/>`).join('')}</svg><div class="four-grid-labels" id="fourGridLabels"></div></div><div class="four-feet" aria-hidden="true"><i></i><i></i></div></div><div class="four-bottom"><span>Fyra vågrätt, lodrätt eller diagonalt.</span><button class="four-new" data-four-new>↻ Ny omgång</button></div></div><div class="four-result" id="fourResult" hidden><strong id="fourResultText"></strong><button data-four-new>Spela igen ↻</button></div><details class="four-audio"><summary>Ljud & musik</summary><div class="four-audio-controls"><button id="fourMusicToggle" aria-pressed="true">Musik på</button><label>Musik <input id="fourMusicVolume" type="range" min="0" max="100" value="18"></label><label>Ljudeffekter <input id="fourSfxVolume" type="range" min="0" max="100" value="65"></label></div><p id="fourAudioStatus" aria-live="polite"></p><small>Musik: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037" target="_blank" rel="noopener">Carefree — Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Kortad, komprimerad och övertonad för spelet. Ljudeffekter skapade för Fritidsparken.</small></details></section>`;
+    return `<section class="four-page"><header class="four-heading"><div><h2>4 i rad<span aria-hidden="true">●●●●</span></h2><p>Klassikern där du ska få fyra i rad!</p></div><div class="four-modes" role="group" aria-label="Välj spelläge"><button class="active" data-four-mode="computer" aria-pressed="true">Mot datorn</button><button data-four-mode="local" aria-pressed="false">Två spelare</button><button id="fourTogether" type="button" aria-haspopup="dialog" hidden>Spela tillsammans</button></div></header><div class="four-arena"><div class="four-match-bar"><div class="four-player red" id="fourRedPlayer"><i></i><span id="fourRedName">Du</span><b id="fourRedScore">0</b></div><div class="four-versus">VS</div><div class="four-player yellow" id="fourYellowPlayer"><i></i><span id="fourYellowName">Datorn</span><b id="fourYellowScore">0</b></div></div><div class="four-live" aria-live="polite"><span class="four-turn-dot" id="fourTurnDot"></span><strong id="fourStatus">Din tur. Välj en kolumn.</strong></div><div class="four-board-wrap"><div class="four-drop-row" id="fourDrops" aria-label="Välj kolumn"></div><div class="four-board" id="fourBoard" role="grid" aria-label="Spelbräde med sex rader och sju kolumner"><div class="four-column-light" id="fourColumnLight"></div><div class="four-token-layer" id="fourTokens"></div><svg class="four-face" viewBox="0 0 700 600" aria-hidden="true"><defs><linearGradient id="fourBoardBlue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3298ed"/><stop offset=".45" stop-color="#086ac4"/><stop offset="1" stop-color="#003b8f"/></linearGradient><linearGradient id="fourRim" x2=".5" y2="1"><stop stop-color="#001a46"/><stop offset=".5" stop-color="#124b8d"/><stop offset="1" stop-color="#b2e6ff"/></linearGradient><mask id="fourBoardHoles"><rect width="700" height="600" fill="white"/>${Array.from({length: 42}, (_, i) => `<circle cx="${i%7*100+50}" cy="${Math.floor(i/7)*100+50}" r="40" fill="black"/>`).join('')}</mask></defs><rect width="700" height="600" rx="26" fill="url(#fourBoardBlue)" mask="url(#fourBoardHoles)"/>${Array.from({length: 42}, (_, i) => `<circle cx="${i%7*100+50}" cy="${Math.floor(i/7)*100+50}" r="41" fill="none" stroke="url(#fourRim)" stroke-width="4"/>`).join('')}</svg><div class="four-grid-labels" id="fourGridLabels"></div></div><div class="four-feet" aria-hidden="true"><i></i><i></i></div></div><div class="four-bottom"><span>Fyra vågrätt, lodrätt eller diagonalt.</span><button class="four-new" data-four-new>↻ Ny omgång</button></div></div><div class="four-result" id="fourResult" hidden><strong id="fourResultText"></strong><button data-four-new>Spela igen ↻</button></div><details class="four-audio"><summary>Ljud & musik</summary><div class="four-audio-controls"><button id="fourMusicToggle" aria-pressed="true">Musik på</button><label>Musik <input id="fourMusicVolume" type="range" min="0" max="100" value="18"></label><label>Ljudeffekter <input id="fourSfxVolume" type="range" min="0" max="100" value="65"></label></div><p id="fourAudioStatus" aria-live="polite"></p><small>Musik: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037" target="_blank" rel="noopener">Carefree — Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Kortad, komprimerad och övertonad för spelet. Ljudeffekter skapade för Fritidsparken.</small></details></section>`;
   }
   // Render the carved face separately so that dropping counters, keyboard
   // events and the accessible grid stay in their original coordinate space.
@@ -100,6 +100,43 @@
     canvas.addEventListener('webglcontextlost',stop,{once:true});
     signal.addEventListener('abort',stop,{once:true});
   }
+  let room,unregister,side,pending,serverMoves;
+  function showTurn(){
+    status(player===side?'Din tur. Välj en kolumn.':'Väntar på din kompis…');
+    render();
+  }
+  async function online(signal){
+    try{
+      if(!window.FPTogether)await import('/games/shared/together.js?v=2');
+      if(signal.aborted||!window.FPTogether)return;
+      const button=root.querySelector('#fourTogether');
+      unregister=window.FPTogether.register({
+        game:'4-i-rad',button,path:'/spel/?spel=four',tracks:[{id:'classic',label:'Klassiskt · 7 × 6'}],
+        start(session){
+          room=session;side=session.players.findIndex(p=>p.id===room.id)+1;
+          serverMoves=[];pending=false;mode='online';scores={red:0,yellow:0,draw:0};
+          root.classList.add('four-online');reset();
+          root.querySelector('#fourRedName').textContent=side===1?'Du':'Kompis';
+          root.querySelector('#fourYellowName').textContent=side===2?'Du':'Kompis';
+          root.querySelector('.four-new').textContent='Lämna rum';
+          root.querySelector('.four-match-bar').scrollIntoView({block:'start'});
+          showTurn();
+        },
+        go:showTurn,
+        act(history){
+          if(!room)return;
+          pending=false;serverMoves=history;
+          if(!busy&&!over&&moves.length<history.length)drop(history[moves.length],true)
+        },
+        stop(){
+          room=null;pending=false;mode='computer';scores=readScores();
+          root.classList.remove('four-online');
+          root.querySelector('.four-new').textContent='↻ Ny omgång';
+          reset()
+        }
+      });
+    }catch{ /* Local play remains available offline. */ }
+  }
   function start() {
     destroy(); root = document.querySelector('.four-page'); if (!root) return;
     events = new AbortController(); sound = new FourAudio(); setupSound(); scores = readScores(); mode = 'computer';
@@ -107,8 +144,8 @@
     root.addEventListener('click', e => {
       sound.unlock();
       const m = e.target.closest('[data-four-mode]');
-      if (m) { sound.effect('click'); mode = m.dataset.fourMode; reset(); return; }
-      if (e.target.closest('[data-four-new]')) { reset(); return; }
+      if (m && !room) { sound.effect('click'); mode = m.dataset.fourMode; reset(); return; }
+      if (e.target.closest('[data-four-new]')) { if(room)room.leave();else reset(); return; }
       const c = e.target.closest('[data-four-column]');
       if (c && !(mode === 'computer' && player === 2)) drop(+c.dataset.fourColumn);
     }, {signal: events.signal});
@@ -121,10 +158,11 @@
     root.addEventListener('pointerover',preview,{signal:events.signal});root.addEventListener('pointerdown',preview,{signal:events.signal});root.addEventListener('focusin',preview,{signal:events.signal});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)sound?.suspend();else sound?.resume();},{signal:events.signal});
     reset();
+    online(events.signal);
     const mount=()=>{if(root?.isConnected)cabinet(root.querySelector('#fourBoard'),events.signal);};
     if(window.THREE)mount();else window.addEventListener('fp-flight-engine-ready',mount,{once:true,signal:events.signal});
   }
-  function destroy() { generation++; clearTimeout(aiTimer); animation?.cancel(); cancelAnimationFrame(raf); sound?.close(); events?.abort(); busy = false; }
+  function destroy() { unregister?.();unregister=null; generation++; clearTimeout(aiTimer); animation?.cancel(); cancelAnimationFrame(raf); sound?.close(); events?.abort(); busy = false; }
   function reset() {
     generation++; clearTimeout(aiTimer); animation?.cancel(); cancelAnimationFrame(raf);
     const old=root.querySelector('#fourTokens');if(old.children.length){sound?.effect('reset');const ghost=old.cloneNode(true);ghost.removeAttribute('id');ghost.setAttribute('aria-hidden','true');root.querySelector('#fourBoard').append(ghost);const a=ghost.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(45%)',opacity:0}],{duration:280,easing:'ease-in'});a.finished.then(()=>ghost.remove(),()=>ghost.remove());}
@@ -143,14 +181,23 @@
       if(cells.length===4)return {p:b[r][c],cells};
     } return null;
   }
-  async function drop(c) {
+  async function drop(c,fromServer=false) {
     if(busy || over || !root?.isConnected) return; const r=landing(c); if(r<0)return;
+    if(room&&!fromServer){
+      if(player!==side||pending||!room.started())return;
+      const previous=room,sequence=moves.length;
+      pending=true;render();room.act([sequence,c]);
+      setTimeout(()=>{
+        if(room===previous&&sequence===moves.length&&pending){pending=false;render()}
+      },2000);
+      return
+    }
     const ticket=generation,p=player;busy=true;render();
     const token=document.createElement('span');token.className='four-token '+(p===1?'red':'yellow');
     token.style.left=`${(c+.5)/7*100}%`; token.style.top=`${(r+.5)/6*100}%`;token.dataset.row=r;token.dataset.col=c;
     root.querySelector('#fourTokens').append(token);
     sound?.effect('release');
-    await new Promise(resolve=>{
+    if(!room||moves.length+1>=serverMoves.length)await new Promise(resolve=>{
       const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
       const distance=r+1, gravity=34, impact=reduced?.06:Math.sqrt(2*distance/gravity), settle=reduced?0:.42;
       let startTime,hit=false;
@@ -163,6 +210,20 @@
     if(ticket!==generation || !root.isConnected)return;
     board[r][c]=p;moves.push({r,c,p});busy=false;
     const win=winner();
+    if(room){
+      if(win||moves.length===42){
+        over=true;
+        if(win){
+          win.cells.forEach(([y,x])=>root.querySelector('[data-row="'+y+'"][data-col="'+x+'"]').classList.add('winner'));
+          scores[p===1?'red':'yellow']=1;
+        }
+        status(!win?'Oavgjort!':p===side?'Du vann!':'Din kompis vann!');
+        sound?.effect(!win?'draw':p===side?'win':'lose');render();return;
+      }
+      player=3-p;
+      if(moves.length<serverMoves.length)drop(serverMoves[moves.length],true);else showTurn();
+      return;
+    }
     if(win){over=true;scores[p===1?'red':'yellow']++;win.cells.forEach(([y,x])=>root.querySelector(`[data-row="${y}"][data-col="${x}"]`).classList.add('winner'));status(mode==='computer'?(p===1?'Du vann! Snyggt spelat.':'Datorn vann. En omgång till?'):`${label(p)} vann! Snyggt spelat.`);finish(p);save();render();return;}
     if(moves.length===42){over=true;scores.draw++;status('Oavgjort! Vilken jämn omgång.');finish(0);save();render();return;}
     player=3-p;
@@ -187,7 +248,7 @@
   function status(s){root.querySelector('#fourStatus').textContent=s;}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(scores));}catch{}}
   function render(){
-    root.querySelectorAll('.four-drop').forEach((b,c)=>{b.disabled=busy||over||landing(c)<0;b.dataset.player=player;b.classList.toggle('selected',c===selected&&!busy&&!over);b.setAttribute('aria-label',`${label(player)} bricka i kolumn ${c+1}`);});
+    root.querySelectorAll('.four-drop').forEach((b,c)=>{b.disabled=busy||over||landing(c)<0||!!room&&(side!==player||pending||!room.started());b.dataset.player=player;b.classList.toggle('selected',c===selected&&!busy&&!over);b.setAttribute('aria-label',`${label(player)} bricka i kolumn ${c+1}`);});
     root.querySelector('#fourTurnDot').dataset.player=player;root.querySelector('#fourRedPlayer').classList.toggle('is-turn',player===1&&!over);root.querySelector('#fourYellowPlayer').classList.toggle('is-turn',player===2&&!over);
     root.querySelector('#fourRedScore').textContent=scores.red;root.querySelector('#fourYellowScore').textContent=scores.yellow;
     root.querySelector('#fourGridLabels').innerHTML=board.map((row,r)=>row.map((p,c)=>`<span role="gridcell" aria-label="Rad ${r+1}, kolumn ${c+1}: ${p?label(p):'tom'}"></span>`).join('')).join('');

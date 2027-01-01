@@ -7,7 +7,7 @@ let view=state.started?(allDone(state)?'finale':'room'):'intro',previewTier=2,co
 const iconPaths={house:'M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10',cup:'M4 4h13v10a6 6 0 0 1-12 0V4m12 2h2a3 3 0 0 1 0 6h-2M3 21h17',sofa:'M5 12V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5M4 10a2 2 0 0 0-2 2v7h20v-7a2 2 0 0 0-4 0v3H6v-3a2 2 0 0 0-2-2M5 19v2m14-2v2',stairs:'M3 20h6v-6h6V8h6V2',bath:'M3 12h18v4a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5v-4m1 0V5a3 3 0 0 1 6 0M7 5h6M6 21v2m12-2v2',bed:'M3 19V5m18 14V9H3m0 7h18M6 9V5h5v4m2 0V5h5v4',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',bolt:'m13 2-9 12h7l-1 8L21 9h-8z',book:'M12 5C8 2 4 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-4-2-7-1-10 1v16',leaf:'M20 3C8 1 1 10 6 17c6 8 18-2 14-14ZM3 21 15 9',paw:'M8 13c-2 2-5 5-3 7 2 2 4-1 7-1s5 3 7 1c2-2-1-5-3-7-2-2-6-2-8 0M7 8a2 3 0 1 0-4 0 2 3 0 1 0 4 0m6-3a2 3 0 1 0-4 0 2 3 0 1 0 4 0m5 0a2 3 0 1 0-4 0 2 3 0 1 0 4 0m5 3a2 3 0 1 0-4 0 2 3 0 1 0 4 0',check:'m5 12 4 4L20 5',brush:'m14 3 7 7-10 10-7-7zM3 21l1-8',hammer:'m14 3 7 7-3 3-3-3-9 11-4-4L13 8l-3-3z',hand:'M8 12V5a2 2 0 0 1 4 0v7-8a2 2 0 0 1 4 0v8-5a2 2 0 0 1 4 0v8c0 5-3 7-7 7-3 0-5-2-7-5l-3-4a2 2 0 0 1 3-2l2 2',grid:'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',sound:'m3 9 5 0 5-5v16l-5-5H3zm13-2c4 3 4 7 0 10m3-13c6 5 6 11 0 16',muted:'m3 9 5 0 5-5v16l-5-5H3zm13 0 6 6m0-6-6 6',gear:'M9 3h6l1 4 4 1v8l-4 1-1 4H9l-1-4-4-1V8l4-1zM15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12m13 0a3 3 0 1 0-6 0 3 3 0 1 0 6 0',close:'m5 5 14 14M19 5 5 19',lock:'M5 10h14v11H5zm3 0V6a4 4 0 0 1 8 0v4',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',coins:'M20 6c0 3-16 3-16 0s16-3 16 0v12c0 3-16 3-16 0V6m0 6c0 3 16 3 16 0',reset:'M4 11a8 8 0 1 1 1 6M4 4v7h7'};
 function icon(name,cls=''){return `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${iconPaths[name]||iconPaths.house}"/></svg>`;}
 const current=()=>ROOMS.find(r=>r.id===state.selected),rs=()=>state.rooms[state.selected],done=r=>state.rooms[r.id].step>=r.tasks.length;
-function save(){try{localStorage.setItem(key,JSON.stringify(state));}catch{notify('Sparning är inte tillgänglig i den här webbläsaren. Håll spelet öppet.');}}
+function save(){if(team)return;try{localStorage.setItem(key,JSON.stringify(state));}catch{notify('Sparning är inte tillgänglig i den här webbläsaren. Håll spelet öppet.');}}
 function soonSave(){clearTimeout(saveTimer);saveTimer=setTimeout(save,180);}
 window.addEventListener('pagehide',save);
 
@@ -16,7 +16,7 @@ function sound(kind='tap'){if(!state.sound)return;try{audio??=new (window.AudioC
 function photo(id,tier){const src=`assets/${id}-${tier}.webp`;if(!images.has(src)){const i=new Image();i.src=src;i.onload=()=>draw();i.onerror=()=>notify('En bild kunde inte laddas. Försök ladda om sidan.');images.set(src,i);}return images.get(src);}
 function stopInteraction(){workshop?.dispose();workshop=null;clearTimeout(finishTimer);}
 function setView(v){stopInteraction();comparing=false;previewAfter=false;view=v;render();}
-function selectRoom(id){state.started=true;state.selected=id;save();setView('room');}
+function selectRoom(id){if(team&&id!==team.track)return;state.started=true;state.selected=id;save();setView('room');}
 function header(){const n=completedTasks(state);return `<header><a class="brand" href="/?view=games" aria-label="Tillbaka till spelmenyn på Fritidsparken"><span class="brandmark" aria-hidden="true">←</span><span>Hemlyckan<small>← TILL SPELMENYN</small></span></a><nav class="topnav" aria-label="Huvudmeny"><button class="${view==='overview'||view==='intro'?'active':''}" data-action="overview">${icon('house')}Huset</button><button class="${view==='room'?'active':''}" data-action="room">${icon('hammer')}Renovera</button><button class="${view==='finale'?'active':''}" data-action="finale" ${allDone(state)?'':'disabled'}>${icon(allDone(state)?'sun':'lock')}Slutvisning</button></nav><div class="header-right"><div class="wallet">${icon('coins')}<span>${money(INITIAL_BUDGET-totalSpent(state))}<small>spelmynt kvar</small></span></div><button class="iconbtn" data-action="sound" aria-label="${state.sound?'Stäng av ljud':'Slå på ljud'}" title="Ljud">${icon(state.sound?'sound':'muted')}</button><button class="iconbtn" data-action="settings" aria-label="Inställningar">${icon('gear')}</button></div></header>`;}
 function sidebar(){return `<aside class="sidebar"><div class="project-top"><span class="eyebrow">DITT PROJEKT</span><div class="project-progress"><span>${ROOMS.filter(done).length} av ${ROOMS.length} klara</span><b>${Math.floor(completedTasks(state)/TOTAL_TASKS*100)} %</b></div><div class="track"><i style="width:${completedTasks(state)/TOTAL_TASKS*100}%"></i></div></div><div class="roomlist">${ROOMS.map(r=>{const s=state.rooms[r.id];return `<button class="roomitem ${view==='room'&&r.id===state.selected?'selected':''} ${done(r)?'completed':''}" data-room="${r.id}"><span class="room-icon">${icon(r.icon)}</span><span class="room-name">${r.name}<small>${done(r)?'Klart':s.tier?`${s.step}/${r.tasks.length} moment`:'Börja här'}</small></span>${done(r)?icon('check','done-icon'):''}</button>`;}).join('')}</div><div class="save-note">${icon('check')}Sparas automatiskt</div></aside>`;}
 function intro(){return `<main class="intro"><img class="intro-image" src="assets/exterior-0.webp" alt="Det gamla huset innan renoveringen"><div class="intro-shade"></div><section class="intro-copy"><span class="eyebrow light">DITT EGET RENOVERINGSÄVENTYR</span><h1>Ett gammalt hus.<br>En ny början.</h1><p>Rulla upp ärmarna. Lägg tak, måla väggar och väck varje rum till liv – ända ner till den lilla hundkojan.</p><button class="primary large" data-action="start">${icon('hammer')}Börja renovera</button><div class="intro-facts"><span>11 områden</span><span>3 materialnivåer</span><span>Helt i din takt</span></div></section><div class="intro-caption">Ditt hus före renoveringen.</div></main>`;}
@@ -28,10 +28,17 @@ function roomsDialog(){const d=$('#dialog');d.classList.add('room-dialog');d.inn
 function tasksDialog(){const r=current(),s=rs(),d=$('#dialog');d.classList.remove('room-dialog');d.innerHTML=`<form method="dialog"><button class="dialog-close iconbtn" aria-label="Stäng">${icon('close')}</button><h2>${r.name}</h2><ol class="task-list">${r.tasks.map((t,i)=>`<li class="${i<s.step?'complete':i===s.step?'now':''}"><span class="task-number">${i<s.step?icon('check'):i+1}</span><span>${t.name}${i===s.step?'<small>Pågår nu</small>':''}</span></li>`).join('')}</ol><div class="task-dialog-footer"><button class="primary">Tillbaka till arbetet</button><button type="button" class="textbtn" id="change-from-tasks">${TIERS[s.tier-1].name} · ändra material</button></div></form>`;d.showModal();$('#change-from-tasks').onclick=()=>{d.close();action('change-tier');};}
 let sceneSizer;
 function fitScenes(){if(typeof ResizeObserver==='undefined')return;sceneSizer?.disconnect();const fit=stage=>{const scene=stage.querySelector('.fitted-scene');if(!scene)return;const width=Math.max(0,Math.min(stage.clientWidth,stage.clientHeight*1.6));scene.style.width=width+'px';scene.style.height=width/1.6+'px';};const stages=$$('.scene-stage');sceneSizer=new ResizeObserver(entries=>entries.forEach(e=>fit(e.target)));stages.forEach(stage=>{fit(stage);sceneSizer.observe(stage);});}
-function render(){stopInteraction();generation++;$('#app').innerHTML=header()+(view==='intro'?intro():`<div class="app-layout">${sidebar()}${view==='overview'?overview():view==='finale'?finale():roomPage()}</div>`);bind();fitScenes();if(view==='room')setupCanvas();}
+function render(){stopInteraction();generation++;$('#app').innerHTML=header()+(view==='intro'?intro():`<div class="app-layout">${sidebar()}${view==='overview'?overview():view==='finale'?finale():roomPage()}</div>`);$('#app').classList.toggle('in-team',!!team);
+ if(!team&&window.FPTogether)$('.header-right').prepend(roomButton);
+ bind();fitScenes();if(view==='room')setupCanvas();}
 function bind(){$$('[data-room]').forEach(el=>el.onclick=()=>selectRoom(el.dataset.room));$$('[data-tier]').forEach(el=>el.onclick=()=>{previewTier=Number(el.dataset.tier);render();});$$('[data-action]').forEach(el=>el.onclick=()=>action(el.dataset.action));}
 function $$(s){return [...document.querySelectorAll(s)];}
-function action(a){if(a==='rooms')roomsDialog();if(a==='tasks')tasksDialog();if(a==='start'){state.started=true;save();selectRoom('exterior');}if(a==='overview')setView(state.started?'overview':'intro');if(a==='room')selectRoom(state.selected);if(a==='finale'&&allDone(state))setView('finale');if(a==='next'){if(allDone(state)){setView('finale');return;}selectRoom(ROOMS.find(r=>!done(r)).id);}if(a==='sound'){state.sound=!state.sound;save();sound('win');render();}if(a==='compare'){stopInteraction();comparing=!comparing;previewAfter=false;render();}if(a==='confirm-tier'){const r=current();const available=INITIAL_BUDGET-totalSpent(state)+(rs().tier?price(r,rs().tier):0);if(price(r,previewTier)>available){notify('Det finns inte tillräckligt med spelmynt. Välj en billigare nivå.');return;}rs().tier=previewTier;rs().step=0;rs().work=[];comparing=false;previewAfter=false;save();sound();render();}if(a==='change-tier')confirm('Byta material?','Området börjar då om från början. Du får tillbaka kostnaden för det gamla materialvalet.',()=>{const s=rs();s.tier=0;s.step=0;s.work=[];save();render();},'Byt material');if(a==='work-view'||a==='before-view'||a==='after-view'){comparing=a==='before-view';previewAfter=a==='after-view';render();}if(a==='hint')workshop?.hint();if(a==='help')help();if(a==='settings')settings();}
+function action(a){
+ if(team){
+  if(a==='confirm-tier'){team.act([0,previewTier]);return}
+  if(!['hint','help','sound','work-view','before-view','after-view','room','tasks'].includes(a))return;
+ }
+ if(a==='rooms')roomsDialog();if(a==='tasks')tasksDialog();if(a==='start'){state.started=true;save();selectRoom('exterior');}if(a==='overview')setView(state.started?'overview':'intro');if(a==='room')selectRoom(state.selected);if(a==='finale'&&allDone(state))setView('finale');if(a==='next'){if(allDone(state)){setView('finale');return;}selectRoom(ROOMS.find(r=>!done(r)).id);}if(a==='sound'){state.sound=!state.sound;save();sound('win');render();}if(a==='compare'){stopInteraction();comparing=!comparing;previewAfter=false;render();}if(a==='confirm-tier'){const r=current();const available=INITIAL_BUDGET-totalSpent(state)+(rs().tier?price(r,rs().tier):0);if(price(r,previewTier)>available){notify('Det finns inte tillräckligt med spelmynt. Välj en billigare nivå.');return;}rs().tier=previewTier;rs().step=0;rs().work=[];comparing=false;previewAfter=false;save();sound();render();}if(a==='change-tier')confirm('Byta material?','Området börjar då om från början. Du får tillbaka kostnaden för det gamla materialvalet.',()=>{const s=rs();s.tier=0;s.step=0;s.work=[];save();render();},'Byt material');if(a==='work-view'||a==='before-view'||a==='after-view'){comparing=a==='before-view';previewAfter=a==='after-view';render();}if(a==='hint')workshop?.hint();if(a==='help')help();if(a==='settings')settings();}
 function confirm(title,desc,fn,label='Fortsätt'){const d=$('#dialog');d.classList.remove('room-dialog');d.innerHTML=`<form method="dialog"><button class="dialog-close iconbtn" aria-label="Stäng">${icon('close')}</button><h2>${title}</h2><p>${desc}</p><div class="dialog-actions"><button class="secondary">Avbryt</button><button type="button" class="primary" id="confirm">${label}</button></div></form>`;d.showModal();$('#confirm').onclick=()=>{d.close();stopInteraction();fn();};}
 function settings(){const d=$('#dialog');d.classList.remove('room-dialog');d.innerHTML=`<form method="dialog"><button class="dialog-close iconbtn" aria-label="Stäng">${icon('close')}</button><span class="eyebrow">DITT SPEL</span><h2>I din egen takt.</h2><p>Spelet sparar framsteg på den här enheten. Du kan stänga och fortsätta senare i samma webbläsare.</p><p>Alla priser är spelmynt. El- och rörarbeten är förenklade spelpussel.</p><button class="secondary full" type="button" id="sound-setting">${icon(state.sound?'sound':'muted')}Ljud ${state.sound?'på':'av'} – ändra</button><button class="textbtn danger" type="button" id="restart">${icon('reset')}Börja om hela spelet</button></form>`;d.showModal();$('#sound-setting').onclick=()=>{d.close();action('sound');};$('#restart').onclick=()=>{d.close();confirm('Börja om hela huset?','Alla renoveringar och materialval på den här enheten raderas.',()=>{state=freshState();save();setView('intro');},'Börja om');};}
 function help(){const t=current().tasks[rs().step],d=$('#dialog');d.classList.remove('room-dialog');d.innerHTML=`<form method="dialog"><button class="dialog-close iconbtn" aria-label="Stäng">${icon('close')}</button><span class="eyebrow">${TOOLS[t.tool].name.toUpperCase()}</span><h2>${t.name}</h2><p>${TOOLS[t.tool].verb}</p><p>Svep eller håll på de stora arbetsytorna. En bock visar när en del är klar. Växla mellan Före och Efter för att se de ursprungliga bilderna. Efterbilden följer ditt materialval. Tryck på Visa kvar om du vill se vad som återstår.</p><p>Med tangentbord: gå till arbetsytan med Tab och tryck Enter eller mellanslag för nästa del.</p><button class="primary full">Då kör vi!</button></form>`;d.showModal();}
@@ -52,9 +59,12 @@ function advance(i,amount){
  if(!rs().tier||done(current())||comparing||previewAfter||!Number.isInteger(i)||i<0||i>=taskCount()||workValue(i)>=1)return;
  rs().work[i]=Math.min(1,workValue(i)+amount);if(rs().work[i]>.99)rs().work[i]=1;
  if(performance.now()-lastWorkSound>160){sound(current().tasks[rs().step].tool==='paint'?'paint':'tap');lastWorkSound=performance.now();}
- workshop?.sync(rs().work);changedWork();
+ workshop?.sync(rs().work);
+ if(team){updateProgress();team.act([1,rs().step,i,Math.floor(workValue(i)*1000)]);return}
+ changedWork();
 }
 function changedWork(){
+ if(team)return;
  soonSave();updateProgress();if(progress()<1)return;
  const celebration=$('#work-celebration');if(celebration){celebration.hidden=false;const next=current().tasks[rs().step+1];celebration.querySelector('small').textContent=next?'Nästa: '+next.name:'Dags att se ditt färdiga rum!';}
  clearTimeout(finishTimer);const id=current().id,step=rs().step;
@@ -66,4 +76,41 @@ function draw(){
  const picture=photo(current().id,sceneTier());ctx.clearRect(0,0,1200,750);ctx.globalAlpha=1;ctx.fillStyle='#e9eee9';ctx.fillRect(0,0,1200,750);
  if(picture.complete&&picture.naturalWidth){ctx.drawImage(picture,0,0,1200,750);const loading=$('#scene-loading');if(loading)loading.hidden=true;}
 }
+// A round has its own house. Step numbers stop late brush strokes from
+// changing the next task. The server merges simultaneous strokes by area.
+let team=null,ownHouse,oldView,returnTier,celebrate;
+function receiveHouse([tier,step,...work]){
+ if(!team)return;
+ const s=rs(),changed=tier!==s.tier||step!==s.step;
+ s.work=work.map((n,i)=>Math.max(changed?0:workValue(i),n/1000));
+ if(changed){
+  if($('#dialog').open)$('#dialog').close();
+  s.tier=tier;s.step=step;previewTier=tier||2;
+  sound('win');setView('room');
+ }else{workshop?.sync(s.work);updateProgress()}
+ if(done(current())){
+  clearTimeout(celebrate);
+  celebrate=setTimeout(()=>team?.act([2]),3200);
+ }
+}
+const roomButton=document.createElement('button');
+roomButton.className='team-open';roomButton.textContent='Spela tillsammans';
+if(window.FPTogether){
+ window.FPTogether.register({
+   button:roomButton,game:'hemlyckan',tracks:ROOMS.map(r=>({id:r.id,label:r.name})),
+   selected:()=>state.selected,
+   start(session){
+    clearTimeout(saveTimer);save();ownHouse=state;oldView=view;returnTier=previewTier;
+    team=session;state=freshState();state.started=true;state.sound=ownHouse.sound;
+    state.selected=team.track;previewTier=2;setView('room');
+   },
+   act:receiveHouse,
+   stop(){
+    if(!team)return;
+    clearTimeout(celebrate);clearTimeout(saveTimer);
+    $('#dialog').close();team=null;state=ownHouse;previewTier=returnTier;setView(oldView);
+   }
+ });
+}
+
 render();

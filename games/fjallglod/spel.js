@@ -270,13 +270,13 @@ function menu() {
     '<main class="start"><div class="menu">' +
     logo +
     "<h1>Fjäll<span>glöd</span></h1>" +
-    btn(
+    '<div class="ski-actions">' + btn(
       'Åk direkt <span class="go">' + runs[db.last].name + "　›</span>",
       "start(" + db.last + ")",
       "primary",
       "play",
     ) +
-    '<div class="menurow">' +
+    '</div><div class="menurow">' +
     btn("Slopestyle", "parks()", "", "jump") +
     btn("Fler åk", "sports()", "", "play") +
     btn("Välj bana", "choose()", "", "trail") +
@@ -291,6 +291,7 @@ function menu() {
     '</div><div class="place">' +
     icon("flag") +
     "Liftparken　 /　 720 m</div></main>";
+  if(window.FPTogether) mountSkiRoom();
 }
 function settings(returnTo = "menu") {
   page = "settings";
@@ -548,7 +549,7 @@ function start(id, kind = "race", part = 0) {
   mode = kind;
   section = part;
   let c = mode === "custom" ? userCourse : activityCourse(runs[id], mode);
-  if (mode !== "custom") {
+  if (mode !== "custom" && !skiRoom) {
     db.last = selected = id;
     save();
   }
@@ -776,6 +777,11 @@ function backToTrack() {
   input = {};
 }
 function pause() {
+  if(skiRoom){
+    input={};
+    if(!document.hidden && skiRoom.session.started())skiRoom.session.board();
+    return;
+  }
   if (page !== "race" && page !== "look" && page !== "settings" && page !== "pause") return;
   page = "pause";
   input = {};
@@ -875,6 +881,13 @@ document.addEventListener("visibilitychange", () => {
 });
 document.addEventListener("click", () => audioGame.startAudio());
 function endRun() {
+  if(skiRoom){
+    page="roomFinish";
+    input={};
+    skiRoom.session.send([1,race.x,race.z,race.turn||0,0,0,0,0,0,0]);
+    skiRoom.session.finish(round(race.time*1000));
+    return;
+  }
   let c = current,
     r = race,
     p = points(c, r),
@@ -1065,4 +1078,63 @@ function sample(arr, t) {
     impact,
     test: { side: slide > 0.5 },
   };
+}
+
+let skiRoom, skiButton;
+const skiModels=[];
+function mountSkiRoom(){
+  if(!skiButton){
+    skiButton=document.createElement("button");
+    skiButton.id="skiTogether";
+    skiButton.type="button";
+    skiButton.setAttribute("aria-haspopup","dialog");
+    skiButton.innerHTML=icon("friends")+"Spela tillsammans";
+    window.FPTogether.register({
+      game:"fjallglod",button:skiButton,
+      tracks:runs.map((r,i)=>({id:String(i),label:r.name})),selected:()=>String(db.last),
+      start(session){
+        skiRoom={session,peers:new Map(),next:0};
+        start(Number(session.track),"online");
+        session.players.filter(p=>p.id!==session.id).forEach((p,i)=>{
+          const model=skiModels[i]??=skier(i+1,true);
+          model.root.traverse(o=>{
+            if(o.isMesh){o.material.color.set(p.color);o.material.opacity=.58}
+          });
+          model.root.visible=false;
+          skiRoom.peers.set(p.id,{model});
+        });
+      },
+      peer(id,v){
+        const peer=skiRoom?.peers.get(id);
+        if(!peer || v.length!==10 || abs(v[1])>1200 || v[2]<current.end-10 || v[2]>current.start+10)return;
+        const [,x,z,turn,air,lean,speed,spin,flipAngle,rail]=v;
+        peer.to={x,z,turn,air,lean,speed,spin,flipAngle,rail};
+        peer.now??={...peer.to};
+      },
+      left(id){
+        const p=skiRoom?.peers.get(id);
+        if(p){p.model.root.visible=false;skiRoom.peers.delete(id)}
+      },
+      stop(){
+        skiRoom=null;
+        for(const m of skiModels)m.root.visible=false;
+        menu();
+      }
+    });
+  }
+  $(".ski-actions").append(skiButton);
+}
+function syncSkiers(r,t,dt){
+  if(page==="race" && skiRoom.session.started() && performance.now()>=skiRoom.next){
+    skiRoom.next=performance.now()+67;
+    skiRoom.session.send([clamp((current.start-r.z)/current.size),r.x,r.z,r.turn||0,r.air||0,
+      r.lean||0,r.speed,r.spin||0,r.flipAngle||0,r.rail||0]);
+  }
+  const alpha=1-Math.exp(-dt*21);
+  for(const p of skiRoom.peers.values()){
+    if(!p.to)continue;
+    for(const k in p.to)p.now[k]+=(p.to[k]-p.now[k])*alpha;
+    p.model.root.visible=p.now.z<r.z+2 && r.z-p.now.z<140 && hypot(r.x-p.now.x,r.z-p.now.z)>1.35;
+    if(p.model.root.visible)p.model.pose(p.now,t);
+  }
 }

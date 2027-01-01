@@ -995,3 +995,13 @@ progress {
     top: max(23%, calc(env(safe-area-inset-top) + 124px));
   }
 }
+
+.ski-actions {display:flex;gap:8px;margin-bottom:14px;container-type:inline-size}
+.ski-actions .primary,.ski-actions #skiTogether {
+  flex:1;min-width:0;margin:0;padding:7px;gap:7px;justify-content:center;
+  text-align:center;line-height:1.04;font:clamp(17px,6.6cqw,26px)/1.04 Bar
+}
+.ski-actions:has(#skiTogether) .go {display:none}
+#skiTogether {background:#74e9cf;color:#072e37;box-shadow:0 4px #388777;text-wrap:balance}
+#skiTogether:hover {background:#aafced}
+@container(max-width:315px){#skiTogether svg{display:none}}

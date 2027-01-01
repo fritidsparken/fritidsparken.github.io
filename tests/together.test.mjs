@@ -49,8 +49,46 @@ for(const g of Object.keys(games)){
      now+=1600;for(const p of [a,b])send(p,'finish',{attempt:i,value:23,proof:''});
    }
    assert.equal(a.score,23);assert.equal(b.tries,3);
+ }else if(['4-i-rad','billiards','pingis','crazy-bowling','strafflaggaren','min-matbutik','construction-legends','hemlyckan'].includes(g)){
+   const act=(p,...v)=>send(p,'act',{v});
+   send(a,'finish',{attempt:1,value:1});assert.equal(a.score,null);
+   act(a,NaN);act(a,'bad');act(b,...Array(97).fill(0));
+   if(g==='4-i-rad'){
+     act(b,0,1);act(a,0,7);assert.equal(r.shared.moves.length,0);
+     act(a,0,1);act(a,1,1);act(b,1,2);assert.deepEqual(r.shared.moves,[1,2]);
+   }else if(g==='crazy-bowling'){
+     act(b,0,0,0,0,1,0,0);assert.equal(r.shared.shot,null);
+     for(let i=0;i<6;i++){
+       const p=[a,b][i%2];act(p,0,i,0,0,1,0,0);now+=3000;act(p,1,i,1023);
+     }
+     assert.equal(a.score,30);assert.equal(b.score,30);
+   }else if(g==='min-matbutik'){
+     // In this variant the guest shops. Only their cashier may scan.
+     act(b,1,1,2);assert.equal(r.shared.ready,false);
+     for(let i=0;i<3;i++)act(a,0,i);
+     act(b,1,1,1);assert.equal(r.shared.ready,false);
+     act(b,1,1,2);act(b,2,1);act(b,3);assert.equal(r.shared.scanned,0);
+     act(a,2,1);act(a,2,2);act(b,3);assert.equal(r.phase,'results');
+   }else if(g==='construction-legends'){
+     act(a,0,1);assert.equal(r.shared.load,0);
+     act(b,0,1);act(a,1,15,15);assert.equal(r.phase,'play');
+     act(a,1,-5,-23);assert.equal(r.phase,'results');
+   }else if(g==='hemlyckan'){
+     act(a,0,2);act(b,0,3);assert.equal(r.shared.tier,2);
+     for(let i=0;i<12&&r.phase==='play';i++){
+       for(let j=0;j<6;j++)act(j%2?a:b,1,i,j,1000);
+       act(b,2);now+=1500;
+     }
+     assert.equal(r.phase,'results');
+   }
+   if(r.phase==='play'){now+=910000;for(const p of [a,b])p.seen=now;r.sweep()}
+ }else if(g==='rymdaventyret'||g==='vattenparken'){
+   // Last track in both games is free exploration.
+   send(a,'finish',{attempt:1,value:1});assert.equal(a.score,null);
+   now+=2700001;for(const p of [a,b])p.seen=now;r.sweep();
  }else{
-   const value=g==='minigolf'?5:56000;
+   if(g==='basket-legends-3d'){send(a,'finish',{attempt:1,value:16});assert.equal(a.score,null);now+=61000}
+   const value=g==='minigolf'?5:games[g].points?15:56000;
    send(a,'finish',{attempt:1,value,round:0});assert.equal(a.score,null);
    send(a,'finish',{attempt:1,value});assert.equal(a.score,value);assert.equal(r.phase,'play');
    send(b,'finish',{attempt:1,value:value+5});
@@ -67,4 +105,4 @@ for(const g of Object.keys(games)){
  now+=3600001;r.sweep();assert.ok(r.closed);
 }
 Date.now=real;
-console.log('Private rooms passed for all five games.');
+console.log('Private rooms passed for '+Object.keys(games).length+' games.');

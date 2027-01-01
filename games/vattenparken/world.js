@@ -217,7 +217,7 @@ function createWorld(renderer,quality){
   tracks.forEach((t,i)=>{if(i===active)t.stars.forEach(o=>o.rotation.y+=dt*1.9)});
   wake.forEach((o,i)=>{if(ride&&!ride.done){const u=Math.max(0,ride.distance/ride.course.length-i*.003-.005),f=ride.course.frame(u);o.position.copy(f.position).addScaledVector(f.right,ride.lane+Math.sin(clock*9+i)*.3).addScaledVector(f.up,.18+C.laneHeight(ride.lane));o.visible=true;}else o.visible=false});
  }
- return{reflect:lagoon?.reflect,scene,courseData,tracks,avatar:avatarMain,wavePool,secret,select,update,splash,low,waters,dispose(){if(resort)resort.dispose();if(lagoon)lagoon.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}})}};
+ return{visitor:color=>avatar(color,undefined,false),reflect:lagoon?.reflect,scene,courseData,tracks,avatar:avatarMain,wavePool,secret,select,update,splash,low,waters,dispose(){if(resort)resort.dispose();if(lagoon)lagoon.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}})}};
 }
 root.WaterparkWorld={create:createWorld};
 })(window);

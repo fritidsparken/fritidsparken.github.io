@@ -1,7 +1,7 @@
 import { tracks, karts, drivers, paints, arsenal } from "./circuits.js?v=kast1";
 import { makePath } from "./path.js";
-import { Display } from "./display.js?v=kast1";
-import { Race, clamp } from "./race.js?v=kast1";
+import { Display } from "./display.js?v=room2";
+import { Race, clamp } from "./race.js?v=room2";
 import { Sound } from "./sound.js?v=ljud-20270101-1";
 const $ = (id) => document.getElementById(id),
   keys = new Set(),
@@ -72,6 +72,7 @@ const save = () => {
   } catch {}
 };
 const sound = new Sound(levels);
+let online;
 let display,
   path,
   race,
@@ -227,6 +228,7 @@ function resetRace(menu) {
   $("throwKey").textContent = "?";
   $("throwKey").classList.remove("ready");
   race = new Race(path, t, settings, onEvent);
+  if (online && !menu) grid();
   display.load(t, path, settings, race);
   recording = [];
   if (!menu && cfg.mode === "time") display.ghost(ghosts[t.id]);
@@ -330,14 +332,14 @@ function useItem() {
 $("power").onclick = useItem;
 function hud() {
   const r = race.racers[0],
-    ord = race.order(),
+    ord = race.order().filter(k => !k.left),
     time = Math.max(0, race.t - r.lapStart);
   $("place").textContent =
     cfg.mode === "free"
       ? "Fri körning"
       : cfg.mode === "time"
         ? "Mot klockan"
-        : ord.indexOf(r) + 1 + " / 8";
+        : ord.indexOf(r) + 1 + " / " + ord.length;
   $("lap").textContent =
     cfg.mode === "free"
       ? "∞"
@@ -352,7 +354,8 @@ function hud() {
   g.drawImage(mapBase, 0, 0);
   for (let o of [...race.racers].reverse()) {
     let p = path.route(o.d, o.alt).pos;
-    g.fillStyle = o.id ? "#91c4d2" : "#ffbd4d";
+    if (o.left) continue;
+    g.fillStyle = o.color ?? (o.id ? "#91c4d2" : "#ffbd4d");
     g.beginPath();
     g.arc(...projectMap(p), o.id ? 2.6 : 4, 0, 7);
     g.fill();
@@ -409,6 +412,11 @@ function resume() {
 }
 function pause() {
   if (phase !== "race") return;
+  if (online) {
+    keys.clear(); touch.clear(); pendingFire=false;
+    if (!document.hidden && online.session.started()) online.session.board();
+    return;
+  }
   phase = "paused";
   keys.clear();
   touch.clear();
@@ -428,7 +436,11 @@ function onEvent(name, r) {
     phase = "finish";
     $("count").textContent = "MÅL!";
     $("power").hidden = $("prize").hidden = true;
-    setTimeout(results, 850);
+    if (online) {
+      broadcastKart();
+      online.session.finish(Math.round(r.done * 1000));
+      sound.pause();
+    } else setTimeout(results, 850);
   } else if (!r.id) sound.fx(name);
 }
 function results() {
@@ -633,6 +645,8 @@ function loop(now) {
   last = now;
   if (phase === "paused" || document.hidden || !display) return;
   if (phase === "race") {
+    if (online && !online.session.started()) return;
+    if (online) interpolate(dt);
     let input = readInput();
     if (phase !== "race") return;
     acc += dt;
@@ -656,6 +670,7 @@ function loop(now) {
       acc -= 1 / 60;
     }
     if (phase === "race") itemHud();
+    if (online && phase === "race" && now >= online.next) broadcastKart();
     let p = race.racers[0];
     sound.tick(p.v, p.drift, input.brake, selected());
     uiClock += dt;
@@ -691,3 +706,83 @@ try {
   $("tagline").textContent =
     "3D-grafiken kunde inte starta. Aktivera grafikacceleration i webbläsaren och ladda om sidan.";
 }
+
+// Every client simulates its own kart. Use stable lobby slots on the wire,
+// even though racer zero is always the local driver in the physics engine.
+const throws = Object.keys(arsenal).filter(item => arsenal[item].throw);
+function grid() {
+  const {players,id} = online.session;
+  const order = [players.find(p=>p.id === id), ...players.filter(p=>p.id !== id)];
+  race.racers.length = players.length;
+  race.t = 0;
+  race.racers.forEach((car,i) => {
+    const p = order[i], slot = players.indexOf(p);
+    Object.assign(car,{remote:i!==0,slot,color:p.color,name:p.name,peer:p.id,
+      kart:0,d:0,l:(slot-(players.length-1)/2)*1.84});
+  });
+  race.throwItem = (item,foe) => {
+    online.shot = [online.shot[0]+1,throws.indexOf(item),foe.slot];
+    broadcastKart();
+  };
+}
+function broadcastKart() {
+  const r=race.racers[0];
+  online.next=performance.now()+66;
+  online.session.send([clamp(r.d/(2*path.length),0,1),r.l,r.v,r.hop,+r.alt,r.steer,
+    +r.drift,r.spin,r.shield,r.boost,r.slime,...online.shot]);
+}
+function receiveKart(id,v) {
+  if (!online || v.length!==14) return;
+  const car=race.racers.find(r=>r.remote && r.peer===id && !r.left);
+  if (!car) return;
+  const [progress,l,speed,hop,alt,steer,drift,spin,shield,boost,slime,n,item,target]=v;
+  if(progress<0 || progress>1 || Math.abs(l)>9 || speed<0 || speed>75 || hop<0 || hop>20)return;
+  car.sample={d:progress*2*path.length,l,hop,at:performance.now()};
+  Object.assign(car,{alt:!!alt,v:speed,steer:clamp(steer,-1,1),drift:!!drift,
+    spin:clamp(spin,0,.79),shield:clamp(shield,0,7),boost:clamp(boost,0,3),slime:clamp(slime,0,3)});
+  if(progress===1)car.done=race.t||.01;
+  // Repeat the last throw in snapshots, but play each projectile only once.
+  if(Number.isInteger(n) && n>(car.lastShot||0) && n<=12 &&
+      Number.isInteger(item) && throws[item]) {
+    car.lastShot=n;
+    const foe=race.racers.find(r=>r.slot===target && !r.done && !r.left && r!==car);
+    if(foe && race.t>=(car.throwAfter||0)){
+      car.throwAfter=race.t+.65;
+      car.item=throws[item];
+      race.fire(car,foe);
+    }
+  }
+}
+function interpolate(dt) {
+  const a=1-Math.exp(-dt*20);
+  for (const r of race.racers) {
+    if(!r.sample || r.left) continue;
+    const {d,l,hop,at}=r.sample;
+    const lead=r.done?0:Math.min(.15,(performance.now()-at)/1000+.04);
+    r.d+=(d+lead*r.v-r.d)*a;
+    r.l+=(l-r.l)*a;
+    r.hop+=(hop-r.hop)*a;
+  }
+}
+if(display)window.FPTogether?.register({
+  game:"kart-racing",button:$("kartTogether"),
+  tracks:tracks.map(t=>({id:String(t.id),label:t.name})),selected:()=>String(selected()),
+  start(session){
+    online={session,options:{...cfg},next:0,shot:[0,-1,-1]};
+    Object.assign(cfg,{mode:"quick",track:Number(session.track),level:1,laps:2});
+    start();
+    display.draw(0,false,false);
+  },
+  peer:receiveKart,
+  left(id){
+    if(!online)return;
+    const r=race.racers.find(o=>o.peer===id);
+    if(r){r.left=true;display.models[r.id].root.visible=false}
+  },
+  stop(){
+    if(!online)return;
+    Object.assign(cfg,online.options);
+    online=null;
+    menu();
+  }
+});

@@ -1,20 +1,16 @@
 // Distances and elevations are metres. Forward is world -Z. One set of surfaces serves the renderer and simulation.
 // Each course is a standalone URL. No second city, textures or GPU context stays resident after switching.
 const route=new URLSearchParams(globalThis.location?.search||'').get('bana');
-export const nyc=route==='manhattan',sthlm=route==='stockholm';
-export const BLOCK=120, COUNT=sthlm?22:nyc?16:14, END=BLOCK*COUNT, STEP=1/120, EDGE=10.4;
-export const parkStart=sthlm?2400:nyc?1200:Infinity;
-export const FINISH=END+14, ROLLOUT=3.35;
+export const BLOCK=120, STEP=1/120, EDGE=10.4, ROLLOUT=3.35;
+export let nyc,sthlm,COUNT,END,FINISH,parkStart,names,goalNames;
+let grades,heights,offsets;
 export const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 export const ease=x=>clamp(x)**2*(3-2*clamp(x));
 export function rng(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}
-export const names=sthlm?['Odenplan','Odengatan','Sveavägen','Rådmansgatan','Hötorget','Sergels torg','Hamngatan','Kungsträdgården','Kungsträdgården','Norrmalmstorg','Humlegården','Sturegatan','Stureplan','Birger Jarlsgatan','Nybroplan','Strandvägen','Strandvägen','Djurgårdsbron','Nordiska museet','Djurgårdsvägen','Gröna Lund','Skansen']:nyc?['Flatiron','Fifth Avenue','Empire State','Bryant Park','42nd Street','Times Square','Times Square','Broadway','Seventh Avenue','Columbus Circle','Central Park','The Pond','Gapstow Bridge','The Mall','Cherry Hill','Bethesda Terrace']:['Nob Hill','Hyde Street','Russian Hill','Lombard Street','Lombard Street','Polk Street','California Street','Powell Street','Stockton Street','North Beach','Columbus Avenue','Broadway','The Embarcadero','Pier 39'];
-const grades=sthlm?[.038,.052,.09,.078,.062,.025,.048,.009,.012,.041,.046,.078,.033,.062,.011,.002,.001,0,.009,.02,.031,.013]:nyc?[.082,.041,.067,.088,.035,.073,.064,.03,.072,.054,.084,.048,.03,.039,.096,.043]:[.225,.17,.226,.173,.187,.178,.245,.21,.157,.21,.15,.13,.09,.055];
-const heights=[0], offsets=sthlm?[0,0,9,24,24,20,7,-13,-13,-18,-3,19,3,-12,-12,-1,6,9,9,21,6,-10,0]:nyc?[0,0,9,12,-2,-6,9,4,0,16,5,-11,-19,7,10,-13,0]:[0,0,-8,-14,-5,9,15,12,1,1,-14,-21,-14,-4,0];
 export const hasRoof=i=>sthlm?(i===3||i===12):nyc?(i===3||i===8):(i===3||i===4);
 // Rounded transitions leave a flat 16 m intersection and avoid a camera bump at the crest.
 const integral=v=>v<8?0:v<16?(v-8)**2/16:v-12;
-for(const g of grades) heights.push(heights.at(-1)-96*g);
+
 export function height(s){
   const i=Math.floor(s/BLOCK),t=s-i*BLOCK;
   if(i<0) return -.12*s;
@@ -111,6 +107,21 @@ function stockholmBlock(i,b,sign){
   if(i<14&&!plaza||i===19)for(let n=0;n<3;n++)cones.push({s:b+23+n*2.7,x:sign*4.74});
 }
 export const carColors=[0xf1ad20,0xa2332d,0x293f47,0xf1e8d5,0x33797b,0x274670,0x9ca5ae,0x5d3633];
+// The room can choose a different city without navigating away from its socket.
+export function selectCity(id){
+  nyc=id==='manhattan';sthlm=id==='stockholm';
+  COUNT=sthlm?22:nyc?16:14;END=BLOCK*COUNT;FINISH=END+14;
+  parkStart=sthlm?2400:nyc?1200:Infinity;
+  names=sthlm?['Odenplan','Odengatan','Sveavägen','Rådmansgatan','Hötorget','Sergels torg','Hamngatan','Kungsträdgården','Kungsträdgården','Norrmalmstorg','Humlegården','Sturegatan','Stureplan','Birger Jarlsgatan','Nybroplan','Strandvägen','Strandvägen','Djurgårdsbron','Nordiska museet','Djurgårdsvägen','Gröna Lund','Skansen']:nyc?['Flatiron','Fifth Avenue','Empire State','Bryant Park','42nd Street','Times Square','Times Square','Broadway','Seventh Avenue','Columbus Circle','Central Park','The Pond','Gapstow Bridge','The Mall','Cherry Hill','Bethesda Terrace']:['Nob Hill','Hyde Street','Russian Hill','Lombard Street','Lombard Street','Polk Street','California Street','Powell Street','Stockton Street','North Beach','Columbus Avenue','Broadway','The Embarcadero','Pier 39'];
+grades=sthlm?[.038,.052,.09,.078,.062,.025,.048,.009,.012,.041,.046,.078,.033,.062,.011,.002,.001,0,.009,.02,.031,.013]:nyc?[.082,.041,.067,.088,.035,.073,.064,.03,.072,.054,.084,.048,.03,.039,.096,.043]:[.225,.17,.226,.173,.187,.178,.245,.21,.157,.21,.15,.13,.09,.055];
+heights=[0];offsets=sthlm?[0,0,9,24,24,20,7,-13,-13,-18,-3,19,3,-12,-12,-1,6,9,9,21,6,-10,0]:nyc?[0,0,9,12,-2,-6,9,4,0,16,5,-11,-19,7,10,-13,0]:[0,0,-8,-14,-5,9,15,12,1,1,-14,-21,-14,-4,0];
+  goalNames=sthlm?['Flyg över 4 spårvagnar','Grinda på 5 räcken','Landa 3 avancerade trick']:nyc?['Hoppa över 5 taxibilar','Klara 3 parkbänkar','Landa 2 avancerade trick']:['Hoppa över 3 spårvagnar','Grinda på 2 räcken','Gör en special'];
+  for(const g of grades) heights.push(heights.at(-1)-96*g);
+  for(const list of [ramps,rails,walls,traffic,cones])list.length=0;
+  buildBlocks();
+}
+selectCity(route);
+function buildBlocks(){
 for(let i=0;i<COUNT;i++){
   const b=i*BLOCK, sign=i%2?1:-1, garden=hasRoof(i);
   if(sthlm){stockholmBlock(i,b,sign);continue}
@@ -145,6 +156,7 @@ for(let i=0;i<COUNT;i++){
   }else rails.push({s:b+19,end:b+45,x:sign*-3.2,h:.65});
   for(let n=0;n<3;n++) cones.push({s:b+25+n*2.7,x:(garden?-1:1)*sign*4.74});
 }
+}
 export function rampY(r,s){if(r.roof)return .144+Math.min(1,clamp((s-r.s+r.len)/13))*2.72+ease((s-r.s+4)/4)*.54;
  const f=clamp(1+(s-r.s)/r.len);return r.h*(.26*f+.74*f*f)}
 export function railY(r,s){return ground(s,r.x)+r.h*(.18+.82*clamp((s-r.s)/3.2))}
@@ -167,7 +179,7 @@ export function makeRun(assist=true){
   buffer:0,trick:0,done:false};
 }
 export const goals=p=>sthlm?[p.trams>=4,p.grinds>=5,p.stunts>=3]:nyc?[p.taxis>=5,p.benches>=3,p.stunts>=2]:[p.trams>=3,p.grinds>=2,p.specials>=1];
-export const goalNames=sthlm?['Flyg över 4 spårvagnar','Grinda på 5 räcken','Landa 3 avancerade trick']:nyc?['Hoppa över 5 taxibilar','Klara 3 parkbänkar','Landa 2 avancerade trick']:['Hoppa över 3 spårvagnar','Grinda på 2 räcken','Gör en special'];
+
 // Rotations are in revolutions, in the skater's travelling frame. The board and the body turn separately.
 export const tricks=[
  ['Ollie',150],['Kickflip',500],['Heelflip',550],['Backside 360',850],['Pacific 540',2100],

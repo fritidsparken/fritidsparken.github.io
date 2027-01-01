@@ -1,8 +1,8 @@
 import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,paint,geo,shadow} from './mesh.js?v=sto1';
-import {nyc,sthlm,BLOCK,COUNT,END,clamp,ease,rng,names,center,height,slope,turn,ground,ramps,rampY,rails,railY,walls,cones,vehicle,traffic} from './course.js?v=sto1';
-import {manhattan} from './manhattan.js?v=sto1';
-import {stockholm} from './stockholm.js?v=sto1';
-import {vehicles} from './vehicles.js?v=sto1';
+import {nyc,sthlm,BLOCK,COUNT,END,clamp,ease,rng,names,center,height,slope,turn,ground,ramps,rampY,rails,railY,walls,cones,vehicle,traffic} from './course.js?v=room2';
+import {manhattan} from './manhattan.js?v=room2';
+import {stockholm} from './stockholm.js?v=room2';
+import {vehicles} from './vehicles.js?v=room2';
 const T=window.THREE;
 const C=(s,x,y=0)=>V(center(s)+x,height(s)+y,-s);
 const pole=0x304044,dark=0x343338;

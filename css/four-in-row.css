@@ -50,3 +50,18 @@
   background-color:#724229;border-color:#e6b87a;box-shadow:inset 0 2px 4px #341601aa,0 4px 0 #452918,0 12px 10px #0005;
 }
 .four-page .four-bottom>span,.four-page .four-audio,.four-page .four-audio a {color:#fff6de}
+
+.four-modes #fourTogether {background:linear-gradient(#97f8dd,#4ac9ba);color:#082e35;letter-spacing:0}
+.four-modes #fourTogether[hidden],.four-online .four-modes {display:none}
+.four-online .four-match-bar {scroll-margin-top:70px}
+@media (max-width:740px),(max-height:550px) and (orientation:landscape){
+ .four-modes {flex-wrap:wrap;gap:8px}
+ .four-modes button {min-width:0;padding:8px 4px;line-height:1.15}
+ .four-modes #fourTogether {flex-basis:100%}
+}
+@media (max-height:550px) and (orientation:landscape){
+ .four-heading{align-self:start}
+ .four-heading p{display:none}
+ .four-page .four-heading h2{font-size:36px;padding:4px 12px;margin-bottom:12px}
+ .four-modes button{min-height:40px;font-size:14px}
+}

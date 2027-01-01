@@ -1,5 +1,5 @@
 import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,shadow} from './mesh.js?v=sto1';
-import {nyc,sthlm,carColors,traffic,center,height,slope,turn,vehicle} from './course.js?v=sto1';
+import {nyc,sthlm,carColors,traffic,center,height,slope,turn,vehicle} from './course.js?v=room2';
 const T=window.THREE;
 const chrome=mat(0xe0ded8,.2,.81),rubber=0x1e1b1a,dark=0x30292b;
 function sign(g,text,base,ink,w,h,x,y,z,angle=0){

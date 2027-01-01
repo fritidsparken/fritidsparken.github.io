@@ -17,7 +17,18 @@
     <title>Rymdäventyret – rymdspel för barn | Fritidsparken</title>
     <link rel="stylesheet" href="style.css?v=20261112-surface-bar" />
   <link rel="canonical" href="https://fritidsparken.se/games/rymdaventyret/">
-</head>
+<script defer src="/games/shared/together.js?v=2"></script>
+<style>
+#spaceTogether{background:#75efdd;color:#10243a;border-color:#96ffeb}
+@media(max-height:620px) and (orientation:landscape){
+ #home .intro{transform:translateY(-46%);left:6%}
+ #home .intro>p:not(#save-warning){display:none}
+ #home .intro h1{font-size:clamp(23px,9vh,48px);margin:0}
+ #home .main-actions{width:min(86vw,440px);grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}
+ #home .main-actions button{min-height:38px;padding:7px 10px}
+ #home .home-location{display:none}
+}
+</style></head>
   <body>
     <canvas id="space" aria-label="Spelvärlden" tabindex="0"></canvas>
     <div id="loading">
@@ -52,6 +63,7 @@
             Starta äventyret <span>→</span></button
           ><button id="continue" hidden>Fortsätt resan</button
           ><button id="free" disabled>Fritt utforskande <span>✧</span></button>
+          <button id="spaceTogether" hidden>Spela tillsammans <span>↗</span></button>
         </div>
         <div class="home-links">
           <button data-panel="missions">Uppdrag</button
@@ -150,6 +162,6 @@
       <div id="panel-content"></div>
     </dialog>
     <script src="../../js/vendor/three.min.js"></script>
-    <script type="module" src="boot.mjs?v=scen-20270101-2"></script>
+    <script type="module" src="boot.mjs?v=team2"></script>
   <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script></body>
 </html>

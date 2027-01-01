@@ -1,5 +1,5 @@
-import {nyc,sthlm,STEP,END,FINISH,names,tick,makeRun,ramps,goals,goalNames,clamp} from './course.js?v=sto1';
-import {build} from './scene.js?v=sto1';
+import {selectCity,nyc,sthlm,STEP,END,FINISH,names,tick,makeRun,ramps,goals,goalNames,clamp} from './course.js?v=room2';
+import {build} from './scene.js?v=room2';
 import {makeSound} from './sound.js?v=ljud-20270101-1';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('sv-SE');
 const dataKey=sthlm?'fp-skate-sthlm-v1':nyc?'fp-skate-ny-v1':'fp-skate-sf-v1',sound=makeSound(),dialog=$('panel'),stick=$('stick');
@@ -45,6 +45,7 @@ try{
  if(prefs)for(const prop of ['rider','audio','help','camera'])if(typeof prefs[prop]===typeof state[prop]&&[true,false,0,1,2].includes(prefs[prop]))state[prop]=prefs[prop];
  if(state.rider!==1)state.rider=0;
 }catch{}
+let skateRoom,sceneCity=scoreCity;
 let scene,run,mode='menu',last=0,stashed=0,frame=0,notice='',expiry=0,awardUntil=0,loading=false;
 const queue=[];
 let keySet=new Set(),controlId=null,cx=0,cy=0,analogX=0,analogY=0;
@@ -117,30 +118,38 @@ function ui(){
  $('advice').textContent=text;
 }
 function play(){
- run=makeRun(state.help);run.usedHelp=state.help;expiry=awardUntil=0;notice='';$('arrival').hidden=true;$('hud').classList.remove('crossed');ui();
+ run=makeRun(skateRoom?true:state.help);run.usedHelp=run.assist;expiry=awardUntil=0;notice='';$('arrival').hidden=true;$('hud').classList.remove('crossed');ui();
  if(dialog.open)dialog.close();
  scene.resize();scene.draw(run,state.rider,state.camera,0);setMode('play');
 }
-async function start(){
- if(loading||mode!=='menu')return;loading=true;
+async function start(room=null){
+ if(loading||mode!=='menu')throw Error('Ett åk pågår.');
+ loading=true;
+ const city=room?.session.track||scoreCity;
+ if(sceneCity!==city){
+   scene?.dispose();scene=null;
+   sceneCity=city;selectCity(city);
+ }
  if(state.audio)try{sound.unlock()}catch{state.audio=false;renderSettings()}
- $('fault').textContent='';$('start').disabled=true;$('showguide').disabled=board.disabled=true;
+ $('fault').textContent='';$('skateTogether').disabled=$('start').disabled=true;$('showguide').disabled=board.disabled=true;
  try{
    if(!scene){
      $('loader').hidden=false;
      scene=await build($('street'),v=>$('loader').querySelector('progress').value=v);
    }
-   play();
+   if(!room || room===skateRoom)play();
  }catch(e){
    console.error(e);setMode('menu');
+   if(room)throw e;
    $('fault').textContent=/WebGL/i.test(String(e))?'Spelet behöver WebGL. Öppna sidan i en webbläsare med grafikacceleration.':'3D-vyn kunde inte starta. Ladda om sidan eller öppna skateparkerna.';
  }finally{
-   $('loader').hidden=true;$('start').disabled=$('showguide').disabled=board.disabled=false;loading=false
+   $('loader').hidden=true;$('skateTogether').disabled=$('start').disabled=$('showguide').disabled=board.disabled=false;loading=false
  }
 }
 function loop(ms){
  if(mode!=='play')return;
  const dt=last?Math.min(.1,(ms-last)/1000):0;last=ms;
+ if(skateRoom && !skateRoom.session.started()){frame=requestAnimationFrame(loop);return}
  const k={axis:analogX||(+keySet.has('right')-+keySet.has('left')),go:keySet.has('up')||analogY<-.55,brake:keySet.has('down')||analogY>.45};
  let slow=1;
  if(run.air?.big&&state.camera===0)slow=1-.39*Math.sin(Math.PI*clamp(run.air.t/run.air.span))**2;
@@ -149,12 +158,17 @@ function loop(ms){
    k.jump=queue.shift()||0;tick(run,k,STEP,event);stashed-=STEP;
  }
  if(mode==='play'){
+  if(skateRoom)syncSkaters(dt);
   sound.update(run);
   scene.draw(run,state.rider,state.camera,dt);ui();
   frame=requestAnimationFrame(loop);
  }
 }
 function panel(m){
+ if(skateRoom){
+   if(!document.hidden && skateRoom.session.started())skateRoom.session.board();
+   return;
+ }
  if(dialog.open||loading)return;
  setMode(m);$('heading').textContent=m==='guide'?'Så spelar du':m==='paused'?'Paus':sthlm?'I mål på Djurgården!':nyc?'I mål i Central Park!':'Framme vid Pier 39!';
  $('instructions').hidden=m==='finish';$('results').hidden=m!=='finish';$('extra').hidden=m==='guide';
@@ -186,6 +200,10 @@ function timeText(seconds){
  return Math.floor(t/6000)+':'+String(Math.floor(t/100)%60).padStart(2,'0')+','+String(t%100).padStart(2,'0');
 }
 function finish(){
+ if(skateRoom){
+   skateRoom.session.finish(Math.round(run.points));
+   setMode('roomFinish');return;
+ }
  const p=run,win=p.points>state.best;
  if(win){state.best=p.points;renderSettings()}
  const g=goals(p);
@@ -256,7 +274,7 @@ for(const b of document.querySelectorAll('[data-act]')){
  b.onclick=e=>{if(!e.detail&&!e.pointerType)jump(+b.dataset.act)};
 }
 $('camera').onclick=$('view').onclick=changeCamera;
-$('start').onclick=start;$('showguide').onclick=()=>panel('guide');$('pause').onclick=()=>panel('paused');
+$('start').onclick=()=>start();$('showguide').onclick=()=>panel('guide');$('pause').onclick=()=>panel('paused');
 $('sound').onclick=()=>{state.audio=!state.audio;if(state.audio)sound.unlock();renderSettings()};
 $('assist').onclick=()=>{
  state.help=!state.help;
@@ -268,3 +286,38 @@ $('resume').onclick=back;$('restart').onclick=play;$('quit').onclick=()=>{dialog
 dialog.oncancel=e=>{e.preventDefault();if(mode==='finish')$('quit').click();else back()};
 $('street').addEventListener('webglcontextlost',e=>{e.preventDefault();if(mode==='play')panel('paused')});
 $('street').addEventListener('webglcontextrestored',()=>scene?.resize());
+
+function syncSkaters(dt){
+ const p=run;
+ if(performance.now()>=skateRoom.next){
+   skateRoom.next=performance.now()+67;
+   skateRoom.session.send([clamp((p.s-14)/END),Math.round(p.points),p.s,p.x,p.y,p.v,p.vx,p.lean,p.ride,p.clock,
+     p.landing,p.fall,p.air?.trick||0,p.air?clamp(p.air.t/p.air.span):-1,p.rail?1:0,p.wall?1:0]);
+ }
+ scene.showRiders(skateRoom.peers.values(),p,dt);
+}
+window.FPTogether?.register({
+ game:'skatepark',button:$('skateTogether'),selected:()=>scoreCity,
+ tracks:[{id:'sf',label:'San Francisco'},{id:'manhattan',label:'New York'},{id:'stockholm',label:'Stockholm'}],
+ start(session){
+   skateRoom={session,peers:new Map(),next:0};
+   for(const player of session.players)if(player.id!==session.id)skateRoom.peers.set(player.id,{color:player.color});
+   return start(skateRoom);
+ },
+ peer(id,v){
+   const peer=skateRoom?.peers.get(id);
+   if(!peer||v.length!==16)return;
+   const [,,s,x,y,speed,vx,lean,ride,clock,landing,fall,trick,u,rail,wall]=v;
+   if(s<0||s>FINISH+100||Math.abs(x)>14||Math.abs(y)>900||!Number.isInteger(trick)||trick<0||trick>15)return;
+   peer.to={s,x,y,v:speed,vx,lean};
+   peer.now??={...peer.to};
+   Object.assign(peer.now,{v:speed,ride,clock,landing,fall,slamSide:1,roll:0,grinds:1,
+     air:u>=0?{trick,t:clamp(u),span:1}:null,rail:!!rail,wall:wall?{x}:null});
+ },
+ left(id){skateRoom?.peers.delete(id)},
+ stop(){
+   skateRoom=null;
+   scene?.showRiders([],run,0);
+   setMode('menu');
+ }
+});

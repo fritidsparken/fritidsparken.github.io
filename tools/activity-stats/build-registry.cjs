@@ -110,7 +110,7 @@ function inject(html,version){
 function attachTruckRecords(html){
   const records=/<script\b[^>]*\ssrc\s*=\s*["']\/(?:js|games\/monster-truck-legends)\/rekord\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script\s*>\r?\n?/gi;
   const scripts='<script defer src="/js/rekord.js?v=hall1"></script>\n'+
-    '<script defer src="/games/monster-truck-legends/rekord.js?v=hall1"></script>\n';
+    '<script defer src="/games/monster-truck-legends/rekord.js?v=together2"></script>\n';
   return html.replace(records,'').replace(/<\/head>/i,closing=>scripts+closing);
 }
 function build(root){

@@ -1,6 +1,6 @@
 // Catch module/dependency failures as well as errors from the renderer constructor.
 try {
-  await import('./main.mjs?v=surface-20270101-2');
+  await import('./main.mjs?v=team2');
 } catch (error) {
   document.getElementById('loading').hidden = true;
   document.getElementById('error').hidden = false;

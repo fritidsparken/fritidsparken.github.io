@@ -133,6 +133,7 @@ function controls(){
 }
 function bindActions(){$('replay').onclick=()=>start(mode);$('returnMenu').onclick=showMenu}
 function pause(){
+ if(contest)return;
  if(paused||state==='menu'||state==='result')return;
  paused=true;pauseAt=now();meterMotion?.pause();ac?.suspend();
  dialog('Paus',row(modes[mode],levels[level])+'<p>Tryck på grönt för att träffa. Använd mellanslag, klick eller Skjut.</p><button class="action primary" id="resume">Fortsätt</button>'+controls().replace('Spela igen','Börja om')+'<a class="action" href="/?view=games">Till Fritidsparken</a>');
@@ -144,6 +145,19 @@ function dots(i){
  return '<span class="dots">'+Array.from({length:5},(_,k)=>'<i class="'+(results[i*5+k]===undefined?'':results[i*5+k]?'yes':'no')+'"></i>').join('')+'</span>'
 }
 function tally(){
+ if(contest){
+   $('tally').innerHTML=metric('Sekunder','<span id="seconds"></span>')+metric('Träffar',stats.hits)+metric('Skott',results.length);
+   $('spot').innerHTML='<small>Bäst just nu</small><span id="leader"></span>';
+   if(contest.session.started())contest.session.send([stats.hits/40,stats.hits]);
+   if(scoreDisplay){
+     const c=scoreDisplay.image.getContext('2d');
+     c.fillStyle=locations[arena][2];c.fillRect(0,0,512,192);c.fillStyle='#fff';
+     c.textAlign='center';c.textBaseline='middle';c.font='bold 48px Barlow';c.fillText('TRÄFFAR',256,38);
+     c.font='bold 106px Barlow';c.fillText(String(stats.hits),256,124);
+     scoreDisplay.needsUpdate=true;
+   }
+   contestHud();return;
+ }
  updateScoreboard(stats.score,mode);
  $('tally').innerHTML=metric('Poäng',stats.score)+metric('Kvar',(mode?25:10)-results.length)+metric('Träffar',stats.hits)+metric('Missar',results.length-stats.hits)+metric('Andel',accuracy());
  $('spot').innerHTML=mode?'<small>'+ (station+1)+' / 5 · '+levels[level]+'</small>'+spots[station]+dots(station):'<small>'+levels[level]+'</small>Straffkast';
@@ -183,6 +197,7 @@ function ready(){
  $('cue').textContent=mode&&results.length%5===4?'MONEY BALL · 2 POÄNG':matchMedia('(pointer:coarse)').matches?'Tryck på Skjut':'Klicka eller tryck på mellanslag'
 }
 function fire(stamp){
+ if(contest&&(!contest.session.started()||contest.session.elapsed()>=60000))return;
  if(state!=='ready'||paused||!$('overlay').hidden)return;
  let instant=stamp*.001;if(!instant||abs(instant-now())>2)instant=now();if(instant<readyAt)return;
  let reading=marker(instant-readyAt,level);
@@ -256,7 +271,7 @@ function update(dt){
  if(mode&&t>=.76&&prev<.76)fx('step',.47);
  fly(dt);
  if(flight&&flight.scored&&flight.age>max(flight.firstFloor+.17,flight.contactTime+.88)){
- if(results.length===(mode?25:10))finish();
+ if(!contest&&results.length===(mode?25:10))finish();
  else if(mode&&results.length%5===0){state='run';elapsed=0;lastStep=-1;$('cue').textContent='Nästa position';$('response').textContent=''}
  else prepare()
  }
@@ -279,6 +294,15 @@ function update(dt){
 function animate(){
  requestAnimationFrame(animate);
  let time=now(),dt=time-lastDraw;lastDraw=time;
+ if(contest){
+   if(!contest.session.started()||state==='result')return;
+   contestHud();
+   // Count a shot released before the buzzer, even if it is still in flight.
+   if(contest.session.elapsed()>=60000&&(state!=='shot'||flight?.scored)){
+     state='result';cancelMeter();$('shoot').disabled=true;fx('finish');
+     contest.session.finish(stats.hits);return;
+   }
+ }
  if(paused||document.hidden||state==='result')return;
  update(min(dt,.25));
  if(!quality&&state!=='run'){
@@ -316,8 +340,37 @@ document.addEventListener('visibilitychange',()=>{
 });
 addEventListener('resize',()=>{adjust();frameCamera();if(state==='ready'&&!paused)animateMeter();if(paused||state==='result')draw()});
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+let contest=null;
+function contestHud(){
+ const seconds=String(Math.max(0,60-Math.floor(contest.session.elapsed()/1000)));
+ if($('seconds').textContent!==seconds)$('seconds').textContent=seconds;
+ const best=String(Math.max(stats.hits,...contest.scores.values()));
+ if($('leader').textContent!==best)$('leader').textContent=best;
+}
+function multiplayer(){
+ window.FPTogether?.register({
+   game:'basket-legends-3d',button:$('basketTogether'),
+   tracks:locations.map(([name],i)=>({id:String(i),label:name})),selected:()=>arena,
+   start(session){
+     contest={session,arena,level,scores:new Map()};
+     level=1;
+     if(arena!==Number(session.track)){loadWorld(Number(session.track));adjust();ambience()}
+     start(0);$('pause').hidden=true;update(0);draw();
+   },
+   go(){lastDraw=now();contestHud()},
+   peer(id,v){if(contest&&Number.isInteger(v[1])&&v[1]>=0&&v[1]<=40)contest.scores.set(id,v[1])},
+   left(id){contest?.scores.delete(id)},
+   invalid(){if(contest)state='ready'},
+   stop(){
+     if(!contest)return;
+     const previous=contest;contest=null;level=previous.level;
+     if(arena!==previous.arena){loadWorld(previous.arena);adjust();ambience()}
+     showMenu();lastDraw=now()
+   }
+ })
+}
 async function boot(){
  await Promise.all([document.fonts.load('bold 64px Barlow'),artReady]);adjust();loadWorld(arena);showMenu();update(0);draw();
- $('load').hidden=true;lastDraw=now();requestAnimationFrame(animate)
+ $('load').hidden=true;multiplayer();lastDraw=now();requestAnimationFrame(animate)
 }
 boot().catch(err=>{console.error(err);$('load').querySelector('span').textContent='Kunde inte ladda planen. Prova att ladda om sidan.'});

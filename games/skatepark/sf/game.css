@@ -354,3 +354,12 @@ html.sthlm{--cover:url(stockholm.webp);--coral:#ffc93a;--gold:#ffda50}
  .skate-menu .choices button,#skateBoard{min-width:0;gap:5px;padding:10px 9px;font-size:13px}
 }
 @media(max-height:540px) and (orientation:landscape){.skate-menu{margin:3.5vh 0 8px}#skateBoard{padding:6px 11px;font-size:12px}}
+
+#skateTogether{background:#75edd1;color:#12272c;border-color:#85ffde}
+#skateTogether:hover{background:#b5ffe5}
+.actions:has(#skateTogether:not([hidden])){align-items:stretch}
+@media (max-width:780px){
+ .actions:has(#skateTogether:not([hidden])){gap:7px;max-width:94vw}
+ .actions:has(#skateTogether:not([hidden])) button{padding:5px 9px;min-width:0;font:700 clamp(13px,3.8vw,16px)/1.16 Oswald;letter-spacing:0;text-wrap:balance}
+ .actions:has(#skateTogether:not([hidden])) #start svg{display:none}
+}

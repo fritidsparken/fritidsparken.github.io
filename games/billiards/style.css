@@ -111,3 +111,17 @@ input{accent-color:#e4bd7d;cursor:pointer;width:min(24vw,260px);touch-action:non
 #panel .park{margin-top:10px}
 #unavailable{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;z-index:9;background:#071219;padding:24px;text-align:center}
 @media(max-height:550px) and (orientation:landscape){#home .park span{display:none}#home .park{width:44px;font-size:21px}}
+
+#poolTogether{background:linear-gradient(120deg,#1f5b52,#143631);color:#e0fff1;border-color:#76d3b3aa}
+nav button:is(#poolTogether,[data-a=two]){font-size:clamp(13px,min(1.47vw,2.1vh),22px);padding-inline:12px}
+@media (max-width:1070px), (max-height:570px){
+ nav button:is(#poolTogether,[data-a=two]) svg,nav button:is(#poolTogether,[data-a=two]):after{display:none}
+}
+@media (max-height:550px) and (orientation:landscape){
+ #menu .crest{display:none}
+ #menu{top:52%}
+ nav{gap:1vh}
+}
+@media (min-aspect-ratio:94/100) and (max-width:870px){
+ nav{width:93%}
+}

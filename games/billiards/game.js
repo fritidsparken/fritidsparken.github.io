@@ -20,8 +20,10 @@ let opt={aim:0,quality:0,vol:76,air:18,mute:false,level:1,game:0,stars:[],intro:
 try{Object.assign(opt,JSON.parse(localStorage.getItem('billiards-se-v1')))}catch{}
 function save(){try{localStorage.setItem('billiards-se-v1',JSON.stringify(opt))}catch{}}
 let mode='',nine=false,turn=0,teams=[0,0],opening=false,bs=[],shot=null,before=[],aim=0,power=.91,sx=0,sy=0,call=-1,hand=false,edit=false,drag=null,task=0,strokes=0,ended=false,modal='',cam=0,yaw=0,pitch=1.03,zoom=1,prep=0,thinking=0,ai=null,record=[],replaying=false,rtick=0,message='',until=0,clock=0,dirty=true,acc=0;
-const vsBot=()=>mode==='solo'&&turn===1,freeze=()=>!!modal||ended||!!shot||!!prep||replaying||vsBot();
-const names=()=>mode==='solo'?['Du','Datorn']:['Spelare 1','Spelare 2'];
+let poolRoom=null,seat,pending=false,settled,sourceReady=false,nextShot,sharedAim=0;
+const waiting=()=>poolRoom&&(turn!==seat||pending||!poolRoom.started());
+const vsBot=()=>mode==='solo'&&turn===1,freeze=()=>waiting()||!!modal||ended||!!shot||!!prep||replaying||vsBot();
+const names=()=>poolRoom?poolRoom.players.map((p,i)=>i===seat?'Du':p.avatar+' Kompis'):mode==='solo'?['Du','Datorn']:['Spelare 1','Spelare 2'];
 function tell(text,sec=2.6){message=text;until=clock+sec;dirty=true}
 let timeout=0;
 function note(t){$('notice').textContent=t;$('notice').hidden=false;clearTimeout(timeout);timeout=setTimeout(()=>$('notice').hidden=true,2500)}
@@ -86,6 +88,7 @@ function tasks(){
  dialog('tasks','Utmaningar','<p>'+opt.stars.reduce((s,n)=>s+(n||0),0)+' av 90 stjärnor</p><div class="grid">'+puzzles.map((p,i)=>btn('task'+i,(i+1)+'<small>'+'★'.repeat(opt.stars[i]||0)+'☆'.repeat(3-(opt.stars[i]||0))+'</small>')).join('')+'</div>')
 }
 function pause(){
+ if(poolRoom)return poolRoom.board();
  dialog('pause','Paus',btn('close','Fortsätt','gold')+btn('restart','Börja om')+(mode==='task'?btn('tasks','Alla utmaningar'):'')+btn('settings','Inställningar')+btn('help','Så spelar du')+btn('home','Huvudmeny')+'<a class="park" href="/?view=games">← Fritidsparken</a>')
 }
 function setPow(p){power=clamp(p,.01,1);$('power').value=Math.round(power*100);$('pct').textContent=$('power').value+' %';dirty=true}
@@ -98,7 +101,7 @@ function setCam(k,smooth=false){
  cam=k;yaw=innerHeight>innerWidth? -pi/2:0;pitch=1.03;zoom=1;dirty=true}
 function start(m){
  mode=m;close();$('home').hidden=$('utility').hidden=true;$('hud').hidden=false;$('pop').hidden=true;
- turn=0;teams=[0,0];nine=!!opt.game&&['solo','two'].includes(m);opening=['solo','two'].includes(m);
+ turn=0;teams=[0,0];nine=poolRoom?poolRoom.track==='9':!!opt.game&&['solo','two'].includes(m);opening=['solo','two'].includes(m);
  bs=m==='task'?puzzleBalls(task):rack(nine);shot=ai=drag=null;before=[];record=[];replaying=ended=edit=hand=false;thinking=prep=acc=strokes=until=0;
  for(let b of bs){
   let a=b.n*7.2;b.q=new T.Quaternion().setFromEuler(new T.Euler(-.6-.42*sin(a),.58*cos(a),a,'YXZ')).toArray()
@@ -121,16 +124,16 @@ function hud(){
   let p=names().map((n,i)=>'<div class="player '+(turn===i?'on':'')+'">'+n+(nine?'':teams[i]?'<div class="row">'+goals(bs,false,teams[i]).map(b=>mini(b.n)).join('')+'</div>':'')+'</div>');
   txt=p[0]+'<b>'+(nine?'9-ball':'8-ball')+'</b>'+p[1]+(nine&&goals(bs,true)[0]?mini(goals(bs,true)[0].n):'')
  }
- if(record.length&&!shot)tools+=tool('replay','Repris');
+ if(!poolRoom&&record.length&&!shot)tools+=tool('replay','Repris');
  $('tools').innerHTML=tools;$('score').innerHTML=txt;
- $('controls').hidden=!!shot||vsBot()||replaying||edit||ended||!!prep;
+ $('controls').hidden=!!waiting()||!!shot||vsBot()||replaying||edit||ended||!!prep;
  $('tools').hidden=!!shot||replaying||ended||!!prep||vsBot();
  $('endReplay').hidden=!replaying;dirty=true;status()
 }
 function tool(k,t){return '<button data-a="'+k+'" title="'+t+'">'+icon(k)+'</button>'}
 function status(){
  let p=puzzles[task],goal={combo:'Sänk klot '+(p[1].length/2-1)+' via klot 1',bank:'Sänk färgklotet via en vall',zone:'Sänk klotet och stanna med vitt i ringen'}[p[3]];
- let s=replaying?'Repris · slowmotion':shot||prep?'':clock<until?message:vsBot()?'Datorn siktar …':edit?'Dra klot för att flytta • Tryck för att ta bort':onBlack()&&call<0?'Välj ficka för åttan':hand?'Boll i hand · dra vitt till önskad plats':mode==='task'?goal||'Sänk alla färgklot':opening?'Sikta och stöt för att spränga':mode==='practice'&&!strokes?'Tryck på pennan för att placera klot':'';
+ let s=replaying?'Repris · slowmotion':shot||prep?'':clock<until?message:waiting()?(seat===turn?'Väntar på bordet…':'Din kompis siktar…'):vsBot()?'Datorn siktar …':edit?'Dra klot för att flytta • Tryck för att ta bort':onBlack()&&call<0?'Välj ficka för åttan':hand?'Boll i hand · dra vitt till önskad plats':mode==='task'?goal||'Sänk alla färgklot':opening?'Sikta och stöt för att spränga':mode==='practice'&&!strokes?'Tryck på pennan för att placera klot':poolRoom?'Din tur':'';
  if(s!==$('status').textContent)$('status').textContent=s
 }
 function finish(title,reason){
@@ -139,6 +142,14 @@ function finish(title,reason){
 function hit(){
  if(freeze()||!mode||edit)return;
  if(onBlack()&&call<0)return note('Tryck på en ficka för åttan');
+ if(poolRoom){
+  const previous=poolRoom,sequence=strokes;
+  pending=true;hud();poolRoom.act([strokes,aim%(2*pi),power,sx,sy,call,bs[0].x,bs[0].y]);
+  setTimeout(()=>{
+   if(previous===poolRoom&&sequence===strokes&&pending&&!shot&&!prep){pending=false;hud()}
+  },2500);
+  return
+ }
  prepare()
 }
 function prepare(){prep=.19;hand=false;$('pop').hidden=true;hud()}
@@ -150,6 +161,9 @@ function launch(){
 function resolve(){
  if(rolling)rolling.gain.setTargetAtTime(0,ac.currentTime,.055);
  let g=shot;shot=null;sx=sy=0;spinDot();setPow(.38);
+ if(poolRoom){
+  sourceReady=true;pending=true;syncTable();return
+ }
  let c=bs[0],scratch=c.p>=0;
  if(scratch)place(bs,c,-X/2,0);
  if(mode==='task'){
@@ -258,7 +272,7 @@ function action(a){
   if(!bs.includes(b))bs.push(b);place(bs,b,0,0);$('pop').hidden=true;before=[];record=[];dirty=true
  }
 }
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(b){soundInit();action(b.dataset.a)}});
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(b){soundInit();if(b.dataset.a)action(b.dataset.a)}});
 document.addEventListener('input',e=>{
  let k=e.target.dataset.key;if(k){opt[k]=+e.target.value;if(k==='quality')dynamicScale=1;save();mix();if(k==='quality')resize(opt.quality);dirty=true}
  if(e.target.id==='power')setPow(e.target.value/100)
@@ -413,6 +427,7 @@ canvas.onpointerup=e=>{
 canvas.onpointercancel=e=>{pointers.delete(e.pointerId);drag=null};
 canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*exp(-e.deltaY*.001),.8,2.4);dirty=true};
 document.onkeydown=e=>{
+ if(e.target.id==='fp-together')return;
  if(intro){stopIntro();return}
  if(e.key==='Escape'){
   if(modal&&!ended)action('close');else if(mode&&!modal)action('pause');return
@@ -425,6 +440,10 @@ document.onkeydown=e=>{
 };
 function tick(dt){
  clock+=dt;status();
+ if(poolRoom&&!freeze()&&clock-sharedAim>=.08){
+  sharedAim=clock;
+  poolRoom.send([power,aim%(2*pi),sx,sy,call,bs[0].x,bs[0].y,strokes])
+ }
  if(replaying){
   rtick+=dt*30;if(rtick>=record.length){endReplay();return}
   let frame=record[Math.floor(rtick)],b=frame[0],t=rtick/record.length;
@@ -511,7 +530,7 @@ function loop(ms){
  }
  if(!mode){
   if(intro){movie(dt);return}
-  if(!modal&&opt.intro&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&(homeTime+=dt)>12){playIntro();return}
+  if(!modal&&!document.getElementById('fp-together')?.shadowRoot?.querySelector('dialog[open]')&&opt.intro&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&(homeTime+=dt)>12){playIntro();return}
   if(dirty||(!modal&&ms-lastTitle>42)){lastTitle=ms;titleScene(ms/1000);dirty=false}
  }else if(!modal||dirty){tick(modal?0:dt);if(modal)dirty=false}
 }
@@ -519,3 +538,65 @@ window.onresize=()=>{resize(opt.quality);if(cam!==3)yaw=innerHeight>innerWidth?-
 canvas.addEventListener('webglcontextrestored',()=>{dirty=true});
 document.addEventListener('visibilitychange',()=>{if(ac){if(document.hidden)ac.suspend();else ac.resume()}prev=performance.now()});
 mix();resize(opt.quality);requestAnimationFrame(loop);window.billiardsReady=true;
+
+// Room shots are authorised by the referee. Render the stroke with the
+// existing fixed-step simulation, then snap to the referee's settled table.
+function syncTable(){
+ if(!settled||!sourceReady)return;
+ const [tag,n,who,t0,t1,foul,winner,...balls]=settled;
+ settled=null;sourceReady=false;pending=false;turn=who;teams=[t0,t1];hand=!!foul;
+ strokes=n;call=-1;opening=n===0;shot=null;prep=0;sx=sy=0;
+ for(let i=0;i<bs.length;i++){
+  const [x,y,p]=balls.slice(i*3,i*3+3);
+  bs[i]={...make(bs[i].n,x,y),q:bs[i].q,p,fall:p>=0?.3:0}
+ }
+ if(winner>=0){ended=true;tell(winner===seat?'Du vann!':'Din kompis vann!')}
+ else if(tag===2){
+  if(nine){
+   const target=goals(bs,true)[0];if(target)aim=atan2(target.y-bs[0].y,target.x-bs[0].x)
+  }
+  tell((turn===seat?'Din tur':'Din kompis tur')+(hand?' · Boll i hand':teams[turn]===1?' · Hel':teams[turn]===2?' · Halv':''),2.6)
+ }
+ spinDot();hud();
+ if(nextShot){const v=nextShot;nextShot=null;onlineStroke(v)}
+}
+function onlineStroke(v){
+ if(!poolRoom)return;
+ if(v[0]===1){
+  // Catch up if a backgrounded tab still animates a previous shot.
+  if((shot||prep)&&settled){sourceReady=true;syncTable()}
+  if(shot||prep){nextShot=v;return}
+  const [,n,a,p,x,y,c,bx,by]=v;
+  if(n!==strokes)return;
+  drag=null;pointers.clear();aim=a;setPow(p);sx=x;sy=y;call=c;bs[0].x=bx;bs[0].y=by;
+  pending=true;prepare();return
+ }
+ if(v[0]===3){
+  nextShot=null;sourceReady=true;
+  if(rolling)rolling.gain.setTargetAtTime(0,ac.currentTime,.055)
+ }
+ settled=v;syncTable()
+}
+window.FPTogether?.register({
+ game:'billiards',button:$('poolTogether'),tracks:[{id:'8',label:'8-ball'},{id:'9',label:'9-ball'}],
+ selected:()=>opt.game?'9':'8',
+ start(s){
+  if(intro)stopIntro();
+  document.querySelector('#hud [data-a="pause"]').title='Visa spelrummet';
+  poolRoom=s;seat=s.players.findIndex(p=>p.id===s.id);
+  pending=sourceReady=false;settled=nextShot=null;start('two')
+ },
+ go(){hud()},act:onlineStroke,
+ peer(id,v){
+  if(!poolRoom||turn===seat||v.length!==8||shot||prep||ended||v[7]!==strokes)return;
+  if(v[0]<.01||abs(v[1])>7||hypot(v[2],v[3])>1.00001||abs(v[5])>1.35||abs(v[6])>.73)return;
+  aim=v[1];setPow(v[0]);sx=v[2];sy=v[3];call=v[4];
+  if(hand){bs[0].x=v[5];bs[0].y=v[6]}
+ },
+ stop(){
+  document.querySelector('#hud [data-a="pause"]').title='Paus';
+  poolRoom=null;prep=0;drag=null;pointers.clear();$('pop').hidden=true;
+  if(rolling)rolling.gain.setTargetAtTime(0,ac.currentTime,.055);
+  action('home')
+ }
+});

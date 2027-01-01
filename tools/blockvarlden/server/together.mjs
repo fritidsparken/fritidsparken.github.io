@@ -3,6 +3,14 @@
 // Close inactive clients, abandoned lobbies and long-running rooms explicitly.
 import {games,colors,avatars,names,titles,phrases,codePattern} from '../../../games/shared/together-settings.mjs';
 import '../../../games/empire-swing/physics.js';
+import {duel as four} from '../../../games/4-i-rad/duel.mjs';
+import {duel as pool} from '../../../games/billiards/duel.mjs';
+import {duel as pingis} from '../../../games/pingis/duel.mjs';
+import {turns as bowling,left as bowlerLeft} from '../../../games/crazy-bowling/turns.mjs';
+import {turns as penalty} from '../../../games/strafflaggaren/turns.mjs';
+import {renovate,store,construction} from './cooperation.mjs';
+const actions={'4-i-rad':four,billiards:pool,pingis,'crazy-bowling':bowling,strafflaggaren:penalty,
+  hemlyckan:renovate,'min-matbutik':store,'construction-legends':construction};
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const uid=()=>crypto.randomUUID();
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
@@ -21,7 +29,7 @@ const waitForReturn=30000;
 const wash='hogtryckstvatten',swing='empire-swing';
 export class Match {
   constructor(game,code){
-    this.game=game;this.code=code;this.rules=games[game];this.players=[];
+    this.game=game;this.code=code;this.shared=null;this.rules=games[game];this.players=[];
     this.phase='lobby';this.pending=0;this.round=0;this.history=[];this.lock=false;
     this.born=this.changed=Date.now();
   }
@@ -63,6 +71,7 @@ export class Match {
     send(ws,{t:'welcome',id:p.id,token:p.token,code:this.code});
     this.state();
     if(m.token&&this.phase==='play'){
+      actions[this.game]?.(this,p,null);
       if(this.game===wash){
         for(const h of this.history)if(h.id!==p.id&&h.at>Date.now()-65000)send(ws,h);
       }else for(const other of this.players)if(other!==p&&other.pose)send(ws,{t:'pose',id:other.id,v:other.pose});
@@ -70,7 +79,7 @@ export class Match {
     this.advance();return p;
   }
   lobby(){
-    this.phase='lobby';this.at=null;this.history=[];this.teamTime=null;this.changed=Date.now();
+    this.phase='lobby';this.at=null;this.shared=null;this.history=[];this.teamTime=null;this.changed=Date.now();
     for(const p of this.players)Object.assign(p,{ready:p.id===this.host,loaded:false,score:null,tries:0,pose:null});
   }
   remove(p,reason){
@@ -83,8 +92,9 @@ export class Match {
       const host=this.players.find(x=>x.ws)||this.players[0];
       this.host=host.id;host.ready=true;
     }
-    if(this.players.length===1&&['prepare','play'].includes(this.phase)){
-      this.lobby();this.broadcast({t:'notice',reason:'alone'});
+    if(this.game==='crazy-bowling'&&this.phase==='play'&&this.players.length>=2)bowlerLeft(this,p);
+    if((this.players.length===1||this.phase==='prepare')&&['prepare','play'].includes(this.phase)){
+      this.lobby();if(this.players.length===1)this.broadcast({t:'notice',reason:'alone'});
     }
     this.state();this.advance();
   }
@@ -96,7 +106,9 @@ export class Match {
     if(!this.players.length)return;
     if(this.phase==='prepare'&&this.players.every(p=>p.loaded&&p.ws)){
       this.at=Date.now()+3500;this.phase='play';this.state();
+      if(this.game==='crazy-bowling')bowling(this,this.players[0],null);
     }else if(this.phase==='play'&&(this.teamTime||this.players.every(p=>p.score!==null&&(this.game!==swing||p.tries===3)))){
+      if(this.game==='rymdaventyret')this.teamTime=Math.max(1,Date.now()-this.at);
       this.phase='results';this.history=[];this.changed=Date.now();this.state();
     }
   }
@@ -132,6 +144,11 @@ export class Match {
       if(!p.loaded){p.loaded=true;this.state();this.advance()}return;
     }
     if(this.phase!=='play'||now<this.at||p.tries>=(this.game===swing?3:1))return;
+    if(m.t==='act'){
+      if(!Array.isArray(m.v)||m.v.length<1||m.v.length>96||!m.v.every(n=>Number.isFinite(n)&&Math.abs(n)<=1e7))return;
+      actions[this.game]?.(this,p,m.v);
+      return;
+    }
     if(m.t==='pose'){
       const v=m.v;
       if(!Array.isArray(v)||v.length<1||v.length>16||!v.every(n=>Number.isFinite(n)&&Math.abs(n)<=1e7))return;
@@ -149,7 +166,7 @@ export class Match {
       }
       this.broadcast(packet,p);return;
     }
-    if(m.t!=='finish'||m.attempt!==p.tries+1)return;
+    if(m.t!=='finish'||m.attempt!==p.tries+1||actions[this.game]||this.track==='free'||this.track==='park')return;
     if(this.game===swing){
       if(!integer(m.value,0,11080)||typeof m.proof!=='string'||m.proof.length>400000||now-(p.checked||0)<700)return send(ws,{t:'invalid'});
       p.checked=now;
@@ -159,6 +176,12 @@ export class Match {
     }else if(this.game===wash){
       if(!p.pose||p.pose[0]<90)return send(ws,{t:'invalid'});
       this.teamTime=Math.max(1,now-this.at);p.score=this.teamTime;
+    }else if(this.rules.points){
+      if(!integer(m.value,0,this.rules.points)||(this.game==='basket-legends-3d'&&now-this.at<59600))return send(ws,{t:'invalid'});
+      p.score=m.value;
+    }else if(this.game==='rymdaventyret'){
+      if(m.value!==1)return send(ws,{t:'invalid'});
+      p.score=1;
     }else if(this.game==='minigolf'){
       if(!integer(m.value,3,2997))return send(ws,{t:'invalid'});
       p.score=m.value;
@@ -177,7 +200,7 @@ export class Match {
       if(p.ws&&now-p.seen>40000){const ws=p.ws;this.disconnect(p,ws);close(ws,'timeout')}
       if(!p.ws&&now-p.seen>waitForReturn)this.remove(p);
     }
-    if(this.phase==='play'&&now-this.at>900000){
+    if(this.phase==='play'&&now-this.at>(this.rules.team||this.track==='park'?2700000:900000)){
       this.phase='results';this.history=[];this.changed=now;this.state();
     }
   }
@@ -203,7 +226,7 @@ export class TogetherRoom {
     ws.addEventListener('close',drop);ws.addEventListener('error',drop);
     ws.addEventListener('message',e=>{
       if(done)return;
-      if(typeof e.data!=='string'||e.data.length>(p&&game===swing?401024:1024)){close(ws,'invalid');return}
+      if(typeof e.data!=='string'||e.data.length>(p&&game===swing?401024:p&&actions[game]?3072:1024)){close(ws,'invalid');return}
       let m;try{m=JSON.parse(e.data)}catch{close(ws,'invalid');return}
       if(!p){
         if(!m||typeof m!=='object')return reject(ws,'invalid');

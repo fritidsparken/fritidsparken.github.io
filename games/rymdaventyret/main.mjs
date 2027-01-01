@@ -87,6 +87,7 @@ function toast(text) {
   toastTime = 4;
 }
 function save() {
+  if(crew)return;
   if (!started) return;
   const safe = surface
     ? arrival(
@@ -126,6 +127,7 @@ async function boot() {
     });
     renderer.setPaint(state.paint, state.model, state.wings);
     ready = true;
+    openFlights();
     $("play").disabled = false;
     $("free").disabled = false;
     $("load-progress").value = 100;
@@ -469,7 +471,7 @@ function showPanel(type) {
     html = "";
   if (type === "pause") {
     title = "En paus bland stjärnorna";
-    html = `<div class="stack"><button data-action="resume" class="primary">Fortsätt resan</button>${surface ? '<button data-action="takeoff">Starta raketen ↑</button>' : ''}<button data-panel="map">Rymdkarta</button><button data-panel="missions">Uppdrag</button><button data-panel="facts">Om planeten</button><button data-panel="garage">Raketgarage</button><button data-panel="settings">Inställningar</button><button data-action="savehome">Spara och gå till startskärmen</button><button data-panel="newgame">Nytt spel</button></div>`;
+    html = `<div class="stack"><button data-action="resume" class="primary">Fortsätt resan</button>${surface ? '<button data-action="takeoff">Starta raketen ↑</button>' : ''}<button data-panel="map">Rymdkarta</button><button data-panel="missions">Uppdrag</button><button data-panel="facts">Om planeten</button><button data-panel="garage">Raketgarage</button><button data-panel="settings">Inställningar</button><button data-action="savehome">${crew?'Lämna rummet':'Spara och gå till startskärmen'}</button>${crew?'':'<button data-panel="newgame">Nytt spel</button>'}</div>`;
   }
   if (type === "missions") {
     title = "Dina expeditioner";
@@ -676,6 +678,7 @@ function handleClick(e) {
     interact();
   }
   if (a === "savehome") {
+    if(crew)return crew.leave();
     save();
     closePanel();
     started = false;
@@ -1096,6 +1099,7 @@ function frame(ms) {
         if (goalType === "land" && mission()?.world === surface.id) stepDone();
         updateGoal();
         save();
+        if(crew?.track===surface.id)crew.finish(1);
         toast("Landat! Tryck E eller Kör månbil för att utforska.");
       }
     } else if (surface) {
@@ -1244,6 +1248,7 @@ function frame(ms) {
       save();
     }
   }
+  if(crew)groupFlight(elapsed);
   renderer.update(
     paused || cameraMode === 4 ? 0 : dt,
     ship,
@@ -1282,4 +1287,77 @@ function frame(ms) {
     fpsTime = 0;
   }
 }
+// Each pilot flies the real ship. Low-detail copies use the same local origin
+// as the planets, so floating-origin camera shifts cannot move teammates.
+let crew=null,ownFlight,lastPacket=0;
+const fleet=new Map();
+function removePilot(id){
+  const unit=fleet.get(id);
+  if(!unit)return;
+  unit.model.removeFromParent();
+  unit.model.traverse(o=>{if(o.isMesh)o.material.dispose()});
+  fleet.delete(id);
+}
+function remotePilot(id,v){
+  if(!crew||v.length!==8)return;
+  const pilot=crew.players.find(p=>p.id===id);
+  if(!pilot)return;
+  let unit=fleet.get(id);
+  if(!unit){
+    const model=renderer.assets.rocketLow.clone(true);
+    model.traverse(o=>{
+      if(!o.isMesh)return;
+      o.material=o.material.clone();
+      if(/red|accent|crimson/i.test(o.material.name))o.material.color.set(pilot.color);
+    });
+    model.position.set(v[1],v[2],v[3]);
+    renderer.scene.add(model);unit={model};fleet.set(id,unit);
+    toast(pilot.name+' är med i din grupp.');
+  }
+  unit.v=v;
+}
+function groupFlight(dt){
+  const location=surface?WORLDS.indexOf(surface)+1:0;
+  if(crew.started()&&crew.elapsed()>=lastPacket){
+    lastPacket=crew.elapsed()+72;
+    crew.send([surface?1:0,ship.position.x,ship.position.y,ship.position.z,ship.pitch,ship.yaw,location,Number(rover)]);
+  }
+  for(const [id,{model,v}] of fleet){
+    const slot=crew.players.findIndex(p=>p.id===id)-crew.players.findIndex(p=>p.id===crew.id);
+    const target=surface?new T.Vector3(slot*12,renderer.landingHeight,0):
+      new T.Vector3(v[1]-ship.position.x,v[2]-ship.position.y,v[3]-ship.position.z);
+    model.visible=location===v[6]&&target.lengthSq()>24;
+    if(model.position.distanceToSquared(target)>2500)model.position.copy(target);
+    else model.position.lerp(target,1-Math.exp(-dt*12));
+    model.rotation.set(surface?0:v[4],surface?0:v[5],0,'YXZ');
+    model.traverse(o=>{if(o.name==='LandingGear')o.visible=!!surface});
+  }
+}
+function openFlights(){
+  window.FPTogether?.register({
+    button:$('spaceTogether'),game:'rymdaventyret',
+    tracks:['moon','mars','mercury','europa','enceladus'].map(id=>({id,label:WORLDS.find(b=>b.id===id).name})).concat({id:'free',label:'Fri flygning'}),
+    start(session){
+      ownFlight={state,hasSave};crew=session;lastPacket=0;
+      state=freshState();state.settings=ownFlight.state.settings;hasSave=false;
+      start('free');
+      jump(crew.track==='free'?'earth':crew.track);
+      ship.position.x+=14*(crew.players.findIndex(p=>p.id===crew.id)-(crew.players.length-1)/2);
+      paused=true;
+    },
+    go(){paused=false;toast(crew.track==='free'?'Utforska tillsammans. Välj värld på kartan.':'Landa tillsammans på '+body().name+'. Tryck på Landa.')},
+    peer:remotePilot,left:removePilot,
+    stop(){
+      for(const id of fleet.keys())removePilot(id);
+      if(!crew)return;
+      closePanel();resetInput();started=false;crew=null;
+      state=ownFlight.state;hasSave=ownFlight.hasSave;surface=null;rover=false;transition=0;auto=false;
+      $('hud').hidden=true;$('home').hidden=false;$('continue').hidden=!hasSave;
+      document.body.classList.remove('photo-mode');
+      ship={position:arrival(PLANETS[5]),yaw:0,pitch:0,speed:0};
+      renderer.clearSurface();renderer.setGoal(null,'');renderer.setPaint(state.paint,state.model,state.wings);
+    }
+  });
+}
+
 boot();

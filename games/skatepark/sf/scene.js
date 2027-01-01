@@ -1,7 +1,7 @@
 import {V,group,PI,textures,shadow} from './mesh.js?v=sto1';
 import {skater} from './rider.js?v=sto1';
-import {buildCity} from './city.js?v=sto1';
-import {nyc,sthlm,hasRoof,END,FINISH,ease,clamp,center,slope,height,turn,ground,traffic,vehicle,rampY,rng} from './course.js?v=sto1';
+import {buildCity} from './city.js?v=room2';
+import {nyc,sthlm,hasRoof,END,FINISH,ease,clamp,center,slope,height,turn,ground,traffic,vehicle,rampY,rng} from './course.js?v=room2';
 const T=window.THREE;
 function celebration(scene){
  const geo=new T.PlaneGeometry(.069,.129),rand=rng(317);
@@ -175,5 +175,50 @@ export async function build(canvas,progress){
      }
    }
  }
- progress(90);return {draw,resize}
+
+ const opponents=[];
+ function showRiders(peers,run,dt){
+   for(const o of opponents)o.root.visible=false;
+   let used=0;
+   const visible=[];
+   for(const peer of peers){
+     if(!peer.to)continue;
+     const a=1-Math.exp(-dt*21),p=peer.now;
+     for(const k of ['x','y','s','lean','vx'])p[k]+=(peer.to[k]-p[k])*a;
+     if(p.s<run.s-2||p.s>run.s+95||Math.hypot(run.s-p.s,run.x-p.x)<1.02)continue;
+     visible.push(peer);
+   }
+   visible.sort((a,b)=>Math.abs(a.now.s-run.s)-Math.abs(b.now.s-run.s));
+   for(const peer of visible){
+     const p=peer.now;
+     // Keep the closest riders fully animated. The score sheet includes everyone.
+     if(used===3)break;
+     if(!opponents[used]){
+       const root=group(scene),model=skater(root,t,!!(used%2));
+       const tag=new T.Mesh(new T.OctahedronGeometry(.145),new T.MeshBasicMaterial());
+       tag.position.y=2.14;root.add(tag);
+       root.traverse(o=>{o.castShadow=false});
+       opponents.push({root,model,tag});
+     }
+     const {root,model,tag}=opponents[used++];
+     root.visible=true;
+     tag.material.color.set(peer.color);
+     root.position.set(center(p.s)+p.x,p.y,-p.s);
+     root.rotation.set(p.air?0:Math.atan(slope(p.s)),-Math.atan(turn(p.s)+p.vx/Math.max(1,p.v)),0,'YXZ');
+     model.update(p);
+   }
+ }
+ function dispose(){
+   const resources=new Set(Object.values(t));
+   scene.traverse(o=>{
+     if(o.geometry)resources.add(o.geometry);
+     for(const m of [o.material].flat())if(m){
+       resources.add(m);
+       for(const entry of Object.values(m))if(entry?.isTexture)resources.add(entry);
+     }
+   });
+   for(const r of resources)r?.dispose?.();
+   sun.shadow.dispose();renderer.dispose();
+ }
+ progress(90);return {draw,resize,dispose,showRiders}
 }

@@ -8,7 +8,8 @@
     />
     <meta name="theme-color" content="#111c2b" />
     <title>Kart Racing – gratis racingspel | Fritidsparken</title>
-    <link rel="stylesheet" href="kart.css?v=hall1" />
+    <link rel="stylesheet" href="kart.css?v=room2" />
+    <script defer src="../shared/together.js?v=2"></script>
     <script defer src="/js/rekord.js?v=hall1"></script>
   <link rel="stylesheet" href="../shared/control-gestures.css"><script defer src="../shared/control-gestures.js"></script><meta name="description" content="Spela Kart Racing gratis på Fritidsparken. Kör gokart på spännande banor i ett fartfyllt racingspel för barn.">
 <link rel="canonical" href="https://fritidsparken.se/games/kart-racing/">
@@ -69,7 +70,10 @@
               </select></label
             >
           </div>
-          <button class="primary" id="go">Till startlinjen →</button>
+          <div class="gridActions">
+            <button class="primary" id="go">Till startlinjen →</button>
+            <button class="primary" id="kartTogether" type="button" aria-haspopup="dialog" hidden>Spela tillsammans</button>
+          </div>
         </section>
         <section id="garageTab" hidden>
           <div class="fieldrow">
@@ -135,6 +139,6 @@
       <div id="actions"></div>
     </dialog>
     <script src="../../js/vendor/three.min.js"></script>
-    <script type="module" src="main.js?v=scen-20270101-1"></script>
+    <script type="module" src="main.js?v=room2"></script>
   <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script></body>
 </html>

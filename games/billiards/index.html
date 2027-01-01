@@ -8,7 +8,7 @@
 <link rel="icon" href="icon.webp">
 <script defer src="../../js/activity-ranking.js?v=billiards-1"></script>
 <script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=duel2">
 </head>
 <body>
 <canvas id="view" aria-label="Biljardbord i 3D"></canvas>
@@ -22,7 +22,8 @@
 <div class="rule"></div>
 <nav>
 <button class="gold" data-a="solo" data-i="play">Spela</button>
-<button data-a="two" data-i="users">Två spelare</button>
+<button id="poolTogether" data-i="users" aria-haspopup="dialog" hidden>Spela tillsammans</button>
+<button data-a="two" data-i="users">Två på samma skärm</button>
 <button data-a="practice" data-i="aim">Träning</button>
 <button data-a="tasks" data-i="cup">Utmaningar</button>
 </nav>
@@ -55,6 +56,7 @@ document.getElementById('view').addEventListener('webglcontextcreationerror',fun
 <script src="physics.js"></script>
 <script src="render.js?v=scen-20270101-1"></script>
 <script src="rules.js"></script>
-<script src="game.js?v=scen-20270101-2"></script>
+<script src="/games/shared/together.js?v=2"></script>
+<script src="game.js?v=duel2"></script>
 <script>if(window.billiardsReady)document.getElementById('unavailable').hidden=true;</script>
 </body></html>

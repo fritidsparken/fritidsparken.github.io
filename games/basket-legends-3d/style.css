@@ -153,3 +153,30 @@ p{font-size:14px;line-height:1.5;color:#d3ddef}
 @media(orientation:portrait) and (max-height:700px){
  .mode{height:56px}.pick{height:48px}h1{font-size:8vh}main{gap:7px}
 }
+
+#basketTogether{background:linear-gradient(115deg,#89f4dd,#48dcc9);color:#082633;border-color:#afffee}
+#menu:has(#basketTogether:not([hidden])) .pick{margin-top:0}
+#seconds{color:#8bf9dd;font-variant-numeric:tabular-nums}
+@media (orientation:landscape) and (max-height:800px){
+ #menu main{gap:1vh}
+ #menu h1{font-size:10vh}
+ #menu .mode{height:10.4vh}
+}
+@media (orientation:landscape) and (max-height:610px){
+ #menu h1{font-size:8vh}#menu h1 br{display:none}#menu h1 em{margin-left:.15em}
+ #menu .mode{height:12vh}#menu .mode small{font-size:clamp(8px,2.4vh,11px)}
+ #menu .pick{height:10.5vh}
+}
+@media (orientation:landscape) and (max-height:355px){
+ #menu .mode small,#menu .pick small{display:none}
+}
+@media (orientation:portrait) and (max-height:635px){
+ #menu h1{font-size:7.6vh}
+ #menu .mode{height:9vh}
+ #menu .mode small{font-size:10px}
+ #menu .pick,#difficulty{height:8vh}
+}
+@media (orientation:portrait) and (max-height:530px){
+ #menu h1 br,#menu .mode small,#menu .pick small{display:none}
+ #menu h1 em{margin-left:.15em}
+}

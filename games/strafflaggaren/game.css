@@ -99,3 +99,6 @@ footer small{letter-spacing:1px}
 @media(max-width:850px){.lobby .panel{background:#081528eb;width:min(408px,100%);padding:17px}.lobby .grid button{font-size:12px;padding:9px}.lobby .grid small{font-size:10px}.panel select{font-size:12px}#overlay.lobby{background:#050e1938}header button{font-size:10px;padding:6px}.score{gap:4px}footer{justify-content:space-evenly}}
 @media(max-height:520px){footer>div{padding:4px 12px}footer small{display:none}footer h2{margin:0 6px 0 0;font-size:12px}footer p{display:inline}#badge{display:none}#feedback{top:17%}.lobby .grid small,.lobby .lead{display:none}}
 @media(max-width:399px){.score small{font-size:6.5px}.score{padding:5px}.lobby .grid button{font-size:11px}}
+
+#penaltyTogether{background:linear-gradient(115deg,#89f4dd,#48dcc9);color:#082633;border-color:#afffee;font-weight:900;font-size:14px;padding:12px}
+#penaltyTogether:hover{filter:brightness(1.1)}

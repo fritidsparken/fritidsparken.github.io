@@ -121,3 +121,15 @@ h2{font-size:42px;line-height:1.05;margin:19px 0}
 
 /* Preserve the crowd and rafters' aspect ratio on narrow screens. */
 @media(max-aspect-ratio:1/1){#court{background-size:100% 100%,cover}}
+
+.duo{display:flex;gap:8px;align-items:stretch}
+.duo button{min-width:0;flex:1;padding:3px 8px;line-height:1.13}
+.duo #pingTogether{color:#e8fffe;background:linear-gradient(115deg,#075974,#114658);border-color:#6bf7ff8f;font-size:16px}
+@media (max-width:760px),(max-height:560px){
+ .duo #pingTogether,.duo #play{font-size:14px;min-height:42px}
+ .duo svg{display:none}
+}
+@media (max-height:352px) and (orientation:landscape){
+ #intro,.content .eyebrow{display:none}
+ #menu h1{font-size:9vh}
+}

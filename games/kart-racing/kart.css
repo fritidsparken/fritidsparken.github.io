@@ -1049,3 +1049,9 @@ body:has(#fp-game-menu-back) .top {
     animation: none;
   }
 }
+
+.gridActions {display:flex;gap:7px;container-type:inline-size}
+.gridActions .primary {flex:1;min-width:0;padding:6px;line-height:1.16;font-size:clamp(12px,4.2cqw,16px);text-wrap:balance}
+#kartTogether {background:linear-gradient(112deg,#92f9df,#46d9cd)}
+#kartTogether:hover {background:#bcffed}
+@media(max-width:560px) and (max-height:650px){.garage{margin-top:calc(30dvh - 89px)}}

@@ -92,3 +92,5 @@ function plan(bs,nine,team,opening,level){
  if(best<0&&level>0)for(let i=0;i<level*12;i++)check({a:i*pi/(6*level),p:.49,sx:0,sy:0,rank:-3,call:0});
  return {...choice,a:choice.a+(Math.random()-.5)*[.105,.043,.018,.004][level],p:choice.p*(1+(Math.random()-.5)*[.27,.14,.06,.02][level])}
 }
+
+if(typeof window==='undefined')globalThis.billiardsSim.ruling=ruling;

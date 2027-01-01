@@ -5,7 +5,7 @@
 <meta name="description" content="Spela pingis gratis i 3D. Styr racket med fingret, musen eller piltangenterna. Träna returer eller utmana datorn i en match till 11.">
 <link rel="canonical" href="https://fritidsparken.se/games/pingis/"><meta name="theme-color" content="#04101f">
 <meta property="og:image" content="https://fritidsparken.se/games/pingis/hero.png">
-<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css?v=scen-20270101-1">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css?v=duel2">
 <script defer src="/js/rekord.js?v=hall1"></script>
 </head><body>
 <div id="court"></div>
@@ -21,7 +21,7 @@
 <h1><span>Pingis</span><em>Legends</em></h1>
 <div class="setup">
 <div class="row"><label>Nivå</label><div id="levels"><button aria-pressed="true">Lätt</button><button aria-pressed="false">Medel</button><button aria-pressed="false">Proffs</button></div></div>
-<button class="main" id="play" disabled><svg viewBox="0 0 24 24"><path d="M5 3v18l15-9z" fill="currentColor"/></svg><span>Laddar arenan…</span></button>
+<div class="duo"><button class="main" id="play" disabled><svg viewBox="0 0 24 24"><path d="M5 3v18l15-9z" fill="currentColor"/></svg><span>Laddar arenan…</span></button><button id="pingTogether" aria-haspopup="dialog" hidden>Spela tillsammans</button></div>
 <button id="train" disabled>Träna <span id="record">Rekord 0 returer</span></button>
 <button id="practiceList" aria-haspopup="dialog">Topplista <span>Returer i rad</span></button>
 <p id="intro">Följ bollen. Svep åt sidan vid träffen för att skruva.</p></div>
@@ -33,6 +33,6 @@
 <div id="power" hidden>SMASH</div></div>
 <div id="overlay" hidden><section role="dialog" aria-modal="true" aria-labelledby="heading"><div class="eyebrow"><i></i> PINGIS LEGENDS</div><h2 id="heading"></h2>
 <div id="detail"></div><button id="resume" class="main">Fortsätt</button><button id="pauseRecord" aria-haspopup="dialog" hidden></button><button id="quit">Till menyn</button></section></div>
-<script src="../../js/vendor/three.min.js"></script><script src="rally.js?v=skruv-20261225-1"></script><script src="arena.js?v=scen-20270101-1"></script><script src="contacts.js?v=skruv-20261225-1"></script><script src="play.js?v=scen-20270101-1"></script>
+<script src="../../js/vendor/three.min.js"></script><script src="rally.js?v=duel2"></script><script src="arena.js?v=scen-20270101-1"></script><script src="contacts.js?v=skruv-20261225-1"></script><script src="/games/shared/together.js?v=2"></script><script src="play.js?v=duel2"></script>
 <script defer src="../../js/activity-ranking.js?v=pingis-1"></script>
 </body></html>

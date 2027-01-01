@@ -72,7 +72,7 @@ export class Race {
   target(r) {
     // Prefer a kart up the road. When leading, aim back at the closest pursuer.
     const n = this.path.length;
-    const active = this.racers.filter((o) => o !== r && !o.done);
+    const active = this.racers.filter((o) => o !== r && !o.done && !o.left);
     const same = active.filter((o) => o.alt === r.alt);
     const pool = same.length ? same : active;
     const gap = (o) => mod(o.d - r.d + n / 2, n) - n / 2;
@@ -80,10 +80,10 @@ export class Race {
     const options = ahead.length ? ahead : pool;
     return options.sort((a, b) => Math.abs(gap(a)) - Math.abs(gap(b)))[0];
   }
-  fire(r) {
+  fire(r, target) {
     if (!r.item || r.done) return false;
     const item = r.item,
-      foe = arsenal[item].throw ? this.target(r) : null;
+      foe = arsenal[item].throw ? (target ?? this.target(r)) : null;
     r.item = null;
     if (foe) {
       const n = this.path.length,
@@ -110,6 +110,7 @@ export class Race {
         elapsed: 0,
         duration,
       });
+      if (!r.id) this.throwItem?.(item, foe);
       if (!r.id) this.tell(item + (gap < 0 ? " bakåt!" : " iväg!"), item, 0.94);
     } else {
       switch (item) {
@@ -202,7 +203,7 @@ export class Race {
         blocked
           ? "Skölden stoppade kastet!"
           : "Träff!  " +
-              drivers[(this.settings.driver + r.id) % 8] +
+              (r.name ?? drivers[(this.settings.driver + r.id) % 8]) +
               " " +
               arsenal[item].action +
               "!",
@@ -250,7 +251,7 @@ export class Race {
     this.impacts = this.impacts.filter((ex) => this.t - ex.at < 0.76);
     this.shots = this.shots.filter((s) => {
       const target = this.racers[s.target];
-      if (target.done) {
+      if (target.done || target.left) {
         if (!s.from) {
           this.racers[0].boost = 1.6;
           this.tell("Motståndaren gick i mål · Du får turbo!", "Turbo");
@@ -290,7 +291,7 @@ export class Race {
           ? Math.sin(this.t * 1.3 + h.u * 8) * 2.2
           : 0);
     for (const r of this.racers) {
-      if (r.done) continue;
+      if (r.done || r.remote) continue;
       let prev = r.d,
         u = mod(r.d, length) / length,
         f = this.path.at(r.d),
@@ -492,7 +493,7 @@ export class Race {
         let a = this.racers[i],
           b = this.racers[j];
         if (
-          a.alt !== b.alt ||
+          a.left || b.left || a.alt !== b.alt ||
           Math.abs(a.d - b.d) > 2.25 ||
           Math.abs(a.l - b.l) > 1.65 ||
           Math.abs(a.hop - b.hop) > 1.1 ||

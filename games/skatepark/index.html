@@ -17,9 +17,10 @@ const cityRoute=new URLSearchParams(location.search).get('bana');
 if(cityRoute==='manhattan')document.documentElement.classList.add('nyc');
 if(cityRoute==='stockholm')document.documentElement.classList.add('sthlm');
 </script>
-<link rel="stylesheet" href="sf/game.css?v=hall1">
+<link rel="stylesheet" href="sf/game.css?v=room2">
 <link rel="stylesheet" href="../shared/control-gestures.css">
 <script defer src="../shared/control-gestures.js"></script>
+<script defer src="../shared/together.js?v=2"></script>
 <script defer src="/js/rekord.js?v=hall1"></script>
 </head>
 <body>
@@ -47,12 +48,13 @@ if(cityRoute==='stockholm')document.documentElement.classList.add('sthlm');
     </div>
     <div class="actions">
       <button class="primary" id="start">Starta åket <svg fill="currentColor" viewBox="0 0 34 24" aria-hidden="true"><path d="M0 2H9L17 12L9 22H0L8 12ZM15 2H24L32 12L24 22H15L23 12Z"/></svg></button>
+      <button class="ghost" id="skateTogether" type="button" aria-haspopup="dialog" hidden>Spela tillsammans</button>
       <button class="ghost" id="showguide">Så spelar du</button>
     </div>
     <div id="loader" hidden><span>Bygger San Francisco</span><progress max="100" value="0"></progress></div>
     <div id="fault" role="alert"></div>
   </div>
-  <div class="bar"><a href="./parker.html">Skateparker <span>·</span> Spela tillsammans <b>↗</b></a><span id="record"></span></div>
+  <div class="bar"><a href="./parker.html">Skateparker <span>·</span> Friåkning med kompisar <b>→</b></a><span id="record"></span></div>
 </main>
 <section id="hud" hidden aria-label="Spel">
   <div id="route"><strong id="place"></strong><small id="distance"></small><div class="track"><i id="dot"></i></div></div>
@@ -104,6 +106,6 @@ if(cityRoute==='stockholm')document.documentElement.classList.add('sthlm');
   <div id="extra"><button id="restart">Börja om</button><button id="quit">Till menyn</button><a id="alternate" href="?bana=manhattan">New York ↗</a><a id="other" href="?bana=stockholm">Stockholm ↗</a></div>
 </dialog>
 <script src="../../js/vendor/three.min.js"></script>
-<script type="module" src="sf/main.js?v=scen-20270101-1"></script>
+<script type="module" src="sf/main.js?v=room2"></script>
 <script src="../../js/game-navigation.js?v=home-left-20261113"></script><script defer src="/js/activity-ranking.js?v=1"></script>
 </body></html>

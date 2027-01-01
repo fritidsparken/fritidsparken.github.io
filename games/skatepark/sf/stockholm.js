@@ -1,7 +1,7 @@
 // The route is compressed along the same centreline as the rider. The landmark meshes,
 // track beds, ferry traffic and park rides share that coordinate system and simulation clock.
 import {V,PI,TAU,group,mat,put,box,oval,rod,line,loft,batch,canvas,tile,geo} from './mesh.js?v=sto1';
-import {BLOCK,END,height,turn,center,names,clamp,rng,ground,walls,pedestrian} from './course.js?v=sto1';
+import {BLOCK,END,height,turn,center,names,clamp,rng,ground,walls,pedestrian} from './course.js?v=room2';
 const T=window.THREE;
 const iron=0x28413e,blue=0x0061a4,cream=0xffefd0,gold=0xf5b436,copper=0x548478,slate=0x424650,
  stone=0xcabda6,granite=0x827e79,glass=0x274251,red=0xa83428,ivory=0xf4ead8;

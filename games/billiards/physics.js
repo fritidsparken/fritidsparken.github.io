@@ -149,3 +149,6 @@ function trace(bs,c,a,ignore=null){
  }
  return {x:c.x+x*d,y:c.y+y*d,d,obj,reflect:rx<ry?pi-a:-a}
 }
+
+// The room referee runs this same solver without rendering.
+if(typeof window==='undefined')globalThis.billiardsSim={X,H,rack,copy,strike,step,legalPos,place};

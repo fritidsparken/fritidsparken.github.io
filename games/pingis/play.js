@@ -4,6 +4,7 @@ const $=id=>document.getElementById(id);
 const levels=['Lätt','Medel','Proffs'],keys=new Set();
 let game,arena,paused=false,level=0,best=0,muted=false,dialog,flash=0;
 const practiceIds=['easy','medium','pro'];
+let room,side,prevLevel,oldAim,sentAt=0,frame,freshTouch=false;
 let practiceResult=null,autoShown=false;
 function nextPractice(id){
  const i=practiceIds.indexOf(id);
@@ -94,7 +95,7 @@ $('sound').onclick=()=>{
 function record(){$('record').textContent='Rekord '+best+(best===1?' retur':' returer')}
 function board(){
  const [a,b]=game.score;
- $('score').innerHTML=game.practice?'<span>RETURER</span><b>'+game.streak+'</b><i></i> BÄST <b>'+best+'</b>':'<span>DU</span><b>'+a+'</b><i></i><b>'+b+'</b> CPU';
+ $('score').innerHTML=game.practice?'<span>RETURER</span><b>'+game.streak+'</b><i></i> BÄST <b>'+best+'</b>':'<span>DU</span><b>'+a+'</b><i></i><b>'+b+'</b> '+(room?'KOMPIS':'CPU');
  $('mode').textContent=(game.practice?'Träning':(a>=10&&a===b?'Lika · vinn med två':Math.max(a,b)>=10?'Matchboll':'Först till 11'))+'  ·  '+levels[level]
 }
 function event(e){
@@ -106,7 +107,7 @@ function event(e){
   if(practiceResult?.value>=5&&!autoShown){
    autoShown=true;showPracticeResult()
   }
-  board();$('call').textContent=game.server>0?'Din serve':'Datorn servar';
+  board();$('call').textContent=game.server>0?'Din serve':room?'Din kompis servar':'Datorn servar';
   $('tip').textContent=game.server>0?'Tryck eller använd mellanslag för att serva':'Flytta racket dit bollen kommer'
  }
  if(e==='return'){
@@ -130,10 +131,10 @@ function event(e){
    $('postPractice').textContent=$('pauseRecord').textContent='Topplista · '+game.streak+(game.streak===1?' retur':' returer')
   }
   board();$('tip').textContent='';
-  $('call').textContent=game.practice?(game.streak===1?'1 retur':game.streak+' returer'):(game.winner>0?'Din poäng!':'Poäng till datorn');
+  $('call').textContent=game.practice?(game.streak===1?'1 retur':game.streak+' returer'):(game.winner>0?'Din poäng!':room?'Poäng till din kompis':'Poäng till datorn');
   if(game.winner>0||game.streak>5)sample('cheer',.43)
  }
- if(e==='done')show('done')
+ if(e==='done'&&!room)show('done')
 }
 function start(practice){
  practiceResult=null;autoShown=false;$('postPractice').hidden=true;
@@ -144,9 +145,10 @@ function start(practice){
 }
 function menu(){
  paused=false;game=null;keys.clear();$('menu').hidden=false;$('hud').hidden=$('pause').hidden=$('overlay').hidden=true;
- document.body.classList.remove('playing');record();mix()
+ document.body.classList.remove('playing');$('help').hidden=false;record();mix()
 }
 function show(kind){
+ if(room){keys.clear();return room.board()}
  paused=true;dialog=kind;keys.clear();mix();$('overlay').hidden=false;
  const end=kind==='done',help=kind==='help';
  $('heading').textContent=help?'Så spelar du':end?(game.score[0]>game.score[1]?'Du vann!':'Datorn vann'):'Paus';
@@ -169,14 +171,16 @@ const buttons=[...$('levels').children];buttons.forEach((b,i)=>b.onclick=()=>{le
 $('play').onclick=()=>start(false);$('train').onclick=()=>start(true);
 function action(){
  if(!game||paused)return;
+ if(room){if(game.phase==='ready'&&game.server>0)$('call').textContent=$('tip').textContent='';return sendInput(true)}
  if(game.phase==='ready'&&game.server>0){$('postPractice').hidden=true;game.serve();$('call').textContent=$('tip').textContent=''}
  else game.smash()
 }
 let touchY=0,touchOffset=0;
 function move(e,fresh=false){
  if(!game||paused||!e.isPrimary)return;
+ if(room&&fresh)freshTouch=true;
  game.move((2*e.clientX/innerWidth-1)*arena.span+touchOffset,fresh);
- if(e.buttons&&touchY-e.clientY>26){game.smash();touchY=e.clientY}
+ if(e.buttons&&touchY-e.clientY>26){if(room)sendInput(true);else game.smash();touchY=e.clientY}
 }
 $('court').onpointerdown=e=>{
  if(!game||paused||!e.isPrimary)return;
@@ -200,7 +204,7 @@ window.addEventListener('keydown',e=>{
  }
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-function suspend(){keys.clear();if(game&&!paused)show('pause')}
+function suspend(){keys.clear();if(game&&!paused&&!room)show('pause')}
 window.addEventListener('blur',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
 let last=0,acc=0;
 function loop(now){
@@ -208,16 +212,64 @@ function loop(now){
  if(game&&!paused){
   const dir=Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'));
   if(dir)game.move(game.aim+dir*dt*2.35);
-  acc+=dt*game.speed;
-  while(acc>=1/240){game.tick(1/240);acc-=1/240}
+  if(room){
+   if(room.started()&&now-sentAt>38&&(oldAim!==game.aim||now-sentAt>1000))sendInput(false);
+   game.stepPaddle(dt*game.speed);
+   if(frame){
+    const t=Math.min(1,(now-frame.at)/34);
+    for(const key of ['x','y','z'])game.ball[key]=frame.prev[key]+t*(frame.next[key]-frame.prev[key]);
+    game.bot+=Math.min(1,dt*38)*(frame.bot-game.bot)
+   }
+  }else{
+   acc+=dt*game.speed;
+   while(acc>=1/240){game.tick(1/240);acc-=1/240}
+  }
   if(flash>0){flash-=dt;if(flash<=0)$('power').hidden=true}
   arena.render(game,dt)
  }
  requestAnimationFrame(loop)
 }
+function sendInput(tap){
+ if(!room.started())return;
+ const serving=game.phase==='ready'&&game.server>0;
+ room.act([game.aim,+freshTouch,+(tap&&!serving),+(tap&&serving)]);
+ freshTouch=false;sentAt=performance.now();oldAim=game.aim
+}
+function multiplayer(){
+ window.FPTogether?.register({
+  game:'pingis',button:$('pingTogether'),
+  tracks:practiceIds.map((id,i)=>({id,label:levels[i]})),selected:()=>practiceIds[level],
+  start(s){
+   room=s;prevLevel=level;level=practiceIds.indexOf(s.track);
+   side=s.players[0].id===s.id?1:-1;frame=null;oldAim=null;freshTouch=false;
+   start(false);game.server=side;game.bot=0;game.ball.z=1.41*side;
+   $('help').hidden=true;$('pause').setAttribute('aria-label','Visa spelrummet');event('ready')
+  },
+  go(){sendInput(false)},
+  act(v){
+   if(!room)return;
+   const [phase,server,dir,a,b,left,right,x,y,z,spin,time,hits,target,stage,tangent,winner,serving]=v;
+   const near=side===1?0:1,far=1-near;
+   frame={at:performance.now(),prev:{...game.ball},next:{x:x*side,y,z:z*side},bot:side*(near===0?right:left)};
+   Object.assign(game,{phase:['ready','toss','play','point','done'][phase],server:side*server,direction:dir*side,
+    score:near===0?[a,b]:[b,a],spin:side*spin,time,hits,target:side*target,stage:['own','other','receive'][stage],
+    tangent:()=>side*tangent,winner:winner*side,serving:!!serving,swings:[v[18+near],v[18+far]]});
+   game.contact=[near,far].map(i=>{
+    const j=20+i*5;
+    return {x:v[j]*side,y:v[j+1],spin:v[j+2]*side,yaw:v[j+3],smash:!!v[j+4]}
+   });
+   for(const n of v.slice(30)){
+    if(n===0||n===1||n===2)game.resetStroke();
+    event(['ready','hit','smash','bounce','point','done'][n])
+   }
+   if(game.score.join()!==game.lastScore){board();game.lastScore=game.score.join()}
+  },
+  stop(){room=null;level=prevLevel;frame=null;$('pause').setAttribute('aria-label','Pausa');menu()}
+ })
+}
 record();mix();
 buildArena($('court')).then(a=>{
  arena=a;a.render(new Rally(0,false,()=>{}),0);$('play').disabled=$('train').disabled=false;
- $('play').querySelector('span').textContent='Spela match';requestAnimationFrame(loop)
+ $('play').querySelector('span').textContent='Spela match';multiplayer();requestAnimationFrame(loop)
 }).catch(err=>{console.error(err);$('play').querySelector('span').textContent='Ladda om';$('play').disabled=false;$('play').onclick=()=>location.reload();$('intro').textContent='Arenan kunde inte laddas. Kontrollera anslutningen och att WebGL är aktiverat.'})
 })();

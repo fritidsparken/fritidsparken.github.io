@@ -10,7 +10,7 @@
 <meta property="og:image" content="https://fritidsparken.se/games/basket-legends-3d/cover.webp">
 <link rel="icon" href="icon.webp">
 <link rel="preload" href="barlow.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=room2">
 <script>
 addEventListener('error',function(event){
  const load=document.querySelector('#load');
@@ -19,7 +19,7 @@ addEventListener('error',function(event){
 </script>
 <script defer src="../../js/vendor/three.min.js"></script>
 <script defer src="core.js"></script><script defer src="materials.js"></script><script defer src="court.js?v=athlete3"></script><script defer src="worlds.js?v=athlete3"></script><script defer src="athlete.js?v=athlete3"></script>
-<script defer src="audio.js?v=scen-20270101-1"></script><script defer src="physics.js"></script><script defer src="game.js?v=athlete3"></script>
+<script defer src="audio.js?v=scen-20270101-1"></script><script defer src="physics.js"></script><script defer src="/games/shared/together.js?v=2"></script><script defer src="game.js?v=room2"></script>
 <script defer src="../../js/activity-ranking.js?v=basket3d"></script>
 <script defer src="../../js/visitor-time.js?v=gilla-fritidsparken-20261209-permanent"></script>
 </head>
@@ -45,6 +45,7 @@ addEventListener('error',function(event){
 <h1>BASKET<br><em>LEGENDS</em></h1>
 <button class="mode primary" id="free"><svg><use href="#target"/></svg><span>Straffkast<small>10 skott · 10 möjliga poäng</small></span><svg><use href="#next"/></svg></button>
 <button class="mode" id="three"><svg><use href="#ball"/></svg><span>Three Point Contest<small>5 positioner · 25 skott · 30 poäng</small></span><svg><use href="#next"/></svg></button>
+<button id="basketTogether" class="mode" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v1"/></svg><span>Spela tillsammans<small>Flest träffar på 60 sekunder</small></span><svg><use href="#next"/></svg></button>
 <button class="pick" id="venueBtn"><svg><use href="#pin"/></svg><span><small>Välj arena</small><span id="venueName"></span></span><svg><use href="#next"/></svg></button>
 <div id="difficulty" aria-label="Svårighetsgrad"><button>Lätt</button><button>Medel</button><button>Svår</button></div>
 </main>

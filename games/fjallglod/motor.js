@@ -103,7 +103,9 @@ function render(dt) {
   } else if (race) {
     let r = race;
     if (page === "race") {
-      if (readyTime > 0) {
+      if (skiRoom && !skiRoom.session.started()) {
+        carry = 0;
+      } else if (readyTime > 0) {
         readyTime -= dt;
         input.jump = false;
         carry = 0;
@@ -122,7 +124,7 @@ function render(dt) {
             current,
             0.01,
             mode === "show" ? teach() : input,
-            mode === "show" ? 0 : db.aid,
+            mode === "show" || skiRoom ? 0 : db.aid,
             mode,
             emit,
           );
@@ -144,6 +146,7 @@ function render(dt) {
       if (replayT >= min(race.time, (race.highlight || race.time) + 1.5)) result();
     }
     if (mode === "cross") bots.forEach((b, i) => opponents[i].pose(b, t));
+    if (skiRoom) syncSkiers(r, t, dt);
     player.pose(r, t, r.done ? 1 : 0);
     cameraFor(r, dt, r.time === 0 || page === "replay");
     ghost.root.visible = false;

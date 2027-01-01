@@ -9,7 +9,7 @@ class Rally {
   this.server=this.practice||((n>=20?n:Math.floor(n/2))%2===0)?1:-1;
   this.phase='ready';this.time=this.hits=this.streak=this.power=this.spin=0;this.swings=[0,0];this.contact=[null,null];
   this.ball={x:this.server>0?this.user:this.bot,y:.21,z:1.41*this.server};
-  this.direction=0;this.target=null;this.resetStroke();this.emit('ready')
+  this.direction=0;this.target=null;this.resetStroke();this.rival?.resetStroke();this.emit('ready')
  }
  serve(){if(this.phase==='ready'){this.phase='toss';this.time=0}}
  smash(){if(this.phase==='play'&&this.direction===1)this.power=.32}
@@ -51,16 +51,17 @@ class Rally {
  }
  hit(side,serve=false){
   const me=side>0,b=this.ball,L=this.level,r=this.random;
-  const smash=!serve&&me&&this.power>0;
+  const player=me?this:this.rival;
+  const smash=!serve&&!!player&&player.power>0;
   this.direction=-side;this.phase='play';this.power=0;
   this.swings[me?0:1]=.29;
   this.contact[me?0:1]={x:b.x,y:b.y};
   const span=this.practice?.49:[.43,.57,.67][L];
-  const depth=serve?.78:me?.90:.76+r()*.23;
+  const depth=serve?.78:player?.90:.76+r()*.23;
   const incoming=serve?0:this.tangent();
   let spin,land,x;
-  if(me){
-   ({spin,land}=this.intent(b.x));
+  if(player){
+   ({spin,land}=player.intent(b.x));
    // Side force bends the last part of the flight towards the swipe.
    // Preserve the lateral speed through the bounce, with a small spin kick.
    const run=(1.41-depth)/(1.41+depth);
@@ -77,7 +78,7 @@ class Rally {
   const yaw=-side*(Math.atan(outgoing)-Math.atan(incoming))*.5;
   Object.assign(this.contact[me?0:1],{spin,yaw,smash,serve});
   if(!serve){this.hits++;if(me){this.streak++;this.best=Math.max(this.best,this.streak);this.emit('return')}}
-  this.spin=spin;this.serving=serve;this.resetStroke();
+  this.spin=spin;this.serving=serve;this.resetStroke();this.rival?.resetStroke();
   this.emit(smash?'smash':'hit');
   this.target=x;
   this.delay=this.practice?0:[.29,.19,.12][L]+r()*.06;
@@ -104,8 +105,7 @@ class Rally {
   this.over=Math.max(a,b)>=11&&Math.abs(a-b)>=2;
   this.emit('point')
  }
- tick(dt){
-  this.time+=dt;
+ stepPaddle(dt){
   const limit=(v,m)=>Math.max(-m,Math.min(m,v));
   this.age+=dt;
   if(this.age>.13)this.sweep*=Math.exp(-dt*32);
@@ -119,6 +119,18 @@ class Rally {
   const shift=limit((goal-this.user)*(1-Math.exp(-dt*32)),dt*5.6);
   this.user+=shift;
   this.power=Math.max(0,this.power-dt);
+ }
+ tick(dt){
+  this.time+=dt;
+  const limit=(v,m)=>Math.max(-m,Math.min(m,v));
+  this.stepPaddle(dt);
+  if(this.rival){
+   const o=this.rival;
+   o.phase=this.phase;o.direction=-this.direction;o.server=-this.server;
+   o.ball.z=-this.ball.z;o.target=this.target;
+   o.stepPaddle(dt);
+   this.bot=o.user
+  }
   for(let i=0;i<2;i++)this.swings[i]=Math.max(0,this.swings[i]-dt);
   const b=this.ball;
   if(this.phase==='point'){
@@ -127,7 +139,7 @@ class Rally {
   }
   if(this.phase==='ready'){
    b.x=this.server>0?this.user:this.bot;
-   if(this.server<0&&this.time>1.08)this.serve();return
+   if(!this.rival&&this.server<0&&this.time>1.08)this.serve();return
   }
   if(this.phase==='toss'){
    let u=Math.min(1,this.time/.36);b.y=.21+.66*u*(1-u);b.x=this.server>0?this.user:this.bot;
@@ -135,8 +147,8 @@ class Rally {
   }
   if(this.phase!=='play')return;
   this.delay-=dt;
-  if(this.direction<0&&this.delay<0)this.bot+=limit(this.botAim-this.bot,this.botSpeed*dt);
-  if(this.direction>0)this.bot*=Math.exp(-dt*2);
+  if(!this.rival&&this.direction<0&&this.delay<0)this.bot+=limit(this.botAim-this.bot,this.botSpeed*dt);
+  if(!this.rival&&this.direction>0)this.bot*=Math.exp(-dt*2);
   let f=this.flight;this.t+=dt;
   const u=Math.min(1,this.t/f.d),t=u*f.d,k=.49;
   let v=Math.expm1(-k*t)/Math.expm1(-k*f.d);
@@ -154,9 +166,10 @@ class Rally {
    this.leg(1.41*this.direction,this.target,air,9.81,-this.spin*.006);this.flight.vy=vy;return
   }
   const human=this.direction>0;
-  const reach=human?this.reach:.115;
+  const reach=human||this.rival?this.reach:.115;
   const diff=b.x-(human?this.user:this.bot);
   if(Math.abs(diff)<=reach)this.hit(this.direction);
   else this.point(-this.direction)
  }
 }
+if(typeof window==='undefined')globalThis.PingisRally=Rally;

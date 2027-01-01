@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const endpoint='wss://fritidsparken-github-io.th8kdfmyr7.workers.dev/together/';
-const settings=import('./together-settings.mjs?v=1').catch(()=>null);
+const settings=import('./together-settings.mjs?v=2').catch(()=>null);
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const random=a=>Math.floor(Math.random()*a.length);
 const button=(id,label,style='',attrs='')=>`<button type="button" class="${style}" data-act="${id}" ${attrs}>${label}</button>`;
@@ -26,13 +26,16 @@ const duration=ms=>Math.floor(ms/60000)+':'+(Math.floor(ms%60000/10)/100).toFixe
 function register(adapter){
  const {game,tracks}=adapter;
  const swing=game==='empire-swing',golf=game==='minigolf',wash=game==='hogtryckstvatten';
- const race=game==='rift-atv'||game==='downhill';
+ const race=['rift-atv','downhill','kart-racing','fjallglod','monster-truck-legends','vattenparken'].includes(game);
+ const free=()=>state?.track==='park'||state?.track==='free';
+ const team=()=>wash||rules?.team||free();
+ let disposed=false;
  const host=document.createElement('div');
  host.id='fp-together';
  const root=host.attachShadow({mode:'open'}),$=selector=>root.querySelector(selector);
- root.innerHTML=`<link rel="stylesheet" href="/games/shared/together.css?v=1">
+ root.innerHTML=`<link rel="stylesheet" href="/games/shared/together.css?v=2">
  <dialog aria-labelledby="fp-title"><div id="panel"></div><div id="note" role="status" hidden></div></dialog>
- <aside hidden class="${wash?'wash':race?'race':''}"><button type="button" data-act="board" aria-label="Visa spelare och lämna rum">${personIcon}<b></b></button></aside>
+ <aside hidden class="${wash||game==='4-i-rad'?'wash':race?'race':''}"><button type="button" data-act="board" aria-label="Visa spelare och lämna rum">${personIcon}<b></b></button></aside>
  <div id="toast" role="status" hidden></div>`;
  document.body.append(host);
  const dialog=$('dialog'),panel=$('#panel'),hud=$('aside');
@@ -43,10 +46,13 @@ function register(adapter){
  const self=()=>state?.players.find(p=>p.id===id);
  const owner=()=>state?.host===id;
  const done=p=>p.score!==null&&(!swing||p.tries>=3);
- const currentTrack=()=>escape(tracks.find(t=>t.id===state?.track)?.label||'');
+ const currentTrack=()=>{
+   const label=tracks.find(t=>t.id===state?.track)?.label||'';
+   return escape((rules?.label?.startsWith('Värdens')?rules.label+' · ':'')+label);
+ };
  const selectTrack=which=>`<select id="track" aria-label="Välj bana">${tracks.map(t=>option(t.id,t.label,which)).join('')}</select>`;
  const send=msg=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(msg))};
- const invites=()=>`https://fritidsparken.se/games/${game}/#rum=${code}`;
+ const invites=()=>`https://fritidsparken.se${adapter.path||'/games/'+game+'/'}#rum=${code}`;
  const phrasing=()=>`<div class="phrases">${data.phrases.map((p,i)=>button('say',p,'small',`data-n="${i}"`)).join('')}</div>`;
  function note(message){
    const el=$(dialog.open?'#note':'#toast');
@@ -79,7 +85,7 @@ function register(adapter){
     <p class="desc">${rules.goal}</p>
     <div class="tabs">${button('createTab','Skapa rum',join?'':'on')}${button('joinTab','Gå med',join?'on':'')}</div>
     ${join?`<label>Rumskod<input id="code" placeholder="ABCD 2345" inputmode="text" spellcheck="false" maxlength="12" value="${escape(code)}" autocapitalize="characters" autocomplete="off"></label>`:
-    `<div class="row"><label>Bana${selectTrack(track)}</label><label class="cap">Platser<select id="limit">${Array.from({length:rules.max-1},(_,i)=>option(i+2,i+2,limit)).join('')}</select></label></div>`}
+    `<div class="row"><label>${rules.label||'Bana'}${selectTrack(track)}</label><label class="cap">Platser<select id="limit">${Array.from({length:rules.max-1},(_,i)=>option(i+2,i+2,limit)).join('')}</select></label></div>`}
     <fieldset><legend>Ditt smeknamn</legend><div class="row"><select id="title" aria-label="Första ordet">${profileOptions(data.titles,profile.title)}</select>
     <select id="avatar" aria-label="Ditt djur">${profileOptions(data.names.map((n,i)=>data.avatars[i]+' '+n),profile.avatar)}</select></div>
     <div id="colors" aria-label="Välj färg">${data.colors.map((c,i)=>button('color','<i></i>','color',`data-n="${i}" style="--c:${c}" aria-label="${['Turkos','Korall','Gul','Lila','Grön','Rosa','Blå','Orange'][i]}" aria-pressed="${i===profile.color}"`)).join('')}</div></fieldset>
@@ -88,20 +94,27 @@ function register(adapter){
     <footer>Spela med kompisar du känner. Bara de som har koden kan gå med. <a href="/integritet/" target="_blank" rel="noopener">Om spelrum</a></footer>`);
  }
  async function open(incoming){
-   if(socket||dialog.open)return;
-   data=await settings;rules=data?.games[game];
+   if(disposed||socket||dialog.open)return;
+   data=await settings;if(disposed||dialog.open)return;rules=data?.games[game];
    if(!rules)return show('error','Spela tillsammans','<p>Spelet behöver internet för att öppna ett rum. Ladda om sidan och försök igen.</p>');
    profile??={avatar:random(data.avatars),title:random(data.titles),color:random(data.colors)};
    track=String(adapter.selected?.()??'');if(!rules.tracks.includes(track))track=tracks[0].id;
    limit=rules.max;variant=incoming?'join':'create';code=incoming||'';
    choose();
  }
+ const points=n=>n+' '+(n===1?({käglor:'kägla',träffar:'träff'}[rules.unit]||rules.unit||'p'):rules.unit||'p');
  function scoreOf(p){
    if(!p.online&&state.phase!=='results')return 'Ansluter…';
    if(state.phase==='lobby')return p.id===state.host?'Värd':p.ready?'✓ Redo':'Väntar';
    if(state.phase==='prepare')return p.loaded?'✓ Klar':'Laddar…';
    const v=poses.get(p.id);
-   if(wash)return state.teamTime?'✓ Klart':state.phase==='results'?'–':'Tvättar';
+   if(team())return state.teamTime?'✓ Klart':state.phase==='results'?'–':wash?'Tvättar':p.score!==null?'Framme':'Spelar';
+   if(rules.points){
+     if(p.score!==null)return rules.points===1?(state.players.every(q=>q.score===p.score)?'Lika':p.score?'Vinst':'Förlust'):points(p.score);
+     if(state.phase==='results')return '–';
+     if(game==='basket-legends-3d'||game==='skatepark')return points(Math.max(0,Math.floor(v?.[1]||0)));
+     return 'Spelar';
+   }
    if(swing)return (p.score===null?'':(p.score/10).toFixed(1).replace('.',',')+' m · ')+p.tries+'/3';
    if(p.score!==null)return golf?p.score+' slag':duration(p.score);
    if(state.phase==='results')return 'Ej i mål';
@@ -109,9 +122,9 @@ function register(adapter){
    return Math.floor((v?.[0]||0)*100)+' %';
  }
  function list(manage=false){
-   const ranked=state.phase==='results'&&!wash;
+   const ranked=state.phase==='results'&&!team();
    const arr=state.players.slice();
-   if(ranked)arr.sort((a,b)=>a.score===null?Number(b.score!==null):b.score===null?-1:(a.score-b.score)*(swing?-1:1));
+   if(ranked)arr.sort((a,b)=>a.score===null?Number(b.score!==null):b.score===null?-1:(a.score-b.score)*(swing||rules.points?-1:1));
    return `<ul>${arr.map(p=>{
      const rank=ranked&&p.score!==null?arr.findIndex(q=>q.score===p.score)+1:0;
      return `<li style="--c:${p.color}" class="${p.id===id?'mine':''}">
@@ -147,27 +160,27 @@ function register(adapter){
  }
  function board(){
    const results=state.phase==='results',waiting=done(self());
-   const title=results?(wash?(state.teamTime?'Ni klarade det!':'Tiden är ute'):'Resultat'):waiting?'Du är i mål!':'Spelare';
+   const title=results?(free()?'Tack för idag!':team()?(state.teamTime?'Ni klarade det!':'Tiden är ute'):'Resultat'):waiting?'Du är klar!':'Spelare';
    show(results?'results':waiting?'wait':'board',title,`
     <h3>${currentTrack()}</h3>
-    ${wash&&results&&state.teamTime?`<div class="victory">🏆 ${duration(state.teamTime)}</div>`:''}
+    ${team()&&!free()&&results&&state.teamTime?`<div class="victory">🏆 ${duration(state.teamTime)}</div>`:''}
     ${list(!results)}
-    ${results?(owner()?button('reset','Spela igen · Välj bana','primary'):'<p>Vänta på att värden väljer nästa bana.</p>'):
+    ${results?(owner()?button('reset','Spela igen','primary'):'<p>Vänta på att värden startar en ny omgång.</p>'):
        waiting?'<p>Vi väntar på de andra spelarna.</p>':button('play','Tillbaka till spelet','primary')}
     ${phrasing()}
     ${button('leave','Lämna rum','quiet')}`,results||waiting?'leave':'play');
  }
  function play(){
-   hide();hud.hidden=false;updateBadge();
+   hide();hud.hidden=game==='pingis'||game==='billiards';updateBadge();
  }
  function updateBadge(){
    if(!state||hud.hidden)return;
    const mine=poses.get(id)?.[0]??0;
    const position=1+state.players.filter(p=>p.id!==id&&(done(p)||(poses.get(p.id)?.[0]??0)>mine)).length;
-   const label=(race?position+'/':'')+state.players.length;
+   const label=(race&&!free()?position+'/':'')+state.players.length;
    if($('aside b').textContent!==label){
      $('aside b').textContent=label;
-     $('aside button').setAttribute('aria-label',(race?'Placering '+position+' av ':'')+state.players.length+' spelare. Visa rummet');
+     $('aside button').setAttribute('aria-label',(race&&!free()?'Placering '+position+' av ':'')+state.players.length+' spelare. Visa rummet');
    }
  }
  function stop(){
@@ -185,9 +198,13 @@ function register(adapter){
  function prepare(){
    const round=state.round;
    const current=session={
-     track:state.track,id,players:state.players.map(({id,name,color,avatar})=>({id,name,color,avatar})),
+     track:state.track,id,host:state.host,
+     elapsed:()=>Math.max(0,Math.floor(Date.now()+offset-(state?.at||Infinity))),
+     act:v=>{if(current.started())send({t:'act',round,v})},
+     players:state.players.map(({id,name,color,avatar})=>({id,name,color,avatar})),
      started:()=>session===current&&live&&ready&&state?.phase==='play'&&!done(self()),
      leave:()=>{if(session===current)exit()},
+     board:()=>{if(session===current&&live&&ready&&state.phase==='play')board()},
      send:v=>{
        if(!current.started()||pending)return;
        poses.set(id,v);send({t:'pose',round,v});
@@ -210,7 +227,7 @@ function register(adapter){
    function tick(){
      const left=Math.ceil((state.at-Date.now()-offset)/1000);
      if(left<=0){
-       clearInterval(ticker);live=true;play();note('Kör!');return;
+       clearInterval(ticker);live=true;play();note('Kör!');adapter.go?.(session);return;
      }
      const next=left>3?'•':String(left);
      if($('#number').textContent!==next)$('#number').textContent=next;
@@ -254,6 +271,7 @@ function register(adapter){
      const latency=Date.now()-m.echo;
      if(latency>=0&&latency<rtt){rtt=latency;offset=m.now-m.echo-latency/2}
    }else if(m.t==='state')update(m);
+   else if(m.t==='act'&&session){adapter.act?.(m.v)}
    else if(m.t==='pose'&&session){
      poses.set(m.id,m.v);adapter.peer?.(m.id,m.v);
    }else if(m.t==='notice')note(reasons[m.reason]);
@@ -352,7 +370,7 @@ function register(adapter){
     case 'leave':exit();break;
    }
  });
- setInterval(()=>{
+ const refresh=setInterval(()=>{
    if(!session)return;
    if(race)updateBadge();
    if(screen!=='board'&&screen!=='wait')return;
@@ -361,14 +379,23 @@ function register(adapter){
      if(score)score.textContent=scoreOf(p);
    }
  },450);
- adapter.button.addEventListener('click',()=>open());
+ const launch=()=>open();
+ const closeRoom=()=>{if(socket||dialog.open||session)exit()};
+ adapter.button.addEventListener('click',launch);
  adapter.button.hidden=false;
- addEventListener('pagehide',()=>{if(socket||dialog.open)exit()});
+ addEventListener('pagehide',closeRoom);
+ function cleanup(){
+   disposed=true;closeRoom();clearInterval(refresh);clearTimeout(noted);clearTimeout(sayTimer);
+   removeEventListener('pagehide',closeRoom);adapter.button.removeEventListener('click',launch);
+   host.remove();
+ }
+ cleanup.open=launch;
  const incoming=new URLSearchParams(location.hash.slice(1)).get('rum');
- if(incoming){
+ if(incoming&&/^[a-z0-9 -]{1,14}$/i.test(incoming)){
    history.replaceState(history.state,'',location.pathname+location.search);
    open(clean(incoming).slice(0,8));
  }
+ return cleanup;
 }
 window.FPTogether={register};
 })();
