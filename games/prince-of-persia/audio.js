@@ -61,7 +61,7 @@ function startEffects() {
   if (!effectsBus) {
     effectsBus = pickupAudio.createGain();
     effectsBus.gain.value = .80;
-    effectsBus.connect(pickupAudio.destination);
+    effectsBus.connect(globalThis.FPGameAudio?.output(pickupAudio) || pickupAudio.destination);
   }
 }
 function stopEffects() {
@@ -227,7 +227,7 @@ function pickupChime(combo) {
     gain.gain.exponentialRampToValueAtTime(volume, t + .007);
     gain.gain.exponentialRampToValueAtTime(.0001, t + decay);
     tone.connect(gain);
-    gain.connect(pickupAudio.destination);
+    gain.connect(globalThis.FPGameAudio?.output(pickupAudio) || pickupAudio.destination);
     tone.start(t);
     tone.stop(t + decay + .01);
     tone.onended = () => {
@@ -264,7 +264,7 @@ function syncScore() {
   const now = pickupAudio.currentTime;
   scoreGain.gain.setValueAtTime(opening.hidden ? .21 : .065, now);
   source.connect(scoreGain);
-  scoreGain.connect(pickupAudio.destination);
+  scoreGain.connect(globalThis.FPGameAudio?.output(pickupAudio) || pickupAudio.destination);
   scoreOffset %= source.loopEnd;
   source.start(0, scoreOffset);
   scoreStarted = now;
@@ -296,7 +296,7 @@ function whistle() {
     g.gain.exponentialRampToValueAtTime(.065, t + .06);
     g.gain.exponentialRampToValueAtTime(.0001, t + .23);
     v.connect(g);
-    g.connect(pickupAudio.destination);
+    g.connect(globalThis.FPGameAudio?.output(pickupAudio) || pickupAudio.destination);
     v.start(t);
     v.stop(t + .24);
     v.onended = () => {
@@ -326,7 +326,7 @@ function rollAudio() {
     gain.gain.value = 0;
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(ac.destination);
+    gain.connect(globalThis.FPGameAudio?.output(ac) || ac.destination);
     source.start();
     rumble = {
       source,

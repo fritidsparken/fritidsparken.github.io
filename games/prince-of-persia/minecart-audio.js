@@ -75,7 +75,7 @@ export function createCartAudio(options = {}) {
     const limiter = node(ctx.createDynamicsCompressor());
     limiter.threshold.value = -12; limiter.knee.value = 14; limiter.ratio.value = 3;
     limiter.attack.value = .004; limiter.release.value = .2;
-    master.connect(limiter); limiter.connect(ctx.destination);
+    master.connect(limiter); limiter.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
     // Small, dark early reflections leave both narration and music intelligible.
     for (const [delayTime, amount] of [[.087, .28], [.161, .18], [.263, .095]]) {
       const delay = node(ctx.createDelay(.5)), low = node(ctx.createBiquadFilter()), amp = gain(amount);

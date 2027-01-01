@@ -15,6 +15,21 @@
       for(let i=0;i<18000;i++){const v=65+rnd()*110;ctx.fillStyle=`rgba(${v},${v},${v},${.1+rnd()*.45})`;const x=rnd()*256,y=rnd()*256;ctx.fillRect(x,y,kind==='wood'?1:1+rnd()*3,kind==='wood'?15+rnd()*50:1+rnd()*3);}
       const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(kind==='wood'?2:100,kind==='wood'?2:130);t.anisotropy=software?1:Math.min(8,renderer.capabilities.getMaxAnisotropy());textures.add(t);return t;}
     const groundTexture=texture('ground'),woodTexture=texture('wood');
+    const art = window.FPAdventureLight;
+    const photo = (name, x, y, base, strength) => {
+      if (!art || software) return null;
+      const t = art.map(name,x,y,base,strength); textures.add(t); return t;
+    };
+    const mountainView=photo('alpine',1,1,'#c4dbe3',1);
+    const runway=photo('asphalt',3,36,'#657078',.88);
+    const turf=photo('grass',8,23,'#839c55',.78);
+    const stone=photo('rock',2,1,'#8e928b',.9);
+    const aluminium=photo('steel',3,1,'#e4e6e5',.43);
+    if(art&&!software){
+      art.blend(groundTexture,'grass',.48);
+      art.blend(woodTexture,'walnut',.89);
+    }
+
 
     renderer.domElement.className='flight3d-canvas';renderer.domElement.setAttribute('aria-hidden','true');hostCanvas.after(renderer.domElement);
     let ratio=Math.min(devicePixelRatio||1,settings.ratio),width=1000,height=600;renderer.setPixelRatio(software?1:ratio);renderer.shadowMap.enabled=!software&&quality!=='low';renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.94;renderer.outputColorSpace=T.SRGBColorSpace;
@@ -26,7 +41,7 @@
     const mesh=(g,m,parent,x=0,y=0,z=0)=>{geometries.add(g);const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;};
     const cube=new T.BoxGeometry(1,1,1);geometries.add(cube);
     const box=(w,h,d,m,parent,x=0,y=0,z=0)=>{const o=mesh(cube,m,parent,x,y,z);o.scale.set(w,h,d);return o;};
-    const white=material('#f8f8eb',{roughness:.24,metalness:.18}),trim=material('#b92529',{roughness:.3}),dark=material('#293b46'),silver=material('#c4d4d1',{metalness:.45}),glass=material('#69b7d0',{metalness:.55,roughness:.12});
+    const white=material('#f8f8eb',{roughness:.26,metalness:.25,map:aluminium}),trim=material('#b92529',{roughness:.3}),dark=material('#293b46'),silver=material('#c4d4d1',{metalness:.45}),glass=material('#304b65',{metalness:.53,roughness:.10,envMapIntensity:1.55});
     // Rear view of a propeller aircraft, built entirely from simple original meshes.
     const plane=new T.Group();plane.scale.setScalar(1.1);scene.add(plane);
     const body=mesh(new T.SphereGeometry(1,24,14),white,plane,0,.15,0);body.scale.set(.36,.42,2.2);body.castShadow=true;
@@ -37,7 +52,7 @@
     const tail=box(2.35,.095,.67,white,plane,0,.18,1.65);tail.castShadow=true;for(const side of [-1,1])box(.27,.11,.63,trim,plane,side*1.03,.19,1.65);
     const finShape=new T.Shape();finShape.moveTo(-.6,0);finShape.lineTo(.34,0);finShape.lineTo(.28,1.15);finShape.lineTo(-.04,1.23);finShape.closePath();const fin=mesh(new T.ExtrudeGeometry(finShape,{depth:.085,bevelEnabled:false}),trim,plane,-.04,.24,1.58);fin.rotation.y=Math.PI/2;
     for(const side of [-1,1]){box(.08,.55,.08,silver,plane,side*.6,-.43,-.2);const wheel=mesh(new T.CylinderGeometry(.19,.19,.14,12),dark,plane,side*.6,-.7,-.2);wheel.rotation.z=Math.PI/2;}
-    const prop=new T.Group();plane.add(prop);prop.position.z=-2.12;box(2.35,.065,.09,dark,prop);box(.065,2.35,.09,dark,prop);const spinner=mesh(new T.SphereGeometry(.19,14,8),trim,plane,0,.15,-2.2);spinner.scale.z=1.5;
+    const prop=new T.Group();plane.add(prop);prop.position.set(0,.15,-2.12);box(2.35,.065,.09,dark,prop);box(.065,2.35,.09,dark,prop);const spinner=mesh(new T.SphereGeometry(.19,14,8),trim,plane,0,.15,-2.2);spinner.scale.z=1.5;
     box(.67,.1,.17,trim,plane,0,.49,.53);box(.42,.1,.15,trim,plane,0,.36,1.08);
     plane.scale.setScalar(1);
     // Engine cowling, wing ribs, cockpit frame and tail wheel add readable detail.
@@ -48,6 +63,30 @@
     }
     const tailWheel=mesh(new T.CylinderGeometry(.12,.12,.1,10),dark,plane,0,-.35,1.55);tailWheel.rotation.z=Math.PI/2;
     const cowling=mesh(new T.CylinderGeometry(.33,.37,.36,20),trim,plane,0,.12,-1.78);cowling.rotation.x=Math.PI/2;
+    if (!software) {
+      // Cockpit hoops follow the ellipsoid, and the wheel hubs sit on the
+      // outboard faces rather than floating in the landing strut.
+      for (const z of [-.79,-.08]) {
+        const f=Math.sqrt(1-((z+.45)/.75)**2);
+        const hoop=mesh(new T.TorusGeometry(.302*f,.017,6,24,Math.PI),silver,plane,0,.481,z);
+        hoop.scale.y=.81;
+      }
+      const light=material('#fff3cf',{emissive:'#ffe3a2',emissiveIntensity:2});
+      for (const side of [-1,1]) {
+        const hub=mesh(new T.CylinderGeometry(.098,.098,.018,20),silver,plane,side*.673,-.7,-.2);
+        hub.rotation.z=Math.PI/2;
+        const vent=box(.027,.12,.19,dark,plane,side*.326,.115,-1.8);
+        vent.rotation.y=side*.09;
+        box(.28,.047,.034,light,plane,side*1.35,.105,-.795);
+        // Hinge seams follow the rear edge of each aileron.
+        box(1.54,.014,.021,dark,plane,side*2.08,.188,.169).rotation.y=side*.12;
+      }
+      const blur=mesh(new T.RingGeometry(.33,1.17,40),new T.MeshBasicMaterial({
+        color:0xb6c1ce,transparent:true,opacity:.105,side:T.DoubleSide,depthWrite:false
+      }),prop);materials.add(blur.material);
+      const beacon=mesh(new T.SphereGeometry(.055,12,8),light,plane,0,1.468,1.585);
+      beacon.scale.y=.64;
+    }
     plane.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
     let lodCrowns=[],riverMaterial,sky;let worldGroup,worldRef,terrainMesh,water,windViews=[],coinViews=[],clouds=[],windsocks=[],parks=[],burst,previewMode=false,frame=0,slow=0,dead=false,reflection;
     const target=new T.Vector3(),look=new T.Vector3(),cameraGoal=new T.Vector3();let cameraReady=false;
@@ -62,7 +101,8 @@
     function ellipsoid(parent,m,x,y,z,sx,sy,sz){const o=mesh(sphere,m,parent,x,y,z);o.scale.set(sx,sy,sz);return o;}
     function airport(d){
       const a=new T.Group();a.position.z=-d;worldGroup.add(a);
-      const grass=mat('#8eb76d'),asphalt=mat('#435b63'),ivory=mat('#fff4d9');
+      const grass=turf?mat('#e9efcb',{map:turf,roughness:.96}):mat('#8eb76d'),
+        asphalt=runway?mat('#eaebe8',{map:runway,bumpMap:runway,bumpScale:.042,roughness:.83}):mat('#435b63'),ivory=mat('#fff4d9');
       box(110,.15,300,grass,a,0,.02,-110).receiveShadow=true;
       box(20,.16,260,asphalt,a,0,.15,-110).receiveShadow=true;
       for(const side of [-1,1]){
@@ -84,14 +124,14 @@
       for(let i=0;i<7;i++)box(3,.1,.7,mat('#fff0a8',{emissive:'#ffe6a0',emissiveIntensity:.5}),a,0,.32,25+i*10);
     }
     function build(w){
-      if(worldGroup){scene.remove(worldGroup);worldGroup.traverse(o=>{if(o.material?.userData.transient){o.material.dispose();materials.delete(o.material);}if(o.geometry&&!persistentGeometry.has(o.geometry)){o.geometry.dispose();geometries.delete(o.geometry);}});}
+      if(worldGroup){scene.remove(worldGroup);worldGroup.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.material?.userData.transient){o.material.dispose();materials.delete(o.material);}if(o.geometry&&!persistentGeometry.has(o.geometry)){o.geometry.dispose();geometries.delete(o.geometry);}});}
       worldTextures.forEach(t=>{t.dispose();textures.delete(t);});worldTextures.clear();sky=null;lodCrowns=[];worldRef=w;windViews=[];coinViews=[];clouds=[];windsocks=[];parks=[];cameraReady=false;worldGroup=new T.Group();scene.add(worldGroup);
       const c=w.c;const terrainHeight=(x,d)=>P.terrain(x,d,w.stage)+Math.max(0,Math.abs(x)-210)*(.18+w.stage*.025)*(1+.25*Math.sin(d*.012));scene.background.set(c.sky);
       const themes=[['#688746','#305537'],['#718070','#244c42'],['#849064','#375848'],['#807044','#804d2a'],['#62766a','#294e47']];
       const foliage=themes[w.stage][1];
       hemi.intensity=w.stage===3?1.05:1.3;sun.intensity=w.stage===3?2.6:3.2;
       if(!software){
-        const skyMat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{top:{value:new T.Color(w.stage===3?'#4e627f':'#416f9e')},horizon:{value:new T.Color(c.fog)},warm:{value:new T.Color(c.sun)}},vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 v;uniform vec3 top,horizon,warm;void main(){vec3 n=normalize(v);float h=clamp(n.y*1.8,0.,1.);vec3 col=mix(horizon,top,pow(h,.6));float glow=pow(max(0.,dot(n,normalize(vec3(-.4,.22,-1.)))),28.);col+=warm*glow*.3;gl_FragColor=vec4(col,1.);}' });skyMat.userData.transient=true;materials.add(skyMat);sky=mesh(new T.SphereGeometry(800,48,24),skyMat,worldGroup);sky.frustumCulled=false;sky.renderOrder=-10;
+        const skyMat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{mountains:{value:mountainView},ridge:{value:mountainView?(c.coast?.23:w.stage===3?.43:.88):0},top:{value:new T.Color(w.stage===3?'#4e627f':'#416f9e')},horizon:{value:new T.Color(c.fog)},warm:{value:new T.Color(c.sun)}},vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 v;uniform vec3 top,horizon,warm;uniform sampler2D mountains;uniform float ridge;void main(){vec3 n=normalize(v);float h=clamp(n.y*1.8,0.,1.);vec3 col=mix(horizon,top,pow(h,.6));float glow=pow(max(0.,dot(n,normalize(vec3(-.4,.22,-1.)))),28.);float u=atan(n.x,-n.z)*.43+.5;float t=n.y*1.16+.42;float opacity=smoothstep(.22,.44,t)*(1.-smoothstep(.77,1.,t));col=mix(col,texture2D(mountains,vec2(u,clamp(t,.001,.999))).rgb,ridge*opacity);col+=warm*glow*.3;gl_FragColor=vec4(col,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });skyMat.userData.transient=true;materials.add(skyMat);sky=mesh(new T.SphereGeometry(800,48,24),skyMat,worldGroup);sky.frustumCulled=false;sky.renderOrder=-10;
       }
 scene.fog.color.set(c.fog);sun.color.set(c.sun);hemi.groundColor.set(c.grass);
       const span=c.length+800,segmentsX=software?24:settings.detail,segmentsZ=software?40:Math.ceil(span/8);
@@ -120,8 +160,8 @@ scene.fog.color.set(c.fog);sun.color.set(c.sun);hemi.groundColor.set(c.grass);
         const originals=[];for(let k=0;k<crowns.count;k++){const matrix=new T.Matrix4();crowns.getMatrixAt(k,matrix);originals.push(matrix);}lodCrowns.push({mesh:crowns,originals,stride:pine?4:5});
       }
       // Rock outcrops, reeds and native grasses stay outside the reward corridor.
-      const rock=new T.IcosahedronGeometry(1,1);geometries.add(rock);
-      instances(rock,mat('#788076',{map:groundTexture,roughness:.98}),software?25:240,(o,i)=>{const x=(i%2?-1:1)*(52+random()*260),d=200+random()*(c.length-450);o.position.set(x,terrainHeight(x,d),-d);o.scale.set(1+random()*4,1+random()*2,1+random()*3);o.rotation.set(random(),random()*5,random());});
+      const rock=new T.IcosahedronGeometry(1,software?1:3);geometries.add(rock);if(stone)art.sculpt(rock,'rock',.36);
+      instances(rock,mat(stone?'#deded3':'#788076',{map:stone||groundTexture,roughness:.98}),software?25:240,(o,i)=>{const x=(i%2?-1:1)*(52+random()*260),d=200+random()*(c.length-450);o.position.set(x,terrainHeight(x,d),-d);o.scale.set(1+random()*4,1+random()*2,1+random()*3);o.rotation.set(random(),random()*5,random());});
       const reed=new T.ConeGeometry(.12,2,4);geometries.add(reed);
       instances(reed,mat('#8d9460'),software?40:650,(o,i)=>{const d=220+random()*(c.length-460),x=68+Math.sin(d*.012)*18+(i%2?-1:1)*(6+random()*3);o.position.set(x,terrainHeight(x,d)+.65,-d);o.scale.set(1,.4+random(),1);o.rotation.set(.15,random()*6,.1);});
       // Settlements have roofs, windows, roads and little bridges across the river.
@@ -186,7 +226,7 @@ cloudMat.userData.cloud=true;
     const lost=e=>{e.preventDefault();hostCanvas.dispatchEvent(new Event('webglcontextlost'));hostCanvas.parentElement.querySelector('#pilotRendererNote').textContent='Grafiken pausades. Ladda om sidan om den inte kommer tillbaka.';};surface.addEventListener('webglcontextlost',lost);
     const restored=()=>{hostCanvas.parentElement.querySelector('#pilotRendererNote').textContent='Grafiken är tillbaka. Tryck Fortsätt flyga.';};surface.addEventListener('webglcontextrestored',restored);
     function resize(w,h){width=w;height=h;renderer.setSize(w,h,false);renderer.domElement.style.width=w+'px';renderer.domElement.style.height=h+'px';camera.aspect=w/h;camera.fov=w<650?68:57;camera.updateProjectionMatrix();}
-    function destroy(){dead=true;surface.removeEventListener('webglcontextlost',lost);surface.removeEventListener('webglcontextrestored',restored);geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());reflection?.dispose();textures.forEach(t=>t.dispose());renderer.dispose();renderer.domElement.remove();}
+    function destroy(){dead=true;surface.removeEventListener('webglcontextlost',lost);surface.removeEventListener('webglcontextrestored',restored);scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());reflection?.dispose();textures.forEach(t=>t.dispose());renderer.dispose();renderer.domElement.remove();}
     function setQuality(q){if(!presets[q])return;quality=q;settings=presets[q];ratio=Math.min(devicePixelRatio||1,settings.ratio);renderer.setPixelRatio(software?1:ratio);sun.shadow.mapSize.set(settings.shadow,settings.shadow);sun.shadow.map?.dispose();sun.shadow.map=null;renderer.shadowMap.enabled=!software&&q!=='low';worldRef=null;resize(width,height);try{localStorage.setItem('fp-flight-quality',q);}catch{}}
     return{paint,resize,destroy,software,setQuality,getQuality:()=>quality,toggleCamera:()=>{farCamera=!farCamera;}};
   }

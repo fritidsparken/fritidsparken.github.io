@@ -1,6 +1,6 @@
 import {GOODS,SHELF_GOODS,total,canAdd} from './logic.js';
 import {START_MONEY,WAGE,restoreProfile,settle,SHELF_X,route,advance,makeBelt,stepBelt,beltReady} from './simulation.js';
-import {ArtRenderer,shelfSlots} from './art-renderer.js';
+import {ArtRenderer,shelfSlots} from './art-renderer.js?v=scen-20270101-1';
 import {SCAN_SECONDS,checkoutPose} from './presentation.js';
 const $=id=>document.getElementById(id),panel=$('panel'),canvas=$('world');const SAVE_KEY='min-matbutik-3d-v1';let raw={};try{raw=JSON.parse(localStorage.getItem(SAVE_KEY))||{}}catch{}
 let profile=restoreProfile(raw),mode='menu',phase='walk',basket=profile.basket.slice(),hasCart=profile.cartTaken,selectedShelf=0,pick=null,keys={},stick={x:0,y:0},path=[],arrival=null,near={kind:'cart'},elapsed=0,last=performance.now(),toastTimer,audio;
@@ -9,14 +9,14 @@ document.querySelectorAll('.modecard').forEach(b=>b.disabled=true);
 const renderer=new ArtRenderer(canvas);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
 function save(){profile.basket=basket.slice();profile.cartTaken=hasCart;try{localStorage.setItem(SAVE_KEY,JSON.stringify(profile))}catch{}}
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2300)}
-function sound(freq=600,duration=.09){if(!profile.sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;o.connect(g);g.connect(audio.destination);g.gain.setValueAtTime(.04,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.start();o.stop(audio.currentTime+duration)}catch{}}
+function sound(freq=600,duration=.09){if(!profile.sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;o.connect(g);g.connect(globalThis.FPGameAudio?.output(audio) || audio.destination);g.gain.setValueAtTime(.0001,audio.currentTime);g.gain.linearRampToValueAtTime(.042,audio.currentTime+.004);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.start();o.stop(audio.currentTime+duration)}catch{}}
 // Local ElevenLabs recordings; the game never calls a voice service or needs an API key.
 const voiceFiles=['cashier-question.mp3','customer-yes.mp3'];
 const voiceData=Promise.all(voiceFiles.map(f=>fetch('./assets/'+f).then(r=>{if(!r.ok)throw Error('Voice unavailable');return r.arrayBuffer();}))).catch(()=>null);
 let voiceBuffers=[],voiceSource=null,dialogueLine=-1;
 function stopVoice(){if(voiceSource){try{voiceSource.stop();}catch{}voiceSource=null;}}
 async function prepareVoices(){try{audio??=new(window.AudioContext||window.webkitAudioContext)();await audio.resume();const data=await voiceData;if(data&&!voiceBuffers.length)voiceBuffers=await Promise.all(data.map(b=>audio.decodeAudioData(b.slice(0))));}catch{}}
-function speakLine(index){stopVoice();if(!profile.sound||!voiceBuffers[index]||!audio)return;voiceSource=audio.createBufferSource();voiceSource.buffer=voiceBuffers[index];voiceSource.connect(audio.destination);voiceSource.start();}
+function speakLine(index){stopVoice();if(!profile.sound||document.hidden||!voiceBuffers[index]||!audio)return;voiceSource=audio.createBufferSource();voiceSource.buffer=voiceBuffers[index];voiceSource.connect(globalThis.FPGameAudio?.output(audio) || audio.destination);voiceSource.start();}
 function btn(text,act,cls='primary',disabled=false){return `<button class="${cls}" data-act="${act}" ${disabled?'disabled':''}>${text}</button>`}
 function objective(title,text){if($('objectiveTitle').textContent!==title)$('objectiveTitle').textContent=title;if($('objectiveText').textContent!==text)$('objectiveText').textContent=text}
 function hud(){document.body.dataset.mode=mode;document.body.dataset.phase=phase; $('wallet').textContent=profile.wallet+' kr';$('menuMoney').textContent=`Dina pengar: ${profile.wallet} kr · Lön: ${WAGE} kr per kund`;$('cartCount').textContent=mode==='work'?`${profile.customers} kunder hjälpta`:`${basket.length} ${basket.length===1?'vara':'varor'}`;$('cartValue').textContent=mode==='work'?`Lön +${WAGE} kr`:total(basket)+' kr';$('checkoutShortcut').hidden=mode!=='shop'||!basket.length||phase!=='walk';$('sound').textContent=profile.sound?'♫':'♪';$('shelfItems').hidden=phase!=='shelf'||mode!=='shop';document.body.classList.toggle('shelf-view',phase==='shelf'&&mode==='shop');document.body.classList.toggle('checkout-view',mode==='work'||(mode==='shop'&&!['walk','shelf'].includes(phase)));document.body.classList.toggle('shopping-view',mode==='shop'&&phase==='walk');}

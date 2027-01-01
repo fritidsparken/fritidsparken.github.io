@@ -2,7 +2,7 @@ import { tracks, karts, drivers, paints, arsenal } from "./circuits.js?v=kast1";
 import { makePath } from "./path.js";
 import { Display } from "./display.js?v=kast1";
 import { Race, clamp } from "./race.js?v=kast1";
-import { Sound } from "./sound.js";
+import { Sound } from "./sound.js?v=ljud-20270101-1";
 const $ = (id) => document.getElementById(id),
   keys = new Set(),
   touch = new Set(),

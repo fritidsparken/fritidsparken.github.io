@@ -1,12 +1,12 @@
 import {renderCoursePreview} from './course-preview.js?v=next-ride-20261114';
 import * as THREE from './vendor/three.module.js';
 import {createCourse,CartPhysics,COURSE_NAMES,COURSE_COUNT} from './minecart-track.js?v=early-choice-20261114';
-import {buildCave} from './cave-environment.js?v=no-beams-20261114';
-import {buildCart} from './minecart-model.js?v=next-ride-20261114';
+import {buildCave} from './cave-environment.js?v=surface-20270101';
+import {buildCart} from './minecart-model.js?v=surface-20270101';
 import {buildRails} from './minecart-rails.js?v=early-choice-20261114';
 import {createCartCamera} from './minecart-camera.js?v=next-ride-20261114';
 import {CoinState,buildCoins} from './minecart-coins.js?v=next-ride-20261114';
-import {createCartAudio} from './minecart-audio.js?v=next-ride-20261114';
+import {createCartAudio} from './minecart-audio.js?v=ljud-20270101-1';
 import {createOutroMotion} from './outro-motion.js?v=water-progress-20261114';
 const $=id=>document.getElementById(id),reader=window.storyReader($('line'),$('retry'));
 const names=COURSE_NAMES, MAIN_MENU='https://fritidsparken.se/games/prince-of-persia/';
@@ -152,7 +152,7 @@ function resize(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixe
 async function init(){
  try{
   renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(64,1,.08,220);followCamera=createCartCamera(THREE,camera);cart=buildCart(THREE);scene.add(cart.group);lamp=new THREE.SpotLight(0xffd1a0,85,48,.72,.6,1.5);lamp.castShadow=true;lamp.shadow.mapSize.set(1024,1024);lamp.shadow.bias=-.001;lampTarget=new THREE.Object3D();scene.add(lamp,lampTarget);lamp.target=lampTarget;
+  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(64,1,.08,220);followCamera=createCartCamera(THREE,camera);cart=buildCart(THREE);scene.add(cart.group);lamp=new THREE.SpotLight(0xffd1a0,85,48,.72,.6,1.5);lamp.castShadow=true;lamp.shadow.mapSize.set(1024,1024);lamp.shadow.bias=-.0002;lamp.shadow.normalBias=.023;lampTarget=new THREE.Object3D();scene.add(lamp,lampTarget);lamp.target=lampTarget;
   const arrival=new URLSearchParams(location.search),arrived=arrival.get('from')==='aqueduct';
   const resumeArrival=arrived&&arrival.get('resume')==='1'&&saved.seen===true;
   if(arrived&&!resumeArrival){level=0;seen=completed=outro=false;coinBank={}}

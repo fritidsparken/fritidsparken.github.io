@@ -1,6 +1,6 @@
 import {nyc,sthlm,STEP,END,FINISH,names,tick,makeRun,ramps,goals,goalNames,clamp} from './course.js?v=sto1';
 import {build} from './scene.js?v=sto1';
-import {makeSound} from './sound.js?v=sto1';
+import {makeSound} from './sound.js?v=ljud-20270101-1';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('sv-SE');
 const dataKey=sthlm?'fp-skate-sthlm-v1':nyc?'fp-skate-ny-v1':'fp-skate-sf-v1',sound=makeSound(),dialog=$('panel'),stick=$('stick');
 $(sthlm?'sto':nyc?'ny':'sf').setAttribute('aria-current','page');

@@ -24,25 +24,31 @@ function mix(){
  $('sound').setAttribute('aria-label',muted?'Slå på ljudet':'Stäng av ljudet');
  $('sound').setAttribute('aria-pressed',String(!muted));
  $('waves').setAttribute('d',muted?'M16 9l6 6m-6 0 6-6':'M16 8q4 4 0 8m3-11q6 7 0 14');
- const off=muted||paused||!game;
- if(bus)bus.gain.value=off?0:.91;
- if(off)for(const a of Object.values(fallback))a.pause()
+ const off=muted||paused||!game||document.hidden;
+ if(bus)bus.gain.setTargetAtTime(off?0:.91,ctx.currentTime,.009);
+ if(off)for(const a of Object.values(fallback)){a.muted=true;a.pause()}
 }
 function media(name,gain,rate){
  const a=fallback[name]??=new Audio(effects[name]||'data:audio/wav;base64,'+pingisClips[name]);
- a.volume=gain;a.preservesPitch=false;a.playbackRate=rate;
+ a.muted=false;a.volume=gain;a.preservesPitch=false;a.playbackRate=rate;
  if(name==='crowd'){a.loop=true;if(!a.paused)return}
  else a.currentTime=0;
  a.play().catch(()=>{})
 }
 function sample(name,gain,rate=1){
- if(muted||paused||!game)return;
+ if(muted||paused||!game||document.hidden)return;
  if(legacy||!ctx||ctx.state!=='running'||!audio[name]){
   if(name!=='crowd'||legacy)media(name,gain,rate);
   return
  }
  const src=ctx.createBufferSource(),vol=ctx.createGain();
- src.buffer=audio[name];src.playbackRate.value=rate;src.connect(vol);vol.connect(bus);vol.gain.value=gain;
+ src.buffer=audio[name];src.playbackRate.value=rate;src.connect(vol);vol.gain.value=gain;
+ // Keep the audience centred and pan contact with the ball across the table.
+ if(name!=='crowd' && name!=='cheer' && game.ball && ctx.createStereoPanner){
+  const pan=ctx.createStereoPanner();
+  pan.pan.value=Math.max(-.75,Math.min(.75,game.ball.x*.82));
+  vol.connect(pan).connect(bus);
+ }else vol.connect(bus);
  if(name==='crowd'){src.loop=true;ambience=src}
  src.start()
 }
@@ -54,7 +60,7 @@ function sound(){
  try{
   if(!ctx&&!legacy){
    ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
-   bus=ctx.createGain();bus.connect(ctx.destination);
+   bus=ctx.createGain();bus.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
    // The short WAV samples ship with the game. No network or MP3 decoder on the contact path.
    for(const [name,encoded] of Object.entries(pingisClips)){
     const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0));
@@ -66,7 +72,7 @@ function sound(){
    for(const [name,url] of Object.entries(effects)){
     fetch(url).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
      .then(b=>ctx.decodeAudioData(b)).then(buf=>{audio[name]=buf;ensureCrowd()})
-     .catch(()=>{if(name==='crowd'&&game&&!paused&&!muted)media(name,.1,1)})
+     .catch(()=>{if(name==='crowd'&&game&&!paused&&!muted&&!document.hidden)media(name,.1,1)})
    }
    ctx.onstatechange=()=>{if(ctx.state==='running')ensureCrowd()}
   }

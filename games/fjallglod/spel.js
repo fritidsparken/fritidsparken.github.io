@@ -160,12 +160,12 @@ const audioGame = (() => {
   function startAudio() {
     try {
       if (!ac) {
-        ac = new AudioContext();
+        ac = new (window.AudioContext || window.webkitAudioContext)();
         soundGain = ac.createGain();
         musicGain = ac.createGain();
-        soundGain.connect(ac.destination);
-        musicGain.connect(ac.destination);
-        pan = ac.createStereoPanner();
+        soundGain.connect(globalThis.FPGameAudio?.output(ac) || ac.destination);
+        musicGain.connect(globalThis.FPGameAudio?.output(ac) || ac.destination);
+        pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
         pan.connect(soundGain);
         wind = noise(335, 0.68);
         edge = noise(3400, 1.3);
@@ -173,7 +173,7 @@ const audioGame = (() => {
         crowd = noise(955, 1.75);
         gain();
       }
-      ac.resume();
+      ac.resume().catch(() => {});
     } catch {}
   }
   function gain() {
@@ -211,7 +211,7 @@ const audioGame = (() => {
       t,
       0.08,
     );
-    pan.pan.value = on ? race.lean * 0.52 : 0;
+    if (pan.pan) pan.pan.setTargetAtTime(on ? race.lean * .52 : 0,t,.045);
     if (lift && crowd) {
       let approach = on ? clamp(1 - (race.z - current.end) / 100) : 0;
       let station = on ? clamp(1 - abs(race.x - current.x - 64) / 65) : 0;

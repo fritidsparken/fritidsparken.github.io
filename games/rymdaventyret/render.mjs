@@ -211,6 +211,25 @@ export class SpaceRenderer {
         material.emissiveMap = this.texture("earth-night");
         material.emissive = new T.Color(0xffd69f);
         material.emissiveIntensity = 0.7;
+        // City lights follow the terminator. Approximate the sea mask from
+        // blue-dominant texels to keep the narrow glint off dry land.
+        this.earthSun = {value:new T.Vector3(1,0,0)};
+        material.onBeforeCompile = shader => {
+          shader.uniforms.earthSun=this.earthSun;
+          shader.fragmentShader='uniform vec3 earthSun;\n'+shader.fragmentShader
+            .replace('#include <roughnessmap_fragment>',`
+              #include <roughnessmap_fragment>
+              float ocean=smoothstep(.01,.12,diffuseColor.b-max(diffuseColor.g,diffuseColor.r));
+              roughnessFactor=mix(roughnessFactor,.24,ocean);
+            `)
+            .replace('#include <emissivemap_fragment>',`
+              #include <emissivemap_fragment>
+              float facingSun=dot(normal,normalize(mat3(viewMatrix)*earthSun));
+              totalEmissiveRadiance*=1.-smoothstep(-.19,.08,facingSun);
+              float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+              totalEmissiveRadiance+=vec3(.045,.18,.36)*rim*smoothstep(-.22,.42,facingSun);
+            `);
+        };
       }
       const globe = new T.Mesh(new T.SphereGeometry(b.r, 96, 64), material);
       group.add(globe);
@@ -543,22 +562,48 @@ export class SpaceRenderer {
     }
     geo.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
     geo.computeVertexNormals();
-    let tex = this.texture(body.id === "mars" ? "mars" : "moon").clone();
+    const art = window.FPAdventureLight;
+    const red = body.id === "mars";
+    let tex = art ? art.map(red?"sand":"rock",56,56,"#d4cac1",.62)
+      : this.texture(red ? "mars" : "moon").clone();
     tex.needsUpdate = true;
     tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    tex.repeat.set(9, 9);
+    if (!art) tex.repeat.set(9, 9);
     let terrain = new T.Mesh(
       geo,
       new T.MeshStandardMaterial({
         map: tex,
         bumpMap: tex,
-        bumpScale: 1.1,
+        bumpScale: art ? .16 : 1.1,
         vertexColors: true,
         roughness: 1,
       }),
     );
     terrain.receiveShadow = true;
     this.surfaceRoot.add(terrain);
+    // A single instanced draw for close-up regolith. The displacement is
+    // visual only, so the rover and landing solver retain their contact model.
+    if (art && this.quality !== "low") {
+      const grit = art.sculpt(new T.IcosahedronGeometry(1,2),"rock",.42);
+      const mat = new T.MeshStandardMaterial({color:body.color,roughness:.96,
+        map:art.map("rock",1,1,"#b5aaa5",.64)});
+      const debris = new T.InstancedMesh(grit,mat,this.quality==="high"?840:420);
+      const sample = seedRandom(214), obj = new T.Object3D();
+      for (let i=0; i<debris.count; i++) {
+        const a = i*2.399963, r=16+Math.pow(sample(),1.72)*146;
+        const x=Math.cos(a)*r,z=Math.sin(a)*r,s=.065+Math.pow(sample(),3)*.65;
+        obj.position.set(x,this.terrainHeight(x,z,body.id)+s*.06,z);
+        obj.rotation.set(sample()*.4,a,sample()*.46);
+        obj.scale.set(s,s*(.42+.35*sample()),s*(.65+.65*sample()));
+        obj.updateMatrix();
+        debris.setMatrixAt(i,obj.matrix);
+        debris.setColorAt(i,new T.Color().setScalar(.65+.65*sample()));
+      }
+      debris.userData.regolith=true;
+      debris.castShadow=debris.receiveShadow=true;
+      this.surfaceRoot.add(debris);
+    }
+
     const base = this.assets.base.clone(true);
     base.scale.setScalar(2);
     base.position.set(0, 0, 0);
@@ -622,7 +667,14 @@ export class SpaceRenderer {
         o.geometry.dispose();
         o.material.map?.dispose();
         o.material.dispose();
-      } else if (o.isInstancedMesh) o.dispose();
+      } else if (o.isInstancedMesh) {
+        if (o.userData.regolith) {
+          o.geometry.dispose();
+          o.material.map.dispose();
+          o.material.dispose();
+        }
+        o.dispose();
+      }
     }
     this.surfaceRoot.visible = false;
     this.spaceRoot.visible = true;
@@ -665,6 +717,7 @@ export class SpaceRenderer {
     this.spaceRoot.position.copy(this.origin).multiplyScalar(-1);
     for (const [id, p] of this.planets) {
       p.position.copy(vec(worldPosition(p.body, time)));
+      if (id==="earth") this.earthSun.copy(p.position).normalize().negate();
       p.group.position.copy(p.position);
       p.globe.rotation.y += dt * 0.015;
       if (p.clouds) p.clouds.rotation.y += dt * 0.019;

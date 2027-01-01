@@ -125,21 +125,42 @@ $('scoresNext')?.addEventListener('click',e=>{
   if(!started||!jump||jump.landTime<0||!known(next)||next===map||button.disabled)return;
   leaveCity(next);
 });
+let soundOff=read('Muted')==='1';
+const soundButton=document.createElement('button');
+soundButton.type='button';
+soundButton.className='games-link';
+soundButton.style.cssText='position:absolute;right:0;top:calc(100% + 10px);margin:0';
+function showSound(){
+  soundButton.title=soundOff?'Slå på ljudet':'Stäng av ljudet';
+  soundButton.setAttribute('aria-label','Ljud');
+  soundButton.setAttribute('aria-pressed',String(!soundOff));
+  soundButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z '+(soundOff?'M16 9l6 6M22 9l-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14')+'"/></svg>';
+}
+showSound();
+soundButton.addEventListener('click',e=>{
+  soundOff=!soundOff; write('Muted',soundOff?'1':'0'); showSound();
+  audio?.mix.gain.setTargetAtTime(soundOff?0:1,audio.ctx.currentTime,.012);
+  if(!soundOff)playClink(.3);
+  if(e.detail)soundButton.blur();
+});
+document.querySelector('#stage header')?.append(soundButton);
 // Air, bearing and metal-chain noises vary with the speed of the swing.
 function sound(){
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC)return;
-  const ctx=new AC();
+  const ctx=new AC(),mix=ctx.createGain();
+  mix.gain.value=soundOff?0:1;
+  mix.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
   const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples=noise.getChannelData(0);
   for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
   function air(freq,q){
     const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),v=ctx.createGain();
     src.buffer=noise;src.loop=true;f.type='lowpass';f.frequency.value=freq;f.Q.value=q;
-    v.gain.value=0;src.connect(f).connect(v).connect(ctx.destination);src.start(0,Math.random()*2);
+    v.gain.value=0;src.connect(f).connect(v).connect(mix);src.start(0,Math.random()*2);
     return {f,v};
   }
   const low=air(155,.6),hi=air(890,.4);
-  return {ctx,update(spd){
+  return {ctx,mix,update(spd){
       const k=Math.min(spd/130,1),t=ctx.currentTime;
       low.v.gain.setTargetAtTime(.017+.63*k,t,.12);
       hi.v.gain.setTargetAtTime(.005+.11*k*k,t,.08);
@@ -158,7 +179,7 @@ function sound(){
         amp.gain.setValueAtTime(.0001,t);
         amp.gain.exponentialRampToValueAtTime(.59*strength*force,t+.006);
         amp.gain.exponentialRampToValueAtTime(.0001,t+.24);
-        source.connect(filter).connect(amp).connect(ctx.destination);
+        source.connect(filter).connect(amp).connect(mix);
         source.start(t,.2+offset*2);source.stop(t+.25);
       }
     },
@@ -167,7 +188,7 @@ function sound(){
         const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),v=ctx.createGain(),t=ctx.currentTime+dt;
         s.buffer=noise;f.type='bandpass';f.frequency.value=1650+Math.random()*1450;f.Q.value=10;
         v.gain.setValueAtTime(.22*level,t);v.gain.exponentialRampToValueAtTime(.0001,t+.21);
-        s.connect(f).connect(v).connect(ctx.destination);
+        s.connect(f).connect(v).connect(mix);
         s.start(t,Math.random());s.stop(t+.22);
       }
     }};
@@ -178,6 +199,7 @@ function control(){
   pad.forEach(b=>b.classList.toggle('pressed',Number(b.dataset.d)===active));
 }
 function playClink(level){
+  if(soundOff)return;
   try{
     if(!audio)audio=sound();
     if(audio?.ctx.state==='suspended')audio.ctx.resume().catch(()=>{});
@@ -216,7 +238,7 @@ pad.forEach(el=>{
   el.addEventListener('contextmenu',e=>e.preventDefault());
 });
 function key(e,down){
-  if(!playing()||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(!playing()||e.ctrlKey||e.altKey||e.metaKey||e.target===soundButton&&e.code==='Space')return;
   if(e.code==='Space'){e.preventDefault();if(down&&!e.repeat)hop();return}
   const n=keys[e.code]||(['Space','Enter'].includes(e.code)?Number(e.target?.dataset?.d):0);
   if(!n||e.ctrlKey||e.altKey||e.metaKey)return;

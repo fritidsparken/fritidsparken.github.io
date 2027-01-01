@@ -13,7 +13,7 @@ import {
   clamp,
 } from "./model.js?v=alpstrand1";
 import { World } from "./world.js?v=alpstrand1";
-import { Sound } from "./audio.js?v=alpstrand1";
+import { Sound } from "./audio.js?v=scen-20270101-1";
 const $ = (id) => document.getElementById(id),
   number = (n) => n.toLocaleString("sv-SE"),
   key = "fp-skatepark-v1";

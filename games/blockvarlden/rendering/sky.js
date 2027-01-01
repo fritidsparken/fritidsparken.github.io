@@ -73,12 +73,20 @@ void main() {
                  + .8*smoothstep(.99938,.99973,moonDot))*visible;
   if (d.y>0. && cloudsOn>.5) {
     vec2 uv = d.xz / (d.y+.15) * .105 + vec2(elapsed*.0017,elapsed*.0008);
-    float n = texture2D(noiseMap,uv).r*.76 + texture2D(noiseMap,uv*2.1+.34).g*.24;
+    float n = texture2D(noiseMap,uv).r*.74 + texture2D(noiseMap,uv*2.1+.34).g*.26;
+    // Sample toward the sun for self-shading and a bright leading edge.
+    vec2 sunward = sunDirection.xz*.046;
+    float leading = texture2D(noiseMap,uv+sunward).r - n;
+    float wisps = texture2D(noiseMap,uv*3.1+vec2(.31,-.004*elapsed)).r;
+    n += (wisps-.5)*.11;
     float threshold = mix(.605,.32,weatherCover);
     float cloud = smoothstep(threshold,threshold+.10,n)*smoothstep(0.,.14,d.y);
     float rim = 1.-smoothstep(threshold+.04,threshold+.21,n);
     vec3 cloudColor = mix(vec3(.036,.052,.083),vec3(.86,.88,.86),lightLevel);
     cloudColor *= mix(1.,.44,weatherCover);
+    cloudColor *= 1.-clamp(leading*.94,-.08,.28);
+    cloudColor += sunTint*max(-leading,0.)*pow(sunDot,4.)*lightLevel;
+    sky += sunTint*.12*smoothstep(.52,.75,wisps)*(1.-weatherCover)*lightLevel;
     cloudColor += sunTint*rim*pow(sunDot,3.)*.23*lightLevel;
     sky = mix(sky,cloudColor,cloud*.90);
   }

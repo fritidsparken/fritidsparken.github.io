@@ -202,7 +202,11 @@ function collectMoonCoins(a,p){
 }
 function paintMoonCoins(){
   for(const coin of coins)if(!collectedCoins.has(coin.id)){
-    drawTreasure(coin.x,coin.y+Math.sin(game.clock*2+coin.phase)*3,'coin','#ffcb58',ctx);
+    const a=game.clock*2+coin.phase;
+    ctx.save();ctx.translate(coin.x,coin.y+Math.sin(a)*3);
+    ctx.scale(.77+.23*Math.cos(a),1);
+    drawTreasure(0,0,'coin','#ffcb58',ctx);
+    ctx.restore();
   }
 }
 
@@ -212,6 +216,11 @@ function stroke(x,y,x2,y2,color,width){
 function drawSpan([a,b,y]){
   const n=Math.ceil((b-a)/315),w=(b-a)/n;
   for(let j=0;j<n;j++)ctx.drawImage(images.span,a+j*w,y-4,w+1,w*.455);
+  const wet=ctx.createLinearGradient(0,y-3,0,y+11);
+  wet.addColorStop(0,'rgba(187,225,230,.38)');
+  wet.addColorStop(.28,'rgba(150,207,220,.12)');
+  wet.addColorStop(1,'rgba(104,174,208,0)');
+  ctx.fillStyle=wet;ctx.fillRect(a,y-3,b-a,14);
 }
 function crusher(x,bottom,w,warning){
   const height=w*1.10,top=bottom-height;
@@ -234,6 +243,7 @@ function render(){
   const art=images[game.room.key], t=game.clock;
   ctx.drawImage(movingWater?movingWater(stage,art,t):art,0,0,1672,941);
   if(!movingWater)paintWaterFallback(ctx,stage,art,t);
+  waterfallMist(ctx,stage,t);
   for(const floor of game.all)drawSpan(floor);
   for(const c of game.cubes)crusher(c.x,c.top+c.dy+c.h,c.w,c.phase==='release');
   if(warden)drawWarden(warden);

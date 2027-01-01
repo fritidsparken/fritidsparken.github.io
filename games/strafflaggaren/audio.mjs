@@ -98,7 +98,7 @@ function activate() {
     master=ctx.createGain();
     const limiter=ctx.createDynamicsCompressor();
     limiter.threshold.value=-10; limiter.ratio.value=6;
-    master.connect(limiter).connect(ctx.destination);
+    master.connect(limiter).connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
     buses={};
     for(const k of ['crowd','effects']) {buses[k]=ctx.createGain();buses[k].connect(master);}
     mix();

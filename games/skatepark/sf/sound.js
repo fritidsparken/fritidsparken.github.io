@@ -10,7 +10,7 @@ export function makeSound(){
  function unlock(){
    if(!ctx){
      const Interface=window.AudioContext||window.webkitAudioContext;if(!Interface)return;
-     ctx=new Interface();bus=ctx.createGain();bus.gain.value=0;bus.connect(ctx.destination);
+     ctx=new Interface();bus=ctx.createGain();bus.gain.value=0;bus.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
      buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
      const data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=2*Math.random()-1;
      road=out(415,'bandpass',1.7,0);air=out(880,'lowpass',.4,0);metal=out(2400,'bandpass',3.3,0);
@@ -28,7 +28,8 @@ export function makeSound(){
      source=ctx.createOscillator();source.frequency.setValueAtTime(hz,t);source.frequency.exponentialRampToValueAtTime(end,t+duration);source.connect(amp);
    }
    amp.connect(bus);amp.gain.setValueAtTime(.0001,t);amp.gain.linearRampToValueAtTime(vol,t+.003);
-   amp.gain.exponentialRampToValueAtTime(.0001,t+duration);source.start(t);source.stop(t+duration+.01);
+   amp.gain.exponentialRampToValueAtTime(.0001,t+duration);if(noise)source.start(t,Math.random()*.95);else source.start(t);
+   source.stop(t+duration+.01);
  }
  return {unlock,mute,event(e,v){
    if(!ctx||muted)return;
@@ -48,10 +49,11 @@ export function makeSound(){
    }
  },update(p){
    if(!ctx||muted)return;
-   const t=ctx.currentTime,f=p.v/20,w=.8+.15*Math.sin(p.ride*17)+.08*Math.sin(p.ride*4);
+   const t=ctx.currentTime,f=Math.min(1.7,Math.abs(p.v)/20),w=.8+.15*Math.sin(p.ride*17)+.08*Math.sin(p.ride*4);
    road.hz.setTargetAtTime(220+260*f,t,.08);road.rate.setTargetAtTime(.45+f*.48,t,.09);
    road.amp.setTargetAtTime(p.air||p.rail?0:.22*f*w,t,.026);
    air.amp.setTargetAtTime(.144*f*f+(p.air?.065:0),t,.18);air.hz.setTargetAtTime(330+612*f,t,.1);
    metal.amp.setTargetAtTime(p.rail?.134*w:0,t,.033);
+   metal.hz.setTargetAtTime(1650 + 860*f + 180*w,t,.043);
  }}
 }

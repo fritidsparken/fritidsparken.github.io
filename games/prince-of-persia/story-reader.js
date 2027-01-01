@@ -30,6 +30,12 @@ function storyReader(caption, retry) {
       speech.lang='sv-SE';speech.rate=.96;speech.pitch=cue.speaker==='laleh'?1.05:.95;
       speech.onend=()=>{if(id===serial)next()};speech.onerror=fail;synth.speak(speech);
     }
+    if(globalThis.FPGameAudio?.muted){
+      // Captions continue at the recorded pace when the world is muted.
+      const duration=cue.clip ? cue.clip[1]-cue.clip[0] : Math.max(2.4,cue.text.length/13);
+      timer=setTimeout(()=>{if(id===serial)next()},1000*duration);
+      return;
+    }
     if(!cue.clip){say();return}
     voice=document.getElementById(cue.speaker);
     if(!voice){fail();return}

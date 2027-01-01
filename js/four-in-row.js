@@ -11,6 +11,95 @@
   function gallery() {
     return `<section class="four-page"><header class="four-heading"><div><h2>4 i rad<span aria-hidden="true">●●●●</span></h2><p>Klassikern där du ska få fyra i rad!</p></div><div class="four-modes" role="group" aria-label="Välj spelläge"><button class="active" data-four-mode="computer" aria-pressed="true">Mot datorn</button><button data-four-mode="local" aria-pressed="false">Två spelare</button></div></header><div class="four-arena"><div class="four-match-bar"><div class="four-player red" id="fourRedPlayer"><i></i><span id="fourRedName">Du</span><b id="fourRedScore">0</b></div><div class="four-versus">VS</div><div class="four-player yellow" id="fourYellowPlayer"><i></i><span id="fourYellowName">Datorn</span><b id="fourYellowScore">0</b></div></div><div class="four-live" aria-live="polite"><span class="four-turn-dot" id="fourTurnDot"></span><strong id="fourStatus">Din tur. Välj en kolumn.</strong></div><div class="four-board-wrap"><div class="four-drop-row" id="fourDrops" aria-label="Välj kolumn"></div><div class="four-board" id="fourBoard" role="grid" aria-label="Spelbräde med sex rader och sju kolumner"><div class="four-column-light" id="fourColumnLight"></div><div class="four-token-layer" id="fourTokens"></div><svg class="four-face" viewBox="0 0 700 600" aria-hidden="true"><defs><linearGradient id="fourBoardBlue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3298ed"/><stop offset=".45" stop-color="#086ac4"/><stop offset="1" stop-color="#003b8f"/></linearGradient><linearGradient id="fourRim" x2=".5" y2="1"><stop stop-color="#001a46"/><stop offset=".5" stop-color="#124b8d"/><stop offset="1" stop-color="#b2e6ff"/></linearGradient><mask id="fourBoardHoles"><rect width="700" height="600" fill="white"/>${Array.from({length: 42}, (_, i) => `<circle cx="${i%7*100+50}" cy="${Math.floor(i/7)*100+50}" r="40" fill="black"/>`).join('')}</mask></defs><rect width="700" height="600" rx="26" fill="url(#fourBoardBlue)" mask="url(#fourBoardHoles)"/>${Array.from({length: 42}, (_, i) => `<circle cx="${i%7*100+50}" cy="${Math.floor(i/7)*100+50}" r="41" fill="none" stroke="url(#fourRim)" stroke-width="4"/>`).join('')}</svg><div class="four-grid-labels" id="fourGridLabels"></div></div><div class="four-feet" aria-hidden="true"><i></i><i></i></div></div><div class="four-bottom"><span>Fyra vågrätt, lodrätt eller diagonalt.</span><button class="four-new" data-four-new>↻ Ny omgång</button></div></div><div class="four-result" id="fourResult" hidden><strong id="fourResultText"></strong><button data-four-new>Spela igen ↻</button></div><details class="four-audio"><summary>Ljud & musik</summary><div class="four-audio-controls"><button id="fourMusicToggle" aria-pressed="true">Musik på</button><label>Musik <input id="fourMusicVolume" type="range" min="0" max="100" value="18"></label><label>Ljudeffekter <input id="fourSfxVolume" type="range" min="0" max="100" value="65"></label></div><p id="fourAudioStatus" aria-live="polite"></p><small>Musik: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037" target="_blank" rel="noopener">Carefree — Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Kortad, komprimerad och övertonad för spelet. Ljudeffekter skapade för Fritidsparken.</small></details></section>`;
   }
+  // Render the carved face separately so that dropping counters, keyboard
+  // events and the accessible grid stay in their original coordinate space.
+  function cabinet(host, signal) {
+    const T = window.THREE;
+    if (!T || matchMedia('(forced-colors: active)').matches) return;
+    const fallback = host.querySelector('svg.four-face');
+    let renderer;
+    try {
+      renderer = new T.WebGLRenderer({alpha:true, antialias:true, powerPreference:'low-power'});
+    } catch { return; }
+    const canvas=renderer.domElement;
+    canvas.className='four-face';
+    canvas.setAttribute('aria-hidden','true');
+    const scene=new T.Scene(), camera=new T.OrthographicCamera(-3.5,3.5,3,-3,.1,20);
+    camera.position.z=8;
+    const edge=new T.Shape();
+    edge.moveTo(-3.24,-3);
+    edge.lineTo(3.24,-3); edge.quadraticCurveTo(3.5,-3,3.5,-2.74);
+    edge.lineTo(3.5,2.74); edge.quadraticCurveTo(3.5,3,3.24,3);
+    edge.lineTo(-3.24,3); edge.quadraticCurveTo(-3.5,3,-3.5,2.74);
+    edge.lineTo(-3.5,-2.74); edge.quadraticCurveTo(-3.5,-3,-3.24,-3);
+    const brass=new T.MeshPhongMaterial({color:0xc29853,specular:0xffe6ae,shininess:45});
+    const rims=new T.InstancedMesh(new T.TorusGeometry(.416,.015,8,56),brass,42);
+    const pins=new T.InstancedMesh(new T.SphereGeometry(.041,12,8),brass,4);
+    let at=0;
+    for(let i=0;i<ROWS;i++) for(let j=0;j<COLS;j++){
+      const x=j-3,y=i-2.5;
+      const hole=new T.Path();
+      hole.absarc(x,y,.41,0,Math.PI*2,true);
+      edge.holes.push(hole);
+      rims.setMatrixAt(at++,new T.Matrix4().makeTranslation(x,y,.17));
+    }
+    for(let k=0;k<4;k++) pins.setMatrixAt(k,new T.Matrix4().makeTranslation(k&1?3.33:-3.33,k&2?2.83:-2.83,.16));
+    const plate=new T.ExtrudeGeometry(edge,{depth:.15,bevelEnabled:true,bevelThickness:.018,bevelSize:.018,bevelSegments:3,curveSegments:26});
+    const uv=plate.attributes.uv;
+    for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)/7+.5,uv.getY(i)/6+.5);
+    const veneer=new T.MeshPhongMaterial({color:0x99512e,specular:0x433226,shininess:25});
+    const cut=new T.MeshPhongMaterial({color:0x572a17,specular:0x817163,shininess:38});
+    const key=new T.DirectionalLight(0xffefd9,2.35);
+    key.position.set(-2,3,5);
+    scene.add(new T.Mesh(plate,[veneer,cut]),rims,pins,key,new T.HemisphereLight(0xfff8ec,0xc0cfe5,1.35));
+    let frame=0,stopped=false;
+    const resize=()=>{
+      const width=Math.min(1260,Math.max(350,Math.round(host.clientWidth*Math.min(devicePixelRatio,2.25))));
+      renderer.setSize(width,Math.round(width*6/7),false);
+      draw();
+    };
+    function draw(){
+      if(stopped||frame) return;
+      frame=requestAnimationFrame(()=>{
+        frame=0;
+        renderer.render(scene,camera);
+        if (!canvas.isConnected) fallback.after(canvas);
+        fallback.style.display='none';
+      });
+    }
+    const wood=new T.TextureLoader().load('/games/shared/surface/walnut.webp',texture=>{
+      if(stopped)return;
+      texture.colorSpace=T.SRGBColorSpace;
+      veneer.map=veneer.bumpMap=texture;
+      veneer.color.setHex(0xfff5e8);
+      veneer.bumpScale=.008;
+      veneer.needsUpdate=true;
+      draw();
+    });
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      host.addEventListener('pointermove',e=>{
+        if(e.pointerType!=='mouse')return;
+        const bounds=host.getBoundingClientRect();
+        key.position.set(-2+(e.clientX-bounds.left)/bounds.width*2,3-(e.clientY-bounds.top)/bounds.height*2,5);
+        draw();
+      },{signal});
+    }
+    const observer=window.ResizeObserver?new ResizeObserver(resize):null;
+    observer?.observe(host);
+    resize();
+    function stop(){
+      if(stopped)return;
+      stopped=true;
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+      canvas.remove();
+      fallback.style.display='';
+      for(const obj of [plate,rims,pins,rims.geometry,pins.geometry,veneer,cut,brass,wood,renderer])obj.dispose();
+      renderer.forceContextLoss();
+    }
+    canvas.addEventListener('webglcontextlost',stop,{once:true});
+    signal.addEventListener('abort',stop,{once:true});
+  }
   function start() {
     destroy(); root = document.querySelector('.four-page'); if (!root) return;
     events = new AbortController(); sound = new FourAudio(); setupSound(); scores = readScores(); mode = 'computer';
@@ -32,6 +121,8 @@
     root.addEventListener('pointerover',preview,{signal:events.signal});root.addEventListener('pointerdown',preview,{signal:events.signal});root.addEventListener('focusin',preview,{signal:events.signal});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)sound?.suspend();else sound?.resume();},{signal:events.signal});
     reset();
+    const mount=()=>{if(root?.isConnected)cabinet(root.querySelector('#fourBoard'),events.signal);};
+    if(window.THREE)mount();else window.addEventListener('fp-flight-engine-ready',mount,{once:true,signal:events.signal});
   }
   function destroy() { generation++; clearTimeout(aiTimer); animation?.cancel(); cancelAnimationFrame(raf); sound?.close(); events?.abort(); busy = false; }
   function reset() {
@@ -104,15 +195,15 @@
   let sound;
   class FourAudio {
     constructor(){this.settings={music:true,volume:.18,sfx:.65};try{Object.assign(this.settings,JSON.parse(localStorage.getItem('fp-four-audio-v1')||'{}'));}catch{}this.alive=true;this.sources=[];}
-    unlock(){if(!this.alive)return;try{if(!this.ctx){this.ctx=new (window.AudioContext||window.webkitAudioContext)();this.gain=this.ctx.createGain();this.gain.gain.value=0;this.gain.connect(this.ctx.destination);}this.ctx.resume().catch(()=>{});this.load();this.update();}catch{}}
+    unlock(){if(!this.alive)return;try{if(!this.ctx){this.ctx=new (window.AudioContext||window.webkitAudioContext)();this.gain=this.ctx.createGain();this.gain.gain.value=0;this.gain.connect(globalThis.FPGameAudio?.output(this.ctx) || this.ctx.destination);}this.ctx.resume().catch(()=>{});this.load();this.update();}catch{}}
     async load(){if(this.loading||this.buffer)return;this.loading=true;try{const r=await fetch('./assets/audio/four-in-row/carefree.mp3');if(!r.ok)throw Error();const data=await r.arrayBuffer();if(!this.alive)return;this.buffer=await this.ctx.decodeAudioData(data);if(this.alive)this.playLoop();}catch{if(this.alive)root.querySelector('#fourAudioStatus').textContent='Musiken kunde inte laddas. Spelet fungerar med ljudeffekter.';}finally{this.loading=false;}}
     playLoop(){if(!this.buffer||!this.alive||!this.settings.music||document.hidden||this.sources.length)return;const ctx=this.ctx,d=this.buffer.duration,fade=2;let next=ctx.currentTime+.05;const schedule=()=>{if(!this.alive)return;while(next<ctx.currentTime+d){const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=this.buffer;s.connect(g);g.connect(this.gain);g.gain.setValueAtTime(0,next);g.gain.linearRampToValueAtTime(1,next+fade);g.gain.setValueAtTime(1,next+d-fade);g.gain.linearRampToValueAtTime(0,next+d);s.start(next);this.sources.push(s);s.onended=()=>{this.sources=this.sources.filter(x=>x!==s);s.disconnect();g.disconnect();};next+=d-fade;}};schedule();this.timer=setInterval(schedule,1000);this.update();}
     update(){try{localStorage.setItem('fp-four-audio-v1',JSON.stringify(this.settings));}catch{}if(!this.ctx)return;this.gain.gain.cancelScheduledValues(this.ctx.currentTime);this.gain.gain.setTargetAtTime(this.settings.music?this.settings.volume:0,this.ctx.currentTime,.18);if(this.settings.music)this.playLoop();}
-    effect(kind){if(!this.ctx||!this.alive)return;const ctx=this.ctx,t=ctx.currentTime,v=this.settings.sfx;if(!v)return;const melodic=['win','lose','draw'].includes(kind);if(melodic){const notes=kind==='win'?[523,659,784]:kind==='lose'?[392,440]:[440,523];notes.forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(0,t+i*.13);g.gain.linearRampToValueAtTime(v*.09,t+i*.13+.008);g.gain.exponentialRampToValueAtTime(.0001,t+i*.13+.35);o.start(t+i*.13);o.stop(t+i*.13+.36);});return;}
+    effect(kind){if(!this.ctx||!this.alive)return;const ctx=this.ctx,t=ctx.currentTime,v=this.settings.sfx;if(!v)return;const melodic=['win','lose','draw'].includes(kind);if(melodic){const notes=kind==='win'?[523,659,784]:kind==='lose'?[392,440]:[440,523];notes.forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);g.gain.setValueAtTime(0,t+i*.13);g.gain.linearRampToValueAtTime(v*.09,t+i*.13+.008);g.gain.exponentialRampToValueAtTime(.0001,t+i*.13+.35);o.start(t+i*.13);o.stop(t+i*.13+.36);});return;}
       const duration=kind==='reset'?.19:kind==='release'?.035:.085;
       const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate),d=buffer.getChannelData(0);const freq=(kind==='bottom'?820:kind==='land'?1250:1700)*( .93+Math.random()*.14);
       for(let i=0;i<d.length;i++){const u=i/ctx.sampleRate;d[i]=(Math.random()*2-1)*Math.exp(-u*110)*.36+Math.sin(2*Math.PI*freq*u)*Math.exp(-u*75)*.38+Math.sin(2*Math.PI*freq*1.73*u)*Math.exp(-u*95)*.18;}
-      const source=ctx.createBufferSource(),g=ctx.createGain();source.buffer=buffer;g.gain.value=v*(kind==='release'||kind==='click'?.2:.55);source.connect(g);g.connect(ctx.destination);source.start();source.onended=()=>{source.disconnect();g.disconnect();};
+      const source=ctx.createBufferSource(),g=ctx.createGain();source.buffer=buffer;g.gain.value=v*(kind==='release'||kind==='click'?.2:.55);source.connect(g);g.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);source.start();source.onended=()=>{source.disconnect();g.disconnect();};
     }
     suspend(){this.ctx?.suspend().catch(()=>{});}
     resume(){if(this.ctx)this.ctx.resume().catch(()=>{});}

@@ -19,7 +19,7 @@ export class Sound {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       const c = this.ctx;
       this.fx = c.createGain();
-      this.fx.connect(c.destination);
+      this.fx.connect(globalThis.FPGameAudio?.output(c)||c.destination);
       this.buffer = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
       const a = this.buffer.getChannelData(0);
       for (let j = 0; j < a.length; j++) a[j] = Math.random() * 2 - 1;
@@ -44,9 +44,11 @@ export class Sound {
     this.ambient.play().catch(() => {});
   }
   volumes(s) {
+    this.music.muted = !s.music;
+    this.ambient.muted = !s.fx;
     this.music.volume = s.music * 0.54;
     this.ambient.volume = s.fx * 0.17;
-    if (this.fx) this.fx.gain.value = s.fx;
+    if (this.fx) this.fx.gain.setTargetAtTime(s.fx,this.ctx.currentTime,.012);
   }
   stop() {
     this.on = false;

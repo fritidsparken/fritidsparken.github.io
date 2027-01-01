@@ -2,7 +2,7 @@
 <html lang="sv">
 <head>
 
-<meta charset="utf-8">
+<meta charset="utf-8"><script src="/games/shared/game-audio.js?v=scen-20270101-1"></script>
 <meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#093657">
 <title>NOVA – Jaguarens dal | Fritidsparken</title>
@@ -1718,7 +1718,7 @@ function soundStudio(){
  function init(){
   if(!ctx){
    let AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-   ctx=new AC();let comp=ctx.createDynamicsCompressor();comp.connect(ctx.destination);
+   ctx=new AC();let comp=ctx.createDynamicsCompressor();comp.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
    out=gain(comp,.001);music=gain(out,0);fx=gain(out,0);
    buff=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
    let a=buff.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
@@ -3711,7 +3711,7 @@ function soundStudio(){
  function init(){
   if(!ctx){
    let AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-   ctx=new AC();let comp=ctx.createDynamicsCompressor();comp.connect(ctx.destination);
+   ctx=new AC();let comp=ctx.createDynamicsCompressor();comp.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
    out=gain(comp,.001);music=gain(out,0);fx=gain(out,0);
    buff=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
    let a=buff.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
@@ -5867,7 +5867,7 @@ function soundStudio(){
  function init(){
   if(!ctx){
    let AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-   ctx=new AC();let comp=ctx.createDynamicsCompressor();comp.connect(ctx.destination);
+   ctx=new AC();let comp=ctx.createDynamicsCompressor();comp.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
    out=gain(comp,.001);music=gain(out,0);fx=gain(out,0);
    buff=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
    let a=buff.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
@@ -7839,7 +7839,7 @@ function soundStudio(){
  function init(){
   if(!ctx){
    let AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-   ctx=new AC();let comp=ctx.createDynamicsCompressor();comp.connect(ctx.destination);
+   ctx=new AC();let comp=ctx.createDynamicsCompressor();comp.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
    out=gain(comp,.001);music=gain(out,0);fx=gain(out,0);
    buff=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
    let a=buff.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;

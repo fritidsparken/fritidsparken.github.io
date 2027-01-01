@@ -21,8 +21,8 @@ import {
   steerTo,
   segmentHitsSphere,
 } from "./systems.mjs?v=20261108-4";
-import { SpaceRenderer } from "./render.mjs";
-import { SpaceAudio } from "./audio.mjs";
+import { SpaceRenderer } from "./render.mjs?v=surface-20270101";
+import { SpaceAudio } from "./audio.mjs?v=ljud-20270101-1";
 const $ = (id) => document.getElementById(id),
   T = window.THREE;
 const storage = {

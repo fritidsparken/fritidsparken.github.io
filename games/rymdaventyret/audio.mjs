@@ -7,14 +7,15 @@ export class SpaceAudio {
   }
   start() {
     if (this.ctx) {
-      this.ctx.resume();
+      this.ctx.resume().catch(() => {});
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    this.ctx = new AC();
+    try { this.ctx = new AC(); } catch { return; }
+    this.ctx.resume().catch(() => {});
     this.master = this.ctx.createGain();
-    this.master.connect(this.ctx.destination);
+    this.master.connect(globalThis.FPGameAudio?.output(this.ctx) || this.ctx.destination);
     this.engine = this.ctx.createOscillator();
     this.engine.type = "sawtooth";
     this.engine.frequency.value = 35;
@@ -67,8 +68,13 @@ export class SpaceAudio {
       this.ctx.currentTime,
       0.2,
     );
+    // Cockpit rumble opens up with thrust, never extending into a shrill buzz.
+    this.filter.frequency.setTargetAtTime(
+      114 + Math.min(290, Math.max(0, speed) * .55) + (boost ? 128 : 0),
+      this.ctx.currentTime, .14,
+    );
     this.engine.frequency.setTargetAtTime(
-      35 + speed * 0.32 + (boost ? 35 : 0),
+      Math.min(190, 35 + Math.max(0, speed) * 0.32 + (boost ? 35 : 0)),
       this.ctx.currentTime,
       0.15,
     );

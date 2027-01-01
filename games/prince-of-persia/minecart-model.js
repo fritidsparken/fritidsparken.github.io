@@ -30,7 +30,16 @@ export function buildCart(THREE) {
     const t=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;textures.push(t);return t;
   }
   const woodMap=surfaceTexture('wood');
-  const wood=material({color:0xbba286,map:woodMap,roughness:.91,metalness:0});
+  const wood=material({color:0xf1dfc5,map:woodMap,bumpMap:woodMap,bumpScale:.035,roughness:.73,metalness:0});
+  globalThis.FPAdventureLight?.image('walnut').then(img=>{
+    if(!img)return;
+    const c=document.createElement('canvas');c.width=c.height=256;
+    const ink=c.getContext('2d');ink.drawImage(img,0,0,256,256);
+    const pixels=ink.getImageData(0,0,256,256).data;
+    const grain=woodMap.image.data;
+    for(let i=0;i<grain.length;i++)grain[i]=grain[i]*.21+pixels[i]*.79;
+    woodMap.needsUpdate=true;
+  });
   const edgeWood=material({color:0x39271c,map:woodMap,roughness:.93});
   const iron=material({color:0x363b3c,metalness:.82,roughness:.43});
   const wornIron=material({color:0x7e827c,metalness:.86,roughness:.29});
@@ -83,6 +92,19 @@ export function buildCart(THREE) {
   const rivets=new THREE.InstancedMesh(boltGeo,rust,bolts.length),matrix=new THREE.Matrix4();
   bolts.forEach((p,i)=>{matrix.makeTranslation(...p);rivets.setMatrixAt(i,matrix)});rivets.castShadow=true;body.add(rivets);
   const wheels=[];
+  // Rolled metal axle collars, retaining pins and recessed timber braces.
+  for(const z of [-.74,.74]){
+    link([-.82,.28,z],[.82,.28,z],.081,.081,iron);
+    for(const side of [-1,1]){
+      link([side*.57,.28,z],[side*.69,.28,z],.124,.124,wornIron);
+      box(.11,.16,.29,iron,.577*side,.386,z);
+      link([side*.49,.57,z],[side*.62,.81,z],.028,.028,rust);
+    }
+  }
+  for(const side of [-1,1]){
+    link([side*.6,.595,-.96],[side*.73,1.15,-1.093],.03,.03,wornIron);
+    link([side*.73,1.15,-1.093],[side*.63,1.175,-1.095],.034,.034,iron);
+  }
   for(const x of [-.78,.78])for(const z of [-.74,.74]){
     const wheel=new THREE.Group();wheel.position.set(x,.28,z);group.add(wheel);wheels.push(wheel);
     // Cylinder axis is rotated onto X. Rotation of wheel group around X rolls it.
@@ -180,5 +202,5 @@ export function buildCart(THREE) {
     // The alpha-tested depth material follows these same deformed vertices.
   }
   update(0,0,0);
-  return {group,ready,update,dispose(){for(const r of resources)r.dispose();for(const t of textures)t.dispose();group.removeFromParent();}};
+  return {group,ready,update,dispose(){rivets.dispose();for(const r of resources)r.dispose();for(const t of textures)t.dispose();group.removeFromParent();}};
 }

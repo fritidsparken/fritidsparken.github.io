@@ -9,8 +9,8 @@ function create(renderer,scene,quality){
  const sky=new T.TextureLoader().load('assets/summer-sky.webp');
  sky.mapping=T.EquirectangularReflectionMapping;sky.colorSpace=T.SRGBColorSpace;
  scene.background=scene.environment=sky;scene.backgroundIntensity=.94;
- const sand=new T.TextureLoader().load('../minigolf/assets/materials/sand-color.webp');
- sand.colorSpace=T.SRGBColorSpace;sand.wrapS=sand.wrapT=T.RepeatWrapping;
+ const sand=root.FPAdventureLight?.map('sand',1,1,'#e9d8b8',.93)||new T.TextureLoader().load('../minigolf/assets/materials/sand-color.webp');
+ sand.colorSpace=T.SRGBColorSpace;sand.wrapS=sand.wrapT=T.MirroredRepeatWrapping;
  const rings=new Float32Array(8*4);let ringIndex=0;
  function ripple(p,strength){const offset=(ringIndex++%8)*4;rings.set([p.x,p.z,time.value,strength],offset);}
  function pool(x,z,rx,rz,y){
@@ -34,14 +34,20 @@ function create(renderer,scene,quality){
            ripple+=wave;w+=wave*.14*d/(rad+.01);}
          vec3 n=normalize(vec3(w.x,1.,w.y)),v=normalize(cameraPosition-pos),ray=reflect(-v,n);
          float depth=smoothstep(.0,.8,1.-r);
-         vec3 bottom=texture2D(floorMap,p*.18+w*.38*depth).rgb;
+         vec2 bed=p*.18+w*.38*depth;
+         vec3 bottom=texture2D(floorMap,bed).rgb;
+         // Refraction shifts the shoreline and sand with the surface normal.
+         vec2 current=bed*2.7+vec2(.09*t,-.07*t);
+         float lattice=sin(current.x*5.4+sin(current.y*4.2+t*.32))
+                     +cos(current.y*6.2+sin(current.x*5.8-t*.31));
+         bottom+=vec3(.32,.54,.42)*pow(max(0.,1.-abs(lattice)),6.);
          float caustic=pow(max(0.,1.-abs(sin(p.x*1.7+p.y*.83+w.x*8.+t*.28)+sin(p.y*1.42-t*.24)) ),9.);
-         vec3 water=mix(bottom*vec3(.94,1.12,.97),vec3(.009,.43,.48),.38+depth*.56)+caustic*vec3(.18,.27,.17)*(1.-.5*depth);
+         vec3 water=mix(bottom*vec3(.94,1.12,.97),vec3(.008,.33,.41),.29+depth*.48)+caustic*vec3(.18,.27,.17)*(1.-.5*depth);
          vec3 env=texture2D(skyMap,vec2(atan(ray.z,ray.x)*.15915+.5,asin(clamp(ray.y,-1.,1.))*.31831+.5)).rgb;
          #ifdef MIRROR
          if(refl.w>0.){vec2 uv=refl.xy/refl.w*.5+.5+w*.014;if(all(greaterThan(uv,vec2(.005)))&&all(lessThan(uv,vec2(.995))))env=texture2D(reflection,uv).rgb;}
          #endif
-         float fresnel=.07+.51*pow(1.-max(dot(n,v),0.),3.);
+         float fresnel=.07+.65*pow(1.-clamp(dot(n,v),0.,1.),3.);
          vec3 c=mix(water,env,fresnel)+vec3(1.,.91,.68)*pow(max(dot(ray,normalize(vec3(-.45,.8,.43))),0.),150.)*.85;
          c+=ripple*.16;c=mix(c,vec3(.83,.96,.91),smoothstep(.965,.999,r+.009*sin(p.x*1.7+t))*.48);
          gl_FragColor=vec4(c,1.);

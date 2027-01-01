@@ -24,7 +24,7 @@ import { car, distant, teams, driver, team, number, shared } from './car.js'
 import { layout, tracks } from './tracks.js'
 import { world } from './world.js'
 import { race, dt, snap, interpolate, times, points, compounds } from './race.js'
-import { audio } from './audio.js'
+import { audio } from './audio.js?v=ljud-20270101-1'
 import { actions, controls, bindings } from './controls.js'
 import { angles, rig, photoEffect } from './camera.js'
 const $ = (s) => document.getElementById(s),

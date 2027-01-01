@@ -19,7 +19,7 @@ export class Audio{
  unlock(){
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   if(!this.ctx){
-   this.ctx=new AC();this.fx=this.ctx.createGain();this.fx.gain.value=this.effectsVolume;this.fx.connect(this.ctx.destination);
+   this.ctx=new AC();this.fx=this.ctx.createGain();this.fx.gain.value=this.effectsVolume;this.fx.connect(globalThis.FPGameAudio?.output(this.ctx) || this.ctx.destination);
    this.ambientBus=this.ctx.createGain();this.ambientBus.gain.value=0;this.ambientBus.connect(this.fx);
    this.rollGain=this.ctx.createGain();this.rollGain.gain.value=0;this.rollGain.connect(this.fx);
    // Continuous low-level friction is synthesized; impact and outdoor sounds are recordings.
@@ -28,14 +28,15 @@ export class Audio{
    this.roll=this.ctx.createBufferSource();this.roll.buffer=noise;this.roll.loop=true;
    this.rollFilter=this.ctx.createBiquadFilter();this.rollFilter.type='lowpass';this.rollFilter.frequency.value=700;
    this.roll.connect(this.rollFilter);this.rollFilter.connect(this.rollGain);this.roll.start();
-   this.tracks=[0,1].map(()=>{const a=new window.Audio(file('carefree'));a.preload='auto';a.volume=0;return a;});
+   this.tracks=[0,1].map(()=>{const a=new window.Audio(file('carefree'));a.preload='auto';a.muted=true;a.volume=0;return a;});
    this.loading=this.load();
    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.suspend();});
    window.addEventListener('pagehide',()=>this.suspend());
   }
   this.ctx.resume().catch(()=>{});
   // Invoke play within the gesture. Subsequent music() calls control actual gain.
-  if(this.tracks[this.musicSlot].paused&&!document.hidden)this.tracks[this.musicSlot].play().catch(()=>{});
+  const track=this.tracks[this.musicSlot];
+  if(track.paused&&!document.hidden){track.muted=true;track.play().catch(()=>{});}
  }
  async load(){
   const names=['putt-1','putt-2','putt-3','putt-4','impact-1','impact-2','impact-3','cup','birds','wind','river','waves','crickets'];
@@ -78,7 +79,9 @@ export class Audio{
  music(now,world,on){
   if(!this.ctx||!this.tracks.length)return;
   const dt=this.lastClock===null?0:Math.max(0,Math.min(.1,now-this.lastClock));this.lastClock=now;
-  this.musicEnabled=!!on&&!document.hidden;const target=this.musicEnabled?1:0;this.musicFade+=(target-this.musicFade)*(1-Math.exp(-dt*5));
+  this.musicEnabled=!!on&&!document.hidden&&this.musicVolume>0;
+  for(const track of this.tracks)if(track.muted===this.musicEnabled)track.muted=!this.musicEnabled;
+  const target=this.musicEnabled?1:0;this.musicFade+=(target-this.musicFade)*(1-Math.exp(-dt*5));
   let a=this.tracks[this.musicSlot],b=this.tracks[1-this.musicSlot];
   if(this.musicEnabled){
    if(a.paused)a.play().catch(()=>{});if(this.crossfade&&b.paused)b.play().catch(()=>{});
@@ -91,5 +94,5 @@ export class Audio{
    if(this.musicFade<.003){this.tracks.forEach(track=>track.pause());this.musicFade=0;}
   }
  }
- suspend(){this.tracks.forEach(a=>{a.pause();a.volume=0;});if(this.ctx){this.ambientBus.gain.value=0;this.rollGain.gain.value=0;this.ctx.suspend().catch(()=>{});}this.musicFade=0;}
+ suspend(){this.tracks.forEach(a=>{a.muted=true;a.pause();a.volume=0;});if(this.ctx){this.ambientBus.gain.value=0;this.rollGain.gain.value=0;this.ctx.suspend().catch(()=>{});}this.musicFade=0;}
 }

@@ -9,6 +9,12 @@ function create(scene, renderer, quality) {
   const texture = (type, channel, x, y) => {
     const key = [type,channel,x,y].join('/');
     if (textures.has(key)) return textures.get(key);
+    if(channel==='color'&&root.FPAdventureLight&&['rock','wood','sand','grass'].includes(type)){
+      const [name,base]={rock:['rock','#a89e91'],wood:['maple','#d7b280'],sand:['sand','#eddbad'],grass:['grass','#96b76c']}[type];
+      const tex=root.FPAdventureLight.map(name,x,y,base,.87);
+      tex.anisotropy=high?4:2;
+      textures.set(key,tex);return tex;
+    }
     const tex = loader.load('../minigolf/assets/materials/'+type+'-'+channel+'.webp');
     tex.wrapS = tex.wrapT = T.RepeatWrapping;
     tex.repeat.set(x,y); tex.anisotropy = high ? 4 : 2;
@@ -19,8 +25,8 @@ function create(scene, renderer, quality) {
   function surface(type,x,y,color='#ffffff') {
     const key=[type,x,y,color].join('/');if(surfaces.has(key))return surfaces.get(key);
     const mat = new T.MeshStandardMaterial({map:texture(type,'color',x,y),color,roughness:.82});
-    if(!low){mat.normalMap=texture(type,'normal',x,y);mat.normalScale.set(.65,.65);}
-    if(high)mat.roughnessMap=texture(type,'roughness',x,y);
+    if(!low && type!=='grass'){mat.normalMap=texture(type,'normal',x,y);mat.normalScale.set(.65,.65);}
+    if(high && type!=='grass')mat.roughnessMap=texture(type,'roughness',x,y);
     surfaces.set(key,mat);return mat;
   }
   function instance(geometry, material, x,y,z, sx,sy,sz, ax=0,ay=0,az=0) {
@@ -56,11 +62,11 @@ function create(scene, renderer, quality) {
     instance(g,rock,x,y,z,sx,sy,sz,.13*Math.sin(i),i*2.39,.14*Math.cos(i));
   }
   const stones=Array.from({length:5},(_,i)=>{
-    const g=new T.IcosahedronGeometry(1,2),p=g.attributes.position;
+    const g=new T.IcosahedronGeometry(1,low?2:4),p=g.attributes.position;
     for(let j=0;j<p.count;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
       const k=1+.14*Math.sin(4*x+2*z+i)*Math.cos(3*y-i)+.075*Math.cos(6*z-y);
       p.setXYZ(j,x*k,Math.sign(y)*Math.pow(Math.abs(y),.78)*k,z*k);}
-    g.computeVertexNormals();return g;
+    g.computeVertexNormals();if(!low)root.FPAdventureLight?.sculpt(g,'rock',.24);return g;
   });
   const atlas=loader.load('assets/botanical.webp');atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=high?4:2;
   textures.set('botanical',atlas);

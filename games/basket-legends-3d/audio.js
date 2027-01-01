@@ -4,7 +4,7 @@ function audioInit(){
  if(!sound||!(window.AudioContext||window.webkitAudioContext))return;
  if(ac){ac.resume().catch(()=>{});return}
  ac=new (window.AudioContext||window.webkitAudioContext)();
- out=ac.createGain();out.gain.value=.62;out.connect(ac.destination);
+ out=ac.createGain();out.gain.value=.62;out.connect(globalThis.FPGameAudio?.output(ac) || ac.destination);
  noise=ac.createBuffer(1,ac.sampleRate*5,ac.sampleRate);
  let data=noise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
  room=ac.createConvolver();room.buffer=ac.createBuffer(2,ac.sampleRate*1.35,ac.sampleRate);

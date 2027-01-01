@@ -4,7 +4,7 @@ function audioStart(){
  if(!settings.sound)return;
  if(ctx){ctx.resume().catch(()=>{});return}
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
- ctx=new AC();master=ctx.createGain();master.gain.value=.46;master.connect(ctx.destination);
+ ctx=new AC();master=ctx.createGain();master.gain.value=.46;master.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
  let buf=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),a=buf.getChannelData(0);
  for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
  function noise(freq,pan){
@@ -19,7 +19,7 @@ function audioStart(){
  boatPan=spatial();airPan=spatial();
  const delay=ctx.createDelay(),echo=ctx.createGain(),filter=ctx.createBiquadFilter();
  delay.delayTime.value=.166;filter.frequency.value=1700;echo.gain.value=0;
- master.connect(delay);delay.connect(filter);filter.connect(echo);echo.connect(ctx.destination);
+ master.connect(delay);delay.connect(filter);filter.connect(echo);echo.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
  reverb=echo.gain;surf=noise(1290,boatPan);rotors=noise(85,airPan);hull=noise(67,boatPan);steelHum=noise(260);
  wind=noise(730);rain=noise(5000);rumble=noise(148);
  const osc=ctx.createOscillator(),g=ctx.createGain();osc.frequency.value=134;osc.connect(g);g.connect(master);g.gain.value=0;osc.start();hum=g.gain

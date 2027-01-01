@@ -6,7 +6,7 @@ export class BikeAudio {
     this.ac=context;this.nodes=[];this.buffers={};this.layers={};this.ambience={};this.rpm=0;this.previousGas=false;this.disposed=false;this.offset=0;this.musicStart=0;this.musicPlaying=false;this.pausing=null;
     this.master=context.createGain();this.master.gain.value=0;
     const limiter=context.createDynamicsCompressor();limiter.threshold.value=-9;limiter.knee.value=5;limiter.ratio.value=16;limiter.attack.value=.004;limiter.release.value=.18;
-    this.master.connect(limiter);limiter.connect(context.destination);this.nodes.push(this.master,limiter);
+    this.master.connect(limiter);limiter.connect(globalThis.FPGameAudio?.output(context) || context.destination);this.nodes.push(this.master,limiter);
     for(const channel of ['motor','music','effects']){this[channel]=context.createGain();this[channel].gain.value=0;this[channel].connect(this.master);this.nodes.push(this[channel]);}
   }
   async load(){

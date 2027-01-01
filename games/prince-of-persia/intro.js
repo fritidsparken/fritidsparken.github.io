@@ -20,6 +20,7 @@ const palaceCueTimes = [5082, 5294, 5378, 4246];
 let storyVoice,
   voicePlaying = false;
 function playStoryVoice() {
+  storyVoice.muted=!!globalThis.FPGameAudio?.muted;
   storyVoice.play().then(() => {
     voicePlaying = true;
   }).catch(() => {

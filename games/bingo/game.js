@@ -164,7 +164,7 @@ function melody(notes, wave = 'sine') {
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.exponentialRampToValueAtTime(volume, start + .008);
     gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
-    oscillator.connect(gain).connect(audio.destination);
+    oscillator.connect(gain).connect(globalThis.FPGameAudio?.output(audio) || audio.destination);
     oscillator.start(start);
     oscillator.stop(start + duration + .025);
     oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
@@ -208,6 +208,119 @@ const carousel = Array.from({ length: 7 }, () => {
   return { ball, label };
 });
 
+// Orthographic projection matches the drum's CSS tracks exactly. Keep the
+// readable numeral in HTML, including in browsers without a WebGL context.
+function lacquerDrum(T) {
+  if (!T || matchMedia('(forced-colors: active)').matches) return;
+  const drum = $('number-drum');
+  const gl = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+  if (!gl.capabilities.isWebGL2) {gl.dispose(); gl.forceContextLoss(); return;}
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 40);
+  camera.position.z = 10;
+  const scene = new T.Scene();
+  const geometry = new T.SphereGeometry(.5, 48, 32);
+  const colors = {B:0xd53925, I:0xe69725, N:0x148668, G:0x1673a8, O:0x954f95};
+  const paint = Object.fromEntries(Object.entries(colors).map(([k, v]) => [k, new T.Color(v)]));
+  const models = carousel.map(() => {
+    const m = new T.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { pigment: {value: paint.B}, fade: {value: 1} },
+      vertexShader: `
+        varying vec3 normalView;
+        varying vec3 localPos;
+        varying vec3 stagePos;
+        void main(){
+          localPos = position * 2.;
+          normalView = normalMatrix * normal;
+          stagePos = (modelMatrix * vec4(position,1.)).xyz;
+          gl_Position = projectionMatrix * viewMatrix * vec4(stagePos,1.);
+        }`,
+      fragmentShader: `
+        varying vec3 normalView;
+        varying vec3 localPos;
+        varying vec3 stagePos;
+        uniform vec3 pigment;
+        uniform float fade;
+        float lamp(vec2 point, vec2 size){
+          vec2 light = 1.-smoothstep(size-.024,size+.024,abs(point));
+          return light.x*light.y;
+        }
+        void main(){
+          vec3 n=normalize(normalView), r=reflect(vec3(0.,0.,-1.),n);
+          float fresnel=pow(1.-clamp(n.z,0.,1.),3.);
+          float radius=length(localPos.xy);
+          float aa=max(.003,fwidth(radius));
+          float face=1.-smoothstep(.722-aa,.722+aa,radius);
+          float band=1.-smoothstep(.017-aa,.017+aa,abs(radius-.755));
+          vec3 lacquer=mix(pigment,vec3(1.,.945,.755),face);
+          float key=clamp(dot(n,normalize(vec3(-.57,.82,1.))),0.,1.);
+          vec3 col=lacquer*(.28+.87*key+.36*face);
+          col=mix(col,vec3(1.,.65,.21)*(.51+.4*sin(11.*r.x+3.*r.y)+key),band);
+          vec2 ray=r.xy+stagePos.xy*.079;
+          float panels=lamp(ray-vec2(-.49,.63),vec2(.21,.068))+
+                       lamp(ray-vec2(-.23,.69),vec2(.025,.069))+
+                       .66*lamp(ray-vec2(.78,.32),vec2(.04,.18));
+          float bulbs=pow(abs(cos(atan(r.y,r.x)*13.)),16.)*exp(-abs(r.z+.54)*53.);
+          col+=vec3(1.,.8,.51)*(bulbs*1.6+panels*.96);
+          col+=vec3(.11,.29,.36)*exp(-abs(r.y+.65)*12.)*(1.-face);
+          col+=vec3(.52,.38,.28)*fresnel;
+          col*=.84+.16*smoothstep(-1.,-.66,n.y);
+          gl_FragColor=vec4(col,fade);
+          #include <colorspace_fragment>
+        }`
+    });
+    const orb=new T.Mesh(geometry,m);
+    scene.add(orb);
+    return orb;
+  });
+  const canvas=gl.domElement;
+  canvas.className='glass-reel';
+  canvas.setAttribute('aria-hidden','true');
+  drum.prepend(canvas);
+  let live=true;
+  const resize=()=>{
+    if(!live) return;
+    const w=drum.clientWidth,h=drum.clientHeight,d=carousel[0].ball.offsetWidth;
+    if(!w||!h||!d) return;
+    camera.top=h/(2*d);camera.bottom=-camera.top;
+    camera.right=w/(2*d);camera.left=-camera.right;
+    camera.updateProjectionMatrix();
+    gl.setPixelRatio(Math.min(2,devicePixelRatio));
+    gl.setSize(w,h,false);
+    draw();
+  };
+  function draw(){
+    if(!live)return;
+    gl.render(scene,camera);
+    drum.classList.add('drum-3d');
+  }
+  const observer=new ResizeObserver(resize);
+  observer.observe(drum);
+  observer.observe(carousel[0].ball);
+  canvas.addEventListener('webglcontextlost',()=>{
+    live=false;
+    observer.disconnect();
+    drum.classList.remove('drum-3d');
+    canvas.remove();
+    geometry.dispose(); models.forEach(o=>o.material.dispose()); gl.dispose();
+  },{once:true});
+  resize();
+  return {
+    move(index,relative,depth,scale,rotation,opacity,column){
+      const o=models[index];
+      o.position.set(relative*.98,-depth*depth*.026,-depth);
+      o.scale.setScalar(scale);
+      o.rotation.z=-rotation*Math.PI/180;
+      o.material.uniforms.pigment.value=paint[column]||paint.B;
+      o.material.uniforms.fade.value=opacity;
+      o.visible=opacity>.01&&Math.abs(relative)*.98<camera.right+.51;
+    },
+    draw
+  };
+}
+let reel;
+try { if(window.ResizeObserver) reel=lacquerDrum(window.THREE); } catch { /* CSS carousel */ }
+
 function showCarousel(sequence, position, reduced = false) {
   const center = Math.round(position);
   for (let offset = -3; offset <= 3; offset++) {
@@ -231,7 +344,9 @@ function showCarousel(sequence, position, reduced = false) {
     ball.style.opacity = String(fade * Math.max(0, 1 - depth * .18 - Math.max(0, depth - 2) * .46));
     ball.style.zIndex = String(10 - Math.abs(offset));
     ball.classList.toggle('at-center', offset === 0);
+    reel?.move(index % carousel.length,relative,depth,scale,rotation,Number(ball.style.opacity),ball.dataset.column);
   }
+  reel?.draw();
 }
 
 function rebuild() {

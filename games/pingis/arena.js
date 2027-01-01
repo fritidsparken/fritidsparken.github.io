@@ -16,6 +16,26 @@ function tex(w,h,paint,grain=0){
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
 }
 // Blender blade profiles in millimetres. Rebuild the bevel rings directly for WebGL.
+function arenaDetail(mat,name,x,y,options={}){
+ const t=new T.TextureLoader().load('/games/shared/surface/'+name+'.webp',map=>{
+  map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
+  map.repeat.set(x,y);
+  map.rotation=options.rotation||0;
+  map.anisotropy=4;
+  if(options.color){
+   map.colorSpace=T.SRGBColorSpace;
+   mat.color.setHex(options.color);
+   mat.map=map
+  }else{
+   mat.roughnessMap=map;
+   mat.roughness=options.roughness||.44
+  }
+  mat.bumpMap=map;
+  mat.bumpScale=options.bump||.00015;
+  mat.needsUpdate=true
+ });
+ return t
+}
 function racketModel(){
  const group=new T.Group();
  const grain=tex(256,768,(c,w,h)=>{
@@ -36,6 +56,16 @@ function racketModel(){
  c.textAlign='center';c.font='italic 900 40px Arial';c.fillStyle='#900311';c.fillText('N O R D',512,822)
  },11);
  const mats=[pbr(0xffffff,.44,0,{map:grain,bumpMap:grain,bumpScale:.00012}),pbr(0xedbc83),pbr(0x302421),pbr(0xffffff,.43,0,{map:rubber,bumpMap:rubber,bumpScale:.00028}),pbr(0x191925),pbr(0xf19b59)];
+ arenaDetail(mats[0],'walnut',1,.4,{rotation:Math.PI/2,roughness:.72});
+ arenaDetail(mats[1],'maple',1,1,{color:0xffe6c6});
+ // Paired inlaid maple stripes follow the centre of the flared grip.
+ for(const x of [-.004,.004]){
+  const curve=new T.CatmullRomCurve3([
+   new T.Vector3(x,-.072,.009),new T.Vector3(x,-.084,.0114),new T.Vector3(x,-.116,.012),
+   new T.Vector3(x,-.146,.0128),new T.Vector3(x,-.166,.0134)
+  ]);
+  add(group,new T.TubeGeometry(curve,24,.00062,6,false),mats[1])
+ }
  function solid(k,rings){
   const n=rings[0].length,positions=[],uv=[],faces=[];
   for(const [x,y,z] of rings.flat()){
@@ -74,6 +104,37 @@ function racketModel(){
 }
 function makeTable(scene){
  const frame=pbr(0x152139,.32,.61),edge=pbr(0x374357,.31,.52),steel=pbr(0xb7c5d6,.27,.68),teal=basic(0x35ddfc);
+ arenaDetail(steel,'steel',2,1,{roughness:.42});
+ // Matte sports varnish and a softly reflected bank of overhead lights.
+ const floor=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  uniforms:{boards:{value:null},loaded:{value:0}},
+  vertexShader:`varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+  fragmentShader:`varying vec3 wp;uniform sampler2D boards;uniform float loaded;
+   void main(){
+    vec2 p=wp.xz;
+    float wood=texture2D(boards,p.yx*vec2(.17,.28)).g;
+    vec2 edge=abs(p);
+    vec3 n=normalize(cameraPosition-wp);
+    vec2 q=wp.xz-n.xz*4.1/max(n.y,.01);
+    vec2 row=mod(q+vec2(2.,2.8),vec2(4.,5.6))-vec2(2.,2.8);
+    float reflection=exp(-dot(row*vec2(2.,.7),row*vec2(2.,.7)));
+    float zone=1.-smoothstep(.006,.026,min(abs(edge.x-2.71),abs(edge.y-3.63)));
+    vec3 col=mix(vec3(.015,.031,.067),vec3(.029,.125,.23),.34+.42*reflection);
+    col+=.059*vec3(.54,.89,1.)*reflection+.055*zone;
+    col*=.37+.63*smoothstep(-.06,.9,length(max(edge-vec2(.58,1.1),vec2(0.))));
+    col*=.45+.55*smoothstep(.03,.19,length(edge-vec2(.52,1.07)));
+    col*=1.+loaded*(wood-.64)*.89;
+    gl_FragColor=vec4(col,.97*smoothstep(-5.4,-1.62,p.y)*(1.-smoothstep(3.,5.9,edge.x)));
+    #include <colorspace_fragment>
+   }`
+ });
+ new T.TextureLoader().load('/games/shared/surface/maple.webp',map=>{
+  map.wrapS=map.wrapT=T.MirroredRepeatWrapping;map.anisotropy=4;
+  floor.uniforms.boards.value=map;floor.uniforms.loaded.value=1
+ });
+ const ground=add(scene,new T.PlaneGeometry(12,12),floor,0,-.766,0);
+ ground.renderOrder=-2;ground.rotation.x=-Math.PI/2;
  const top=new T.ShaderMaterial({
   uniforms:{orb:{value:new T.Vector3()},bat:{value:new T.Vector3()},rival:{value:new T.Vector3()}},
   vertexShader:`varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
@@ -92,6 +153,10 @@ function makeTable(scene){
     vec3 col=mix(vec3(.021,.11,.265),vec3(.008,.047,.155),.5-.32*p.y);
     col+=vec3(.084,.21,.37)*shine*(.98+grain*.14+grit*.12);
     col+=vec3(.015,.03,.046)*spot(p-vec2(-.22,1.),vec2(.75,.77));
+    vec3 eye=normalize(cameraPosition-wp);
+    vec2 reflected=p-1.85*eye.xz/max(.01,eye.y);
+    float softbox=spot(vec2(abs(reflected.x)-1.12,reflected.y+3.1),vec2(.24,1.75));
+    col+=vec3(.08,.14,.196)*softbox*(.95+.19*grit);
     col=mix(col,vec3(.84,.9,.95),white*.96);
     col*=1.+grain*.07+grit*.066;
     col*=1.-.4*exp(-16.*z)-.24*exp(-90.*z);
@@ -117,8 +182,24 @@ function makeTable(scene){
   c.fillStyle='#040d1a';for(let x=0;x<w;x+=12)c.fillRect(x,0,2.7,h);
   for(let y=0;y<h;y+=12)c.fillRect(0,y,w,2.5);
  });
- add(scene,new T.PlaneGeometry(1.81,.15),basic(0xffffff,{map:net,transparent:true,side:T.DoubleSide}),0,.077,0);
- box(scene,1.815,.011,.005,pbr(0xffffff),0,.147,0);
+ // Interlaced nylon, curved hem and matching clamp tensioners.
+ const screen=new T.PlaneGeometry(1.81,.15,36,6);
+ const points=screen.attributes.position,topRope=[];
+ const hem=x=>.149-.002*(1-x*x/.819025);
+ for(let i=0;i<points.count;i++){
+  const x=points.getX(i),y=points.getY(i);
+  points.setY(i,y+hem(x)-.149);
+  points.setZ(i,.004*(1-x*x/.819025)*Math.cos(20*y))
+ }
+ for(let i=0;i<=36;i++){const x=i/36*1.81-.905;topRope.push(new T.Vector3(x,hem(x),0))}
+ add(scene,screen,basic(0xffffff,{map:net,transparent:true,depthWrite:false,side:T.DoubleSide}),0,.077,0);
+ add(scene,new T.TubeGeometry(new T.CatmullRomCurve3(topRope),36,.0055,8,false),pbr(0xfffcf4,.61));
+ for(const side of [-1,1]){
+  const wheel=add(scene,new T.CylinderGeometry(.019,.019,.017,24),frame,.916*side,.087,.025);
+  wheel.rotation.x=Math.PI/2;
+  add(scene,new T.CylinderGeometry(.011,.011,.006,8),steel,.916*side,.087,.036).rotation.x=Math.PI/2;
+  add(scene,new T.TorusGeometry(.016,.002,6,24),teal,.916*side,.087,.034)
+ }
  box(scene,1.815,.004,.003,frame,0,.005,0);
  for(let d of [-1,1]){
   box(scene,.178,.036,.053,frame,d*.836,-.022,0);
@@ -151,7 +232,7 @@ async function buildArena(host){
  const ballMap=tex(512,256,(c,w,h)=>{
  c.fillStyle='#fffcf4';c.fillRect(0,0,w,h);c.fillStyle='#191920';c.textAlign='center';c.font='16px Arial';c.fillText('★★★',378,127);c.font='bold 12px Arial';c.fillText('40+',378,141)
  },7);
- const ball=add(scene,new T.SphereGeometry(.024,40,28),pbr(0xffffff,.59,0,{map:ballMap,bumpMap:ballMap,bumpScale:.00012,emissive:0x282118}));
+ const ball=add(scene,new T.SphereGeometry(.024,48,32),pbr(0xffffff,.41,0,{map:ballMap,bumpMap:ballMap,bumpScale:.00012,emissive:0x282118}));
  const rings=[0,1,2].map(i=>{let m=add(scene,new T.RingGeometry(.045,.05,64),basic(0x7beeff,{transparent:true,opacity:.8,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;return m});
  const particles=new T.BufferGeometry(),dust=[];
  for(let i=0;i<350;i++)dust.push((Math.random()-.5)*8,Math.random()*2.2,-1.65-Math.random()*3);

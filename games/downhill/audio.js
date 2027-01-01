@@ -27,7 +27,7 @@ const sound = (() => {
       ctx = new C();
       out = ctx.createGain();
       out.gain.value = 0.55;
-      out.connect(ctx.destination);
+      out.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination);
       musicBus = ctx.createGain();
       effectsBus = ctx.createGain();
       musicBus.connect(out);
@@ -69,11 +69,13 @@ const sound = (() => {
   function tick(v, s, brake, pedal, air) {
     if (!ctx) return;
     let t = ctx.currentTime;
-    tires.gain.setTargetAtTime(air ? 0 : Math.min(0.08, v * 0.0025), t, 0.06);
-    filter.frequency.value =
+    const rolling = Math.max(0, v);
+    const grip = ({asfalt:.76, jord:1, grus:1.28, trä:1.08, lera:.85, snö:.78, is:.56}[s] || 1);
+    tires.gain.setTargetAtTime(air ? 0 : Math.min(.135, rolling * .0032 * grip * (brake?1.32:1)), t, .055);
+    filter.frequency.setTargetAtTime(
       ({ asfalt: 465, jord: 610, grus: 1200, trä: 340, lera: 450, snö: 830, is: 1750 }[s] ||
-        700) + (brake ? 800 : 0);
-    if (t > click && v > 2) {
+        700) + (brake ? 800 : 0) + Math.min(230, rolling * 7), t, .035);
+    if (!air && t > click && v > 2) {
       note(brake ? 620 : pedal ? 116 : 210, 0.027, 0.026, "triangle");
       click = t + (pedal ? 0.32 : 1.2 / Math.max(3, v));
     }

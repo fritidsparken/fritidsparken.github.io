@@ -29,7 +29,7 @@ let ac,vol,air,buf,echo,rolling,sounds=0;
 function soundInit(){
  if(!ac)try{
   ac=new (window.AudioContext||window.webkitAudioContext)();
-  vol=ac.createGain();vol.connect(ac.destination);air=ac.createGain();air.connect(ac.destination);
+  vol=ac.createGain();vol.gain.value=0;vol.connect(globalThis.FPGameAudio?.output(ac) || ac.destination);air=ac.createGain();air.gain.value=0;air.connect(globalThis.FPGameAudio?.output(ac) || ac.destination);
   buf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);let arr=buf.getChannelData(0);
   for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1;
   let src=ac.createBufferSource(),filter=ac.createBiquadFilter();filter.frequency.value=245;
@@ -43,13 +43,13 @@ function soundInit(){
  if(ac){ac.resume().catch(()=>{});mix()}
 }
 function mix(){
- if(ac){vol.gain.value=opt.mute?0:opt.vol*.009;air.gain.value=opt.mute?0:opt.air*.00048}
+ if(ac){vol.gain.setTargetAtTime(opt.mute?0:opt.vol*.009,ac.currentTime,.012);air.gain.setTargetAtTime(opt.mute?0:opt.air*.00048,ac.currentTime,.022)}
  document.querySelector('[data-a=sound]').innerHTML=icon(opt.mute?'mute':'sound')
 }
 function fx(kind,v,b){
  if(!ac||opt.mute||sounds++>13)return;
- let pan=ac.createStereoPanner(),pos=V(b.x,0,b.y).project(camera);
- pan.pan.value=clamp(pos.x,-.94,.94);pan.connect(vol);pan.connect(echo);
+ let pan=ac.createStereoPanner?ac.createStereoPanner():ac.createGain(),pos=V(b.x,0,b.y).project(camera);
+ if(pan.pan)pan.pan.value=clamp(pos.x,-.94,.94);pan.connect(vol);pan.connect(echo);
  let t=ac.currentTime+(shot?shot.t%H:0)+sounds*.001;
  for(let i=0;i<3;i++){
   let gain=ac.createGain(),o,f=[540,1710,164,293][kind]*(.95+.10*Math.random()),duration=[.068,.033,.11,.21][kind];

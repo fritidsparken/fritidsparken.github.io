@@ -56,14 +56,16 @@ export function audio(opt) {
   }
   function init() {
     if (ctx) {
-      ctx.resume()
+      ctx.resume().catch(() => {})
       return
     }
-    if (!window.AudioContext) return
-    ctx = new AudioContext()
+    const AC = window.AudioContext || window.webkitAudioContext
+    if (!AC) return
+    try { ctx = new AC() } catch { return }
+    ctx.resume().catch(() => {})
     out = ctx.createGain()
     out.gain.value = opt.volume * 0.3
-    out.connect(ctx.destination)
+    out.connect(globalThis.FPGameAudio?.output(ctx) || ctx.destination)
     filter = ctx.createBiquadFilter()
     filter.frequency.value = 3100
     filter.connect(out)

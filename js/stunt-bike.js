@@ -143,7 +143,7 @@
   }
   // Pure physics is also executable by the regression harness, without a browser.
   if(typeof module!=='undefined'&&module.exports){module.exports={tracks,surface,newRide,step,wrap};return;}
-  const audioModuleURL=new URL('stunt-bike-audio.mjs?v=expedition-20261103-1',document.currentScript.src).href;
+  const audioModuleURL=new URL('stunt-bike-audio.mjs?v=ljud-20270101-1',document.currentScript.src).href;
   let audioLoading=false,audioGeneration=0;
   const KEY='fp-stunt-bike-city-v2', LEGACY='fp-stunt-bike-v1';
   const bikes=[['Metro',0xff780b,'Alltid tillgänglig'],['Volt',0x49e8c5,'Klara tre banor'],['Precision',0x65b7ff,'Fem perfekta landningar'],['Neon',0xd786ff,'Gör en dubbelvolt'],['Legend',0xffd45b,'Klara sju banor']];
@@ -243,7 +243,10 @@
     }
     ng.putImageData(ni,0,0);rg.putImageData(ri,0,0);
     const make=canvas=>{const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer?.capabilities.getMaxAnisotropy()||1);return t;};
-    const maps={map:make(c),normalMap:make(nc),roughnessMap:make(rc)};maps.map.colorSpace=THREE.SRGBColorSpace;textures.set(kind,maps);return maps;
+    const maps={map:make(c),normalMap:make(nc),roughnessMap:make(rc)};maps.map.colorSpace=THREE.SRGBColorSpace;textures.set(kind,maps);
+    const finish={asphalt:['asphalt',.84],concrete:['rock',.20],gravel:['sand',.64],wood:['walnut',.84],metal:['steel',.72],grass:['grass',.72]}[kind];
+    if(finish) window.FPAdventureLight?.blend(maps.map,...finish);
+    return maps;
   }
   function pbr(kind,color,metal=0){const key=kind+':'+color+':'+metal;if(!materials.has(key)){
     const m=new THREE.MeshStandardMaterial({color,...materialMaps(kind),roughness:kind==='metal'?.65:.95,metalness:metal,normalScale:new THREE.Vector2(kind==='asphalt'?.35:.22,kind==='asphalt'?.35:.22),envMapIntensity:metal?.8:.35});materials.set(key,m);
@@ -277,7 +280,11 @@
     const sun=g.createRadialGradient(730,170,0,730,170,85);sun.addColorStop(0,night?'#d4e5e9':'#fff7df');sun.addColorStop(.06,night?'#c6d4db':'#fff5d7');sun.addColorStop(.1,'rgba(255,233,191,.4)');sun.addColorStop(1,'rgba(255,225,185,0)');g.fillStyle=sun;g.fillRect(645,85,170,170);
     const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.mapping=THREE.EquirectangularReflectionMapping;
     environmentTarget?.dispose();const pmrem=new THREE.PMREMGenerator(renderer);environmentTarget=pmrem.fromEquirectangular(tex);pmrem.dispose();scene.environment=environmentTarget.texture;
-    const skyMaterial=new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false});skyDome=new THREE.Mesh(new THREE.SphereGeometry(270,32,16),skyMaterial);skyDome.userData.owned=true;skyDome.renderOrder=-100;world.add(skyDome);
+    const skyMaterial=new THREE.MeshBasicMaterial({map:tex.clone(),side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false});skyDome=new THREE.Mesh(new THREE.SphereGeometry(270,32,16),skyMaterial);skyDome.userData.owned=true;skyDome.renderOrder=-100;world.add(skyDome);
+    skyMaterial.map.mapping=THREE.UVMapping;
+    skyMaterial.map.needsUpdate=true;
+    window.FPAdventureLight?.horizon(skyMaterial.map,'skyline',night?.15:dusk?.95:.76,.48,.455);
+    tex.dispose();
     scene.fog=new THREE.Fog(night?0x101c2c:dusk?0xc3b7ad:0xb7ccd1,48,qualityProfiles[quality].far);scene.background=new THREE.Color(night?0x132434:0xb7ccd1);
     scene.getObjectByName('skyLight').intensity=night?.28:1.1;lights.color.set(night?0xb4cbeb:0xffdfb4);lights.intensity=night?.35:2.6;
   }
@@ -294,7 +301,7 @@
     for(const p of fx){scene.remove(p.o);particlePool.push(p.o);}fx=[];
     disposeGroup(world);world=new THREE.Group();scene.add(world);traffic=[];streetLights=[];birds=[];const t=tracks[level],night=tracks[level].night;
     buildAtmosphere();
-    const asphalt=pbr('asphalt',0x999da0),concrete=pbr('concrete',0xc9c4b8),steel=pbr('metal',0x8b9291,.8),darkSteel=pbr('rust',0x776354,.65),wood=pbr('wood',0xac8a59),earth=pbr('gravel',0xa69a82);
+    const asphalt=pbr('asphalt',0xe8e8e4),concrete=pbr('concrete',0xc9c4b8),steel=pbr('metal',0x8b9291,.8),darkSteel=pbr('rust',0x776354,.65),wood=pbr('wood',0xac8a59),earth=pbr('gravel',0xa69a82);
     surfaceBox(world,t.length+200,1,110,t.length/2,t.base-6.1,-65,earth,5);
     let bank=-100;for(const g of [...(t.ravines||[]),{from:t.length+100,to:t.length+100}]){surfaceBox(world,g.from-bank,1,30,(bank+g.from)/2,t.base-6.1,5,earth,5);bank=g.to;}
     surfaceBox(world,t.length+180,.25,10,t.length/2,t.base-5.5,-12,asphalt,4);
@@ -555,8 +562,26 @@
     const chest=rounded(rider,.075,.34,.31,-.075,1.08,0,blackFabric,.03);chest.rotation.z=-.15;bike.userData.chest=chest;
     const pelvis=rounded(rider,.3,.19,.35,-.35,.76,0,blackFabric,.07);bike.userData.pelvis=pelvis;
     const head=new THREE.Group();head.position.set(-.12,1.51,0);rider.add(head);bike.userData.head=head;
-    const helmet=sphere(head,.275,0,0,0,paint);helmet.scale.y=.29;
+    const shellKey='helmet:'+color;
+    if(!materials.has(shellKey))materials.set(shellKey,new THREE.MeshPhysicalMaterial({
+      color,roughness:.26,metalness:.35,clearcoat:1,clearcoatRoughness:.11
+    }));
+    const helmet=sphere(head,.275,0,0,0,materials.get(shellKey));helmet.scale.y=.29;
     const visor=new THREE.Mesh(geo('visor',()=>new THREE.SphereGeometry(.281,24,12,0,Math.PI*.85,.75,1.05)),mat(0x203c4a,.7));visor.rotation.y=-Math.PI*.38;visor.scale.set(1,.98,1.03);head.add(visor);
+    // Goggle strap, pivots, air intake slots and shoulder armour follow
+    // the same rider joints as the head and arms.
+    const strap=new THREE.Mesh(geo('goggle-strap',()=>new THREE.TorusGeometry(.276,.021,7,32)),rubber);
+    strap.rotation.x=Math.PI/2;strap.position.y=.019;head.add(strap);
+    for(const side of [-1,1]){
+      const pivot=sphere(head,.042,-.028,.017,side*.276,alloy);pivot.scale.z=.013;
+      rod(head,[-.108,.245,side*.091],[.071,.257,side*.091],.016,dark);
+      const armGuard=sphere(rider,.092,-.22,1.21,side*.23,paint);
+      armGuard.scale.set(.108,.087,.081);
+      bike.userData[side<0?'leftGuard':'rightGuard']=armGuard;
+    }
+    const rearLamp=new THREE.Mesh(geo('tail-glow',()=>new THREE.PlaneGeometry(.58,.42)),glowMaterial());
+    rearLamp.position.set(-1.37,.39,.2); rearLamp.visible=tracks[level].night;bike.add(rearLamp);
+
     rounded(head,.24,.08,.44,.17,-.14,0,paint,.035);rounded(head,.35,.035,.46,.13,.17,0,paint,.02);
     for(const z of [-.23,.23]){rod(head,[-.13,.12,z],[.12,.12,z],.012,mat(0xd9d8ce));
       const upperArm=rod(rider,[-.22,1.21,z],[.12,.95,z],.067,suit),lowerArm=rod(rider,[.12,.95,z],[.62,.85,z],.054,suit),thigh=rod(rider,[-.35,.76,z],[-.01,.33,z],.082,blackFabric),shin=rod(rider,[-.01,.33,z],[.13,-.15,z],.064,suit);
@@ -571,7 +596,7 @@
     pose.squat+=((Math.max(...ride.compression)*.5+(ride.air>.15?.045:0))-pose.squat)*blend;
     const x=-pose.lean*1.3,y=-pose.squat;
     d.torso.position.set(-.28+x,1.03+y,0);d.torso.rotation.z=-.15+pose.lean;d.chest.position.set(-.075+x,1.08+y,0);d.chest.rotation.z=-.15+pose.lean;d.pelvis.position.set(-.35+x*.5,.76+y,0);d.head.position.set(-.12+x*1.25,1.51+y,0);d.head.rotation.z=pose.lean*.5;
-    for(const l of d.limbs){const z=l.z,shoulder=[-.22+x,1.21+y,z],elbow=[.12+x*.5,.95+y*.65,z*1.15],hand=[.62,.85,z],hip=[-.35+x*.5,.76+y,z],knee=[-.01+x*.2+pose.squat*.3,.33+y*.45,z*1.15],foot=[.13,-.15,z];setLimb(l.upperArm,shoulder,elbow);setLimb(l.lowerArm,elbow,hand);setLimb(l.thigh,hip,knee);setLimb(l.shin,knee,foot);l.elbow.position.set(...elbow);l.knee.position.set(...knee);}
+    for(const l of d.limbs){const z=l.z,shoulder=[-.22+x,1.21+y,z],elbow=[.12+x*.5,.95+y*.65,z*1.15],hand=[.62,.85,z],hip=[-.35+x*.5,.76+y,z],knee=[-.01+x*.2+pose.squat*.3,.33+y*.45,z*1.15],foot=[.13,-.15,z];setLimb(l.upperArm,shoulder,elbow);setLimb(l.lowerArm,elbow,hand);setLimb(l.thigh,hip,knee);setLimb(l.shin,knee,foot);l.elbow.position.set(...elbow);l.knee.position.set(...knee);d[z<0?'leftGuard':'rightGuard'].position.set(...shoulder);}
     for(const r of d.dynamicRods){const b=[...r.b];b[1]+=ride.compression[r.wheel];setLimb(r.mesh,r.a,b);}d.spring.scale.y=1-Math.max(...ride.compression)*.6;
     d.calipers.forEach(c=>{c.position.y=-.3+ride.compression[1];});d.wheels.forEach((w,i)=>{w.position.y=-.45+ride.compression[i];w.rotation.z=-ride.x/.43;});d.forks.forEach((f,i)=>setLimb(f,[.63,.63,i?.18:-.18],[1.05,-.45+ride.compression[1],i?.18:-.18]));
   }

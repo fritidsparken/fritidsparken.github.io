@@ -46,10 +46,14 @@ void main(){
   vec3 r=reflect(-eye,n);
   vec2 uv=vec2(.5+atan(r.x,-r.z)/3.14159,.53-r.y*.62);
   vec3 reflection=texture2D(tex,clamp(uv,0.001,.999)).rgb;
-  float fresnel=.12+.76*pow(1.-max(0.,dot(n,eye)),3.);
+  float fresnel=.12+.76*pow(1.-clamp(dot(n,eye),0.,1.),3.);
   vec3 bed=mix(vec3(.075,.23,.20),vec3(.15,.30,.24),smoothstep(2.8,4.8,abs(wp.x-cx)));
   float glint=pow(max(0.,dot(r,normalize(vec3(-.41,.52,.73)))),72.);
   vec3 water=mix(bed,reflection,fresnel)+vec3(.78,.72,.49)*glint*.55;
+  float rim=abs(wp.x-cx);
+  float foam=smoothstep(3.55,4.35,rim+.21*wave.y)*smoothstep(.3,1.2,wave.x+wave.y);
+  water+=vec3(.53,.61,.54)*foam;
+  water+=vec3(.08,.15,.13)*pow(1.-abs(sin(p.x*3.+wave.x+p.y*2.1)),5.)*(1.-fresnel);
   gl_FragColor=vec4(mix(water,mist,(1.-exp(-dist*.018))*.55),1.);return;
  }
  if(mode>5.5&&mode<6.5){
@@ -83,6 +87,22 @@ void main(){
  float lightMap=(visibility(vec2(0.))+visibility(vec2(.00098,.00049))+visibility(vec2(-.00098,.00049))+visibility(vec2(.00098,-.00049))+visibility(vec2(-.00098,-.00049)))*.2;
  if(mode<4.5||mode>5.5)light*=mix(vec3(.73,.79,.82),vec3(1.18,1.13,1.07),lightMap);
  vec3 rgb=albedo.rgb*hue.rgb*light;
+ if(mode<.5&&mode>=0.){
+   vec3 eye=normalize(waterEye-wp);
+   vec3 halfVector=normalize(eye+vec3(-.48,.8,.36));
+   float wet=smoothstep(.23,.52,texture2D(moss,tc*.32+vec2(.3,.27)).g);
+   float glint=pow(max(0.,dot(normal,halfVector)),18.);
+   rgb*=1.-wet*.17;
+   rgb+=vec3(.23,.26,.25)*wet*glint*lightMap;
+ }
+ if(mode>1.5&&mode<2.5) {
+   float backlight=max(0.,dot(normalize(wp-waterEye),normalize(vec3(-.48,.80,.36))));
+   rgb+=vec3(.25,.33,.105)*backlight*sun*lightMap;
+ }
+ if(mode>3.5&&mode<4.5){
+   float gleam=1.-smoothstep(.015,.095,abs(tc.x+tc.y*.42-.72-sin(seconds*2.2+wp.z)*.36));
+   rgb+=vec3(.45,.32,.11)*gleam;
+ }
  if(abs(level-4.)<.1||abs(level-8.)<.1){
   float lamp=0.;
   for(int k=-1;k<=1;k++){float n=floor(wp.z/12.)+float(k),z=n*12.+6.;
@@ -93,7 +113,11 @@ void main(){
   if(hue.a>2.)rgb=vec3(1.0,.82,.42);
   gl_FragColor=vec4(mix(rgb,vec3(.085,.084,.096),1.-exp(-max(0.,dist-7.)*.052)),1.);return;
  }
- float fog=(1.-exp(-max(0.,dist-9.)*.033))*.88;
+ float haze=1.-exp(-max(0.,dist-9.)*.033);
+ float fog=haze*.86;
+ float shafts=smoothstep(.54,.91,.5+.28*sin(wp.x*.72+wp.y*.39+wp.z*.24+seconds*.07)
+                               +.22*sin(wp.x*1.29+wp.y*.69+wp.z*.48+seconds*.09));
+ rgb+=vec3(.22,.18,.09)*shafts*min(haze*1.7,.64);
  gl_FragColor=vec4(mix(rgb,mist,fog),1.);
 }`;
 let worldRenderer = null;
@@ -199,6 +223,36 @@ function createWorldRenderer(gl) {
     ballverts.push(nx * irregular, ny * irregular, nz * irregular, nx, ny, nz, (a + i) / 32 * 2, (b + j) / 24, 1, 1, 1, 0);
   }
   const ball = mesh(ballverts);
+  // Give the rolling boulders a real displaced mesh. Keep their silhouette
+  // close to the collision radius and shade from the deformed triangles.
+  window.FPAdventureLight?.image('rock').then(photo=>{
+    if(!photo||gl.isContextLost())return;
+    const panel=document.createElement('canvas');
+    panel.width=panel.height=48;
+    const ink=panel.getContext('2d');
+    ink.drawImage(photo,0,0,48,48);
+    const field=ink.getImageData(0,0,48,48).data;
+    const heights=(x,y)=>field[4*(Math.round(23+21*x)+48*Math.round(23+21*y))+1]/255;
+    for(let i=0;i<ballverts.length;i+=12){
+      const x=ballverts[i+3],y=ballverts[i+4],z=ballverts[i+5];
+      const h=(heights(x,y)+heights(z,y)+heights(z,x))/3-.5;
+      for(let j=0;j<3;j++) ballverts[i+j]*=1+.14*h;
+    }
+    for(let i=0;i<ballverts.length;i+=36){
+      const a=[0,1,2].map(j=>ballverts[i+12+j]-ballverts[i+j]);
+      const b=[0,1,2].map(j=>ballverts[i+24+j]-ballverts[i+j]);
+      const n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+      const d=Math.hypot(...n);
+      if(d<1e-6)continue;
+      const sign=Math.sign(n[0]*ballverts[i]+n[1]*ballverts[i+1]+n[2]*ballverts[i+2]);
+      for(let j=0;j<36;j+=12)for(let k=0;k<3;k++){
+        const l=i+j+k+3;
+        ballverts[l]=ballverts[l]*.45+.55*sign*n[k]/d;
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,ball.b);
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(ballverts));
+  });
   const shadowFB = gl.createFramebuffer(),
     shadowTex = gl.createTexture(),
     depthBuffer = gl.createRenderbuffer();

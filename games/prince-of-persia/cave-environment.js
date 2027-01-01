@@ -48,6 +48,22 @@ export function buildCave(T,scene,course,level=0,previewOnly=false){
  // without welding UVs. This removes low-poly lighting facets on weathered rock.
  function smoothSharedNormals(g){const p=g.attributes.position,n=g.attributes.normal,buckets=new Map(),keys=[];for(let i=0;i<p.count;i++){const key=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*1e5)).join(':');keys.push(key);let sum=buckets.get(key);if(!sum){sum=new T.Vector3();buckets.set(key,sum)}sum.x+=n.getX(i);sum.y+=n.getY(i);sum.z+=n.getZ(i)}for(const sum of buckets.values())sum.normalize();for(let i=0;i<n.count;i++){const v=buckets.get(keys[i]);n.setXYZ(i,v.x,v.y,v.z)}n.needsUpdate=true;}
  smoothSharedNormals(rockGeo);
+ const landscape=globalThis.FPAdventureLight;
+ if(landscape&&!previewOnly){
+   landscape.sculpt(rockGeo,'rock',.17);
+   landscape.image('rock').then(photo=>{if(photo)smoothSharedNormals(rockGeo)});
+ }
+ // Moisture gathers in broad patches on the limestone. The mineral palette
+ // remains brighter where the headlamp catches the wet surface.
+ rockMat.onBeforeCompile=s=>{
+   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     float damp=smoothstep(.15,.43,texture2D(map,vMapUv*0.23+vec2(.34,.22)).g);
+     diffuseColor.rgb*=1.-damp*.16;
+     roughnessFactor=mix(roughnessFactor,.24,damp*.82);
+   `);
+ };
+
  const boulders=[],stalactites=[],crystals=[];const transform=new T.Object3D();
  for(let z=minZ+3,i=0;z<maxZ;z+=3.1,i++){const r=row(z),ground=height(r.mid,z,r);for(const side of [-1,1]){const x=(side<0?r.left:r.right)-side*(.7+rand(i+side)*1.2),scale=.9+rand(i*3+side+11)*1.5;boulders.push({x,y:height(x,z,r)+scale*.5,z,sx:scale*1.4,sy:scale,sz:scale*(1+rand(i+19)),rot:rand(i+55)*6});}
  for(let j=0;j<3;j++){const x=r.mid+(rand(i*7+j+200)-.5)*(r.right-r.left)*.9,a=Math.acos(Math.max(-1,Math.min(1,(x-r.mid)/((r.right-r.left)*.5)))),roof=ground-.6+Math.sin(a)*(10.6+chapter*.6+1.6*Math.sin(z*.031)+.7*Math.cos(z*.117)),len=.8+rand(i*5+j+77)*3.2;stalactites.push({x,y:roof-len*.45,z:z+rand(i+j+400)*2,sx:.35+rand(i*2+j+700)*.55,sy:len,sz:.35+rand(i*4+j+230)*.65,rot:Math.PI});}
@@ -82,12 +98,32 @@ export function buildCave(T,scene,course,level=0,previewOnly=false){
 
  const hemi=new T.HemisphereLight(0xbac5d4,palette.fill,.95);root.add(hemi);const ambient=new T.AmbientLight(palette.fill,.18);root.add(ambient);
  // Closely spaced fixtures create persistent parallax and successive pools of cave light.
+ const fire=material({color:0xffd581,emissive:0xffb341,emissiveIntensity:2,roughness:1});
+ const flameGeo=new T.LatheGeometry([[0,-.17],[.12,-.13],[.15,-.06],[.135,.015],[.075,.094],[.04,.158],[0,.24]].map(([r,y])=>new T.Vector2(r,y)),10);
  for(let z=minZ+14,i=0;z<maxZ-10;z+=18,i++){const r=row(z);for(const side of [-1,1]){const x=(side<0?r.left:r.right)-side*1.5,y=height(x,z,r)+2.6;torchPositions.push(new T.Vector3(x,y,z));
  const bracket=addMesh(new T.BoxGeometry(.18,.9,.25),metal);bracket.position.set(x,y-.5,z);
  const bowl=addMesh(new T.SphereGeometry(.38,9,6,0,Math.PI*2,0,Math.PI*.55),gold);bowl.rotation.x=Math.PI;bowl.position.set(x,y-.2,z);
- const flame=addMesh(new T.SphereGeometry(.17,7,7),material({color:0xffd581,emissive:0xffb341,emissiveIntensity:2,roughness:1}));flame.scale.y=2;flame.position.set(x,y+.06,z);
+ const flame=addMesh(flameGeo,fire);flame.scale.y=2;flame.position.set(x,y+.06,z);
  }}
  for(let i=0;i<4;i++){const light=new T.PointLight(0xffb35d,90,32,1.55);lights.push(light);root.add(light)}
+ // One point batch shared by the four nearest braziers. Anchor each plume
+ // to its torch in world space so it stays put when the cart rounds a bend.
+ const sparks=new Float32Array(4*17*3), sparkGeo=new T.BufferGeometry();
+ sparkGeo.setAttribute('position',new T.BufferAttribute(sparks,3).setUsage(T.DynamicDrawUsage));
+ const sparkMat=new T.PointsMaterial({color:0xffbc68,size:.034,blending:T.AdditiveBlending,transparent:true,opacity:.66,depthWrite:false});
+ const emberCloud=new T.Points(sparkGeo,sparkMat);emberCloud.frustumCulled=false;
+ root.add(emberCloud);geometries.push(sparkGeo);materials.push(sparkMat);
+ function updateSparks(time){
+   for(let j=0;j<68;j++){
+     const source=lights[Math.floor(j/17)].position;
+     const a=(time*(.34+.041*(j%7))+j*.691)%1;
+     const radius=.055+.32*a;
+     sparks[3*j]=source.x+radius*Math.sin(j*4.3+time*.78)+a*.28;
+     sparks[3*j+1]=source.y+.27+a*(.85+.22*(j%6));
+     sparks[3*j+2]=source.z+radius*Math.cos(j*2.7+time*.95);
+   }
+   sparkGeo.attributes.position.needsUpdate=true;
+ }
  // The ornate door has its own 3D frame at the physical track destination.
  const finalRoute=routes.find(r=>r.finish)||routes.filter(r=>r.kind!=='dead').at(-1),direction=course.finishTangent||finalRoute.sample(finalRoute.length).tangent;
  const doorGroup=new T.Group();doorGroup.position.set(course.finish.x+direction.x*2,course.finish.y,course.finish.z+direction.z*2);doorGroup.rotation.y=Math.atan2(direction.x,direction.z);root.add(doorGroup);
@@ -129,8 +165,13 @@ export function buildCave(T,scene,course,level=0,previewOnly=false){
  doorGroup.userData.openAmount=0;
  // Copper mine machinery is stationary, modeled in volume and placed outside the track.
  if(theme===3){for(let z=minZ+30;z<maxZ-20;z+=75){const r=row(z),x=r.left+2,y=height(x,z,r);const wheel=addMesh(new T.TorusGeometry(2.7,.22,8,30),metal);wheel.position.set(x,y+3,z);wheel.rotation.y=Math.PI/2;for(let j=0;j<8;j++){const spoke=addMesh(new T.BoxGeometry(.14,5.1,.14),wood);spoke.position.copy(wheel.position);spoke.rotation.x=j*Math.PI/4}const axle=addMesh(new T.CylinderGeometry(.3,.3,1.7,10),metal);axle.rotation.z=Math.PI/2;axle.position.copy(wheel.position)}}
- function update(time,cartPosition){updateDoor(cartPosition);const selected=torchPositions.map(p=>({p,d:p.distanceToSquared(new T.Vector3(cartPosition.x,cartPosition.y,cartPosition.z))})).sort((a,b)=>a.d-b.d).slice(0,lights.length);selected.forEach((item,i)=>{lights[i].position.copy(item.p);lights[i].intensity=90+Math.sin(time*7+i)*3+Math.sin(time*11+i*2)*2})}
- function dispose(){scene.remove(root);for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose()}
+ function update(time,cartPosition){updateDoor(cartPosition);const selected=torchPositions.slice().sort((a,b)=>a.distanceToSquared(cartPosition)-b.distanceToSquared(cartPosition)).slice(0,lights.length);
+  selected.forEach((p,i)=>{
+    lights[i].position.copy(p);
+    lights[i].intensity=90+Math.sin(time*5+p.x)*3+Math.sin(time*8+p.z)*2;
+  });
+  updateSparks(time);}
+ function dispose(){scene.remove(root);root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose()}
  function roofHeight(x,z){const r=row(z),a=Math.acos(Math.max(-1,Math.min(1,(x-r.mid)/((r.right-r.left)*.5+.4)))),n=noise(a*5,z)+.24*Math.sin(a*17+z*.73)+.12*Math.sin(a*31-z*1.67);return height(r.mid,z,r)-.6+Math.sin(a)*(10.6+chapter*.6+1.6*Math.sin(z*.031)+.7*Math.cos(z*.117))+n*.5;}
  return {root,update,dispose,roofHeight,ready:Promise.all(pending),door:doorGroup,doorLeaves,passage,setPreview,pits,groundHeight:(x,z)=>height(x,z,row(z))};
 }

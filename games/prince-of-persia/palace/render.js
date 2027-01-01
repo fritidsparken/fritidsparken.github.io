@@ -460,7 +460,15 @@ function paintTreasures(g) {
     x,
     y
   }, i) => {
-    if (!(route.bags[route.index] & 1 << i)) drawTreasure(x, y + Math.sin(g.clock * 2 + i) * 3, shape, color);
+    if (route.bags[route.index] & 1 << i) return;
+    const lift = Math.sin(g.clock * 2 + i);
+    ctx.save();ctx.translate(x,y+3*lift);
+    ctx.scale(shape==='coin'?.73+.27*Math.cos(g.clock*2.2+i):1,1);
+    drawTreasure(0,0,shape,color);
+    const sheen=ctx.createRadialGradient(lift*8,-7,0,lift*8,-7,8);
+    sheen.addColorStop(0,'rgba(255,251,238,.89)');sheen.addColorStop(1,'rgba(255,244,198,0)');
+    ctx.fillStyle=sheen;ctx.fillRect(-16,-15,32,16);
+    ctx.restore();
   });
 }
 function paintCubes(game) {
@@ -783,6 +791,33 @@ function paintTrials(game) {
     ctx.restore();
   }
 }
+// Source positions are measured in the original half-size palace plates.
+function torchLight(game) {
+  const sources = SCENERY[game.room.key]?.fire;
+  if (!sources) return;
+  const time = game.clock;
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  for (const [px,py,width,height] of sources) {
+    const x=px*2, y=py*2-height*.45;
+    const r=width*(10.6+.5*Math.sin(time*2.8+px)+.28*Math.sin(time*4.1+py));
+    const glow=ctx.createRadialGradient(x,y,0,x,y,r);
+    glow.addColorStop(0,'rgba(255,195,102,.28)');
+    glow.addColorStop(.38,'rgba(255,124,39,.14)');
+    glow.addColorStop(1,'rgba(255,83,14,0)');
+    ctx.fillStyle=glow;
+    ctx.fillRect(x-r,y-r,2*r,2*r);
+    for(let i=0;i<11;i++){
+      const a=(time*(.17+.01*i)+i*.719+px*.008)%1;
+      const dx=Math.sin(i*17+time*.9)*(7+21*a)+Math.sin(a*7+i)*4;
+      ctx.fillStyle='rgba(255,200,119,'+(.66*Math.sin(Math.PI*a))+')';
+      ctx.beginPath();
+      ctx.ellipse(x+dx,y-128*a,.62+.29*(i%3),1.6+i%2,.28,0,2*Math.PI);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
 function draw() {
   const r = ROOMS[route.index],
     g = route.game,
@@ -791,6 +826,7 @@ function draw() {
   ctx.clearRect(0, 0, 1672, 941);
   if (g.index === 9) paintGuardian(g);
   paintCubes(g);
+  torchLight(g);
   paintExitLight(g);
   paintTrials(g);
   paintTreasures(g);
@@ -838,11 +874,13 @@ function paintPalacePlayer(g) {
     const yy = H(support, p.x),
       h = Math.max(0, yy - p.y);
     ctx.save();
-    ctx.globalAlpha = .18 * Math.max(.2, 1 - h / 220);
-    ctx.fillStyle = '#41302a';
-    ctx.beginPath();
-    ctx.ellipse(p.x, yy + 1, (24 + h * .06) * scale, 3.2 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const radius=(39+h*.08)*scale;
+    ctx.translate(p.x,yy+1);ctx.scale(radius,Math.max(3,scale*7));
+    const contact=ctx.createRadialGradient(0,0,0,0,0,1);
+    contact.addColorStop(0,'rgba(38,22,18,.65)');
+    contact.addColorStop(1,'rgba(33,24,21,0)');
+    ctx.globalAlpha=Math.max(.15,1-h/210);ctx.fillStyle=contact;
+    ctx.fillRect(-1,-1,2,2);
     ctx.restore();
   }
   ctx.save();

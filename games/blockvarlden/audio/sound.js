@@ -101,7 +101,7 @@ export function createAudio() {
       if(!context){
         const Ctor=globalThis.AudioContext || globalThis.webkitAudioContext;
         if(!Ctor)return;
-        context=new Ctor();master=context.createGain();master.gain.value=.67;master.connect(context.destination);
+        context=new Ctor();master=context.createGain();master.gain.value=.67;master.connect(globalThis.FPGameAudio?.output(context) || context.destination);
         for(const key of Object.keys(levels)){
           const bus=context.createGain();bus.gain.value=levels[key];bus.connect(master);buses[key]=bus;
         }

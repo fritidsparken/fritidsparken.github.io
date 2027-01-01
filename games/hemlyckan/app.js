@@ -1,5 +1,5 @@
 import {ROOMS,TIERS,TOOLS,price,INITIAL_BUDGET,freshState,totalSpent,allDone,completedTasks,TOTAL_TASKS,normalizeState} from './data.js?v=7';
-import {PhotoWorkshop} from './photo-workshop.js?v=7';
+import {PhotoWorkshop} from './photo-workshop.js?v=scen-20270101-1';
 const $=s=>document.querySelector(s),money=n=>new Intl.NumberFormat('sv-SE').format(n),key='hemlyckan-save-v1';
 let workshop=null,lastWorkSound=0;
 let state;try{state=normalizeState(JSON.parse(localStorage.getItem(key)));}catch{state=freshState();}
@@ -12,7 +12,7 @@ function soonSave(){clearTimeout(saveTimer);saveTimer=setTimeout(save,180);}
 window.addEventListener('pagehide',save);
 
 function notify(msg){$('#toast').textContent=msg;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3500);}
-function sound(kind='tap'){if(!state.sound)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);o.type=kind==='win'?'sine':'triangle';const n=audio.currentTime;o.frequency.setValueAtTime(kind==='win'?520:kind==='paint'?210:330,n);o.frequency.exponentialRampToValueAtTime(kind==='win'?980:140,n+.13);g.gain.setValueAtTime(.06,n);g.gain.exponentialRampToValueAtTime(.001,n+.2);o.start();o.stop(n+.22);}catch{}}
+function sound(kind='tap'){if(!state.sound)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});const o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(globalThis.FPGameAudio?.output(audio) || audio.destination);o.type=kind==='win'?'sine':'triangle';const n=audio.currentTime;o.frequency.setValueAtTime(kind==='win'?520:kind==='paint'?210:330,n);o.frequency.exponentialRampToValueAtTime(kind==='win'?980:140,n+.13);g.gain.setValueAtTime(.0001,n);g.gain.linearRampToValueAtTime(kind==='paint'?.022:.046,n+.005);g.gain.exponentialRampToValueAtTime(.001,n+.2);o.start();o.stop(n+.22);}catch{}}
 function photo(id,tier){const src=`assets/${id}-${tier}.webp`;if(!images.has(src)){const i=new Image();i.src=src;i.onload=()=>draw();i.onerror=()=>notify('En bild kunde inte laddas. Försök ladda om sidan.');images.set(src,i);}return images.get(src);}
 function stopInteraction(){workshop?.dispose();workshop=null;clearTimeout(finishTimer);}
 function setView(v){stopInteraction();comparing=false;previewAfter=false;view=v;render();}

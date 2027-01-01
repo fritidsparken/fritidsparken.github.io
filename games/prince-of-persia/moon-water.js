@@ -31,6 +31,12 @@ function waterPainter(){
  float rip=sin(p.y*.21-t*1.9+sin(p.x*.035+t*.5))+.47*sin(p.y*.43+t*2.1+p.x*.009);
  vec2 ripple=vec2(.0014*rip,.0009*sin(p.x*.045+t*1.2))*m.g;
  vec3 pool=texture2D(scene,uv+ripple).rgb*(1.+.035*rip);
+ float rippleCrest=smoothstep(1.13,1.46,rip);
+ float lace=sin(p.x*.081+sin(p.y*.126-t*.56))+sin(p.y*.19+sin(p.x*.031+t*.49));
+ pool+=vec3(.045,.096,.117)*pow(1.-clamp(abs(lace),0.,1.),5.);
+ pool+=vec3(.19,.27,.25)*rippleCrest;
+ float frost=sin(p.x*.39+sin(p.y*.063-t*3.1)+strand*.77);
+ fall+=vec3(.042,.065,.067)*smoothstep(.67,1.,frost)*(.6+.4*sin(p.y*.077-t*7.9));
  float spray=sin(p.y*.13-t*5.3+strand)*sin(p.x*.24+t*.8);
  gl_FragColor=vec4(mix(mix(base.rgb,pool,m.g),fall+vec3(.016,.02,.022)*spray,m.r),1.);
  }`;
@@ -89,4 +95,33 @@ function paintWaterFallback(ctx,stage,art,t){
   }
   ctx.restore();
  }
+}
+
+// Spray follows the lowest pair of traced shoreline vertices for each fall.
+const moonSpray=waterways.map(w=>w.falls.map(points=>{
+  let low=-1,x=0;
+  for(let i=0;i<points.length;i+=2){
+    const j=(i+2)%points.length,y=(points[i+1]+points[j+1])*.5;
+    if(y>low){low=y;x=(points[i]+points[j])*.5;}
+  }
+  return [x*16.72,low*9.41];
+}));
+function waterfallMist(ctx,stage,t){
+  ctx.save();
+  ctx.globalCompositeOperation='screen';
+  for(const [x,y] of moonSpray[stage]){
+    const gust=Math.sin(x+t*1.38);
+    ctx.save();ctx.translate(x,y);ctx.scale(1,.38);
+    const halo=ctx.createRadialGradient(0,0,0,0,0,53+7*gust);
+    halo.addColorStop(0,'rgba(188,244,245,.25)');
+    halo.addColorStop(1,'rgba(152,231,237,0)');
+    ctx.fillStyle=halo;ctx.fillRect(-60,-60,120,120);ctx.restore();
+    for(let i=0;i<13;i++){
+      const u=(t*(.86+.12*(i%4))+i*.734)%1;
+      const rise=(4+i%5*2.1)*4*u*(1-u);
+      ctx.fillStyle='rgba(200,245,251,'+(.43*Math.sin(Math.PI*u))+')';
+      ctx.fillRect(x+Math.sin(i*12.3)*u*45+3*gust,y-rise,1.6,2.1);
+    }
+  }
+  ctx.restore();
 }

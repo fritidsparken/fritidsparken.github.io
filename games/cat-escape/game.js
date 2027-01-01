@@ -53,7 +53,7 @@ function opts(back){
  ['Visa vägen  ·  '+(config.guide?'På':'Av'),()=>{config.guide=!config.guide;again()}],
  ['Grafik  ·  '+config.quality,()=>{config.quality=({Auto:'Hög','Hög':'Låg','Låg':'Auto'})[config.quality];again()}],['Tillbaka',back]])
 }
-function resume(){clear();mode='play';ov.hidden=intro.hidden=true;hud.hidden=false;last=performance.now();audio?.resume()}
+function resume(){clear();mode='play';ov.hidden=intro.hidden=true;hud.hidden=false;last=performance.now();audio?.resume().catch(()=>{})}
 function pause(){
  if(mode==='menu'||mode==='end')return
  mode='pause';modal('Värld '+level+'   •   '+cp+'/4 tassar','Paus',help(),[['Fortsätt',resume],['Visa karta',map],['Till senaste tassen',()=>{respawn();resume()}],['Inställningar',()=>opts(pause)],['Huvudmeny',menu]])
@@ -66,7 +66,7 @@ function tone(f,d=.14,vol=.035,end=f,type='sine',delay=0){
  let now=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain()
  osc.type=type;osc.frequency.setValueAtTime(f,now);osc.frequency.exponentialRampToValueAtTime(end,now+d)
  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(vol,now+.017);gain.gain.exponentialRampToValueAtTime(.0001,now+d)
- osc.connect(gain);gain.connect(audio.destination);osc.start(now);osc.stop(now+d+.01)
+ osc.connect(gain);gain.connect(globalThis.FPGameAudio?.output(audio) || audio.destination);osc.start(now);osc.stop(now+d+.01)
 }
 function jingle(){[523,659,784,1047].forEach((f,i)=>tone(f,.38,.06,f,'sine',i*.102))}
 function resize(){
@@ -107,7 +107,7 @@ function destroyWorld(){
 }
 function start(load,target=load?save?.level||1:level){
  if(mode==='load')return
- mode='load';try{audio??=new AudioContext();audio.resume()}catch{}
+ mode='load';try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}
  modal('Värld '+target+'  •  '+levels[target][1],levels[target][0],'<p>'+levels[target][3]+'</p>',[])
  setTimeout(()=>{
  try{
@@ -434,7 +434,7 @@ function step(dt){
  if(cp===3&&p.y<.08&&p.z>66){p.x=0;p.z=61.1;p.vy=0;inv=3;banner('Försök igen','Dubbelhopp','Hoppa igen när du är som högst.',1.55)}
  }else if(p.z>a.end+1.68){p.z=oz}
  p.speed=hypot(p.x-ox,p.z-oz)/dt
- if(p.speed>.3&&p.ground&&clock>lastStep){tone(115,.061,.019,54);lastStep=clock+.81/p.speed}
+ if(p.speed>.3&&p.ground&&clock>lastStep){tone(115+Math.random()*18,.061,.019,54);lastStep=clock+Math.max(.074,.81/p.speed)}
  p.vy-=22*dt;if(effect==='glide'||assist)p.vy=max(-1.75,p.vy)
  if(effect==='fly')p.vy=clamp((2.35-p.y)*4,-1.7,6.7)
  let ground=floor(p.x,p.z,p.y),ny=p.y+p.vy*dt

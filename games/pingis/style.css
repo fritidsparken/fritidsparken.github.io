@@ -118,3 +118,6 @@ h2{font-size:42px;line-height:1.05;margin:19px 0}
  #postPractice{top:calc(22% + 32px);min-height:36px;font-size:14px}
  #menu h1{font-size:12vh}
 }
+
+/* Preserve the crowd and rafters' aspect ratio on narrow screens. */
+@media(max-aspect-ratio:1/1){#court{background-size:100% 100%,cover}}

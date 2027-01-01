@@ -9,7 +9,7 @@ window.FrogVisuals={create(T,renderer,scene,camera,rows){
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
  renderer.shadowMap.enabled=!renderer.isSoftware;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const hemi=new T.HemisphereLight(0xc8e3ff,0x71674c,.8);scene.add(hemi);
- const sun=new T.DirectionalLight(0xffe2b5,2.5);sun.position.set(-9,18,10);sun.castShadow=true;sun.shadow.bias=-.00015;sun.shadow.normalBias=.035;sun.shadow.radius=3;
+ const sun=new T.DirectionalLight(0xffdfad,2.5);sun.position.set(-9,18,10);sun.castShadow=true;sun.shadow.bias=-.00015;sun.shadow.normalBias=.035;sun.shadow.radius=3;
  Object.assign(sun.shadow.camera,{left:-18,right:18,top:22,bottom:-22,near:1,far:65});scene.add(sun,sun.target);
  scene.background=new T.Color(0xa8c9d4);scene.fog=new T.Fog(0xa8c9d4,24,60);camera.far=160;camera.updateProjectionMatrix();
  let seed=92831;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
@@ -21,6 +21,21 @@ window.FrogVisuals={create(T,renderer,scene,camera,rows){
  function surface(kind,repeatX=1,repeatY=1,opts={}){const map=maps[kind].map.clone(),bump=maps[kind].bump.clone(),normal=maps[kind].normal.clone(),rough=maps[kind].roughness.clone();map.repeat.set(repeatX,repeatY);bump.repeat.copy(map.repeat);normal.repeat.copy(map.repeat);rough.repeat.copy(map.repeat);const fallback={grass:0x647b42,road:0x414647,wood:0x70502e,track:0x8a806a,stone:0x8e9189,skin:0x5b8f2e,leaf:0x3a662c,water:0x487e85};return new T.MeshPhysicalMaterial({map,normalMap:normal,normalScale:new T.Vector2(kind==='skin'?.32:.7,kind==='skin'?.32:.7),roughnessMap:rough,roughness:1,clearcoat:kind==='skin'?.32:kind==='road'?.4:0,clearcoatRoughness:.24,...opts,...(renderer.isSoftware?{color:fallback[kind]}:{})})}
  const materials={grass:surface('grass',18,1),grass2:surface('grass',18,1),road:surface('road',18,1),water:surface('water',16,1),track:surface('track',18,1),wood:surface('wood',2,1),leaf:surface('leaf'),white:mat(0xece6ce),dark:mat(0x202b2b),yellow:mat(0xeac65c),green:surface('skin',1,1,{roughness:.95}),belly:mat(0xd4d9a1),pink:mat(0xd58182)};
  const stone=surface('stone',1,1),metal=new T.MeshStandardMaterial({color:0x626c70,metalness:.8,roughness:.28}),glass=new T.MeshPhysicalMaterial({color:0x8bb2bd,metalness:.2,roughness:.12,clearcoat:1}),rubber=mat(0x202323);
+ const landscape=window.FPAdventureLight;
+ if(!renderer.isSoftware && landscape){
+   // Share PBR data across all strips of the river, railway and road.
+   const albedo=(m,name,repeat,base)=>{m.map.dispose();m.map=landscape.map(name,repeat,1,base,.9)};
+   albedo(materials.road,'asphalt',18,'#404a4e');
+   albedo(materials.grass,'grass',18,'#718641');
+   materials.grass2.map=materials.grass.map;materials.grass2.color.setHex(0xf1edd5);
+   albedo(materials.track,'rock',18,'#90877b');
+   albedo(materials.wood,'walnut',2,'#82592e');
+   albedo(stone,'rock',1,'#79867b');
+   metal.map=landscape.map('steel',2,1,'#cecfcc',.54);
+   materials.green.clearcoat=.69;materials.green.clearcoatRoughness=.19;
+   materials.road.clearcoat=.17;materials.road.clearcoatRoughness=.37;
+ }
+
  const box=(w,h,d,m,x,y,z,parent=scene)=>{const o=new T.Mesh(geometry(`b${w},${h},${d}`,()=>new T.BoxGeometry(w,h,d)),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o};
  const ball=(r,m,x,y,z,parent=scene,sx=1,sy=1,sz=1)=>{const o=new T.Mesh(geometry('s'+r,()=>new T.SphereGeometry(r,24,16)),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=o.receiveShadow=true;parent.add(o);return o};
  const cylinder=(r1,r2,h,m,x,y,z,parent=scene)=>{const o=new T.Mesh(geometry(`c${r1},${r2},${h}`,()=>new T.CylinderGeometry(r1,r2,h,24)),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o};
@@ -32,6 +47,7 @@ window.FrogVisuals={create(T,renderer,scene,camera,rows){
  const skyTexture=new T.CanvasTexture(skyCanvas);skyTexture.colorSpace=T.SRGBColorSpace;skyTexture.mapping=T.EquirectangularReflectionMapping;
  if(!renderer.isSoftware){const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromEquirectangular(skyTexture).texture;pmrem.dispose()}
  const sky=new T.Mesh(new T.SphereGeometry(100,32,16),new T.MeshBasicMaterial({map:skyTexture,side:T.BackSide,fog:false,depthWrite:false}));sky.material.map=skyTexture.clone();sky.material.map.mapping=T.UVMapping;scene.add(sky);
+ if(!renderer.isSoftware) landscape?.horizon(sky.material.map,'alpine',.78,.44,.47);
  sky.visible=!renderer.isSoftware;const chunks=[],objects=[],flies=[],checkpoints=[],signals=[],waterMeshes=[],plants=[];
  const waterMaterial=new T.MeshPhysicalMaterial({color:0x458e91,roughness:.22,metalness:.12,transparent:true,opacity:.84,clearcoat:1,clearcoatRoughness:.16,bumpMap:maps.water.bump,bumpScale:.1,envMapIntensity:1.4,depthWrite:false});
  // Wave normal perturbation uses world position, so neighbouring river strips join cleanly.
@@ -84,7 +100,7 @@ window.FrogVisuals={create(T,renderer,scene,camera,rows){
  art.reflections(scene,waterMaterial,waterMeshes);
  function setQuality(name){automatic=name==='auto';tier=automatic?((navigator.deviceMemory||8)<=2?'low':coarse||(navigator.hardwareConcurrency||4)<=4?'medium':'high'):name;quality=tiers[tier]||tiers.medium;renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality.dpr));renderer.setSize(innerWidth,innerHeight);sun.shadow.mapSize.set(quality.shadow,quality.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}art.quality(tier);plants.forEach(p=>p.count=quality.plants);scene.fog.near=quality.range*.9;scene.fog.far=quality.range+18;waterMaterial.envMapIntensity=tier==='low'?.7:1.4;return tier}
  const pools=Array.from({length:4},()=>{const light=new T.PointLight(0xffc77a,0,8,2);scene.add(light);return light});setQuality(tier);automatic=true;let slow=0,sample=0,nightAmount=0;
- function update(dt,time,row,activeFrog,hop,respawn,playing){clock.value=time;const target=-row*2;art.update(time,hop,activeFrog,respawn);sky.position.copy(camera.position);const night=playing&&((row>=22&&row<30)||row>=54);nightAmount=T.MathUtils.lerp(nightAmount,night?1:0,Math.min(dt,1));sky.material.color.setRGB(1-nightAmount*.66,1-nightAmount*.58,1-nightAmount*.4);scene.fog.color.set(0xa8c9d4).lerp(new T.Color(0x405874),nightAmount);sun.intensity=3.15-nightAmount*2.25;hemi.intensity=.65-nightAmount*.17;renderer.toneMappingExposure=.98-nightAmount*.06;
+ function update(dt,time,row,activeFrog,hop,respawn,playing){clock.value=time;const target=-row*2;art.update(time,hop,activeFrog,respawn);sky.position.copy(camera.position);const night=playing&&((row>=22&&row<30)||row>=54);nightAmount=T.MathUtils.lerp(nightAmount,night?1:0,Math.min(dt,1));sky.material.color.setRGB(1-nightAmount*.66,1-nightAmount*.58,1-nightAmount*.4);scene.fog.color.set(0xa8c9d4).lerp(new T.Color(0x405874),nightAmount);sun.intensity=3.15-nightAmount*2.25;hemi.intensity=.82-nightAmount*.22;renderer.toneMappingExposure=.98-nightAmount*.06;
  lampMaterials.forEach(m=>m.emissiveIntensity=.25+nightAmount*1.5);const nearest=lampLocations.slice().sort((a,b)=>Math.abs(a.z-target)-Math.abs(b.z-target));pools.forEach((light,i)=>{if(nearest[i])light.position.copy(nearest[i]);light.intensity=i<(tier==='high'?4:tier==='medium'?2:0)?nightAmount*3:0});
  sun.position.set(activeFrog.position.x-12,16,target-6);sun.target.position.set(activeFrog.position.x,0,target-3);
  for(const chunk of chunks)chunk.g.visible=Math.abs(chunk.z-target)<quality.range+18;

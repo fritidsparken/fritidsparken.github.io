@@ -1,9 +1,9 @@
 import {environments} from './environments.mjs?v=premium-2';
 import {courses,worlds,totalPar} from './courses.mjs';
 import {Physics} from './physics.mjs';
-import {View} from './view.mjs?v=premium-2';
+import {View} from './view.mjs?v=green-20270101';
 import {fresh,clean,key,balls,unlocked,result} from './state.mjs?v=premium-2';
-import {Audio} from './audio.mjs?v=premium-2';
+import {Audio} from './audio.mjs?v=ljud-20270101-1';
 const $=id=>document.getElementById(id);let s;try{s=clean(JSON.parse(localStorage.getItem(key)));}catch{s=fresh();}
 let view,p,active=false,paused=false,intro=0,overview=false,aim=[0,-1],drag=null,power=0,swing=0,clock=0,acc=0,messageTime=0,completed=false;
 let finishedRound=null;

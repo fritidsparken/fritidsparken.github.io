@@ -18,6 +18,18 @@ const grain=tex(512,512,(g,w,h)=>{
   img.data[i*4]=rand()*255;img.data[i*4+1]=128+60*cos((x+y)*pi/2)+45*sin((x-y)*pi/3)+42*(rand()-.5);img.data[i*4+2]=rand()*255;img.data[i*4+3]=255
  }g.putImageData(img,0,0)
 });
+// The cloth, veneer and machined brass shaders run in display space, like the
+// existing ball ray tracer. Read the swatches as unconverted material data.
+function swatch(name){
+ const slot={value:grain},ready={value:0};
+ new T.TextureLoader().load('/games/shared/surface/'+name+'.webp',map=>{
+  map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
+  map.anisotropy=min(8,gl.capabilities.getMaxAnisotropy());
+  slot.value=map;ready.value=1
+ });
+ return {swatch:slot,ready}
+}
+const baizeScan=swatch('felt'),woodScan=swatch('walnut'),metalScan=swatch('steel');
 const vertexShader=`
 varying vec3 wp,wn,lp;
 void main(){
@@ -30,6 +42,8 @@ const pre=`
 varying vec3 wp,wn,lp;
 uniform vec3 centers[16],palette[16];
 uniform sampler2D grain;
+uniform sampler2D swatch;
+uniform float ready;
 uniform vec3 tint;
 const float R=.028575;
 float sat(float f){return clamp(f,0.,1.);}
@@ -56,6 +70,10 @@ void main(){
  vec2 uv=vec2(p.x*sign(p.z),p.y);
  float l=length(uv);
  float ink=texture2D(label,uv/.88+.5).r;
+ // Fine pigmented resin below the transparent polished coat.
+ vec2 resinUV=vec2(atan(p.z,p.x)*.15915494,asin(clamp(p.y,-1.,1.))*.31830989);
+ float marbling=texture2D(grain,resinUV*1.6).r-.5;
+ base*=1.+marbling*.034;
  if(id>0&&abs(p.z)>.70)base=mix(base,mix(vec3(.028,.021,.022),ivory,ink),1.-smoothstep(.418-aa,.418+aa,l));
  // Project the specular ray onto the ceiling luminaire and side windows.
  vec2 q=wp.xz+r.xz*(1.17-wp.y)/max(.001,r.y);
@@ -75,6 +93,11 @@ void main(){
  float slats=smoothstep(.08,.14,abs(sin(a*23.)))*smoothstep(.07,.16,abs(sin(r.y*17.)));
  refl+=vec3(.38,.46,.54)*arch*slats*(.14+.86*(1.-nv));
  float lamps=pow(abs(cos(a*6.)),64.)*exp(-sq((r.y-.18)*23.));
+ // Long bevel of the hanging brass frame and recessed dividers,
+ // reflected in the clear coat. The highlights follow the camera.
+ float trim=rect(q,vec2(1.022,.32),blur*.58)-rect(q,vec2(.975,.28),blur*.58);
+ refl+=vec3(.39,.243,.088)*trim*step(0.,r.y);
+ refl+=vec3(.076,.103,.155)*exp(-sq((r.y-.33)*4.))*f;
  refl+=vec3(1.,.73,.40)*lamps*1.22;
  refl+=vec3(.38,.22,.11)*exp(-sq((r.y-.025)*40.));
  refl=mix(refl,vec3(.022,.20,.27)*(.62+.25*abs(r.y)),1.-smoothstep(-.38,.09,r.y));
@@ -131,7 +154,13 @@ void main(){
  vec3 micro=texture2D(grain,uv*3.1).rgb;
  float lint=texture2D(grain,uv*1.08).r-.5;
  float value=(micro.r-.5)*.17+(micro.g-.5)*.23+lint*.109+(hash(gl_FragCoord.xy)-.5)*.046;
- float light=1.105-.152*sq(wp.x)-.582*sq(wp.z);
+ // Directional nap changes with view angle, with a second mirrored
+ // frequency to break up repetition without touching the rail silhouettes.
+ float fibres=texture2D(swatch,uv*2.7).g-.26;
+ float nap=texture2D(swatch,vec2(uv.x+uv.y,uv.y-uv.x)*.91).g-.26;
+ value+=ready*(.43*fibres+.18*nap);
+ float light=1.125-.152*sq(wp.x)-.582*sq(wp.z);
+ light+=.046*dot(v.xz,vec2(.46,.79))*smoothstep(-.8,.85,wp.x);
  float edge=min(d.x,d.y),h=1.;
  if(wp.y<.001){
    h=(.69+.31*smoothstep(-.016,.053,edge))*(.84+.16*smoothstep(0.,.165,edge));
@@ -150,12 +179,14 @@ void main(){
    float t=sat(dot(wp.xz-ca.xz,delta.xz)/max(.00001,dot(delta.xz,delta.xz)));
    vec3 c=ca+t*delta;
    if(c.y>0.) h*=1.-.36*exp(-sq(length(c.xz-wp.xz)/(.01+.39*c.y)))*exp(-c.y*10.);
+   // Elliptical shadow cast by the chalk at opposite rails.
+   h*=1.-.15*exp(-sq((wp.x+.93)/.036)-sq((wp.z+.65)/.037));
    float spot=length(wp.xz-vec2(.635,0.));
    h*=.5+.5*smoothstep(.005,.007,spot);
  }else h=.55+.47*n.y+.12*n.z+.04*n.x;
  vec3 col=(vec3(.036,.488,.615)+vec3(.065,.057,.032)*pow(1.-abs(dot(v,n)),3.)+vec3(.39,.92,1.)*value)*light;
  gl_FragColor=vec4(col*h,1.);
-}`,{ca:stickA,cb:stickB});
+}`,{ca:stickA,cb:stickB,...baizeScan});
 function surface(c,kind=0,axis=0){
  return shade(`
  void main(){
@@ -170,14 +201,20 @@ function surface(c,kind=0,axis=0){
   ${kind===1?`
    float s=uv.y*480.+sin(uv.x*9.+uv.y*24.)*2.+3.*sin(uv.y*58.+uv.x*4.);
    float wood=.045*sin(s)+.064*sin(s*.39)+.026*sin(s*2.7)+.32*(texture2D(grain,vec2(uv.x*.034,s*.0023)).b-.5);
-   col*=1.+wood+g*.16;
+   vec3 veneer=texture2D(swatch,uv*vec2(.87,2.4)).rgb;
+   vec3 grainTone=clamp(veneer*vec3(2.4,3.8,5.1),vec3(.5),vec3(1.8));
+   col*=mix(vec3(1.+wood+g*.16),grainTone*(1.+wood*.29),.72*ready);
+   float clearcoat=pow(1.-sat(dot(v,n)),4.);
+   col+=vec3(.11,.144,.17)*clearcoat*(.5+.5*abs(r.z));
    col+=vec3(1.,.86,.68)*(.039+.38*spec+.13*f+.17*pow(abs(r.x),14.)+.22*pow(max(0.,dot(r,normalize(vec3(.8,.52,.33)))),27.));
   `:kind===2?`
    col=tint*(.4+.53*n.y+.4*abs(sin(r.x*9.+r.z*3.))+.16*g+.6*pow(abs(r.z),9.));
+   float brush=texture2D(swatch,uv*vec2(.62,3.16)).r;
+   col*=(1.+ready*.43*(brush-.6));
    col+=vec3(1.,.84,.6)*(.57*spec+.31*f+.28*pow(abs(r.y),9.));
   `:`col+=.028*g+.04*f+.11*spec;`}
   gl_FragColor=vec4(col,1.);
- }`,{},c)
+ }`,kind===1?woodScan:kind===2?metalScan:{},c)
 }
 const wood=surface(0x6a2e12,1),crossWood=surface(0x6a2e12,1,1),dark=surface(0x271819,1),metal=surface(0xd19a50,2),hide=surface(0x201c1a),ivory=surface(0xffedc1),ink=new T.MeshBasicMaterial({color:0x060506});
 function group(parent=scene,x=0,y=0,z=0){let m=new T.Group();m.position.set(x,y,z);parent.add(m);return m}
@@ -260,6 +297,8 @@ for(let [start,end,r,s,m] of [[0,.005,.0058,.006,surface(0x28738b)],[.005,.025,.
  cyl(s,r,end-start,0,(start+end)/2,0,m,cue)
 }
 for(let y of [.815,.824,.98,1.28,1.389,1.4,1.43])cyl(.016,.016,.004,0,y,0,metal,cue);
+for(const y of [.029,.033])cyl(.00654,.00654,.0016,0,y,0,metal,cue,32);
+for(const y of [.841,.955,1.31,1.36])cyl(.0151,.0151,.003,0,y,0,ivory,cue,32);
 function drawBalls(bs){
  for(let i=0;i<16;i++){centers[i].set(0,-10,0);balls[i].visible=false}
  for(let b of bs){
@@ -296,6 +335,8 @@ const ambient=shade(`
    float sh=smoothstep(.01,.7,length(max(abs(p.xz)-vec2(1.13,.53),0.)));
    float sp=exp(-sq((abs(p.z)-2.)*.93)-sq((abs(p.x)-2.)*.92));
    col=vec3(.28,.167,.112)*(.51+.37*b+.032*v+noise*.17)*(.11+.52*sh+.22*sp);
+   vec3 oak=texture2D(swatch,vec2(p.x*.62,p.z*.85)).rgb;
+   col*=mix(vec3(1.),vec3(.74)+oak*.81,ready);
    col+=vec3(.135,.076,.044)*sp*sh*(.85+.22*v);
    col*=.52+.48*smoothstep(.0,.015,min(min(a.x,1.-a.x)*7.,min(a.y,1.-a.y)));
   }else if(pigment.b>.51&&pigment.r<.4){
@@ -314,7 +355,7 @@ const ambient=shade(`
    col+=vec3(1.,.56,.20)*(.38*exp(-d*d*5.)+.58*exp(-d*7.));
   }
   gl_FragColor=vec4(col,1.);
- }`.replace('varying vec3 pigment;', 'varying vec3 pigment;'));
+ }`.replace('varying vec3 pigment;', 'varying vec3 pigment;'),woodScan);
 ambient.vertexShader='attribute vec3 tone; varying vec3 pigment;\n'+vertexShader.replace('lp=position;', 'lp=position; pigment=tone;');
 box(10,.12,9,0,-.82,0,walnut,room);box(10,.1,9,0,2.52,0,black,room);
 for(let k=-4;k<=4;k++)box(.125,.24,8,k,2.36,0,walnut,room);

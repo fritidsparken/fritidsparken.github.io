@@ -6,11 +6,14 @@ export class Sound {
   }
   init() {
     if (!this.ctx) {
-      const c = (this.ctx = new AudioContext());
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      try { this.ctx = new Audio(); } catch { return; }
+      const c = this.ctx;
       this.bus = this.levels.map((v) => {
         let g = c.createGain();
         g.gain.value = v / 100;
-        g.connect(c.destination);
+        g.connect(globalThis.FPGameAudio?.output(c) || c.destination);
         return g;
       });
       this.engine = c.createOscillator();
@@ -28,7 +31,7 @@ export class Sound {
       this.beat = 0;
       this.next = c.currentTime;
     }
-    this.ctx.resume();
+    this.ctx.resume().catch(() => {});
   }
   volume(i, v) {
     this.levels[i] = v;
@@ -104,6 +107,10 @@ export class Sound {
       t,
       0.09,
     );
+    this.filter.frequency.setTargetAtTime(
+      Math.min(1120, 315 + Math.abs(speed) * (brake ? 5 : 12)), t, .085,
+    );
+    this.motor.gain.setTargetAtTime(brake ? .017 : .025 + Math.min(.022,Math.abs(speed)*.0005), t, .05);
     if (this.next < t) this.next = t;
     while (this.next < t + 0.07) {
       let b = this.beat++,
@@ -159,6 +166,6 @@ export class Sound {
     }
   }
   pause() {
-    this.ctx?.suspend();
+    this.ctx?.suspend().catch(() => {});
   }
 }

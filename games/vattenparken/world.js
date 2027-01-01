@@ -35,7 +35,7 @@ function createWorld(renderer,quality){
   const rim=add(new T.TorusGeometry(1,.035,6,low?32:64),m('#fff9e6'),x,y-.1,z);rim.rotation.x=Math.PI/2;rim.scale.set(rx,rz,1.1);return o;
  }
  const wavePool=water(-4,110,49,18);water(0,23,9,9,1.1);
- if(resort){island.material=resort.surface('sand',54,46);grass.material=resort.surface('sand',48,40,'#f3dfbd');plaza.material=resort.surface('sand',35,9);for(const obj of scene.children)if(obj.userData.softwareLayer===-6)obj.material=resort.surface('wood',2,38);}
+ if(resort){island.material=resort.surface('sand',54,46);grass.material=resort.surface('grass',48,40,'#e3f2d6');plaza.material=resort.surface('sand',35,9);for(const obj of scene.children)if(obj.userData.softwareLayer===-6)obj.material=resort.surface('wood',2,38);}
  // Hand-shaped curved leaves, batched into two draw calls for the whole park.
  const leafPos=[],leafIdx=[];for(let i=0;i<=7;i++){const u=i/7,w=Math.sin(Math.PI*u)*.8;for(let s of [-1,1])leafPos.push(u*5.8,Math.sin(u*Math.PI)*.8-u*u*1.5,w*s);if(i<7){let j=i*2;leafIdx.push(j,j+2,j+1,j+1,j+2,j+3)}}
  const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute(leafPos,3));leafGeo.setIndex(leafIdx);leafGeo.computeVertexNormals();
@@ -46,9 +46,9 @@ function createWorld(renderer,quality){
  const trunks=new T.InstancedMesh(cyl(.3,.57,8,12),resort?resort.surface('bark',2,4):m('#ad8058'),treeLocations.length),leaves=new T.InstancedMesh(palmBlade,resort?resort.foliage.clone():m('#329b68',{side:T.DoubleSide}),treeLocations.length*9);scene.add(trunks,leaves);const temp=new T.Object3D();
  treeLocations.forEach(([x,z,s],i)=>{temp.position.set(x,4*s+.8,z);temp.rotation.set(0,i*.7,.08*Math.sin(i));temp.scale.set(s,s,s);temp.updateMatrix();trunks.setMatrixAt(i,temp.matrix);for(let j=0;j<9;j++){temp.position.set(x-.45*s*Math.sin(i),8*s+.8,z);temp.rotation.set(0,j*Math.PI*2/9+i,Math.cos(j+i)*.26);temp.scale.set(s,s,s);temp.updateMatrix();leaves.setMatrixAt(i*9+j,temp.matrix);leaves.setColorAt(i*9+j,new T.Color(j%2?'#b1c89a':'#fbf2b6'));}});
  if(resort){leaves.material.color.set('#e5e5ca');leaves.material.onBeforeCompile=shader=>{shader.uniforms.uWind=resort.clock;shader.vertexShader='uniform float uWind;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y+=sin(instanceMatrix[3].x*.24+uWind*1.4+position.x*.5)*position.x*.037;');};}
- const rocks=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),resort?resort.surface('rock',2,2):m('#91ada0'),38);scene.add(rocks);for(let i=0;i<38;i++){let a=i*2.4;temp.position.set(Math.cos(a)*(125+i%4*8),1,Math.sin(a)*(86+i%5*6));temp.rotation.set(i,.3*i,i*.2);temp.scale.set(2+i%3,1.2+i%2,2.6);temp.updateMatrix();rocks.setMatrixAt(i,temp.matrix);}
+ const rocks=new T.InstancedMesh(new T.DodecahedronGeometry(1,low?0:2),resort?resort.surface('rock',2,2):m('#91ada0'),38);scene.add(rocks);if(!low)root.FPAdventureLight?.sculpt(rocks.geometry,'rock',.24);for(let i=0;i<38;i++){let a=i*2.4;temp.position.set(Math.cos(a)*(125+i%4*8),1,Math.sin(a)*(86+i%5*6));temp.rotation.set(i,.3*i,i*.2);temp.scale.set(2+i%3,1.2+i%2,2.6);temp.updateMatrix();rocks.setMatrixAt(i,temp.matrix);}
  // Distant islands and a low resort hotel add depth beyond the playing area.
- for(let i=0;i<7;i++){const hill=ellipsoid(i%2?'#627f72':'#708d77',-330+i*100,0,-250,78,25+i%3*15,55);if(resort){hill.material=resort.surface('rock',5,3,'#78967b');hill.geometry=new T.IcosahedronGeometry(1,3);const p=hill.geometry.attributes.position;for(let j=0;j<p.count;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j);p.setY(j,y*(1+.21*Math.sin(x*7+i)+.1*Math.cos(z*13+i)));}hill.geometry.computeVertexNormals();}hill.userData.skipSoftware=low;}
+ for(let i=0;i<7;i++){const hill=ellipsoid(i%2?'#627f72':'#708d77',-330+i*100,0,-250,78,25+i%3*15,55);if(resort){hill.material=resort.surface('rock',5,3,'#78967b');hill.geometry=new T.IcosahedronGeometry(1,3);const p=hill.geometry.attributes.position;for(let j=0;j<p.count;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j);p.setY(j,y*(1+.21*Math.sin(x*7+i)+.1*Math.cos(z*13+i)));}hill.geometry.computeVertexNormals();if(!low)root.FPAdventureLight?.sculpt(hill.geometry,'rock',.17);}hill.userData.skipSoftware=low;}
  for(let i=0;i<4;i++){add(box(22,13,18),m('#f7e9cc'),-50+i*30,6,-165);add(box(24,1,20),m('#6eaea1'),-50+i*30,13,-165);for(let j=0;j<4;j++)add(box(3,3,.1),m('#7ac0cb'),-58+i*30+j*5,7,-155.9);}
  // Parasols, recliners, bridge and ice cream stand.
  function parasol(x,z,color){add(cyl(.1,.1,4.5,6),m('#e7c58a'),x,3,z);add(new T.ConeGeometry(3.5,1.4,12),m(color),x,5.6,z);const seat=add(box(2,.25,4.2),resort?resort.surface('wood',1,2):m('#fff9e9'),x+4,1.2,z);seat.rotation.x=.12;const back=add(box(2,.22,1.9),m('#e4d6b4'),x+4,1.71,z-1.78);back.rotation.x=.68;if(resort){for(const side of [-1,1]){add(box(.12,.6,4.1),m('#855e3e'),x+4+side*.87,.99,z);}}}
@@ -72,7 +72,7 @@ function createWorld(renderer,quality){
  const clouds=[];for(let i=0;i<(resort?0:14);i++){const group=new T.Group();group.position.set(-300+i*48,93+(i%4)*9,-130+(i%3)*80);scene.add(group);for(let j=0;j<3;j++)ellipsoid('#f8ffff',j*8,Math.sin(j)*2,0,9,3.4+j%2,5,group);clouds.push(group);}
  const birds=[];for(let i=0;i<5;i++){const group=new T.Group();scene.add(group);rod(new T.Vector3(-1,0,.1),new T.Vector3(0,.3,0),.055,'#426b70',group);rod(new T.Vector3(0,.3,0),new T.Vector3(1,0,.1),.055,'#426b70',group);birds.push(group);}
  function avatar(color='#12b7c7',skin='#eeb487',detailed=true){
-  const group=new T.Group();const ring=add(new T.TorusGeometry(.8,.25,8,20),m('#ffcc59'),0,.45,0,group);ring.rotation.x=Math.PI/2;
+  const group=new T.Group();const ring=add(new T.TorusGeometry(.8,.25,low?8:16,low?20:48),m('#ffb438',{roughness:.19,metalness:.1}),0,.45,0,group);ring.rotation.x=Math.PI/2;
   // Contoured silhouettes share anatomical profiles across visitors.
   function profile(points,mat,x,y,z,depth,parent=group){
     const shape=geo('body'+JSON.stringify(points),()=>new T.LatheGeometry(points.map(([h,r])=>new T.Vector2(r,h)),low?10:18));
@@ -84,6 +84,19 @@ function createWorld(renderer,quality){
   const hair=profile([[0,.211],[.08,.229],[.19,.19],[.24,.09],[.25,.01]],'#493124',0,2.02,.016,.98);
   hair.rotation.x=.18;
   if(detailed){
+   // Integrated rash guard, contoured goggles, head strap and ring grips.
+   torso.material=m('#197c97',{roughness:.42});
+   const strap=add(new T.TorusGeometry(.222,.012,6,24),m('#153347'),0,2.001,0,group);
+   strap.rotation.x=Math.PI/2;strap.scale.y=.94;
+   for(const side of [-1,1]){
+     const lens=ellipsoid('#365066',side*.083,1.998,-.21,.074,.047,.03,group);
+     lens.material=m('#346a83',{roughness:.09,metalness:.56});
+     lens.rotation.y=-side*.22;
+     const seal=add(new T.TorusGeometry(.067,.009,6,18),m('#76e3f2'),side*.083,1.998,-.231,group);
+     seal.scale.y=.69;seal.rotation.y=-side*.22;
+     const grip=add(new T.TorusGeometry(.129,.027,6,16,Math.PI),m('#364653'),side*.74,-.24,.24,ring);
+     grip.rotation.x=Math.PI/2;
+   }
    const hairShade=['#513827','#60412b','#463021'];
    for(let i=0;i<13;i++){const a=i*2.399,rad=.07+(i%3)*.04;
      const lock=ellipsoid(hairShade[i%3],Math.cos(a)*rad,2.19+.035*Math.cos(i),Math.sin(a)*rad,.055,.041,.109,group);lock.rotation.y=a*.45;}
@@ -116,18 +129,34 @@ function createWorld(renderer,quality){
  const starShape=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.25:.56;i?starShape.lineTo(Math.cos(a)*r,Math.sin(a)*r):starShape.moveTo(Math.cos(a)*r,Math.sin(a)*r)}starShape.closePath();
  const starGeo=new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:!low,bevelSegments:1,steps:1,bevelSize:.04,bevelThickness:.04});
  for(const c of courseData){
-  const group=new T.Group();scene.add(group);const pos=[],norm=[],uv=[],indices=[],segments=low?82:260,sides=low?8:16;
+  const group=new T.Group();scene.add(group);const pos=[],norm=[],uv=[],indices=[],segments=low?82:high?340:260,sides=low?8:high?28:20;
   for(let i=0;i<=segments;i++){const u=i/segments,f=c.frame(u);for(let j=0;j<=sides;j++){const a=(j/sides-.5)*Math.PI,px=Math.sin(a)*3.55,py=(1-Math.cos(a))*3.15;const p=f.position.clone().addScaledVector(f.right,px).addScaledVector(f.up,py);pos.push(p.x,p.y,p.z);uv.push(j/sides,u*25);if(i<segments&&j<sides){const k=i*(sides+1)+j;indices.push(k,k+sides+1,k+1,k+1,k+sides+1,k+sides+2);}}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
   if(c.index===5){const colors=[];const rainbow=['#f36cab','#fa765b','#ffca42','#39be75','#18bce3','#9a6aef'];for(let i=0;i<=segments;i++){const color=new T.Color(rainbow[Math.floor(i/segments*18)%6]);for(let j=0;j<=sides;j++)colors.push(color.r,color.g,color.b);}g.setAttribute('color',new T.Float32BufferAttribute(colors,3));}
   const trackMaterial=m(c.index===5?'#ffffff':c.color,{side:T.DoubleSide,roughness:.21,metalness:.19,vertexColors:c.index===5});const shell=add(g,trackMaterial,0,0,0,group);
+  if(resort){
+    // Gelcoat highlights, moulded section seams and the white safety band
+    // are evaluated in the slide's own UVs so they follow every bank.
+    trackMaterial.roughness=.235;trackMaterial.metalness=.07;
+    trackMaterial.onBeforeCompile=s=>{
+      s.vertexShader='varying vec2 chute;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nchute=uv;');
+      s.fragmentShader='varying vec2 chute;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float panel=abs(fract(chute.y+.5)-.5);
+        float seam=1.-smoothstep(.002,.011,panel);
+        float stripe=1.-smoothstep(.008,.014,abs(abs(chute.x-.5)-.417));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.94,.97,.94),stripe*.87);
+        diffuseColor.rgb*=1.-seam*.32;
+      `);
+    };
+  }
   // Continuous white lips, split at the jump gap.
   for(const side of [-1,1])for(const [a,b] of [[0,1]]){const pts=[];for(let i=0;i<=Math.ceil((b-a)*80);i++){const f=c.frame(a+(b-a)*i/Math.ceil((b-a)*80));pts.push(f.position.addScaledVector(f.right,side*3.55).addScaledVector(f.up,3.15));}add(new T.TubeGeometry(new T.CatmullRomCurve3(pts),low?28:80,.1,5,false),m('#fff6db'),0,0,0,group);}
   // Soft turquoise water ribbon at the bottom of the chute.
   const ribbonPos=[],ribbonIdx=[],ribbonSides=low?2:4;for(let i=0;i<=segments;i++){const f=c.frame(i/segments);for(let j=0;j<=ribbonSides;j++){const angle=(j/ribbonSides-.5)*Math.PI/4,p=f.position.clone().addScaledVector(f.right,Math.sin(angle)*3.55).addScaledVector(f.up,(1-Math.cos(angle))*3.15+.055);ribbonPos.push(p.x,p.y,p.z)}if(i<segments)for(let j=0;j<ribbonSides;j++){let k=i*(ribbonSides+1)+j;ribbonIdx.push(k,k+ribbonSides+1,k+1,k+1,k+ribbonSides+1,k+ribbonSides+2)}}
   const ribbonG=new T.BufferGeometry();ribbonG.setAttribute('position',new T.Float32BufferAttribute(ribbonPos,3));const ribbonUV=[];for(let i=0;i<=segments;i++)for(let j=0;j<=ribbonSides;j++)ribbonUV.push(j/ribbonSides,i/segments*c.length);
   ribbonG.setAttribute('uv',new T.Float32BufferAttribute(ribbonUV,2));ribbonG.setIndex(ribbonIdx);ribbonG.computeVertexNormals();const film=m('#abf6f6',{transparent:true,opacity:.36,side:T.DoubleSide,roughness:.13,depthWrite:false});
-  if(resort)film.onBeforeCompile=s=>{s.uniforms.flowTime=resort.clock;s.vertexShader='varying vec2 flowUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nflowUV=uv;');s.fragmentShader='uniform float flowTime; varying vec2 flowUV;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat crest=sin(flowUV.y*2.7-flowTime*9.+sin(flowUV.x*22.+flowUV.y*.15));diffuseColor.a=.19+.23*pow(max(crest,0.),5.);');};add(ribbonG,film,0,0,0,group);
+  if(resort)film.onBeforeCompile=s=>{s.uniforms.flowTime=resort.clock;s.vertexShader='varying vec2 flowUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nflowUV=uv;');s.fragmentShader='uniform float flowTime; varying vec2 flowUV;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat crest=sin(flowUV.y*2.7-flowTime*9.+sin(flowUV.x*22.+flowUV.y*.15));float runnel=sin(flowUV.x*32.+flowUV.y*.52-flowTime*1.8);float foam=smoothstep(.35,.50,abs(flowUV.x-.5))*(.5+.5*runnel);diffuseColor.a=.28+.23*pow(max(crest,0.),5.)+.26*foam;diffuseColor.rgb+=vec3(.31,.22,.15)*foam;');};add(ribbonG,film,0,0,0,group);
   for(let u=.03;u<.96;u+=.11){const f=c.frame(u);for(let side of [-1,1]){const p=f.position.clone().addScaledVector(f.right,side*2.4);rod(new T.Vector3(p.x,1,p.z),p,.16,'#c8ddce',group);}rod(f.position.clone().addScaledVector(f.right,-2.8),f.position.clone().addScaledVector(f.right,2.8),.12,'#f6f3d8',group);}
   if(resort){
    // A curved sheet follows the outlet into the receiving pool.
@@ -188,7 +217,7 @@ function createWorld(renderer,quality){
   tracks.forEach((t,i)=>{if(i===active)t.stars.forEach(o=>o.rotation.y+=dt*1.9)});
   wake.forEach((o,i)=>{if(ride&&!ride.done){const u=Math.max(0,ride.distance/ride.course.length-i*.003-.005),f=ride.course.frame(u);o.position.copy(f.position).addScaledVector(f.right,ride.lane+Math.sin(clock*9+i)*.3).addScaledVector(f.up,.18+C.laneHeight(ride.lane));o.visible=true;}else o.visible=false});
  }
- return{reflect:lagoon?.reflect,scene,courseData,tracks,avatar:avatarMain,wavePool,secret,select,update,splash,low,waters,dispose(){if(resort)resort.dispose();if(lagoon)lagoon.dispose();scene.traverse(o=>{o.geometry?.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}})}};
+ return{reflect:lagoon?.reflect,scene,courseData,tracks,avatar:avatarMain,wavePool,secret,select,update,splash,low,waters,dispose(){if(resort)resort.dispose();if(lagoon)lagoon.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}})}};
 }
 root.WaterparkWorld={create:createWorld};
 })(window);

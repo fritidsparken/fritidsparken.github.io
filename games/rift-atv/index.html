@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<html lang="sv"><head><meta charset="utf-8"><script src="/games/shared/game-audio.js?v=scen-20270101-1"></script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>RIFT ATV • Offroad • Fritidsparken</title>
 <meta name="description" content="Kör fyrhjuling på sex banor i dagsljus och skymning. Vinn RIFT-cupen och se ditt bästa hopp i slowmotion.">
 <link rel="canonical" href="https://fritidsparken.se/games/rift-atv/">
@@ -5988,7 +5988,7 @@ function makeSound() {
     const limiter = a.createDynamicsCompressor();
     limiter.threshold.value = -9; limiter.knee.value = 6; limiter.ratio.value = 6;
     limiter.attack.value = .003; limiter.release.value = .13;
-    mix.connect(limiter).connect(bus).connect(a.destination);
+    mix.connect(limiter).connect(bus).connect(globalThis.FPGameAudio?.output(a) || a.destination);
     // One combustion event per two crank rotations. Short pressure peak, rarefaction,
     // reflected pulse and intake, all locked to one oscillator's shaft angle.
     const real = new Float32Array(129), imag = new Float32Array(129);

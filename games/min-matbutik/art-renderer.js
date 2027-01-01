@@ -9,7 +9,7 @@ const SHELVES=[[[.168,.676],[.30,.676],[.353,.431],[.27,.431]],[[.42,.676],[.583
 function inside(p,poly){let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>p.y)!==(b[1]>p.y)&&p.x<(b[0]-a[0])*(p.y-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;}
 export class ArtRenderer{
  constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.ratio=1;this.images={};this.backdrop=document.createElement('canvas');this.lastScene='';this.view='store';}
- async load(){await Promise.all(Object.entries({store:'store-aisles.webp',checkout:'checkout-pov.webp',portraitCheckout:'checkout-portrait.webp',portraitShelf:'shelf-portrait.webp',hands:'hand-joints.webp',extra:'groceries-extra.webp',products:'groceries.webp',characters:'characters.webp',front:'walk-front.webp',back:'walk-back.webp',side:'walk-side.webp',straight:'walk-straight.webp',free:'walk-free.webp',fridge:'fridge.webp',fruit:'shelf-fruit.webp',cold:'shelf-cold.webp',pantry:'shelf-pantry.webp'}).map(async([name,file])=>{const img=new Image();img.src='assets/'+file;await img.decode();this.images[name]=img;}));this.prepareProducts();}
+ async load(){await Promise.all(Object.entries({store:'store-aisles.webp',checkout:'checkout-pov.webp',portraitCheckout:'checkout-portrait.webp',portraitShelf:'shelf-portrait.webp',hands:'hand-joints.webp',extra:'groceries-extra.webp',products:'groceries.webp',characters:'characters.webp',front:'walk-front.webp',back:'walk-back.webp',side:'walk-side.webp',straight:'walk-straight.webp',free:'walk-free.webp',fridge:'fridge.webp',fruit:'shelf-fruit.webp',cold:'shelf-cold.webp',pantry:'shelf-pantry.webp'}).map(async([name,file])=>{const img=new Image();img.src='assets/'+file;await img.decode();this.images[name]=img;}));this.prepareProducts();this.softShadow=this.shadowMap();}
  prepareProducts(){this.productSprites=[];this.productURLs=[];for(let id=0;id<GOODS.length;id++){const atlas=id<12?this.images.products:this.images.extra,n=id%12,sw=atlas.width/4,sh=atlas.height/3,tmp=document.createElement('canvas');tmp.width=Math.ceil(sw);tmp.height=Math.ceil(sh);const t=tmp.getContext('2d',{willReadFrequently:true});t.drawImage(atlas,(n%4)*sw,Math.floor(n/4)*sh,sw,sh,0,0,tmp.width,tmp.height);const data=t.getImageData(0,0,tmp.width,tmp.height).data;let l=tmp.width,r=0,top=tmp.height,b=0;for(let y=0;y<tmp.height;y++)for(let x=0;x<tmp.width;x++)if(data[(y*tmp.width+x)*4+3]>80){l=Math.min(l,x);r=Math.max(r,x);top=Math.min(top,y);b=Math.max(b,y);}const out=document.createElement('canvas');out.width=Math.max(1,r-l+1);out.height=Math.max(1,b-top+1);out.getContext('2d').drawImage(tmp,l,top,out.width,out.height,0,0,out.width,out.height);this.productSprites[id]=out;this.productURLs[id]=out.toDataURL();}}
  setPixelRatio(r){this.ratio=Math.min(r,2)}
  setSize(w,h){this.w=w;this.h=h;this.canvas.width=Math.round(w*this.ratio);this.canvas.height=Math.round(h*this.ratio);this.rect=fitScene(w,h,this.view);this.lastScene='';}
@@ -20,7 +20,20 @@ export class ArtRenderer{
  polygon(poly){const c=this.ctx;c.beginPath();poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();}
  label(x,y,text,active=false){const c=this.ctx;c.save();const size=this.w<600?11:14;c.font=`600 ${size}px "Trebuchet MS",sans-serif`;const w=c.measureText(text).width+24;c.shadowColor='#16372435';c.shadowBlur=10;c.fillStyle=active?'#f8d68d':'#fffbefed';c.beginPath();c.roundRect(x-w/2,y-14,w,28,14);c.fill();c.shadowBlur=0;c.fillStyle='#315341';c.textAlign='center';c.textBaseline='middle';c.fillText(text,x,y);c.restore();}
  sprite(name,col,row,columns,rows,x,y,h,mirror=false){const c=this.ctx,img=this.images[name],sw=img.width/columns,sh=img.height/rows,w=h*(sw/sh)*941/1672;c.save();c.translate(x,y);c.scale(mirror?-1:1,1);c.drawImage(img,col*sw,row*sh,sw,sh,-w/2,-h,w,h);c.restore();return w;}
- product(id,x,y,size,rotation=0){const c=this.ctx,img=this.productSprites[id],aspect=img.width/img.height,w=Math.min(size*aspect,size*1.5),h=w/aspect;c.save();c.translate(x,y);c.scale(this.rect.h/this.rect.w,1);c.rotate(rotation);c.drawImage(img,-w/2,-h/2,w,h);c.restore();}
+ shadowMap(){
+  const m=document.createElement('canvas');m.width=120;m.height=48;
+  const c=m.getContext('2d');c.scale(1,.4);
+  const a=c.createRadialGradient(60,60,0,60,60,60);
+  a.addColorStop(0,'#19100d85');a.addColorStop(.55,'#23181349');a.addColorStop(1,'#29180600');
+  c.fillStyle=a;c.fillRect(0,0,120,120);return m;
+ }
+ product(id,x,y,size,rotation=0,lift=0){const c=this.ctx,img=this.productSprites[id],aspect=img.width/img.height,w=Math.min(size*aspect,size*1.5),h=w/aspect;c.save();c.translate(x,y);c.scale(this.rect.h/this.rect.w,1);const step=Math.round(lift*4);
+ const prop=lift&&window.FPPhotoMesh?.frame(img,[4,5,16,18,20,21,22].includes(id)?'carton':'produce',step);
+ const span=w*(1.3+.35*lift);
+ if(this.softShadow)c.drawImage(this.softShadow,-span*.45,h*.39+lift*.014,span,h*.27);
+ c.rotate(rotation);
+ if(prop)c.drawImage(prop,-w*.6,-h*.6,w*1.2,h*1.2);
+ else c.drawImage(img,-w/2,-h/2,w,h);c.restore();}
  hand(x,y,grip=0,mirror=false){const c=this.ctx,ratio=this.rect.w/this.rect.h,side=mirror?-1:1;const wrist={x:x*ratio,y:y+.075},shoulder={x:(mirror?.28:.72)*ratio,y:1.65};const dx=wrist.x-shoulder.x,dy=wrist.y-shoulder.y,d=Math.hypot(dx,dy),L=d*.525,h=Math.sqrt(Math.max(0,L*L-d*d/4));const elbow={x:(shoulder.x+wrist.x)/2+side*(-dy/d)*h,y:(shoulder.y+wrist.y)/2+side*(dx/d)*h};c.save();c.scale(1/ratio,1);c.lineCap='round';c.lineJoin='round';
  const bone=(a,b,width,sleeve)=>{const len=Math.hypot(b.x-a.x,b.y-a.y),nx=-(b.y-a.y)/len,ny=(b.x-a.x)/len;const gradient=c.createLinearGradient(a.x-nx*width/2,a.y-ny*width/2,a.x+nx*width/2,a.y+ny*width/2);gradient.addColorStop(0,sleeve?'#294b38':'#b97650');gradient.addColorStop(.45,sleeve?'#527759':'#f4bd91');gradient.addColorStop(1,sleeve?'#254630':'#d28c61');c.strokeStyle=gradient;c.lineWidth=width;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();};bone(shoulder,elbow,.085,true);bone(elbow,wrist,.048,false);
  const img=this.images.hands,sw=img.width/3,sh=img.height,size=.15;const angle=Math.atan2(wrist.x-elbow.x,elbow.y-wrist.y)*.24;c.translate(wrist.x,wrist.y);c.rotate(angle);c.scale(mirror?-1:1,1);const draw=(col,alpha)=>{c.globalAlpha=alpha;c.drawImage(img,col*sw,0,sw,sh,-size*.59,-size*.98,size,size);};draw(grip>.02?1:2,1);if(grip>0&&grip<1)draw(2,1-grip);c.restore();}
@@ -30,17 +43,27 @@ export class ArtRenderer{
  if(!s.hasCart){name='free';row=Math.cos(a.angle)<-.25?1:0;n=a.moving?walkFrame(a.distance,4):0;col=n;}
  else if(name==='straight'){row=d.row;n=a.moving?walkFrame(a.distance,4):0;col=n;if(!row&&n>1){col=n-2;d={...d,mirror:true};}}
  else row=Math.floor(n/4);
- c.fillStyle='#243f3825';c.beginPath();c.ellipse(p.x,p.y-.008,.022,.007,0,0,Math.PI*2);c.fill();this.sprite(name,col,row,4,2,p.x,p.y,h,d.mirror);
+ if(this.softShadow){
+   const sw=h*(s.hasCart?.6:.35);
+   c.drawImage(this.softShadow,p.x-sw*.42,p.y-h*.13,sw,h*.20);
+   c.drawImage(this.softShadow,p.x-sw*.30,p.y-h*.057,sw*.6,h*.085);
+ }this.sprite(name,col,row,4,2,p.x,p.y,h,d.mirror);
  if(s.hasCart&&s.basket.length){let cx=d.key==='straight'?0:(d.mirror?-.032:.032),cy=d.key==='back'||(d.key==='straight'&&d.row)?-.10:-.075;for(let i=0;i<Math.min(s.basket.length,6);i++)this.product(s.basket[i],p.x+cx+(i%3-1)*.008,p.y+cy-Math.floor(i/3)*.013,.026);}
  if(p.y<.676)for(const poly of SHELVES){c.save();this.polygon(poly);c.clip();c.drawImage(this.images.store,0,0,1,1);c.restore();}
  }
  drawStore(s){const c=this.ctx,fr=this.images.fridge;c.drawImage(fr,fr.width*.105,fr.height*.05,fr.width*.79,fr.height*.90,.39,.085,.22,.25);
  const ch=this.images.characters;c.drawImage(ch,ch.width/2,0,ch.width/2,ch.height,.795,.57+Math.sin(s.t*1.5)*.0006,.13,.23);c.save();this.polygon([[.71,.70],[.86,.69],[.89,.63],[.94,.68],[.99,.73],[.99,.95],[.71,.95]]);c.clip();c.drawImage(this.images.store,0,0,1,1);c.restore();
+ // Soft specular streak on the refrigerator doors, behind the actor.
+ c.save();c.beginPath();c.rect(.394,.09,.212,.235);c.clip();
+ const k=.48+(s.player.x||0)*.002;
+ const sheen=c.createLinearGradient(k-.07,.10,k+.025,.14);
+ sheen.addColorStop(0,'#fff0');sheen.addColorStop(.56,'#e7fbff29');sheen.addColorStop(.68,'#fff0');
+ c.fillStyle=sheen;c.fillRect(.39,.085,.22,.25);c.restore();
  if(s.destination){const p=projectFloor(s.destination.x,s.destination.z);c.strokeStyle='#fff6c3';c.lineWidth=.002;c.beginPath();c.ellipse(p.x,p.y,.014,.006,0,0,Math.PI*2);c.stroke();}
  if(s.mode==='shop')this.drawActor(s);
  }
  drawShelf(s){const c=this.ctx,p=s.pick;if(!p)return;const slot=shelfSlots(s.selectedShelf,this.rect.portrait)[p.slot],t=p.t/1.25,u=smooth(t),start={x:slot.x+slot.w/2,y:slot.y+slot.h*.43},end={x:.78,y:.98};
- const x=start.x+(end.x-start.x)*u,y=start.y+(end.y-start.y)*u-.08*Math.sin(u*Math.PI);c.save();c.globalAlpha=1-smooth((t-.82)/.18);this.product(p.id,x,y,(this.rect.portrait?.115:.15)*(1-.45*u),u*.13);c.restore();}
+ const x=start.x+(end.x-start.x)*u,y=start.y+(end.y-start.y)*u-.08*Math.sin(u*Math.PI);c.save();c.globalAlpha=1-smooth((t-.82)/.18);this.product(p.id,x,y,(this.rect.portrait?.115:.15)*(1-.45*u),u*.13,Math.sin(Math.PI*u));c.restore();}
  drawCheckout(s){this.customer(s);const c=this.ctx,portrait=this.rect.portrait,g=checkoutGeometry(portrait),active=s.scanBusy?s.belt[s.scanned]:null,pose=active?checkoutPose(active.scan,portrait):null;
  if(s.phase==='scanning'){c.save();this.polygon(g.belt);c.clip();c.strokeStyle='#f7eee326';c.lineWidth=.0012;for(let i=-8;i<30;i++){const x=i*.028+s.beltMotion%.028;c.beginPath();c.moveTo(x,.42);c.lineTo(x-.065,.95);c.stroke();}c.restore();}
  for(const item of s.belt){if(item.done||item.scan||item.x<-.12)continue;const x=item.x/.36*g.pickup.x,y=g.pickup.y+(portrait?0:(x-g.pickup.x)*.08);this.product(item.id,x,y,g.size);}
@@ -49,7 +72,7 @@ export class ArtRenderer{
  const restBob=Math.sin(s.t*1.4)*.0015,hand=pose?.hand||{x:g.rest.x,y:g.rest.y+restBob};
  const grip=pose?.grip||0,physical=.060*this.rect.h/this.rect.w;
  const left=pose?{x:hand.x-physical*1.6,y:hand.y+.035}:{x:portrait?.24:.40,y:g.rest.y+.015+restBob};
- if(pose){c.save();c.globalAlpha=pose.alpha;this.product(active.id,pose.product.x,pose.product.y,g.size,pose.rotation);c.restore();}
+ if(pose){c.save();c.globalAlpha=pose.alpha;this.product(active.id,pose.product.x,pose.product.y,g.size,pose.rotation,Math.min(1,Math.abs(pose.rotation)*8));c.restore();}
  // Real occlusion: groceries and fingertips go INSIDE, behind the original bag front.
  c.save();this.polygon(g.lip);c.clip();c.drawImage(this.images[portrait?'portraitCheckout':'checkout'],0,0,1,1);c.restore();
  const t=active?.scan||0,lerp=(a,b,u)=>({x:a.x+(b.x-a.x)*smooth(u),y:a.y+(b.y-a.y)*smooth(u)}),leftRest={x:portrait?.25:.38,y:g.rest.y},rightRest=g.rest;
@@ -57,7 +80,17 @@ export class ArtRenderer{
  const rp=!pose?rightRest:t<.30?rightRest:t<.43?lerp(rightRest,g.scanner,(t-.30)/.13):pose.hand;
  this.hand(lp.x-physical,lp.y+.025,pose&&t<.55?grip:0,true);
  this.hand(rp.x+physical,rp.y+.025,pose&&t>.40?grip:0,false);
- if(active&&active.scan>=.43&&active.scan<.53){c.fillStyle='#ff49465a';c.beginPath();c.ellipse(g.scanner.x,g.scanner.y+.02,portrait?.095:.032,.009,0,0,Math.PI*2);c.fill();}
+ if(active&&active.scan>=.40&&active.scan<.55){
+   const sweep=(active.scan-.4)/.15;
+   c.save();c.translate(g.scanner.x,g.scanner.y);c.scale(1/this.rect.w*this.rect.h,1);
+   c.globalAlpha=Math.sin(sweep*Math.PI);
+   const laser=c.createRadialGradient(0,.01,0,0,.01,.095);
+   laser.addColorStop(0,'#ff432696');laser.addColorStop(.6,'#ff21113c');laser.addColorStop(1,'#fa280000');
+   c.fillStyle=laser;c.fillRect(-.1,-.1,.2,.2);
+   c.fillStyle='#ff301b';c.fillRect(-.068,.045-.082*sweep,.136,.005);
+   c.fillStyle='#fff9cd';c.fillRect(-.064,.046-.082*sweep,.128,.002);
+   c.restore();
+ }
  const d=g.display;c.save();c.translate(d.x,d.y);c.scale(1/this.rect.w,1/this.rect.h);c.fillStyle='#2d563b';c.textAlign='center';c.textBaseline='middle';const fs=Math.max(12,Math.min(22,d.h*this.rect.h*.50));c.font=`bold ${fs}px "Trebuchet MS",sans-serif`;c.fillText(total(s.receiptItems.slice(0,s.scanned))+' kr',d.w*this.rect.w/2,d.h*this.rect.h/2);c.restore();
  }
  render(s){const c=this.ctx,r=this.layout(s),atShelf=this.view==='shelf',checkout=this.view==='checkout',scene=atShelf?r.portrait?'portraitShelf':['fruit','cold','pantry'][s.selectedShelf]:checkout?r.portrait?'portraitCheckout':'checkout':'store';c.setTransform(this.ratio,0,0,this.ratio,0,0);this.background(scene);c.save();c.translate(r.x,r.y);c.scale(r.w,r.h);c.beginPath();c.rect(0,0,1,1);c.clip();if(atShelf)this.drawShelf(s);else if(checkout)this.drawCheckout(s);else this.drawStore(s);c.restore();

@@ -13,3 +13,40 @@
 @media(min-width:850px){.four-page{max-width:790px;padding-top:18px}.four-heading h2{font-size:50px}.four-heading p{margin:11px auto 16px}.four-board-wrap{max-width:455px}.four-live{margin-top:14px}.four-drop-row{height:43px}}
 @media(max-height:550px) and (orientation:landscape){.four-page{display:grid;grid-template-columns:minmax(200px,.8fr) minmax(300px,1.2fr);gap:20px;max-width:960px;padding:15px 20px}.four-heading{align-self:center}.four-heading h2{font-size:48px}.four-modes{flex-direction:column}.four-arena{width:100%}.four-board-wrap{max-width:310px}.four-match-bar{padding:5px}.four-player{padding:4px;font-size:12px}.four-player b{font-size:20px}.four-live{margin:10px auto 0;font-size:12px;padding:6px 10px}.four-drop-row{height:38px}.four-audio{grid-column:1/-1;margin:0 auto}.four-bottom>span{display:none}.four-new{font-size:16px;padding:8px 24px;min-height:40px}}
 @media(prefers-reduced-motion:reduce){.four-page *{animation:none!important;transition:none!important}}
+
+/* Maple counters against an oiled walnut board. The SVG stays as the no-GL face. */
+.four-page {
+  --red: radial-gradient(ellipse at 29% 14%,#ffbda0 0%,#ff5c46 12%,#ea3029 33%,#c6181d 68%,#801418 87%,#f45943 98%);
+  --yellow: radial-gradient(ellipse at 29% 14%,#fff8ca 0%,#ffe180 12%,#ffca28 34%,#f4af12 71%,#af6203 88%,#ffbc42 98%);
+  background: radial-gradient(ellipse at 17% 0%,#ffeac12b,transparent 65%),
+    linear-gradient(165deg,#002f38ac,#03171fdd), url('/games/shared/surface/felt.webp') center / 380px;
+  background-color:#063941;
+  box-shadow:inset 0 1px 3px #fff5,inset 0 0 65px #00181bc4,0 12px 32px #071d283d;
+}
+.four-page .four-heading h2 {
+  background:linear-gradient(110deg,#124953a3,#06252acc),url('/games/shared/surface/steel.webp') center / cover;
+  border-color:#efcf90;box-shadow:inset 0 2px 3px #fffffa61,inset 0 -3px 4px #0006,0 5px 0 #80562e,0 9px 14px #0006;
+  color:#fff1cc;text-shadow:0 2px #c29652,0 4px 4px #041416;
+}
+.four-page .four-match-bar {
+  background:linear-gradient(160deg,#fff7dfed,#f2d69abf),url('/games/shared/surface/maple.webp') center / cover;
+  border-color:#f8eaca;box-shadow:inset 0 1px 2px #fff,0 4px #995c32,0 7px 12px #0006;
+}
+.four-page .four-live {background:linear-gradient(110deg,#1d5558,#0a292d);color:#fff3d4;box-shadow:inset 0 1px 2px #fff5,0 2px 3px #001419}
+.four-page .four-board {
+  background:linear-gradient(110deg,#1c1817a6,#090708d9),url('/games/shared/surface/walnut.webp') center / cover;
+  background-color:#211817;
+  box-shadow:0 0 0 3px #9d6943,0 0 0 5px #f4d293,0 2px 0 7px #996339,0 9px 0 7px #44261b,0 20px 20px #0008;
+}
+.four-page .four-board::after {border-color:#ffefb788;box-shadow:inset 2px 2px 4px #fff7,inset -2px -2px 3px #311407}
+.four-board canvas.four-face {filter:drop-shadow(0 3px 2px #190c06bf);border-radius:3.72% / 4.33%}
+.four-board .four-column-light {background:linear-gradient(#ffdc9166,#ffd6981f)}
+.four-page .four-token {background-blend-mode:normal,soft-light;box-shadow:inset 0 3px 5px #681b12a6,inset 0 -2px 2px #ffdb8d8a,0 3px 5px #0009}
+.four-page .four-token::before {content:"";position:absolute;inset:0;border-radius:50%;background:url('/games/shared/surface/maple.webp') center / 190%;opacity:.18;mix-blend-mode:soft-light}
+.four-page .four-token::after {inset:12%;border-width:1px;box-shadow:inset 0 2px 3px #53100a66,0 1px 1px #fff8,0 -2px 2px #fff3}
+.four-page .four-token.winner {outline:3px solid #fff4bf;outline-offset:-6px}
+.four-page .four-feet i {
+  background:linear-gradient(90deg,#2c140530,#fff2ac33 12%,transparent 65%,#260c0477),url('/games/shared/surface/walnut.webp') center / cover;
+  background-color:#724229;border-color:#e6b87a;box-shadow:inset 0 2px 4px #341601aa,0 4px 0 #452918,0 12px 10px #0005;
+}
+.four-page .four-bottom>span,.four-page .four-audio,.four-page .four-audio a {color:#fff6de}

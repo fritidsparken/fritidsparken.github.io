@@ -1596,3 +1596,29 @@ body.is-expanded .number-cell {
   color: #52645c;
   font-weight: 650
 }
+
+/* Satin enamel over walnut with turned brass trim, outside printable cards. */
+@media screen {
+  .cabinet {
+    background-color:#202f2b;
+    background-image:linear-gradient(160deg,#263a34a3,#27141030 65%,#0f211fe0),url('/games/shared/surface/walnut.webp');
+    background-size:cover;
+    border-color:#614531;
+    box-shadow:inset 0 0 0 1px #ffda92a3,inset 0 3px 4px #ffefc03b,0 5px 0 #3f291c,0 12px 24px #533a233b;
+  }
+  .stage {box-shadow:0 1px 0 #ffde9e,0 -1px 2px #1f1910,inset 0 10px 24px #0005}
+  .stage::after {
+    content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    background:linear-gradient(118deg,#fff1bc16 2%,transparent 21% 68%,#fff5b808 69% 71%,transparent 72%);
+    box-shadow:inset 0 6px 12px #160e105c,inset 0 -3px 8px #2b1d0a6b;
+  }
+  .console:before,.console:after {
+    background:linear-gradient(40deg,#9b7329,#ffefb0 40%,#54341c 41% 52%,#ce9645 53%,#ffedb9);
+  }
+  .glass-reel {display:block;width:100%;height:100%;position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 5px 4px #140b0abb)}
+  .drum-3d .carousel-ball,.drum-3d .carousel-face {background:none;border-color:transparent;box-shadow:none;outline-color:transparent}
+  .drum-3d .carousel-value {color:#163a36;text-shadow:0 1px 0 #fff7cf}
+  .drum-3d .carousel-face i,.drum-3d .carousel-face small {color:#523725}
+  .drum-3d .carousel-face {backface-visibility:hidden}
+  .rack-ball {box-shadow:inset 1px 1px 3px #fff3ccad,inset -2px -3px 4px #29120f49,0 2px 3px #151211b0}
+}

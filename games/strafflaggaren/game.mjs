@@ -1,5 +1,5 @@
 import {clamp,winner,launch,step,swipe,keeperPose} from './physics.mjs?v=nord-20261224-2';
-import {arenaAudio} from './audio.mjs?v=nord-20261224-2';
+import {arenaAudio} from './audio.mjs?v=ljud-20270101-1';
 import {createWorld} from './scene.mjs?v=nord-20261224-2';
 const $=s=>document.querySelector(s), overlay=$('#overlay'),KEY='fp-strafflaggaren-v1';
 let data={wins:0,xp:0,ball:0,kit:0,gloves:0,net:0,arena:2,record:0,completed:[],tutorial:false,sound:true};
