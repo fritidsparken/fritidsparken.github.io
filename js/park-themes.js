@@ -12,8 +12,6 @@
     game: '<path d="M8 6c-3-1-4 0-5 4l-1.6 7a2 2 0 0 0 3.6 1l3-3h8l3 3a2 2 0 0 0 3.6-1L21 10c-1-4-2-5-5-4a14 14 0 0 1-8 0Z"/><path d="M5.5 10.5h4m-2-2v4M16 11h.2M18.5 9h.2"/>',
     craft: '<circle cx="6" cy="6" r="3.1"/><circle cx="6" cy="18" r="3.1"/><path d="m8 8 13 13M8 16 21 3"/>',
     leaf: '<path d="M12 22v-6C12 7 3 8 2 8c0 7 4 9 10 9m0-4C12 4 17 2 22 2c0 6-1 11-10 11Z"/>',
-    heart: '<path d="M12 21 3 12C-3 5 7-1 12 6c5-7 15-1 9 6Z"/>',
-    friends: '<circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2H5ZM5 4c-4 0-4 7 0 7m14-7c4 0 4 7 0 7M4 13q-4 1-3 7h1m18-7q4 1 3 7h-1"/>',
     cup: '<path d="M6 3h12v5c0 9-12 9-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v5m-5 1h10"/>',
     home: '<path d="m2 11 10-9 10 9M5 9v12h5v-6h4v6h5V9"/>',
     star: '<path d="m12 2 3.2 6.5 7.2 1-5.2 5 1.2 7.1L12 18.3l-6.4 3.3 1.2-7.1-5.2-5 7.2-1Z"/>',
@@ -28,16 +26,16 @@
     ['game', 'Spel', 'data-standard-category="Spel"'],
     ['craft', 'Pyssel', 'data-standard-category="Pyssel"'],
     ['leaf', 'Aktiviteter', 'data-park-target="park-all"'],
-    ['friends', 'Tid tillsammans', 'data-park-target="park-time"'],
-    ['cup', 'Topplistor', 'data-standard-category="ranking"']
+    ['cup', 'Topplistan', 'data-standard-category="ranking"']
   ];
-  const categoryArt = {game:'spel',craft:'pyssel',cup:'topplistan',leaf:'aktiviteter',friends:'tillsammans',star:'farglagga'};
+  const categoryArt = {game:'spel',craft:'pyssel',cup:'topplistan',leaf:'aktiviteter',outdoor:'rastlekar',star:'farglagga'};
   const categoryIcon = key => categoryArt[key] ? `<svg class="park-ico park-${key} fp-category-art" aria-hidden="true" viewBox="0 0 100 100"><g class="fp-category-motion"><image class="fp-category-light" href="./assets/category-icons/${categoryArt[key]}-light.webp" width="100" height="100"/><image class="fp-category-neon" href="./assets/category-icons/${categoryArt[key]}-neon.webp" width="100" height="100"/></g></svg>` : icon(key);
   const navButton = ([key,label,action]) => {
     const cat=action.match(/data-standard-category="([^"]+)"/)?.[1];
     const content=categoryIcon(key)+`<span>${label}</span>`+icon('next');
     return cat?`<a href="${FPCategoryRoutes.parkPath(cat)}" class="park-link link-${key}" ${action} aria-label="${label}">${content}</a>`:button(action,label,content,'park-link link-'+key);
   };
+  const outdoor = ['outdoor','Rastlekar','data-standard-category="Rast"'];
   const coloring = ['star','Färglägga','data-standard-category="Mandala"'];
   header.insertAdjacentHTML('afterbegin',`
     <a class="park-brand" aria-label="Fritidsparken.se" href="/" data-standard-category="Alla">${icon('play')}${icon('game')}<span>Fritidsparken<small>.se</small></span></a>`);
@@ -69,19 +67,14 @@
     </section>
     <section class="park-welcome">
       <h1>Välkommen till <strong>Fritidsparken!</strong></h1>
-      <p>Spel · Pyssel · Aktiviteter · Tid tillsammans</p>
+      <p>Spel · Pyssel · Aktiviteter</p>
       <button type="button" class="park-primary" data-standard-category="Spel">${icon('play')} Utforska spelen</button>
     </section>
-    <nav class="park-tiles" aria-label="Genvägar">${[...links,coloring].map(navButton).join('')}</nav>
+    <nav class="park-tiles" aria-label="Genvägar">${[...links,outdoor,coloring].map(navButton).join('')}</nav>
     <div class="park-layout">
       ${shelf('latest','Spelnyheter')}
       ${shelf('popular','Populära spel')}
-      <section class="fp-board" id="fp-board" aria-label="Topplistor"></section>
-      <section class="park-time" id="park-time" tabindex="-1">
-        <h2>${icon('friends')} Tid tillsammans ${icon('heart')}</h2>
-        <strong class="park-total"></strong>
-        <button type="button" class="park-more" data-standard-category="Rast">Hitta lekar ${icon('next')}</button>
-      </section>
+      <section class="fp-board" id="fp-board" aria-label="Topplistan"></section>
       <section class="park-tip">
         <h2>${icon('star')}Dagens tips</h2>
         <p>Vik en figur av papper i Origamistudion.</p>
@@ -94,15 +87,6 @@
   all.tabIndex=-1;
   all.innerHTML='<h2>Alla aktiviteter</h2>';
   categories.parentElement.before(portal,all);
-  // The shared clock and like button stay in the header, even while browsing.
-  // Only mirror the displayed text here. No second clock or network request.
-  const source=header.querySelector('#fpVisitorTime strong');
-  const total=portal.querySelector('.park-total');
-  if(source){
-    const showTotal=()=>{total.textContent=source.textContent;};
-    showTotal();
-    new MutationObserver(showTotal).observe(source,{childList:true,characterData:true,subtree:true});
-  }
   const search=header.querySelector('.std-header-search');
   const searchPanel=document.querySelector('.std-search-panel');
   document.addEventListener('click',e=>{
@@ -240,7 +224,11 @@
     const active=body.matches('.fp-neon,.fp-v2');
     if(!active){if(info.open)info.close();return;}
     header.querySelector('.link-home').classList.toggle('active',atHome);
-    header.querySelector('.link-leaf').classList.toggle('active',!atHome&&!['Spel','Pyssel','Alla'].includes(category));
+    header.querySelector('.link-leaf').classList.toggle('active',!atHome&&!['Spel','Pyssel','Alla','ranking'].includes(category));
+    const cup=header.querySelector('.link-cup');
+    cup.classList.toggle('active',category==='ranking');
+    if(category==='ranking')cup.setAttribute('aria-current','page');
+    else cup.removeAttribute('aria-current');
     header.querySelector('.link-game').classList.toggle('featured',atHome);
     if(atHome)populate();
   }

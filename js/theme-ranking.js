@@ -1,29 +1,40 @@
-// Home-page view of the existing activity ranking. It never starts a second stats request.
+// Topplistan and the home preview share one board and the existing counters.
 (() => {
   'use strict';
   const panel = document.getElementById('fp-board');
   if (!panel) return;
   panel.tabIndex = -1;
   panel.innerHTML = `
-    <div class="fp-board-head">
-      <h2><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true">
-        <path d="M6 4H2v2a6 6 0 0 0 6 6m10-8h4v2a6 6 0 0 1-6 6M12 15v4m-5 2h10"/>
-        <path fill="currentColor" d="M6 2h12v5c0 11-12 11-12 0Z"/>
-        <path d="m12 4 1 2.2 2.4.3-1.7 1.7.4 2.4-2.1-1.1-2.1 1.1.4-2.4-1.7-1.7 2.4-.3Z" stroke="none" fill="#fff5c3"/>
-      </svg><span>Vad lägger vi mest tid på?</span></h2>
-      <p class="fp-board-period">Totalt de senaste 30 dagarna</p>
-      <div class="fp-board-sort" role="group" aria-label="Sortera topplistan">
-        <button type="button" aria-pressed="true" data-metric="seconds">Mest tid</button>
-        <button type="button" aria-pressed="false" data-metric="opens">Flest öppningar</button>
+    <section class="fp-visitor-time" id="fpVisitorTime" aria-labelledby="fp-time-label"
+      title="Ungefärlig sammanlagd tid i synliga flikar på Fritidsparken.">
+      <div class="fp-time-art" aria-hidden="true"></div>
+      <div>
+        <h2 id="fp-time-label">Tid tillsammans</h2>
+        <strong role="status">Hämtar tid…</strong>
+        <p>Allas tid på Fritidsparken sedan mätningen började.</p>
       </div>
-    </div>
-    <ol></ol>
-    <div class="fp-board-status" role="status">Hämtar topplistan…</div>`;
+    </section>
+    <div class="fp-board-results">
+      <div class="fp-board-head">
+        <h2><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true">
+          <path d="M6 4H2v2a6 6 0 0 0 6 6m10-8h4v2a6 6 0 0 1-6 6M12 15v4m-5 2h10"/>
+          <path fill="currentColor" d="M6 2h12v5c0 11-12 11-12 0Z"/>
+          <path d="m12 4 1 2.2 2.4.3-1.7 1.7.4 2.4-2.1-1.1-2.1 1.1.4-2.4-1.7-1.7 2.4-.3Z" stroke="none" fill="#fff5c3"/>
+        </svg><span>Vad lägger vi mest tid på?</span></h2>
+        <p class="fp-board-period">De senaste 30 dagarna</p>
+        <div class="fp-board-sort" role="group" aria-label="Sortera topplistan">
+          <button type="button" aria-pressed="true" data-metric="seconds">Mest tid</button>
+          <button type="button" aria-pressed="false" data-metric="opens">Flest öppningar</button>
+        </div>
+      </div>
+      <ol></ol>
+      <div class="fp-board-status" role="status">Hämtar topplistan…</div>
+    </div>`;
   const status = panel.querySelector('.fp-board-status');
   const list = panel.querySelector('ol');
   const buttons = panel.querySelectorAll('[data-metric]');
-  const heading = panel.querySelector('h2 span');
+  const heading = panel.querySelector('.fp-board-head h2 span');
   let rows = [], rankingLink, byTime = true;
 
   function render() {

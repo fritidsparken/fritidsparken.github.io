@@ -390,7 +390,7 @@ body.std-design .std-categories > #fp-ranking .ranking-icon {
   }
 }
 
-/* Center the desktop navigation in the space between the brands and visitor timer. */
+/* Center the desktop navigation in the space between the brands and header controls. */
 @media (min-width:1440px){
  body.std-design #stdNavigation{justify-content:safe center}
 }
@@ -516,7 +516,7 @@ body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standar
 
 .mandala-type[href],.filter[href],.park-link[href]{text-decoration:none;color:inherit}
 .mandala-type.active[href],.filter.active[href]{color:var(--paper)}
-#catalog>.fp-board{display:block;width:100%;margin:12px auto}
+#catalog>.fp-board{width:100%;margin:12px auto}
 #catalog>#fp-ranking{position:static;width:100%;display:block}
 
 .category-home-link{border:1px solid var(--line);background:var(--paper);color:var(--green);font-weight:750;padding:10px 16px;border-radius:12px;min-height:44px;text-decoration:none;flex:none}

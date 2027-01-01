@@ -15,44 +15,6 @@ body.std-design .std-topbar > .fp-visitor-tools > .std-header-search {
   margin: 0;
 }
 
-.fp-visitor-time {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 5px 10px;
-  border: 1px solid #75bba540;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #e3f3ea, #f8f5e8);
-  color: #28574c;
-  white-space: nowrap;
-}
-
-.fp-visitor-time > span {
-  font-size: 24px;
-  line-height: 1;
-}
-
-.fp-visitor-time small {
-  display: block;
-  font: 700 9px/1.3 system-ui;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-}
-
-.fp-visitor-time strong {
-  display: block;
-  font: 750 13px/1.4 system-ui;
-  font-variant-numeric: tabular-nums;
-}
-
-body.dark .fp-visitor-time, [data-theme=dark] .fp-visitor-time {
-  background: #303437;
-  color: #d8e9df;
-  border-color: #56605b;
-}
-
 .fp-site-like {
   position: relative;
   display: inline-flex;
@@ -106,12 +68,6 @@ body.dark .fp-visitor-time, [data-theme=dark] .fp-visitor-time {
   box-shadow: 0 3px 12px #0004;
 }
 
-@media (max-width: 1150px) {
-  .fp-visitor-time { padding-inline: 8px; }
-  .fp-visitor-time > span { display: none; }
-  .fp-visitor-time strong { font-size: 12px; }
-}
-
 @media (min-width: 701px) and (max-width: 900px) {
   body.std-design .std-topbar { gap: 10px; padding: 12px; }
   body.std-design .std-brand, body.std-design .std-plugg { font-size: 17px; gap: 6px; }
@@ -152,8 +108,6 @@ body.dark .fp-visitor-time, [data-theme=dark] .fp-visitor-time {
   body.std-design .std-topbar > :is(.std-brand, .std-plugg) { font-size: 11px; }
   body.std-design .std-brand img, body.std-design .std-plugg img { width: 24px; height: 24px; }
   body.std-design.christmas .std-header .std-christmas-crafts { font-size: 12px; padding-inline: 6px; }
-  .fp-visitor-time { padding-inline: 6px; }
-  .fp-visitor-time strong { font-size: 11px; }
 }
 
 @media (max-width: 700px) and (orientation: portrait) {
@@ -188,20 +142,6 @@ body.dark .fp-visitor-time, [data-theme=dark] .fp-visitor-time {
     width: clamp(28px, 8vw, 34px);
     height: clamp(28px, 8vw, 34px);
   }
-
-  body.std-design:not(.christmas) .std-topbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  body.std-design:not(.christmas) .std-brand { grid-area: 1 / 1; }
-  body.std-design:not(.christmas) .std-plugg { grid-area: 1 / 2; }
-  body.std-design:not(.christmas) .std-controls {
-    grid-area: 2 / 1;
-    justify-self: start;
-    margin: 0;
-  }
-  body.std-design:not(.christmas) .fp-visitor-tools { grid-area: 2 / 2; }
 }
 
 @media (max-width: 365px) and (orientation: portrait) {
@@ -213,6 +153,4 @@ body.dark .fp-visitor-time, [data-theme=dark] .fp-visitor-time {
   body.std-design.christmas > .std-header > .std-topbar:has(> .fp-visitor-tools .fp-site-like) > .std-plugg {
     font-size: 0;
   }
-
-  body.std-design.christmas .fp-visitor-time small { font-size: 8px; }
 }

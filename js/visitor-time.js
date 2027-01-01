@@ -18,27 +18,12 @@ try {
     lastTick = Number(sessionStorage.getItem(lastTickKey)) || 0;
   } else if (session) localStorage.setItem(key,session);
 } catch { /* A page-local session still works without browser storage. */ }
-function mount() {
-  const search = document.querySelector('.fp-visitor-tools .std-header-search');
-  if (!search) return;
-
-  if (!document.getElementById('fpVisitorTime')) {
-    const el = document.createElement('div');
-    el.id = 'fpVisitorTime';
-    el.className = 'fp-visitor-time';
-    el.title = 'Ungefärlig sammanlagd tid i synliga flikar, från att mätningen aktiverades.';
-    el.innerHTML = '<span aria-hidden="true">◷</span><div><small>Tid tillsammans</small><strong></strong></div>';
-    search.before(el);
-    render();
-  }
-  mountSiteLike(search);
-}
 
 function render() {
   const el = document.querySelector('#fpVisitorTime strong');
   if (!el) return;
 
-  let value = '– dagar · – timmar';
+  let value = 'Tiden kan inte visas just nu.';
   if (total !== null) {
     const totalHours = Math.floor(total / 3600);
     const days = Math.floor(totalHours / 24);
@@ -61,7 +46,8 @@ async function requestCounter(name, body = {}) {
 async function rpc(name, body) {
   const seconds = await requestCounter(name, body);
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) throw Error('Invalid total');
-  total = seconds;
+  // The initial read can finish after a more recent tick.
+  total = Math.max(total ?? 0, seconds);
   render();
 }
 
@@ -167,8 +153,8 @@ async function tick() {
       await navigator.locks.request(channel,{ifAvailable:true},lock => lock && send());
     } else await send();
   } catch {
-    const el = document.getElementById('fpVisitorTime');
-    if (el) el.title = 'Tidsmätaren är inte tillgänglig just nu.';
+    // Keep the last confirmed value. The next pulse retries automatically.
+    if (total === null) render();
   } finally { busy = false; }
 }
 function stop() {
@@ -195,12 +181,19 @@ addEventListener('pageshow',start);
 addEventListener('pagehide',stop);
 start();
 
-// Game pages need only a heartbeat. Avoid observing their changing DOM or
-// fetching likes and header totals that are never displayed there.
+// The theme scripts create the board after this script starts. It moves
+// between the home preview and Topplistan without replacing its counters.
 if (gamePage) return;
-new MutationObserver(mount).observe(document.body,{childList:true,subtree:true});
-mount();
-rpc('fp_read_time').catch(()=>{});
+function mount() {
+  const search = document.querySelector('.fp-visitor-tools .std-header-search');
+  if (search) mountSiteLike(search);
+  if (!document.getElementById('fpVisitorTime')) return;
+  if (total !== null) render();
+  else rpc('fp_read_time').catch(render);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', mount, {once:true});
+} else mount();
 document.addEventListener('visibilitychange', refreshSiteLike);
 addEventListener('pageshow', event => { if (event.persisted) refreshSiteLike(); });
 refreshSiteLike();

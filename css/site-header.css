@@ -75,10 +75,9 @@ body.std-design.christmas .fp-visitor-tools{order:5}
   body.std-design.christmas .fp-visitor-tools { grid-area: 2 / 3; justify-self: end; }
 }
 
-/* The Christmas landing opens on Julpyssel; Hem opens the ordinary home view. */
+/* With the site total in Topplistan, the same row fits on category pages too. */
 @media (max-width: 700px) and (orientation: portrait) {
-  body.std-home > .std-header,
-  body.christmas > .std-header:has(.std-christmas-crafts[aria-current="page"]) {
+  body.std-design:not(.fp-v2,.fp-neon) > .std-header:has(.fp-visitor-tools) {
     .std-topbar {
       display: flex;
       flex-flow: row nowrap;
@@ -129,26 +128,6 @@ body.std-design.christmas .fp-visitor-tools{order:5}
       flex: 0 1 auto;
       min-width: 0;
       margin: 0;
-    }
-
-    .fp-visitor-time {
-      min-width: 0;
-      padding: 4px clamp(3px, 1vw, 7px);
-      text-align: center;
-    }
-
-    .fp-visitor-time > div { min-width: 0; }
-    .fp-visitor-time small {
-      letter-spacing: 0;
-      text-transform: none;
-      white-space: normal;
-      text-wrap: balance;
-    }
-    .fp-visitor-time strong {
-      font-size: clamp(10px, 2.8vw, 12px);
-      line-height: 1.15;
-      white-space: normal;
-      text-wrap: balance;
     }
   }
 }
