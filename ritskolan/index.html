@@ -12,11 +12,12 @@
     function ritTema() {
       try {
         const name=localStorage.fpSeasonTheme, month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',month:'2-digit'}).format(new Date());
-        document.documentElement.dataset.tema=name==='christmas' && sessionStorage['fpChristmasThemeUnlocked-20261228']==='1' ? 'christmas'
+        document.documentElement.dataset.tema=name==='standard' ? (localStorage.fpDark==='1'?'dark':'standard')
           : ['standard-v2','neon'].includes(name) ? name
+          : name==='christmas' && sessionStorage['fpChristmasThemeUnlocked-20261228']==='1' ? 'christmas'
           : month==='10'||(name==='halloween' && sessionStorage.fpHalloweenThemeUnlocked==='1') ? 'halloween'
-          : localStorage.fpDark==='1'?'dark':'standard';
-      } catch {document.documentElement.dataset.tema='standard'}
+          : 'standard-v2';
+      } catch {document.documentElement.dataset.tema='standard-v2'}
     }
     ritTema(); addEventListener('pageshow',ritTema);
   </script>

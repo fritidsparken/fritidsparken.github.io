@@ -49,7 +49,7 @@ test('explicit release, graphics and skip trailers handle unusual file layouts',
   ]),[{id:'ski',graphics:false},{id:'ski2',graphics:true}]);
 });
 
-test('a later update leads the real gallery once and leaves other launch routes intact',t=>{
+test('game badges change without reordering the catalog or breaking launch routes',t=>{
   const root=temp(t);
   fs.mkdirSync(path.join(root,'js'));
   for(const name of ['js/game-hub.js','index.html'])fs.copyFileSync(path.join(__dirname,'..',name),path.join(root,name));
@@ -60,6 +60,16 @@ test('a later update leads the real gallery once and leaves other launch routes 
     return window.FPGameHub;
   }
   const before=load().games;
+  // The original catalog, newest first. Further releases may precede it.
+  const original=[
+    'empire-swing','pingis','monster-truck-legends','construction-legends','rift-atv','cat-escape',
+    'fjallglod','nova','billiards','formula-legends','sky-swing','basket-legends-3d',
+    'bingo','hemlyckan','skogsdrift','min-matbutik','hogtryckstvatten','prince-of-persia',
+    'rymdaventyret','blockvarlden','skatepark','downhill','kart','minigolf',
+    'penalty','bowling','construction','waterpark','frog','clinic',
+    'bike','plane','four'
+  ];
+  assert.deepEqual(Array.from(before.slice(-original.length),g=>g.id),original);
   const last=before.at(-1),first=before[0];
   const updates=[{id:last.id,graphics:true},{id:first.id,graphics:false}];
   const old=read('index.html');
@@ -71,20 +81,21 @@ test('a later update leads the real gallery once and leaves other launch routes 
   assert.notEqual(html,old);
   assert.equal(read('spel/index.html'),html);
   const hub=load();
-  assert.equal(hub.games[0].graphicsUpdate,true);
-  assert.equal(hub.games[1].graphicsUpdate,false);
-  assert.equal(hub.releaseLabel(hub.games[0]),'Ny grafik');
-  assert.equal(hub.releaseLabel(hub.games[1]),'Nytt');
-  assert.match(hub.releaseBadge(hub.games[0]),/data-release="graphics">Ny grafik<\/span>/);
-  assert.match(hub.releaseBadge(hub.games[1]),/data-release="new">Nytt<\/span>/);
+  assert.equal(hub.games.at(-1).graphicsUpdate,true);
+  assert.equal(hub.games[0].graphicsUpdate,false);
+  assert.equal(hub.releaseLabel(hub.games.at(-1)),'Ny grafik');
+  assert.equal(hub.releaseLabel(hub.games[0]),'Nytt');
+  assert.match(hub.releaseBadge(hub.games.at(-1)),/data-release="graphics">Ny grafik<\/span>/);
+  assert.match(hub.releaseBadge(hub.games[0]),/data-release="new">Nytt<\/span>/);
   assert.equal(hub.releaseBadge({id:'older-game'}),'');
   assert.equal(hub.releaseLabel(before.find(g=>g.id==='pingis')),'Ny grafik');
   assert.equal(hub.releaseLabel(before.find(g=>g.id==='sky-swing')),'Ny grafik');
   assert.match(hub.gallery(),/data-release="graphics">Ny grafik<\/span>/);
   assert.match(hub.gallery(),/data-release="new">Nytt<\/span>/);
   const key=g=>[g.id,g.url,g.module,g.statsId];
-  assert.deepEqual(Array.from(hub.games,key),[key(last),...Array.from(before.slice(0,-1),key)]);
-  assert.equal(hub.gallery().match(/data-game-launch="([^"]+)"/)[1],last.id);
+  assert.deepEqual(Array.from(hub.games,key),Array.from(before,key));
+  const rendered=Array.from(hub.gallery().matchAll(/<article class="game-card [^"]+"[^>]*><button [^>]*data-game-launch="([^"]+)"/g),m=>m[1]);
+  assert.deepEqual(rendered,Array.from(before,g=>g.id));
   write(root,updates);
   assert.equal(read('index.html'),html);
 });

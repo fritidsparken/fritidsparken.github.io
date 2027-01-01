@@ -77,7 +77,7 @@ body.std-design.christmas .fp-visitor-tools{order:5}
 
 /* With the site total in Topplistan, the same row fits on category pages too. */
 @media (max-width: 700px) and (orientation: portrait) {
-  body.std-design:not(.fp-v2,.fp-neon) > .std-header:has(.fp-visitor-tools) {
+  body.std-design:not(.fp-v2,.fp-neon) > .std-header:not(.park-header):has(.fp-visitor-tools) {
     .std-topbar {
       display: flex;
       flex-flow: row nowrap;

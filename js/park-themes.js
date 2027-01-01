@@ -28,7 +28,7 @@
     ['leaf', 'Aktiviteter', 'data-park-target="park-all"'],
     ['cup', 'Topplistan', 'data-standard-category="ranking"']
   ];
-  const categoryArt = {game:'spel',craft:'pyssel',cup:'topplistan',leaf:'aktiviteter',outdoor:'rastlekar',star:'farglagga'};
+  const categoryArt = {game:'spel',craft:'pyssel',cup:'topplistan',leaf:'aktiviteter',outdoor:'rastlekar',drawing:'rita',daily:'dagens',create:'skapa',origami:'origami',tools:'verktyg',star:'farglagga'};
   const categoryIcon = key => categoryArt[key] ? `<svg class="park-ico park-${key} fp-category-art" aria-hidden="true" viewBox="0 0 100 100"><g class="fp-category-motion"><image class="fp-category-light" href="./assets/category-icons/${categoryArt[key]}-light.webp" width="100" height="100"/><image class="fp-category-neon" href="./assets/category-icons/${categoryArt[key]}-neon.webp" width="100" height="100"/></g></svg>` : icon(key);
   const navButton = ([key,label,action]) => {
     const cat=action.match(/data-standard-category="([^"]+)"/)?.[1];
@@ -36,12 +36,27 @@
     return cat?`<a href="${FPCategoryRoutes.parkPath(cat)}" class="park-link link-${key}" ${action} aria-label="${label}">${content}</a>`:button(action,label,content,'park-link link-'+key);
   };
   const outdoor = ['outdoor','Rastlekar','data-standard-category="Rast"'];
+  const drawing = ['drawing','How to Draw','data-standard-category="Rita steg-för-steg"'];
+  const daily = ['daily','Dagens utmaning','data-standard-category="daily"'];
+  const mobileShortcuts = [
+    daily,
+    ['create','Skapa','data-standard-category="Skapa"'],
+    ['origami','Origami','data-standard-category="origami"'],
+    ['tools','Verktyg','data-standard-category="Roliga verktyg"'],
+    outdoor
+  ];
   const coloring = ['star','Färglägga','data-standard-category="Mandala"'];
   header.insertAdjacentHTML('afterbegin',`
     <a class="park-brand" aria-label="Fritidsparken.se" href="/" data-standard-category="Alla">${icon('play')}${icon('game')}<span>Fritidsparken<small>.se</small></span></a>`);
   const lastBrand = header.querySelector('.std-plugg') || header.querySelector('.park-brand');
+  header.querySelector('.std-plugg')?.setAttribute('aria-label','Pluggparken.se');
   lastBrand.insertAdjacentHTML('afterend',`
-    <nav class="park-nav" aria-label="Huvudmeny">${[['home','Hem','data-standard-category="Alla"'],...links].map(navButton).join('')}</nav>`);
+    <nav class="park-nav" aria-label="Huvudmeny">${[['home','Hem','data-standard-category="Alla"'],...links,daily,drawing].map(navButton).join('')}</nav>`);
+  // Keep the full accessible name, with a shorter caption on phones.
+  lastBrand.insertAdjacentHTML('afterend',`<nav class="park-quick" aria-label="Snabbval">
+    ${mobileShortcuts.map(navButton).join('')}</nav>`);
+  header.querySelector('.park-quick .link-daily span').textContent='Utmaning';
+  header.parentElement.classList.add('park-header');
   const portal = document.createElement('div');
   portal.className='park-landing';
   const arrow = (delta, noun) => button(`data-step="${delta}"`, (delta>0?'Nästa ':'Föregående ')+noun,
@@ -70,7 +85,7 @@
       <p>Spel · Pyssel · Aktiviteter</p>
       <button type="button" class="park-primary" data-standard-category="Spel">${icon('play')} Utforska spelen</button>
     </section>
-    <nav class="park-tiles" aria-label="Genvägar">${[...links,outdoor,coloring].map(navButton).join('')}</nav>
+    <nav class="park-tiles" aria-label="Genvägar">${[...links,outdoor,drawing,coloring].map(navButton).join('')}</nav>
     <div class="park-layout">
       ${shelf('latest','Spelnyheter')}
       ${shelf('popular','Populära spel')}
@@ -90,7 +105,7 @@
   const search=header.querySelector('.std-header-search');
   const searchPanel=document.querySelector('.std-search-panel');
   document.addEventListener('click',e=>{
-    if(!body.matches('.fp-neon,.fp-v2')||searchPanel.hidden||e.target.closest('.std-header-search,.std-search-panel'))return;
+    if(searchPanel.hidden||e.target.closest('.std-header-search,.std-search-panel'))return;
     if(e.target.closest('#seasonPicker,[data-park-target]')){
       searchPanel.hidden=true;
       search.setAttribute('aria-expanded','false');
@@ -211,24 +226,36 @@
     popular(data);
   }
   document.addEventListener('fp:ranking-update',populate);
-  document.addEventListener('click',e=>{
-    const target=e.target.closest('[data-park-target]');
-    if(target){
-      if(!body.classList.contains('std-home'))header.querySelector('.park-brand').click();
-      const section=document.getElementById(target.dataset.parkTarget);
-      section.focus({preventScroll:true});
-      section.scrollIntoView({block:'start',behavior:motion()});
+  // The original themes show the category grid without the shelf heading.
+  categories.tabIndex=-1;
+  function showActivities(){
+    if(!all.getClientRects().length&&!categories.getClientRects().length){
+      if(location.pathname!=='/' || location.search){
+        location.assign('/#park-all');
+        return;
+      }
+      const searchInput=document.getElementById('standardSearch');
+      searchInput.value='';
+      searchInput.dispatchEvent(new Event('input'));
     }
+    const section=all.getClientRects().length ? all : categories;
+    section.focus({preventScroll:true});
+    section.scrollIntoView({block:'start',behavior:motion()});
+  }
+  document.addEventListener('click',e=>{
+    if(e.target.closest('[data-park-target="park-all"]'))showActivities();
   });
+  if(location.hash==='#park-all'&&body.classList.contains('std-home'))requestAnimationFrame(showActivities);
   function sync(atHome,category){
     const active=body.matches('.fp-neon,.fp-v2');
-    if(!active){if(info.open)info.close();return;}
-    header.querySelector('.link-home').classList.toggle('active',atHome);
-    header.querySelector('.link-leaf').classList.toggle('active',!atHome&&!['Spel','Pyssel','Alla','ranking'].includes(category));
-    const cup=header.querySelector('.link-cup');
-    cup.classList.toggle('active',category==='ranking');
-    if(category==='ranking')cup.setAttribute('aria-current','page');
-    else cup.removeAttribute('aria-current');
+    if(!active&&info.open)info.close();
+    for(const link of header.querySelectorAll(':is(.park-nav,.park-quick) [data-standard-category]')){
+      const selected=link.dataset.standardCategory===category && (category!=='Alla'||atHome);
+      link.classList.toggle('active',selected);
+      if(selected)link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    }
+    header.querySelector('.link-leaf').classList.toggle('active',!atHome&&!['Spel','Pyssel','Alla','ranking','daily','Rita steg-för-steg'].includes(category));
     header.querySelector('.link-game').classList.toggle('featured',atHome);
     if(atHome)populate();
   }

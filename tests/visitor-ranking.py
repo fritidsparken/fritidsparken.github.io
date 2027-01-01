@@ -39,6 +39,21 @@ def check_header(page):
     header = page.locator('.std-header')
     expect(header.locator('#fpSiteLike')).to_be_visible()
     expect(header.locator('.fp-site-like-count')).to_have_text('17')
+    controls = [header.locator(s).bounding_box() for s in
+                ('#seasonPicker', '.std-header-search', '#fpSiteLike')]
+    assert all(controls), controls
+    assert all(a['x'] + a['width'] <= b['x'] + 1 and abs(
+        a['y'] + a['height']/2 - b['y'] - b['height']/2) < 3
+        for a,b in zip(controls,controls[1:])), controls
+    assert controls[-1]['x'] + controls[-1]['width'] <= page.viewport_size['width'] + 1
+    assert header.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    if page.viewport_size['width'] == 390 and not header.locator('.std-christmas-crafts').is_visible():
+        quick = header.locator('.park-quick .link-daily')
+        expect(quick).to_be_visible()
+        expect(quick).to_have_attribute('href', '/dagens-utmaning/')
+    if page.viewport_size['width'] >= 1024:
+        expect(header.locator('.park-nav .link-game')).to_be_visible()
+        expect(header.locator('.park-nav .link-cup')).to_be_visible()
     expect(header.locator('#fpVisitorTime')).to_have_count(0)
     expect(header).not_to_contain_text('Tid tillsammans')
 
@@ -76,7 +91,16 @@ def check(browser, theme, width):
     check_header(page)
     if theme in ('neon', 'standard-v2'):
         expect(page.locator('.park-tiles .link-cup')).to_have_attribute('href', '/topplistan/')
-        expect(page.locator('.park-tiles .link-outdoor')).to_have_attribute('href', '/rastlekar/')
+        tiles = page.locator('.park-tiles')
+        if theme == 'standard-v2':
+            expect(tiles.locator('.link-drawing')).to_be_visible()
+            expect(tiles.locator('.link-drawing')).to_have_attribute('href', '/how-to-draw/')
+            expect(tiles.locator('.link-outdoor')).to_be_hidden()
+            expect(tiles.locator('.park-link:visible')).to_have_count(6)
+        else:
+            expect(tiles.locator('.link-outdoor')).to_be_visible()
+            expect(tiles.locator('.link-outdoor')).to_have_attribute('href', '/rastlekar/')
+            expect(tiles.locator('.link-drawing')).to_be_hidden()
         expect(page.locator('.park-layout #fp-board #fpVisitorTime')).to_be_visible()
         expect(page.locator('.park-layout #fpVisitorTime')).to_contain_text(duration)
     page.close()
