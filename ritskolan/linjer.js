@@ -86,17 +86,20 @@
     return '#'+[0,1,2].map(j=>Math.round(channel(a,j)*(1-f)+channel(b,j)*f).toString(16).padStart(2,'0')).join('');
   }
   const paintSets=[['#6d3029','#e77828','#ffea9b'],['#193b73','#37a0bb','#c6f7ed'],['#652855','#d25b96','#ffe0d2']];
-  function swatch(hex,palette,stage){
-    if(stage<=0)return white;
-    const c=hex.length===4?hex.slice(1).split('').map(v=>v+v).join(''):hex.slice(1);
-    let lum=0;
-    for(let i=0;i<3;i++)lum+=parseInt(c.slice(i*2,2+i*2),16)*[.26,.62,.12][i]/255;
+  // The same light falls across all the fields, even on a single-colour
+  // drawing. Step 3 has three flat tones. Step 4 blends their boundaries.
+  function paletteGradient(ctx,palette,stage,f){
     const [dark,mid,light]=paintSets[palette];
-    if(stage===1)return light;
-    if(stage===2)return lum<.38?dark:lum<.7?mid:light;
-    return lum<.5?mix(dark,mid,lum*2):mix(mid,light,lum*2-1);
+    if(!stage)return white;
+    if(stage===1)return mix(white,light,f);
+    const gradient=ctx.createLinearGradient(64,64,256,256);
+    const width=stage===3?.16*f:0;
+    const tones=[light,mid,dark].map(c=>stage===2?mix(light,c,f):c);
+    const edges=[0,.40-width,.40+width,.60-width,.60+width,1];
+    edges.forEach((v,i)=>gradient.addColorStop(v,tones[Math.floor(i/2)]));
+    return gradient;
   }
-  function color(ctx,item,model,track,index,f,picks){
+  function color(ctx,item,model,track,index,f,picks,paletteFill){
     const c=item.fill;
     if(c==='#ink')return ink;
     if(fixed(c))return white;
@@ -107,7 +110,7 @@
       return mix(white,c,t*t*(3-2*t));
     }
     const choice=picks[1]||0;
-    if(track==='farg')return mix(swatch(c,choice,index-1),swatch(c,choice,index),f);
+    if(track==='farg')return paletteFill;
     if(!index)return white;
     const gradient=ctx.createLinearGradient(choice?300:20,40,choice?20:300,280);
     const tones=[[white,white,white],['#fffefa','#f1f1ec','#b2bed1'],['#fffef7','#bdc6ce','#7387a2'],
@@ -149,10 +152,11 @@
     ctx.fillStyle=white;ctx.fillRect(0,0,320,320);
     ctx.lineJoin=ctx.lineCap='round';
     const stage=track==='rita'?index:model.count;
+    const paletteFill=track==='farg'?paletteGradient(ctx,picks[1]||0,index,f):null;
     const elapsed=f*model.times[stage],lastLine=stage===model.count-1;
     let tip;
     for(const a of model.items)if(a.shared && a.fill && stage>=model.count){
-      ctx.fillStyle=color(ctx,a,model,track,index,f,picks);ctx.fill(a.shape);
+      ctx.fillStyle=color(ctx,a,model,track,index,f,picks,paletteFill);ctx.fill(a.shape);
     }
     for(const a of model.items){
       const active=a.i===stage, done=a.i<stage || (active && (f>=1 || elapsed>=a.parts.at(-1).start+a.parts.at(-1).time));
@@ -160,7 +164,7 @@
       // The uncoloured masks are identical to the final paint regions, even
       // when a part is drawn behind an earlier one, e.g. a tail behind a body.
       if(!a.shared && a.fill && (done || (a.w && a.fill!=='#ink'))){
-        ctx.fillStyle=a.fill==='#ink'?tone:color(ctx,a,model,track,index,f,picks);
+        ctx.fillStyle=a.fill==='#ink'?tone:color(ctx,a,model,track,index,f,picks,paletteFill);
         ctx.fill(a.shape);
       }
       if(a.i>stage)continue;

@@ -1,5 +1,5 @@
 // Match the complete instruction *after* applying the learner's choices.
-// An edited or missing line must fall back to reading the visible text.
+// Use only verified recordings. Keep the written instruction on any error.
 (()=>{
   'use strict';
   const base=new URL('./rost/',document.currentScript.src);
@@ -61,12 +61,16 @@
     ["steg-55.mp3", 7.31, "Ta fram din teckning. Se till att alla linjer är klara innan du börjar färglägga."],
     ["steg-56.mp3", 8.32, "Gör ett mörkt öga med en liten vit fläck. Rita ett leende nära kanten."]
   ];
-  const entries=new Map(recordings.map(([file,duration,text])=>[text,{file:new URL(file,base).href,duration}]));
+  const entries=new Map();
+  for(const [file,duration,text,offset=0] of [...recordings,...(window.RitInspelningar||[])]){
+    if(entries.has(text))throw Error('Dubbel röstinspelning: '+file);
+    entries.set(text,{file:new URL(file,base).href,duration,offset});
+  }
   const choose=text=>entries.get(text)||null;
   const buffers=new Map();
-  let ctx,active,sequence=0;
+  let ctx,active,sequence=0,controller=null;
   function context(){
-    if(!ctx){
+    if(!ctx||ctx.state==='closed'){
       const AC=window.AudioContext||window.webkitAudioContext;
       if(!AC)throw Error('Audio unavailable');
       ctx=new AC();
@@ -75,29 +79,60 @@
   }
   function unlock(){try {context().resume().catch(()=>{})}catch{}}
   function stop(){
-    sequence++;
-    if(active){try{active.stop()}catch{}active=null}
-  }
-  function load(file){
-    if(!buffers.has(file)){
-      if(buffers.size>=6)buffers.delete(buffers.keys().next().value);
-      buffers.set(file,fetch(file).then(r=>{if(!r.ok)throw Error('Voice file unavailable');return r.arrayBuffer()})
-        .then(data=>context().decodeAudioData(data))
-        .catch(e=>{buffers.delete(file);throw e}));
+    ++sequence;
+    controller?.abort();controller=null;
+    if(active){
+      const {source,gain}=active;
+      active=null;
+      try{
+        const t=ctx.currentTime;
+        gain.gain.cancelScheduledValues(t);
+        gain.gain.setTargetAtTime(0,t,.004);
+        source.stop(t+.024);
+      }catch{source.disconnect()}
     }
-    return buffers.get(file);
+  }
+  async function load(file,audio,signal){
+    if(buffers.has(file))return buffers.get(file);
+    const response=await fetch(file,{signal});
+    if(!response.ok)throw Error('Recording unavailable');
+    const decoded=await audio.decodeAudioData(await response.arrayBuffer());
+    if(signal.aborted)return;
+    // Limit decoded memory on mobile, even with a high sample rate.
+    const bytes=b=>b.length*b.numberOfChannels*4;
+    let size=bytes(decoded);
+    for(const b of buffers.values())size+=bytes(b);
+    for(const [key,b] of buffers){
+      if(size<=32*1024*1024)break;
+      size-=bytes(b);buffers.delete(key);
+    }
+    buffers.set(file,decoded);
+    return decoded;
   }
   async function play(clip){
     stop();
-    const ticket=sequence,audio=context();
-    const [,buffer]=await Promise.all([audio.resume(),load(clip.file)]);
-    if(ticket!==sequence)return;
-    const source=audio.createBufferSource();
-    source.buffer=buffer;
-    source.connect(audio.destination);
-    source.onended=()=>{if(active===source)active=null};
-    source.start();
-    active=source;
+    const ticket=sequence,audio=context(),request=new AbortController();
+    controller=request;
+    let timer;
+    try{
+      const timeout=new Promise((_,reject)=>{
+        timer=setTimeout(()=>{request.abort();reject(Error('Audio timeout'))},9000);
+      });
+      const [,buffer]=await Promise.race([Promise.all([audio.resume(),load(clip.file,audio,request.signal)]),timeout]);
+      if(ticket!==sequence||request.signal.aborted)return;
+      if(clip.offset && clip.offset+clip.duration>buffer.duration+.01)throw Error('Incomplete recording');
+      const source=audio.createBufferSource(),gain=audio.createGain();
+      source.buffer=buffer;
+      source.connect(gain);gain.connect(audio.destination);
+      source.onended=()=>{source.disconnect();gain.disconnect();if(active?.source===source)active=null};
+      const duration=clip.offset?clip.duration:buffer.duration;
+      source.start(0,clip.offset,duration);
+      active={source,gain};
+      return duration;
+    }finally{
+      clearTimeout(timer);
+      if(controller===request)controller=null;
+    }
   }
   window.RitRost={play,stop,unlock,choose,entries};
 })();

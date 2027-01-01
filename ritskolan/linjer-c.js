@@ -78,7 +78,7 @@
     roundBody(sand,'M158 143Q236 164 252 245Q195 267 123 262Q61 257 59 159Z'),legs(sand),feet(peach));
 
   // Marsvin
-  lesson(3,head('#d98435'),
+  lesson(3,{...head('#d98435'),text:'Runda pannan och kinderna lite till vänster på pappret. Lämna en öppning på varje sida för öronen.'},
     s('En vit bläs','Gör ett ljust fält från pannan ner till mitten av ansiktet. Bredda det över kinderna.',
       a('M103 53Q77 76 80 121Q39 125 40 145Q51 181 105 183Q168 181 169 141Q158 117 107 123Q104 80 130 54Q115 50 103 53Z',cream,0,2.3)),
     s('Fläck vid ögat','Gör en stor båge till höger om bläsen. Låt den följa kanten på kinden.',
@@ -200,9 +200,9 @@
     s('Brett leende','Börja vid ena kinden. Dra en lång båge till andra kinden och en djup båge tillbaka.',
       a('M55 132Q139 152 246 130Q146 235 55 132Z','#813736')),
     s('Tungan','Gör en kulle i munnen och lägg till ett litet veck.',a('M102 164Q120 139 194 168Q153 197 102 164Z',pink),thin('M144 168L154 157')),
-    s('Kroppen','Runda kroppen under huvudet. Gör den ungefär lika bred som ögonen och mellanrummet tillsammans.',
+    s('Kroppen','Rita en kort böj under varje kind. Gör en bred båge längst ner och lämna plats för benen.',
       o(159,202,99,66,'#70ad3b',3.1,-6)),
-    s('Ljus mage','Rita en mindre oval mitt på kroppen. Den börjar vid hakan.',o(153,211,64,52,'#f8e98f',2.5,-5)),
+    s('Ljus mage','Rita en mindre båge innanför magens nederkant. Lägg till de korta böjarna som syns under hakan.',o(153,211,64,52,'#f8e98f',2.5,-5)),
     s('Hoppben','Böj ut ett bakben på varje sida. Gå tillbaka in mot magen med en båge.',
       a('M104 264C-14 239 3 162 68 201Q86 215 104 264Z','#8fc644',-4),
       a('M213 265C333 247 303 158 248 200Q222 217 213 265Z','#8fc644',-4)),
@@ -325,7 +325,7 @@
       a('M53 114Q23 88 30 31Q51 51 84 91Z',pink,-1,2.4),a('M145 83Q238 -12 212 66Q196 104 166 114Z',pink,-1,2.4)),
     eyes(73,109,131,109,13,thin('M62 93Q73 83 83 91M120 90Q135 82 146 95')),
     bib(),nose(),grin(),mouth(),whiskers(),
-    roundBody(sand,'M161 159Q222 153 240 235Q211 267 110 259Q68 252 64 170Z'),
+    {...roundBody(sand,'M161 159Q222 153 240 235Q211 267 110 259Q68 252 64 170Z'),text:'Rita de delar av ryggen och magen som syns. Lämna plats för benen och den stora svansen till höger.'},
     chest(cream),aLegs(sand,sand),
     s('Små tassar','Runda av framtassarna. Lägg till en liten baktass alldeles intill.',...paw(43,267,milk),...paw(103,268,milk),...paw(154,265,milk)),
     s('En svängd svans','Rita en stor böj åt höger. Sväng tillbaka in mot fötterna och gör en spets längst fram.',
@@ -415,7 +415,7 @@
       a('M89 61Q102 57 126 60Q108 91 98 137L90 135Q92 95 89 61Z',dark)),
     masks(dark),maskEyes(),bib(milk),nose(pink),grin(),mouth(),whiskers(),
     roundBody('#8b8077','M186 126Q273 135 280 204Q280 228 121 248Q45 228 63 174Z'),
-    s('Flyghuden','Böj två linjer längs magen. Lämna plats på sidorna för benen.',
+    s('Flyghuden','Rita de korta böjarna längs magen. Lämna plats för benen på båda sidor.',
       a('M148 198Q188 220 231 184Q223 221 129 248Z',sand,-4)),
     s('Bakben','Gör ett böjt bakben strax under ryggen. Låt det peka framåt mot tassarna.',
       a('M182 242C192 183 241 160 249 202Q252 222 216 244Z','#a09384',-4)),
