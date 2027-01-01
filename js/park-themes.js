@@ -129,7 +129,7 @@
   suggestion.setAttribute('aria-labelledby','park-pick-title');
   suggestion.innerHTML=`
     <form method="dialog"><button aria-label="Stäng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></form>
-    <figure><img alt="" decoding="async"></figure>
+    <figure></figure>
     <div aria-live="polite" aria-atomic="true"><small></small><h2 id="park-pick-title"></h2><p></p></div>
     <footer>
       <button type="button" data-roll-again>${die}Slå igen</button>
@@ -137,9 +137,7 @@
     </footer>`;
   body.append(suggestion);
   const play=suggestion.querySelector('[data-standard-game]');
-  const art=suggestion.querySelector('img');
-  const frame=art.parentElement;
-  art.addEventListener('error',()=>{frame.hidden=true;});
+  const frame=suggestion.querySelector('figure');
   let remaining=[];
   function suggest(){
     if(!remaining.length)remaining=hub.games.slice();
@@ -147,7 +145,13 @@
     const pool=remaining.length>1 ? remaining.filter(game=>game.id!==play.dataset.standardGame) : remaining;
     const game=pool[Math.floor(Math.random()*pool.length)];
     remaining.splice(remaining.indexOf(game),1);
+    // A previous download must never supply artwork for a newer title.
+    const art=new Image();
+    art.alt='';
+    art.decoding='async';
+    art.addEventListener('error',()=>{if(frame.firstChild===art)frame.hidden=true;},{once:true});
     frame.hidden=false;
+    frame.replaceChildren(art);
     art.src=cover(game);
     frame.style.setProperty('--cover',`url("${art.src}")`);
     suggestion.querySelector('small').textContent=game.type;
