@@ -129,7 +129,7 @@
   suggestion.setAttribute('aria-labelledby','park-pick-title');
   suggestion.innerHTML=`
     <form method="dialog"><button aria-label="Stäng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></form>
-    <img alt="" decoding="async">
+    <figure><img alt="" decoding="async"></figure>
     <div aria-live="polite" aria-atomic="true"><small></small><h2 id="park-pick-title"></h2><p></p></div>
     <footer>
       <button type="button" data-roll-again>${die}Slå igen</button>
@@ -138,7 +138,8 @@
   body.append(suggestion);
   const play=suggestion.querySelector('[data-standard-game]');
   const art=suggestion.querySelector('img');
-  art.addEventListener('error',()=>{art.hidden=true;});
+  const frame=art.parentElement;
+  art.addEventListener('error',()=>{frame.hidden=true;});
   let remaining=[];
   function suggest(){
     if(!remaining.length)remaining=hub.games.slice();
@@ -146,8 +147,9 @@
     const pool=remaining.length>1 ? remaining.filter(game=>game.id!==play.dataset.standardGame) : remaining;
     const game=pool[Math.floor(Math.random()*pool.length)];
     remaining.splice(remaining.indexOf(game),1);
-    art.hidden=false;
+    frame.hidden=false;
     art.src=cover(game);
+    frame.style.setProperty('--cover',`url("${art.src}")`);
     suggestion.querySelector('small').textContent=game.type;
     suggestion.querySelector('h2').textContent=game.title;
     suggestion.querySelector('p').textContent=game.text;

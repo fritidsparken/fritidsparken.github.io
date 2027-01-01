@@ -212,6 +212,10 @@ body.std-design .park-header .fp-site-like svg {stroke:#ffc4d8}
 @media(max-width:374px) {
   body.std-design .park-header .std-topbar > .std-plugg:any-link {font-size:0;min-width:30px;gap:0}
 }
+@media(max-width:350px) {
+  body.std-design.christmas .park-header .std-christmas-crafts {padding-inline:3px;font-size:10px}
+  body.std-design.christmas .park-header .std-topbar .std-controls #halloweenSound {width:28px;min-width:28px;flex-basis:28px}
+}
 /* A suggestion can be inspected, dismissed or changed before playing. */
 .park-suggestion {
   position:fixed;isolation:isolate;width:min(360px,92vw);max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;
@@ -223,8 +227,16 @@ body.std-design .park-header .fp-site-like svg {stroke:#ffc4d8}
 .park-suggestion button {display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font:inherit;font-weight:900;border-radius:22px;border:0}
 .park-suggestion form button {width:44px;color:white;background:#091338d9;border:1px solid #ffffff91}
 .park-suggestion form svg {width:22px;height:22px}
-.park-suggestion img:not([hidden]) {display:block;width:100%;height:min(25vh,182px);object-fit:cover}
-.park-suggestion img[hidden] + div {margin-top:42px}
+/* Let square icons and landscape art share the same frame without cropping.
+   A soft extension fills any unused edges and the actions stay in place. */
+.park-suggestion figure {
+  position:relative;overflow:hidden;margin:0;width:100%;height:min(37vh,275px);background:#101833
+}
+.park-suggestion figure::before {
+  content:"";position:absolute;inset:-16px;background:var(--cover) center/cover;filter:blur(13px) brightness(.66)
+}
+.park-suggestion figure img {position:relative;display:block;width:100%;height:100%;object-fit:contain}
+.park-suggestion figure[hidden] + div {margin-top:42px}
 .park-suggestion > div {padding:16px 18px 8px}
 .park-suggestion small {font-size:13px;font-weight:900;color:var(--muted)}
 .park-suggestion h2 {margin:3px 0 6px;font-size:clamp(20px,6.6vw,27px);line-height:1.08;overflow-wrap:anywhere}
@@ -236,7 +248,7 @@ body.std-design .park-header .fp-site-like svg {stroke:#ffc4d8}
 .park-suggestion button:focus-visible {outline:3px solid #ffb323;outline-offset:2px}
 @media(max-height:460px) {
   .park-suggestion {width:min(568px,92vw)}
-  .park-suggestion img:not([hidden]) {float:left;width:32%;height:100px;border-radius:14px;margin:12px}
+  .park-suggestion figure {float:left;width:32%;height:128px;border-radius:14px;margin:12px}
   .park-suggestion > div {padding-right:60px}
   .park-suggestion footer {clear:both}
 }
