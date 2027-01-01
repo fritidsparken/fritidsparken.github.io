@@ -2,7 +2,7 @@
 'use strict';
 const ui=Object.create(null),$=id=>ui[id]||(ui[id]=document.getElementById(id));
 const update=(id,value)=>{const node=$(id);if(node.textContent!==String(value))node.textContent=value};
-const T=window.THREE,state=new Swing(),recorder=window.makeRecorder?.();
+const T=window.THREE,state=new Swing(true),recorder=window.makeRecorder?.();
 const pad=[$('back'),$('forward')];
 const keys={ArrowUp:1,KeyW:1,ArrowDown:-1,KeyS:-1};
 const pressed=new Map();
@@ -77,6 +77,7 @@ function land(){
   const win=!replay&&score>longJump;
   if(win){longJump=score;write(distKey,longJump)}
   $('longest').textContent=win?'Nytt hopprekord!':'Hopprekord '+format(longJump)+' m';
+  if(!replay)window.SwingScores?.landed(map,Math.round(jump.total*10),state.proof());
   audio?.landing(jump.speed);
 }
 // Capture the speed on contact, not on finger lift. Also support keyboard
@@ -88,7 +89,7 @@ $('hop').addEventListener('click',hop);
 $('again').onclick=()=>{
   if(!jump||jump.landTime<0)return;
   sync();recorder?.reset();jump=null;goal=false;noticeUntil=0;
-  Object.assign(state,new Swing());pressed.clear();control();mode('swing');hud();
+  Object.assign(state,new Swing(true));pressed.clear();control();mode('swing');hud();
 };
 $('rewind').onclick=()=>{
   if(!jump||jump.landTime<0)return;

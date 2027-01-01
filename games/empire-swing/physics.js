@@ -1,7 +1,14 @@
 /* A driven pendulum, advanced in fixed substeps. Angular motion is measured
    in natural pendulum time. Only playback is accelerated, not the HUD units. */
+// A replay contains inputs, never a claimed speed, position or distance.
+// One 24-bit word per update: 21 bits of elapsed time + 3 bits of controls.
+// The browser and the score function run this same file, without a renderer.
+// The common 30, 60, 90, 120, 144, 180 and 240 Hz intervals, as well as
+// browser timestamps in hundredths of a millisecond, fit this clock exactly.
+const swingTicks=900000, swingMaxFrames=100000, swingMaxTime=600*swingTicks;
 class Swing {
-  constructor() {
+  constructor(record=false) {
+    this.frames=record?[]:null;this.ticks=0;
     this.a=0; this.w=0; this.pose=0; this.lean=0; this.time=0; this.lastTurn=0;
     this.peaks=0; this.flips=0; this.running=false;
     this.stroke=0;this.strokeEnd=0;this.over=0; this.distance=0; this.top=0; this.direction=1;
@@ -9,11 +16,53 @@ class Swing {
   tap(direction){
     this.stroke=direction;this.strokeEnd=this.time+6.6;
   }
+  proof(){
+    if(!this.frames)return null;
+    let bytes='';
+    for(const word of this.frames)bytes+=String.fromCharCode(word>>>16,(word>>>8)&255,word&255);
+    return btoa(bytes);
+  }
+  static replayDecimetres(proof){
+    if(typeof proof!=='string'||proof.length>4*swingMaxFrames||proof.length%4)return null;
+    let bytes;
+    try{bytes=atob(proof)}catch{return null}
+    if(bytes.length*4!==proof.length*3)return null;
+    const swing=new Swing();
+    let elapsed=0;
+    for(let i=0;i<bytes.length;i+=3){
+      const word=(bytes.charCodeAt(i)<<16)|(bytes.charCodeAt(i+1)<<8)|bytes.charCodeAt(i+2);
+      const ticks=word>>>3,action=word&7;
+      elapsed+=ticks;
+      if(!ticks||ticks>2*swingTicks||elapsed>swingMaxTime||action>5)return null;
+      // 0 releases a pending stroke, 1/2 hold, 3/4 tap, 5 lets the tap run.
+      if(action===0)swing.stroke=0;
+      if(action===3||action===4)swing.tap(action===3?1:-1);
+      if(action===5&&!swing.stroke)return null;
+      swing.step(ticks/swingTicks,action===1?1:action===2?-1:0);
+    }
+    return Math.round(JumpFlight.launch(swing)*10);
+  }
   get height(){return 443*(1-Math.cos(this.a))}
   get speed(){return Math.abs(this.w)*Math.sqrt(9.81*443)}
   get energy(){return this.w*this.w*.5+1-Math.cos(this.a)}
   step(dt,control,emit=()=>{}){
     if(!this.running&&!control&&!this.stroke)return;
+    if(this.frames){
+      // Use exactly the time sent for verification. Keep the original substep
+      // count even when rounding a frame at a 1/180 s boundary (e.g. 60 fps).
+      let ticks=Math.max(1,Math.round(dt*swingTicks));
+      ticks+=Math.ceil(dt*180)-Math.ceil(ticks/swingTicks*180);
+      this.ticks+=ticks;
+      if(this.frames.length>=swingMaxFrames||this.ticks>swingMaxTime||dt>2||!(dt>0)){
+        // A very long session can continue playing and setting local records.
+        this.frames=null;
+      }else{
+        const fresh=this.strokeEnd===this.time+6.6;
+        const action=control?(control>0?1:2):!this.stroke?0:!fresh?5:this.stroke>0?3:4;
+        this.frames.push((ticks<<3)|action);
+        dt=ticks/swingTicks;
+      }
+    }
     this.running=true;
     const steps=Math.ceil(dt*180),d=dt/steps;
     for(let i=0;i<steps;i++){
@@ -123,3 +172,5 @@ class JumpFlight {
   }
 }
 if(typeof module!=='undefined')module.exports.JumpFlight=JumpFlight;
+// Also expose the verifier when this classic browser script is imported by Deno.
+globalThis.Swing=Swing;
