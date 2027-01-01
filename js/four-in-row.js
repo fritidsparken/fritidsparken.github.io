@@ -126,7 +126,8 @@
         act(history){
           if(!room)return;
           pending=false;serverMoves=history;
-          if(!busy&&!over&&moves.length<history.length)drop(history[moves.length],true)
+          if(!busy&&!over&&moves.length<history.length)drop(history[moves.length],true);
+          else if(!busy&&!over)showTurn();
         },
         stop(){
           room=null;pending=false;mode='computer';scores=readScores();
