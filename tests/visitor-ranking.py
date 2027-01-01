@@ -47,10 +47,18 @@ def check_header(page):
         for a,b in zip(controls,controls[1:])), controls
     assert controls[-1]['x'] + controls[-1]['width'] <= page.viewport_size['width'] + 1
     assert header.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
-    if page.viewport_size['width'] == 390 and not header.locator('.std-christmas-crafts').is_visible():
-        quick = header.locator('.park-quick .link-daily')
-        expect(quick).to_be_visible()
-        expect(quick).to_have_attribute('href', '/dagens-utmaning/')
+    if page.viewport_size['width'] == 390:
+        roll = header.get_by_role('button', name='Slumpa spel')
+        expect(roll).to_be_visible()
+        roll.click()
+        card = page.locator('.park-suggestion')
+        expect(card).to_be_visible()
+        initial = card.locator('h2').inner_text()
+        assert initial
+        card.get_by_role('button', name='Slå igen').click()
+        expect(card.locator('h2')).not_to_have_text(initial)
+        card.get_by_role('button', name='Stäng').click()
+        expect(card).to_be_hidden()
     if page.viewport_size['width'] >= 1024:
         expect(header.locator('.park-nav .link-game')).to_be_visible()
         expect(header.locator('.park-nav .link-cup')).to_be_visible()
