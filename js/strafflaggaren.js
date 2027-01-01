@@ -1,5 +1,5 @@
 /* Isolated fullscreen lifecycle, shared by all site themes. */
-(()=>{'use strict';let frame=null,overflow='',locked=false;function gallery(){return '<section><iframe id="penaltyFrame" title="Straffläggaren" data-src="./games/strafflaggaren/index.html?v=scen-20270101-1" allow="fullscreen" allowfullscreen style="display:block;width:100%;height:100dvh;border:0;background:#092b33"></iframe></section>';}function start(){destroy();
+(()=>{'use strict';let frame=null,overflow='',locked=false;function gallery(){return '<section><iframe id="penaltyFrame" title="Straffläggaren" data-src="./games/strafflaggaren/index.html?v=scen-20270101-3" allow="fullscreen" allowfullscreen style="display:block;width:100%;height:100dvh;border:0;background:#092b33"></iframe></section>';}function start(){destroy();
  if (matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 600px)').matches) {
    location.assign('./games/strafflaggaren/?v=keeper-click-20261103');
    return;

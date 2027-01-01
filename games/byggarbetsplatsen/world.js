@@ -77,9 +77,80 @@ function siteDetail(scene,soil,lawn,quality,renderer,clouds){
    clouds.forEach(m=>m.visible=false);
  });
 }
-function make(host,quality){const scene=new T.Scene();scene.background=new T.Color(0x89cfe9);scene.fog=new T.Fog(0xccdee4,38,132);let renderer;const probe=document.createElement('canvas');try{if(probe.getContext('webgl2')||probe.getContext('webgl'))renderer=new T.WebGLRenderer({antialias:quality!=='low',powerPreference:'high-performance'});else renderer=window.FPSoftware3D?.create(T)}catch{renderer=window.FPSoftware3D?.create(T)}if(!renderer)throw new Error('Ingen grafikmotor tillgänglig');simple=!!renderer.isSoftware;renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality==='low'?1:1.5));renderer.shadowMap.enabled=quality!=='low';renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;host.appendChild(renderer.domElement);const camera=new T.PerspectiveCamera(48,1,.2,220);if(!simple){const c=document.createElement('canvas');c.width=256;c.height=128;const ctx=c.getContext('2d');if(ctx.createLinearGradient){const gradient=ctx.createLinearGradient(0,0,0,128);gradient.addColorStop(0,'#8dc8ef');gradient.addColorStop(.48,'#f3f5ea');gradient.addColorStop(.54,'#b8a27b');gradient.addColorStop(1,'#806441');ctx.fillStyle=gradient;ctx.fillRect(0,0,256,128);const tex=new T.CanvasTexture(c);tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.SRGBColorSpace;const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromEquirectangular(tex).texture;tex.dispose();pmrem.dispose()}}scene.add(new T.HemisphereLight(0xc8e8ff,0xb49360,1.7));const sun=new T.DirectionalLight(0xffe5be,3.32);sun.position.set(-25,45,-25);sun.castShadow=true;sun.shadow.mapSize.set(quality==='low'?1024:2048,quality==='low'?1024:2048);Object.assign(sun.shadow.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:120});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.0003;sun.shadow.normalBias=.035;scene.add(sun);
+// One instanced canopy for the entire perimeter. Read the changing crown
+// width from the cutout so branch depth tapers toward the treetop.
+function forest(scene,stands,quality){
+ const art=window.FPAdventureLight;
+ if(!art||simple||!stands.length)return;
+ art.image('spruce').then(photo=>{
+  if(!photo){for(const [x,z,s] of stands)tree(scene,x,z,s);return;}
+  const grid=document.createElement('canvas'),rows=18;
+  grid.width=64;grid.height=rows+1;
+  const g=grid.getContext('2d');g.drawImage(photo,0,0,64,rows+1);
+  const pixels=g.getImageData(0,0,64,rows+1).data;
+  const pos=[],uv=[],col=[],indices=[],cols=6,faces=quality==='low'?2:3;
+  for(let f=0;f<faces;f++){
+   const yaw=f*Math.PI/faces,c=Math.cos(yaw),s=Math.sin(yaw);
+   for(let j=0;j<=rows;j++){
+    const t=j/rows;
+    let radius=0;
+    for(let k=0;k<64;k++)if(pixels[(j*64+k)*4+3]>100)radius=Math.max(radius,Math.abs((k+.5)/64-.5));
+    for(let i=0;i<=cols;i++){
+     const u=i/cols,x=(u-.5)*.57;
+     const depth=Math.sin((j+f*3)*1.6)*Math.sin(Math.PI*u)*radius*.11;
+     const n=pos.length/3,shade=.99-.32*t+.06*Math.sin((j+f)*2.1);
+     pos.push(x*c-depth*s,1-t,x*s+depth*c);
+     uv.push(f%2?1-u:u,1-t);col.push(shade,shade,shade);
+     if(i&&j)indices.push(n-cols-2,n-1,n,n-cols-2,n,n-cols-1);
+    }
+   }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(indices);geo.computeVertexNormals();
+  const map=new T.Texture(photo);map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;
+  const mat=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.40,vertexColors:true,toneMapped:false});
+  const trees=new T.InstancedMesh(geo,mat,stands.length),dummy=new T.Object3D();
+  trees.name='Granskog';trees.castShadow=quality!=='low';
+  stands.forEach(([x,z,scale],i)=>{
+    const h=scale*5.6;
+    dummy.position.set(x,-1.08,z);dummy.rotation.y=i*2.39996;
+    dummy.scale.set(h*(.8+.07*(i%5)),h,h);dummy.updateMatrix();
+    trees.setMatrixAt(i,dummy.matrix);
+    trees.setColorAt(i,new T.Color([0xffffff,0xdfefdc,0xc0dfef,0xf7eed4,0xc9f0e2][i%5]));
+  });
+  trees.computeBoundingSphere();scene.add(trees);
+ });
+}
+// Contact directly below the chassis remains visible with dynamic shadows off.
+function contactShadows(vehicles){
+ const c=document.createElement('canvas');c.width=c.height=128;
+ const g=c.getContext('2d'),fade=g.createRadialGradient(64,64,0,64,64,64);
+ fade.addColorStop(0,'rgba(24,16,8,.64)');fade.addColorStop(.42,'rgba(25,18,8,.46)');
+ fade.addColorStop(.72,'rgba(32,23,10,.21)');fade.addColorStop(1,'rgba(32,23,10,0)');
+ g.fillStyle=fade;g.fillRect(0,0,128,128);
+ const map=new T.CanvasTexture(c),geo=new T.PlaneGeometry(1,1);
+ const material=new T.MeshBasicMaterial({transparent:true,map,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,toneMapped:false});
+ vehicles.forEach((v,i)=>{
+  const m=new T.Mesh(geo,material);m.rotation.x=-Math.PI*.5;m.scale.set(5.4,[6.7,7.6,7.4,9.3,8.2,6.8][i],1);
+  m.position.y=.018;m.name='Markskugga';v.root.add(m);
+ });
+}
+function make(host,quality){const scene=new T.Scene();scene.background=new T.Color(0x89cfe9);scene.fog=new T.Fog(0xccdee4,38,132);let renderer;const probe=document.createElement('canvas');try{if(probe.getContext('webgl2')||probe.getContext('webgl'))renderer=new T.WebGLRenderer({antialias:quality!=='low',powerPreference:'high-performance'});else renderer=window.FPSoftware3D?.create(T)}catch{renderer=window.FPSoftware3D?.create(T)}if(!renderer)throw new Error('Ingen grafikmotor tillgänglig');simple=!!renderer.isSoftware;renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality==='low'?1:1.5));renderer.shadowMap.enabled=quality!=='low';renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;host.appendChild(renderer.domElement);const camera=new T.PerspectiveCamera(48,1,.2,220);if(!simple){const c=document.createElement('canvas');c.width=256;c.height=128;const ctx=c.getContext('2d');if(ctx.createLinearGradient){const gradient=ctx.createLinearGradient(0,0,0,128);gradient.addColorStop(0,'#8dc8ef');gradient.addColorStop(.48,'#f3f5ea');gradient.addColorStop(.54,'#b8a27b');gradient.addColorStop(1,'#806441');ctx.fillStyle=gradient;ctx.fillRect(0,0,256,128);const tex=new T.CanvasTexture(c);tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.SRGBColorSpace;const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromEquirectangular(tex).texture;tex.dispose();pmrem.dispose()}}scene.add(new T.HemisphereLight(0xc8e8ff,0xb49360,1.28));const sun=new T.DirectionalLight(0xffebce,3.10);sun.position.set(-25,45,-25);sun.castShadow=true;sun.shadow.mapSize.set(quality==='low'?1024:2048,quality==='low'?1024:2048);Object.assign(sun.shadow.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:120});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.0003;sun.shadow.normalBias=.035;scene.add(sun);
 const lawn=box(scene,230,2,230,0x8fbb55,0,-2,0);const shape=new T.Shape();shape.moveTo(-38,-33);shape.lineTo(38,-33);shape.lineTo(38,34);shape.lineTo(-38,34);shape.closePath();const hole=new T.Path();hole.moveTo(-8,-4);hole.lineTo(-8,8);hole.lineTo(8,8);hole.lineTo(8,-4);hole.closePath();shape.holes.push(hole);const soil=mesh(scene,new T.ShapeGeometry(shape),0xc29468);soil.rotation.x=-Math.PI/2;if(!simple){const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const ctx=canvas.getContext('2d');if(ctx.createImageData){const pixels=ctx.createImageData(256,256);let seed=37;for(let n=0;n<pixels.data.length;n+=4){seed=(seed*1664525+1013904223)>>>0;const noise=(seed/4294967296-.5)*20;pixels.data[n]=195+noise;pixels.data[n+1]=148+noise;pixels.data[n+2]=104+noise;pixels.data[n+3]=255}ctx.putImageData(pixels,0,0);const tex=new T.CanvasTexture(canvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(.2,.2);tex.colorSpace=T.SRGBColorSpace;soil.material=new T.MeshStandardMaterial({map:tex,roughness:1,color:0xffffff})}}box(scene,16,.15,12,0x675542,0,-.95,-2);
-let seed=912;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};for(let i=0;i<(simple?18:65);i++){const a=rand()*Math.PI*2,r=39+rand()*24;tree(scene,Math.cos(a)*r,Math.sin(a)*r,1.3+rand()*1.2)}for(let i=0;i<9;i++)ball(scene,15+rand()*10,0x7d9b7a,-95+i*24,-3,-85-rand()*20).scale.y=.55;
+let seed=912;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};const stands=[];
+ for(let i=0;i<(simple?18:65);i++){
+  const a=rand()*Math.PI*2,r=39+rand()*24,scale=1.3+rand()*1.2;
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  if(simple||!window.FPAdventureLight)tree(scene,x,z,scale);
+  else {
+   const outside=Math.max(1,Math.min(40/Math.max(.1,Math.abs(x)),36/Math.max(.1,Math.abs(z))));
+   stands.push([x*outside,z*outside,scale]);
+  }
+ }
+ if(!simple)forest(scene,stands,quality);
+ for(let i=0;i<9;i++)ball(scene,15+rand()*10,0x7d9b7a,-95+i*24,-3,-85-rand()*20).scale.y=.55;
 const clouds=[];for(let i=0;i<7;i++){const g=group(scene,-70+i*22,26+rand()*12,-45+rand()*35);for(let j=0;j<4;j++)ball(g,2+rand()*2,0xffffff,j*3).scale.y=.5;clouds.push(g)}
 function put(name,x,y,z,ry=0,scale=1){const o=window.BuildAssets?.prop(name);if(o){o.position.set(x,y,z);o.rotation.y=ry;o.scale.setScalar(scale);scene.add(o)}return o}
 for(const z of [-30,31])for(let x=-32.5;x<35;x+=5)put('fence',x,0,z);
@@ -97,6 +168,7 @@ for(const z of [-8.05,4.05])box(scene,16,1,.1,0x98623e,0,-.5,z);
 // Deterministic surface pebbles, never collision obstacles.
 for(let i=0;i<(simple?0:320);i++){const x=-34+rand()*68,z=-28+rand()*56;if(Math.abs(x)<9&&z>-9&&z<6)continue;const r=.025+rand()*.065;ball(scene,r,i%2?0xb68155:0xd7ac7c,x,.01,z).scale.y=.3}
 if(!simple){siteDetail(scene,soil,lawn,quality,renderer,clouds);batchStatic(scene,[...clouds,dumpPile]);}const parked=[[-11,-6],[-15,-5],[21,17],[15,-12],[24,-4],[-9,22]],vehicles=C.machines.map((_,i)=>{const v=vehicle(i);v.root.position.set(parked[i][0],0,parked[i][1]);if(v.blender){v.heading=i===1?2.8:0;v.root.rotation.y=v.heading;if(i===0){v.joint=0;v.upper.rotation.y=0}}scene.add(v.root);return v});
+if(!simple)contactShadows(vehicles);
 const tiles=C.cells.map((p,i)=>box(scene,3.94,.95,3.94,0xab8055+i%3*0x030202,p.x,-.475,p.z)),gravel=Array.from({length:6},(_,i)=>box(scene,5.2,.3,5.8,0xa8aca2,-5.3+i%3*5.3,-.75,-5+Math.floor(i/3)*6)),slab=box(scene,16,.3,12,0xd5d3bd,0,-.5,-2);for(const x of [-8.2,8.2])box(scene,.2,.5,12.4,0xd9b582,x,.1,-2);for(const z of [-8.2,4.2])box(scene,16.6,.5,.2,0xd9b582,0,.1,z);for(const x of [-8.2,8.2])for(let z=-8;z<=4;z+=3){box(scene,.31,.55,.22,steel,x,.15,z);ball(scene,.045,dark,x,.25,z+.13)}const roads=C.road.map(p=>box(scene,4,.12,2.92,0xae946f,p.x,.06,p.z)),building=group(scene),parts=[];let project=-1;
 function roof(p,w,d,x,y,z,color=0x506d77){const g=group(p,x,y,z);for(const side of [-1,1])box(g,w/2+1,.25,d,color,side*w/4).rotation.z=side*-.38;return g}
 function setupProject(id){for(const c of [...building.children])building.remove(c);parts.length=0;project=id;const asset=window.BuildAssets?.project(id);if(asset){building.add(asset);for(let i=0;i<9;i++)parts.push(window.BuildAssets.find(asset,'part_'+i));if(id===2)box(building,24,.08,5,0x65b7c6,0,-.65,-2);return;}const color=C.projects[id].color;if(id===1){for(let i=0;i<4;i++){const g=group(building),x=i%2*9-4.5,z=Math.floor(i/2)*6-5;for(const a of [-1,1])for(const b of [-1,1])cyl(g,.12,3.4,0xd5a663,x+a,1.7,z+b);box(g,2.4,.25,2.4,color,x,2,z);roof(g,2.8,2.8,x,3.8,z,0xe8a33f);parts.push(g)}for(let i=0;i<2;i++){const g=group(building),x=i?4.5:-4.5;box(g,1.4,.15,5,0xf2b941,x,1,0).rotation.x=.4;for(const a of [-.8,.8])box(g,.12,.5,5,0xe7923b,x+a,1.3,0).rotation.x=.4;parts.push(g)}for(let i=0;i<3;i++){const g=group(building),x=-4+i*4;for(const a of [-1,1])cyl(g,.1,2.5,0x5ba6b5,x+a,1.2,-9);box(g,2.2,.15,.15,color,x,2.5,-9);for(const a of [-.4,.4])cyl(g,.025,1.8,dark,x+a,1.5,-9);box(g,1,.15,.6,0xee9866,x,.65,-9);parts.push(g)}}

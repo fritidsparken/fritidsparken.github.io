@@ -69,7 +69,10 @@
         !!window.FPActivityRegistry?.some(entry=>entry.directory===dir);
     }catch{return false;}
   }
-  function open(id){const game=games.find(g=>g.id===id);if(!game)return;if(game.url){stop();window.location.assign(game.url);return}const api=window[game.module];if(!api)return;stop();const root=document.querySelector('#catalog'),stage=root?.querySelector('#gameStage');if(!stage)return;current=id;root.querySelector('.games-heading').hidden=true;root.querySelector('.games-grid').hidden=true;stage.innerHTML=`<div class="game-running"><button class="game-back" data-game-back>← Tillbaka till spelmenyn</button>${api.gallery()}</div>`;api.start();if(!ownsEmbeddedPage(game,stage))window.fpStatsGame?.(game.statsId || id);window.FPGameNavigation?.mount();stage.scrollIntoView({behavior:'smooth',block:'start'});}
+  function open(id){const game=games.find(g=>g.id===id);if(!game)return;if(game.url){stop();window.location.assign(game.url);return}const api=window[game.module];if(!api)return;stop();const root=document.querySelector('#catalog'),stage=root?.querySelector('#gameStage');if(!stage)return;current=id;root.querySelector('.games-heading').hidden=true;root.querySelector('.games-grid').hidden=true;stage.innerHTML=`<div class="game-running"><button class="game-back" data-game-back>← Tillbaka till spelmenyn</button>${api.gallery()}</div>`;api.start();if(!ownsEmbeddedPage(game,stage))window.fpStatsGame?.(game.statsId || id);// A full-screen frame with no exit of its own needs a return button.
+    // Other frames have their own header. Inline games use data-game-back.
+    if(stage.querySelector('iframe')&&!['bowling','construction','minigolf','penalty','clinic'].includes(id))window.FPGameNavigation?.mount();
+    stage.scrollIntoView({behavior:'smooth',block:'start'});}
   window.FPGameHub={games,gallery,mount,render,open,stop,releaseLabel,releaseBadge,tracksEmbeddedPages:true};
   if(document.querySelector('#filters .active')?.dataset.cat==='Spel'){render();if(window.FPPendingGame){open(window.FPPendingGame);delete window.FPPendingGame;}}
 })();
