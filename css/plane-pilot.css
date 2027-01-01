@@ -43,3 +43,21 @@
 .pilot-page .pilot-settings{margin:18px 0;padding:15px 18px;background:var(--paper,#fff);border:1px solid var(--line,#ccd3d9);border-radius:15px;color:var(--ink,#182d38)}.pilot-settings summary{cursor:pointer;font-weight:750}.pilot-setting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:20px;margin:20px 0}.pilot-setting-grid label{font-size:13px;display:grid;gap:8px}.pilot-setting-grid output{font-variant-numeric:tabular-nums}.pilot-setting-grid input{width:100%;accent-color:#bc8a32}.pilot-setting-grid select{padding:10px;border:1px solid #8294a3;border-radius:8px;background:var(--paper,#fff);color:inherit}.pilot-settings small{font-size:11px;line-height:1.6}.pilot-settings a{color:inherit;text-decoration:underline}
 @media(max-width:650px){.pilot-page .arcade-hud>div{padding:8px;border-radius:12px}.pilot-page .arcade-hud-center{min-width:0}.pilot-page .arcade-hud-center strong{font-size:10px}.pilot-page .pilot-course{top:76px}.pilot-page .pilot-instruments{gap:5px}.pilot-page .pilot-instruments span{padding:7px;font-size:10px}.pilot-page .pilot-tools{flex-wrap:wrap;justify-content:flex-end}}
 @media(pointer:coarse),(max-width:700px){.pilot-page.pilot-playing .arcade-controls{position:relative;bottom:auto;margin-top:-118px;height:104px;box-sizing:content-box;padding:6px 12px;justify-content:flex-start}.pilot-page.pilot-playing .pilot-joystick{width:92px;height:92px}.pilot-page.pilot-playing .pilot-instruments{left:auto;right:12px;bottom:18px;flex-wrap:wrap;max-width:55%;justify-content:flex-end}.pilot-page.pilot-playing .pilot-message{bottom:120px}.pilot-page.pilot-playing .pilot-field{touch-action:none}.pilot-page .pilot-stick-thumb{background:#f1d080}}
+
+/* Keep instruments, pause and controls together on a short screen. */
+.pilot-page.pilot-playing .arcade-heading{margin:0 0 8px;gap:8px;min-height:44px}
+.pilot-page.pilot-playing .arcade-heading :is(p,.arcade-kicker,em){display:none}
+.pilot-page.pilot-playing .arcade-heading h2{font-size:clamp(18px,4vw,25px);margin:0;letter-spacing:-.7px}
+.pilot-page.pilot-playing .pilot-tools{flex-wrap:nowrap;gap:5px}
+.pilot-page.pilot-playing .pilot-tools button{min-height:42px}
+.pilot-page.pilot-playing .arcade-field #pilotCanvas{height:clamp(245px,calc(100dvh - 152px),680px)}
+@media(pointer:coarse),(max-width:700px){
+ .pilot-page.pilot-playing .arcade-field #pilotCanvas{height:clamp(236px,calc(100dvh - 76px),665px)}
+ .pilot-page.pilot-playing .pilot-tools button{padding:7px 10px}
+}
+@media(max-height:500px){
+ .pilot-page.pilot-playing .arcade-hud>div{padding:5px 9px;border-radius:10px}
+ .pilot-page.pilot-playing .arcade-hud strong{font-size:13px}
+ .pilot-page.pilot-playing .pilot-course{top:68px;height:4px}
+ .pilot-page.pilot-playing .pilot-message{bottom:75px}
+}

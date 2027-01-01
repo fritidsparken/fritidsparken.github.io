@@ -123,6 +123,57 @@
       // Approach lights remain visible when the runway is still distant.
       for(let i=0;i<7;i++)box(3,.1,.7,mat('#fff0a8',{emissive:'#ffe6a0',emissiveIntensity:.5}),a,0,.32,25+i*10);
     }
+    // Keep a single pair of tree textures across the five courses. The
+    // software renderer can use the original procedural forest offline.
+    const treeImages=!software&&art?.image?Promise.all([art.image('spruce'),art.image('birch')]).then(images=>{
+      if(dead||images.some(im=>!im))return null;
+      return images.map(im=>{
+        const map=new T.Texture(im);map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;
+        textures.add(map);return map;
+      });
+    }):null;
+    function plantForest(group,locations,stage,trees,originals){
+      const conifers=stage===1||stage===4;
+      for(let kind=0;kind<2;kind++){
+        const items=locations.filter((p,i)=>(conifers||i%3===1?0:1)===kind);
+        if(!items.length)continue;
+        // Intersecting bowed layers give the crown depth at banking angles.
+        // On mobile this replaces several hundred triangles per tree.
+        const position=[],color=[],uv=[],idx=[],layers=quality==='low'?2:3;
+        for(let l=0;l<layers;l++){
+          const a=Math.PI*l/layers,cos=Math.cos(a),sin=Math.sin(a);
+          for(let j=0;j<=6;j++)for(let i=0;i<3;i++){
+            const t=j/6,u=i/2,x=(u-.5)*(kind?.71:.56);
+            const z=i===1?Math.sin(t*Math.PI)*.052*Math.cos(j+l):0;
+            const n=position.length/3,shade=.98-t*.30;
+            position.push(x*cos-z*sin,t,x*sin+z*cos);
+            color.push(shade,shade,shade);uv.push(l%2?1-u:u,t);
+            if(i&&j)idx.push(n-4,n-3,n,n-4,n,n-1);
+          }
+        }
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(position,3));
+        g.setAttribute('color',new T.Float32BufferAttribute(color,3));
+        g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+        g.setIndex(idx);g.computeVertexNormals();geometries.add(g);
+        const m=new T.MeshBasicMaterial({map:trees[kind],vertexColors:true,side:T.DoubleSide,
+          color:stage===3?(kind?0xff9556:0xd9c699):kind?0xbdcfaa:0xd9efec,alphaTest:.49,toneMapped:false});
+        m.userData.transient=true;materials.add(m);
+        const batch=new T.InstancedMesh(g,m,items.length),transform=new T.Object3D();
+        items.forEach((p,i)=>{
+          const size=p.size*(kind?2.16:2.48);
+          transform.position.set(p.x,p.y-.48,-p.d);transform.rotation.y=p.rot;
+          transform.scale.set(size*(.88+.05*(i%6)),size,size);transform.updateMatrix();
+          batch.setMatrixAt(i,transform.matrix);
+          batch.setColorAt(i,new T.Color([0xffffff,0xeff4ff,0xdbeadd,0xe5f1fb,0xffedde][i%5]));
+        });
+        batch.name=kind?'Björkdunge':'Granskog';batch.castShadow=quality!=='low';
+        batch.computeBoundingSphere();group.add(batch);
+      }
+      for(const o of originals){group.remove(o);o.dispose();}
+      for(const batch of lodCrowns){batch.mesh.geometry.dispose();geometries.delete(batch.mesh.geometry);}
+      lodCrowns=[];
+    }
     function build(w){
       if(worldGroup){scene.remove(worldGroup);worldGroup.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.material?.userData.transient){o.material.dispose();materials.delete(o.material);}if(o.geometry&&!persistentGeometry.has(o.geometry)){o.geometry.dispose();geometries.delete(o.geometry);}});}
       worldTextures.forEach(t=>{t.dispose();textures.delete(t);});worldTextures.clear();sky=null;lodCrowns=[];worldRef=w;windViews=[];coinViews=[];clouds=[];windsocks=[];parks=[];cameraReady=false;worldGroup=new T.Group();scene.add(worldGroup);
@@ -149,7 +200,7 @@ scene.fog.color.set(c.fog);sun.color.set(c.sun);hemi.groundColor.set(c.grass);
       let seed=1024+w.stage;const random=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
       function instances(geom,m,count,place){const o=new T.InstancedMesh(geom,m,count),dummy=new T.Object3D();worldGroup.add(o);o.receiveShadow=true;o.castShadow=!software;for(let i=0;i<count;i++){place(dummy,i);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);}o.computeBoundingSphere();return o;}
       const locations=[];for(let i=0;i<(software?100:settings.trees);i++){const x=(random()<.5?-1:1)*(32+random()*400),d=195+random()*(c.length-425),y=terrainHeight(x,d);if(y<0||Math.abs(x-(68+Math.sin(d*.012)*18))<9)continue;locations.push({x,d,y,size:2+random()*4,rot:random()*6});}
-      instances(cylinder,mat('#6b6650'),locations.length,(o,i)=>{const p=locations[i];o.position.set(p.x,p.y+p.size*.45,-p.d);o.scale.set(.3,p.size,.3);});
+      const trunks=instances(cylinder,mat('#6b6650'),locations.length,(o,i)=>{const p=locations[i];o.position.set(p.x,p.y+p.size*.45,-p.d);o.scale.set(.3,p.size,.3);});
       // Clustered crowns with irregular silhouettes; shared instanced geometry, never flat billboards.
       for(let type=0;type<3;type++){const list=locations.filter((_,i)=>i%3===type);const pine=type===1||w.stage===1||w.stage===4;
         const crown=new T.SphereGeometry(1,software?6:10,software?4:8);const cp=crown.attributes.position;
@@ -158,6 +209,12 @@ scene.fog.color.set(c.fog);sun.color.set(c.sun);hemi.groundColor.set(c.grass);
         const crowns=instances(crown,m,list.length*(pine?4:5),(o,i)=>{const p=list[Math.floor(i/(pine?4:5))],j=i%(pine?4:5),a=j*2.4+p.rot;
           const k=pine?1-j*.18:.62;o.position.set(p.x+(pine?0:Math.cos(a)*p.size*.35),p.y+p.size*(pine?.7+j*.35:1.05+Math.sin(a)*.2),-p.d+(pine?0:Math.sin(a)*p.size*.35));o.scale.set(p.size*k*.65,p.size*(pine?.52:.7),p.size*k*.65);o.rotation.set(.08*Math.sin(a),p.rot,.06*Math.cos(a));});
         const originals=[];for(let k=0;k<crowns.count;k++){const matrix=new T.Matrix4();crowns.getMatrixAt(k,matrix);originals.push(matrix);}lodCrowns.push({mesh:crowns,originals,stride:pine?4:5});
+      }
+      if(treeImages){
+        const owner=worldGroup,originals=[trunks,...lodCrowns.map(b=>b.mesh)];
+        treeImages.then(trees=>{
+          if(trees&&!dead&&owner===worldGroup)plantForest(owner,locations,w.stage,trees,originals);
+        });
       }
       // Rock outcrops, reeds and native grasses stay outside the reward corridor.
       const rock=new T.IcosahedronGeometry(1,software?1:3);geometries.add(rock);if(stone)art.sculpt(rock,'rock',.36);

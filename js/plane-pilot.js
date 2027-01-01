@@ -132,8 +132,14 @@
   function clearInput(){keys={};pointers.clear();const pad=root?.querySelector('[data-flight-joystick]');pad?.style.setProperty?.('--stick-x','0px');pad?.style.setProperty?.('--stick-y','0px');root?.querySelectorAll('.held').forEach(b=>b.classList.remove('held'));}
   function key(e){if(!root?.isConnected||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'},k=map[e.key]||map[e.key.toLowerCase()];if(k&&state==='playing'){e.preventDefault();keys[k]=e.type==='keydown';}if(e.type==='keydown'&&!e.repeat&&(e.key==='Escape'||e.key.toLowerCase()==='p')){e.preventDefault();if(state==='paused')resume();else pause();}}
   function pause(){if(state!=='playing')return;state='paused';root.classList.remove('pilot-playing');clearInput();if(audio){audio.mg.gain.value=0;audio.ambient.gain.value=0;}audio?.ctx.suspend().catch(()=>{});overlay('En liten paus','Flygäventyret väntar på dig.','Fortsätt flyga','resume');}
-  function resume(){if(!view)return;state='playing';root.classList.add('pilot-playing');clearInput();hide();last=0;acc=0;audio?.ctx.resume().catch(()=>{});canvas.focus({preventScroll:true});}
-  function begin(stage=0){if(!view){q('pilotRendererNote').textContent='Vänta på 3D-motorn eller ladda om sidan.';return;}sound();audio?.ctx.resume().catch(()=>{});s=newFlight(stage);credited=0;finished=false;state='playing';root.classList.add('pilot-playing');clearInput();hide();last=0;acc=0;canvas.focus({preventScroll:true});}
+  function showFlight(){
+    root.classList.add('pilot-playing');clearInput();hide();last=0;acc=0;
+    canvas.focus({preventScroll:true});
+    root.scrollIntoView?.({block:'start',behavior:'instant'});
+    size();
+  }
+  function resume(){if(!view)return;state='playing';audio?.ctx.resume().catch(()=>{});showFlight();}
+  function begin(stage=0){if(!view){q('pilotRendererNote').textContent='Vänta på 3D-motorn eller ladda om sidan.';return;}sound();audio?.ctx.resume().catch(()=>{});s=newFlight(stage);credited=0;finished=false;state='playing';showFlight();}
   function click(e){const id=e.target.closest('[data-plane-select]')?.dataset.planeSelect;if(id){sound();if(state==='playing'||state==='paused')return;const p=planes.find(p=>p.id===id);preview=0;if(!data.unlocked.includes(id)){if(data.coins<p.price){q('pilotShopNote').textContent=`Du behöver ${p.price-data.coins} mynt till. Förhandsvisning i 3D.`;state='hangar';hide();s.previewPlane=id;return;}data.coins-=p.price;data.unlocked.push(id);tone(880,.35);}data.plane=id;s.previewPlane=id;save();shop();return;}
     const a=e.target.closest('[data-pilot-action]')?.dataset.pilotAction;
     if(a==='camera')view?.toggleCamera?.();if(a==='start'){baseDistance=0;begin(s?.stage||0);}if(a==='resume')resume();if(a==='pause'){if(state==='paused')resume();else pause();}
