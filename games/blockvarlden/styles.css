@@ -72,3 +72,23 @@ body.screen-stick #actions button{min-height:44px}
 #room-info{max-width:calc(100vw - 24px);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 9px}
 @media(min-height:491px){.companions{top:110px}}
 .room-form{border:0;padding:0;margin:0;min-width:0}.room-form small{display:block;line-height:1.4;color:#526652}
+
+/* The global return button used to sit over Pause. Keep one return route
+   on the title screen, and reserve an independent area in the play HUD. */
+body:has(#home:not([hidden])) #fp-game-menu-back {display:none!important}
+#fp-game-menu-back {
+ left:auto!important; right:max(9px,env(safe-area-inset-right))!important;
+ top:max(9px,env(safe-area-inset-top))!important;
+}
+.hudtop {max-width:calc(100% - max(9px,env(safe-area-inset-left)) - max(9px,env(safe-area-inset-right)) - 180px)}
+.hudtop button {flex:none}
+.hudtop #region {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stats {top:calc(max(9px,env(safe-area-inset-top)) + 50px)}
+@media(max-width:680px){
+ #fp-game-menu-back {width:44px!important;height:44px!important;padding:0!important;font-size:0!important}
+ #fp-game-menu-back::after {content:"⌂";font:700 26px/1 system-ui}
+ .hudtop {max-width:calc(100% - max(9px,env(safe-area-inset-left)) - max(9px,env(safe-area-inset-right)) - 52px);gap:4px}
+ .hudtop button {min-width:36px;min-height:36px;padding:6px 8px}
+}
+@media(max-width:380px){.hudtop #region{display:none}.hudtop button{padding-inline:6px}}
+@media(max-height:490px){#room-info{top:calc(max(9px,env(safe-area-inset-top)) + 48px)!important}}
