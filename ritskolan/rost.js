@@ -109,7 +109,13 @@
     buffers.set(file,decoded);
     return decoded;
   }
-  async function play(clip){
+  function position(){
+    if(controller)return 0;
+    if(!active)return null;
+    const elapsed=active.from+Math.max(0,ctx.currentTime-active.started);
+    return elapsed<active.duration ? elapsed : null;
+  }
+  async function play(clip,from=0){
     stop();
     const ticket=sequence,audio=context(),request=new AbortController();
     controller=request;
@@ -126,13 +132,18 @@
       source.connect(gain);gain.connect(audio.destination);
       source.onended=()=>{source.disconnect();gain.disconnect();if(active?.source===source)active=null};
       const duration=clip.offset?clip.duration:buffer.duration;
-      source.start(0,clip.offset,duration);
-      active={source,gain};
+      const started=audio.currentTime;
+      if(from>0){
+        gain.gain.setValueAtTime(0,started);
+        gain.gain.linearRampToValueAtTime(1,started+.008);
+      }
+      source.start(started,clip.offset+from,duration-from);
+      active={source,gain,from,started,duration};
       return duration;
     }finally{
       clearTimeout(timer);
       if(controller===request)controller=null;
     }
   }
-  window.RitRost={play,stop,unlock,choose,entries};
+  window.RitRost={play,stop,position,unlock,choose,entries};
 })();

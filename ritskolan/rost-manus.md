@@ -2,38 +2,18 @@
 
 Spela in texten i kolumnen Replik en gång. Använd samma ljud på alla angivna steg. Siffran efter motivet är steget i lektionen. Ett val inom parentes gäller den varianten.
 
-Den sparade svenska AI-rösten i Sound gav 835 nya användbara repliker. De är klippta och nivåjusterade. I några repliker kommer enstaka ord från en annan tagning med samma röst. De 56 ursprungliga inspelningarna ligger kvar.
+Den sparade svenska AI-rösten i Sound gav 899 nya användbara repliker. De är klippta och nivåjusterade. En del repliker kombinerar ord från flera tagningar med samma röst. De 56 ursprungliga inspelningarna ligger kvar.
 
-80 repliker behöver tydligare uttal. Sound blockerade en omgång med 28 repliker och en annan omgång med 35 misslyckades tekniskt. Uppgifterna avser omgångarna som helhet.
+16 repliker behöver tydligare uttal. Sound blockerade en omgång med 28 repliker och en annan omgång med 35 misslyckades tekniskt. Uppgifterna avser omgångarna som helhet.
 
 För en ny fil lägger du MP3-filen i `ritskolan/rost/` och en rad i `rost-sv.js` med filnamn, sekunder, exakt text och starttid 0. Ta bort motsvarande post ur `rost-kvar.json` och kör `node ritskolan/test-rost.cjs`. Uppdatera versionsparametern i index.html vid publicering.
 
 | Fil | Replik | Motiv och steg |
 |---|---|---|
-| sv-kvar-001.mp3 | Rita en bred stjärtfena till höger. Böj kanten inåt. Gör en mindre fena på ryggen. | Korallfisk 2 |
-| sv-kvar-002.mp3 | Välj gulbrunt till kroppen och mörkbrunt till vingarna. | Nattuggla 7 (Brun) |
-| sv-kvar-003.mp3 | Gör två mjuka antenner med varsin boll längst upp. | Mitt monster 6 (Antenner) |
-| sv-kvar-004.mp3 | Måla monstret turkost och gör mörkare kinder och fötter. | Mitt monster 7 (Turkos) |
-| sv-kvar-005.mp3 | Måla monstret rosa med röda kinder och fötter. | Mitt monster 7 (Rosa) |
 | sv-kvar-006.mp3 | Tänk dig en lampa uppe till vänster. Markera en liten ljus fläck på klotet. Rita en svag pil som visar ljusets riktning. | Ljus och skugga 2 |
 | sv-kvar-007.mp3 | Ljuset faller snett ner till höger. Rita en låg, lång skugga åt det hållet, precis under klotet. | Ljus och skugga 3 |
-| sv-kvar-008.mp3 | Lägg kortare streck på tvären där skuggan är mörkast. Det kallas korsskraffering. Sudda ut pilen och den lilla stödovalen. | Ljus och skugga 5 |
-| sv-kvar-009.mp3 | Måla stugan röd. Gör högra väggen mörkare än gaveln. | Stuga i 3D 6 (Röd) |
-| sv-kvar-010.mp3 | Måla huden varmt brun. Gör halsen mörkare och kinderna rosiga. | Porträtt 7 (Brun) |
-| sv-kvar-011.mp3 | Rita en lång näbb med en linje i mitten. Gör ett runt, mörkt öga med vitt blänk och en båge ovanför. | Kungsfiskare 3 |
-| sv-kvar-012.mp3 | Rita en böjd stjälk ur gropen. Låt toppen luta lite åt höger. | Halloweenpumpa 4 |
-| sv-kvar-013.mp3 | Rita en lika bred vinge till höger. Gör tre vågor längs kanten. | Fladdermus 7 |
-| sv-kvar-014.mp3 | Lämna plats för kroppen till höger. Rita ett huvud med bred panna och rundade kinder. | Lejon 1 |
 | sv-kvar-015.mp3 | Rita från kind till kind. Låt linjen sjunka ner mot nosen i mitten. | Räv 14 |
-| sv-kvar-016.mp3 | Placera en liten rundad triangel där kinderna möts. | Räv 16 |
-| sv-kvar-017.mp3 | Rita en liten mun under högra kinden och en rosa tunga längst ner. | Elefant 10 |
-| sv-kvar-018.mp3 | Börja mitt i ansiktet. Sväng ner och åt höger, gör en liten knorr och följ insidan upp igen. | Elefant 11 |
 | sv-kvar-019.mp3 | Korta böjar gör snabeln mjuk. Vrid strecken när snabeln svänger. | Elefant 12 |
-| sv-kvar-020.mp3 | Börja under vänster kind. Gör ett böjt U under hakan och sluta på höger sida. | Sköldpadda 2 |
-| sv-kvar-021.mp3 | Gör en lång, böjd mun och rita en liten tunga längs nederkanten. | Sköldpadda 13 |
-| sv-kvar-022.mp3 | Låt en liten grön kulle vila precis ovanför munnen. Lägg till två näsborrar. | Sköldpadda 14 |
-| sv-kvar-023.mp3 | Markera den runda nosen med en båge. Rita två små näsborrar. | Dinosaurie 16 |
-| sv-kvar-024.mp3 | Rita en liggande oval längst ner på huvudet. Ge den två näsborrar. | Giraff 15 |
 | sv-kvar-025.mp3 | Gör tre spetsiga ränder. Den i mitten ska vara längst. | Tiger 8 |
 | sv-kvar-026.mp3 | Rita ett böjt horn på varje sida. Spetsarna viker av utåt. | Drake 2 |
 | sv-kvar-027.mp3 | Dra två korta sneda streck över varje horn. | Drake 3 |
@@ -64,53 +44,16 @@ För en ny fil lägger du MP3-filen i `ritskolan/rost/` och en rad i `rost-sv.js
 | sv-kvar-052.mp3 | Gör en liten romb under ögonen och dela den i två trianglar. | Påfågel 3 |
 | sv-kvar-053.mp3 | Rita tre tunna strån som spretar upp från hjässan. | Påfågel 4 |
 | sv-kvar-054.mp3 | Fortsätt ner längs solfjädern. Rita två ovaler till vänster och två till höger. | Påfågel 13 |
-| sv-kvar-055.mp3 | Dra en lång båge från sidan ner åt vänster. Låt spetsen böja sig bakåt. | Delfin 6 |
-| sv-kvar-056.mp3 | Sätt två små näsborrar strax ovanför den ljusa underkäken. | Orm 4 |
-| sv-kvar-057.mp3 | Rita en liten cirkel strax ovanför mitten. | Blomma 1 |
 | sv-kvar-058.mp3 | Ge skorstenen ett litet lock och dela upp den i tegelstenar. | Hus 9 |
-| sv-kvar-059.mp3 | Låt linjerna mötas i en spets. Gör en svag båge längst ner på nosen. | Raket 2 |
-| sv-kvar-060.mp3 | Sätt fyra små prickar som ett kors mitt på varje fälg. | Bil 12 |
-| sv-kvar-061.mp3 | Gör en hög, mjuk spets med böjda sidor. Knyt ihop dem med en liten båge nertill. | Paraply 1 |
 | sv-kvar-062.mp3 | Rita ett stort J. Vänd vid spetsen och följ den första böjen tillbaka. | Paraply 6 |
 | sv-kvar-063.mp3 | Sätt en smal ring runt skarven mellan skaftet och handtaget. | Paraply 7 |
-| sv-kvar-064.mp3 | Rita en ny grupp av små bågar som ett moln vid den vänstra grenen. | Träd 8 |
 | sv-kvar-065.mp3 | Följ relingen med en båge strax nedanför. | Båt 3 |
-| sv-kvar-066.mp3 | Rita två runda fönster bredvid varandra. | Båt 5 |
 | sv-kvar-067.mp3 | Följ de båda ytterkanterna med var sitt kortare streck. | Båt 10 |
-| sv-kvar-068.mp3 | Låt snöret svänga åt vänster. Rita en ögla och fortsätt till höger. | Pappersdrake 6 |
-| sv-kvar-069.mp3 | Rita korta fladdrande band vid båda sidohörnen. | Pappersdrake 10 |
-| sv-kvar-070.mp3 | Rita ett långt, mjukt öra åt varje håll. Böj ner spetsarna. | Lamm 3 |
-| sv-kvar-071.mp3 | Dra två korta ben rakt ner från magen. Gör dem lite smalare längst ner. | Lamm 11, Gris 10, Alpacka 11 |
-| sv-kvar-072.mp3 | Runda huvudet och ge hjässan tre små toppar. Låt kinderna bukta ut. | Kyckling 1 |
-| sv-kvar-073.mp3 | Dra en skål under näbben. Lägg en mindre båge inuti. | Kyckling 4 |
-| sv-kvar-074.mp3 | Rita en bred oval med utstickande kinder. Lämna plats ovanför för ögonen. | Groda 1 |
-| sv-kvar-075.mp3 | Gör en kulle i munnen och lägg till ett litet veck. | Groda 5 |
-| sv-kvar-076.mp3 | Dra ett tunt böjt streck i varje blad, från huvudet mot spetsen. | Axolotl 4 |
-| sv-kvar-077.mp3 | Rita fem små fläckar som bildar en båge ovanför ögonen. | Axolotl 8 |
-| sv-kvar-078.mp3 | Rita ett runt öga högt upp till höger med två vita blänk. Gör en liten båge ovanför. | Kapybara 4 |
-| sv-kvar-079.mp3 | Rita en liggande oval mellan kinderna, med två små näsborrar. | Quokka 5 |
 | sv-kvar-080.mp3 | Dra en avsmalnande svans från rumpan längs marken åt höger. | Quokka 13 |
 | sv-kvar-081.mp3 | Rita två mycket stora blad. Dra vänster öra nästan rakt upp och höger öra snett utåt. | Fennekräv 2 |
-| sv-kvar-082.mp3 | Lägg in två avlånga näsborrar och spara en ljus fläck upptill. | Wombat 6 |
-| sv-kvar-083.mp3 | Gör små spetsar på kinderna och runda hakan. Lämna öppet upptill för luggen. | Alpacka 1 |
-| sv-kvar-084.mp3 | Dra ett smalt band från pannan ner till mitten av ansiktet. Låt det smalna av nertill. | Sockerglidare 4 |
 | sv-kvar-085.mp3 | Rita tre korta, tjocka streck. Luta dem åt olika håll. | Donut 9 |
-| sv-kvar-086.mp3 | Böj stjälken uppåt och åt höger från körsbäret. | Glass 11, Cupcake 13 |
-| sv-kvar-087.mp3 | Rita tre långa veck. Luta dem lite åt höger. | Cupcake 2 |
-| sv-kvar-088.mp3 | Dra två böjda linjer nära varandra till vänster på laxen. | Sushi 3 |
-| sv-kvar-089.mp3 | Rita två runda sidor och en mjuk spets längst ner. Lämna plats för bladen upptill. | Jordgubbe 1 |
 | sv-kvar-090.mp3 | Gör två frön och avsluta med ett enda nära spetsen. | Jordgubbe 11 |
-| sv-kvar-091.mp3 | Gör en stor cirkel i den nedre delen. Lämna plats för ansiktet ovanför. | Avokado 3 |
-| sv-kvar-092.mp3 | Följ underkanten med en mjuk båge från nosen. | Haj 5 |
-| sv-kvar-093.mp3 | Rita en glad böjd mun. | Bläckfisk 8 |
-| sv-kvar-094.mp3 | Sätt en liten oval på kinden. | Sjöhäst 8 |
-| sv-kvar-095.mp3 | Följ framsidan med en böjd linje. | Sjöhäst 9 |
-| sv-kvar-096.mp3 | Rita två spetsiga kronblad från cirkeln. Rita ett rakt upp och ett snett upp åt höger. | Solros 2 |
-| sv-kvar-097.mp3 | Rita två spetsiga kronblad från cirkeln. Rita ett åt höger och ett snett ner åt höger. | Solros 3 |
-| sv-kvar-098.mp3 | Följ armarna med var sin böjd linje. | Kaktus i kruka 5 |
-| sv-kvar-099.mp3 | Dra två korta böjda linjer nedåt. | Flugsvamp 9 |
 | sv-kvar-100.mp3 | Följ den femte bågen med en ny, lite mindre båge. | Regnbåge 6 |
-| sv-kvar-101.mp3 | Följ den slingrande lavan med en tunn linje. | Vulkan 4 |
 | sv-kvar-102.mp3 | Rita en liten cirkel där kronbladen möts. | Tekanna 10 |
 | sv-kvar-103.mp3 | Rita en mjuk rektangel med rundad topp. | Ryggsäck 1 |
 | sv-kvar-104.mp3 | Rita en liten ögla över väskan. | Ryggsäck 2 |
@@ -146,10 +89,3 @@ För en ny fil lägger du MP3-filen i `ritskolan/rost/` och en rad i `rost-sv.js
 | sv-kvar-134.mp3 | Rita en lång rundad form för ångpannan. | Ånglok 2 |
 | sv-kvar-135.mp3 | Dra två raka linjer upp från plattan till höger om ångpannan. Lämna öppet för taket. | Ånglok 3 |
 | sv-kvar-136.mp3 | Rita en låg rundad kant ovanför hytten. | Ånglok 4 |
-| sv-kvar-137.mp3 | Rita en bred vinge snett ner åt höger. Lämna en öppning för motorn. | Flygplan 4 |
-| sv-kvar-138.mp3 | Dra två långa mjuka linjer längst ner. | Helikopter 11 |
-| sv-kvar-139.mp3 | Rita fyra små lodräta streck på motorkåpan. | Grävmaskin 15 |
-| sv-kvar-140.mp3 | Rita en tjock arm som vinkas uppåt. | Astronaut 7 |
-| sv-kvar-141.mp3 | Rita ett litet streck under vänster axelplåt. Lämna plats för skölden. Böj höger arm vid armbågen. | Riddare 7 |
-| sv-kvar-142.mp3 | Följ bröstplåten med två korta böjda streck. | Riddare 14 |
-| sv-kvar-143.mp3 | Börja under kinderna. Rita två tjocka armar som når nästan ända ner. | Panda 6 |

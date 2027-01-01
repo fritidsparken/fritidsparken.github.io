@@ -143,11 +143,12 @@
   $('level').onchange=renderList;
   $('showall').onclick=()=>{$('query').value='';$('level').value='0';category='Alla';history.pushState(null,'',urls.drawingPath(category));updateHomeTitle();renderList()};
   $('start').onclick=()=>{const r=resumable();enter(r&&(category==='Alla'||r.category===category)?r:(groups.find(g=>category==='Alla'||g[0].category===category)||groups[0])[0])};
-  $('gallery').onclick=()=>{pause();silence();RitStudio.gallery()};
-  $('camera').onclick=()=>{pause();silence();RitStudio.photo({title:current.title,notice})};
-  let voiceDuration=0, waitingForVoice=false;
+  $('gallery').onclick=()=>{pauseStep();RitStudio.gallery()};
+  $('camera').onclick=()=>{pauseStep();RitStudio.photo({title:current.title,notice})};
+  let voiceDuration=0, waitingForVoice=false, pausedVoice=null;
   function silence(){
     voiceToken++;
+    pausedVoice=null;
     voiceStatus();
     waitingForVoice=false;
     voiceDuration=0;
@@ -168,12 +169,12 @@
   }
   // Match the exact, rendered instruction including all previous choices.
   // Never send the text to a system voice when a recording is unavailable.
-  function speak(sync=false){
+  function speak(sync=false,from=0){
     silence();
     if(!current)return;
     const token=voiceToken,clip=window.RitRost?.choose($('tip').textContent);
     voiceState(voiceOn,!!clip);
-    voiceStatus(!clip?'Det här steget finns bara som text.':'');
+    voiceStatus(!clip?'Det här steget finns bara som text. Tryck på Visa igen för att följa pennan.':'');
     if(!voiceOn||!clip)return;
     waitingForVoice=sync;
     const unlockPen=()=>{
@@ -186,7 +187,7 @@
       if(token!==voiceToken)return;
       voiceStatus('Hämtar ljud …');unlockPen();
     },550);
-    RitRost.play(clip).then(duration=>{
+    RitRost.play(clip,from).then(duration=>{
       if(token!==voiceToken||!duration)return;
       voiceDuration=duration*1000;
       voiceStatus();
@@ -227,12 +228,26 @@
     pause();if(progress>=1)progress=0;
     playing=true;toggleLabel();animation=requestAnimationFrame(tick);
   }
-  $('toggle').onclick=()=>{if(playing){pause();silence()}else {const restart=progress>=1;play();if(restart)speak(true)}};
+  function pauseStep(){
+    const at=window.RitRost?.position?.() ?? pausedVoice;
+    pause();
+    if(at!==null){
+      silence();
+      pausedVoice=at;
+    }
+  }
+  $('toggle').onclick=()=>{
+    if(playing){pauseStep();return}
+    const restart=progress>=1;
+    play();
+    if(restart)speak(true);
+    else if(pausedVoice!==null)speak(true,pausedVoice);
+  };
   $('replay').onclick=()=>{progress=0;play();speak(true)};
   $('speed').value=String(pace);
   $('speed').onchange=()=>{pace=Number($('speed').value);save()};
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();silence()}});
-  addEventListener('pagehide',()=>{pause();silence()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseStep()});
+  addEventListener('pagehide',pauseStep);
   function setStep(n,animate=true){
     if(!paint||n<0||n>=current.steps.length)return;
     pause();step=n;

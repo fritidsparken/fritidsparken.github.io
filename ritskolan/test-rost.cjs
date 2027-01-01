@@ -44,3 +44,48 @@ for(const {file,offset,duration} of RitRost.entries.values()){
   ends.set(name,offset+duration);
 }
 console.log({lessons:lessons.length,steps:lessons.reduce((n,l)=>n+l.steps.length,0),variants:seen.size,total,silent,recordings:used.size});
+
+// Verifiera uppspelning, paus och sena svar med en styrbar ljudklocka.
+async function playbackTest(){
+  const starts=[],stops=[];
+  const clock={currentTime:0,state:'running',resume:async()=>{},
+    createBufferSource:()=>({
+      connect(){},disconnect(){},start(...args){starts.push(args)},stop(t){stops.push(t)}
+    }),
+    createGain:()=>({connect(){},disconnect(){},gain:{cancelScheduledValues(){},setTargetAtTime(){},
+      setValueAtTime(){},linearRampToValueAtTime(){}}}),
+    decodeAudioData:async data=>({duration:data,length:data*24000,numberOfChannels:1})
+  };
+  let release;
+  Object.assign(env,{AbortController,setTimeout,clearTimeout,AudioContext:function(){return clock},
+    fetch:async file=>{
+      if(file==='missing')return {ok:false};
+      if(file==='slow')await new Promise(r=>{release=r});
+      return {ok:true,arrayBuffer:async()=>file==='short'?1:50};
+    }});
+  const clip={file:'demo',offset:17,duration:4};
+  assert.equal(await RitRost.play(clip),4);
+  clock.currentTime=1.5;
+  const from=RitRost.position();
+  assert.equal(from,1.5);
+  RitRost.stop();
+  assert.equal(RitRost.position(),null);
+  clock.currentTime=6;
+  await RitRost.play(clip,from);
+  assert.deepEqual(starts.at(-1),[6,18.5,2.5]);
+  clock.currentTime=7;
+  assert.equal(RitRost.position(),2.5);
+  const old=RitRost.play({...clip,file:'slow'});
+  assert.equal(RitRost.position(),0);
+  await RitRost.play(clip);
+  release();
+  await old;
+  assert.equal(starts.length,3);
+  assert.deepEqual(starts.at(-1),[7,17,4]);
+  await assert.rejects(RitRost.play({...clip,file:'missing'}),/unavailable/);
+  await assert.rejects(RitRost.play({...clip,file:'short'}),/Incomplete/);
+  assert.equal(starts.length,3);
+  assert.equal(stops.length,3);
+  console.log('OK: paus, fortsättning, stegbyte, saknad och ofullständig fil');
+}
+playbackTest().catch(error=>{console.error(error);process.exitCode=1});
