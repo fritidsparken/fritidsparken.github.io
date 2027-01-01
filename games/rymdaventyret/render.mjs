@@ -717,7 +717,7 @@ export class SpaceRenderer {
     this.spaceRoot.position.copy(this.origin).multiplyScalar(-1);
     for (const [id, p] of this.planets) {
       p.position.copy(vec(worldPosition(p.body, time)));
-      if (id==="earth") this.earthSun.copy(p.position).normalize().negate();
+      if (id==="earth") this.earthSun.value.copy(p.position).normalize().negate();
       p.group.position.copy(p.position);
       p.globe.rotation.y += dt * 0.015;
       if (p.clouds) p.clouds.rotation.y += dt * 0.019;
