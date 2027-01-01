@@ -53,7 +53,7 @@ Deno.serve(async (req:Request)=>{
   if(req.headers.get("apikey")!==publicKey || (req.headers.has("origin") && req.headers.get("origin")!==origin))
     return json({error:"forbidden"},403);
   try{
-    if(req.method==="GET")return json({rows:await rpc("fp_swing_list",{})});
+    if(req.method==="GET")return json(await rpc("fp_swing_boards",{}));
     if(req.method!=="POST")return json({error:"method"},405);
     if(!req.headers.get("content-type")?.startsWith("application/json") ||
       Number(req.headers.get("content-length"))>401000)return json({error:"body"},400);

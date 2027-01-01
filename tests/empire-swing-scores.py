@@ -1,80 +1,163 @@
-"""Run with Playwright for Python. No live leaderboard reads or writes."""
-import os, mimetypes
+"""Playwright for Python. All assets and leaderboard requests stay local."""
+import mimetypes
+import os
 from pathlib import Path
 from urllib.parse import urlparse
-from playwright.sync_api import sync_playwright
-ROOT=Path(__file__).resolve().parents[1]
-url='https://fritidsparken.se/games/empire-swing/'
-rows=[]
-attempts=[]
-fail=False
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+url = 'https://fritidsparken.se/games/empire-swing/'
+boards = {
+    'stockholm': [],
+    'paris': [{'city': 'paris', 'name': 'Falk', 'dm': 11080}],
+    'ny': [{'city': 'ny', 'name': 'Uggla', 'dm': 11070}],
+}
+attempts = []
+fail = False
+
 
 def local(route):
-    req=route.request
-    parsed=urlparse(req.url)
-    if parsed.path=='/functions/v1/swing-scores':
-        if fail:
-            return route.abort()
-        h={'Access-Control-Allow-Origin':'https://fritidsparken.se'}
-        if req.method=='POST':
-            data=req.post_data_json
-            assert set(data)=={'name','dm','city','proof','attempt'}
-            assert data['name']=='TestSvala' and data['city']=='stockholm' and len(data['proof'])>0
+    req = route.request
+    parsed = urlparse(req.url)
+    if parsed.path == '/functions/v1/swing-scores':
+        headers = {'Access-Control-Allow-Origin': 'https://fritidsparken.se'}
+        response = {'boards': boards, 'rows': []}
+        if req.method == 'POST':
+            data = req.post_data_json
+            assert set(data) == {'name', 'dm', 'city', 'proof', 'attempt'}
+            assert data['name'] == 'TestSvala' and data['city'] == 'stockholm' and data['proof']
             attempts.append(data['attempt'])
-            rows.append({'name':data['name'],'dm':data['dm'],'city':data['city']})
-            return route.fulfill(json={'result':'saved','rows':rows},headers=h)
-        return route.fulfill(json={'rows':rows},headers=h)
-    f=(ROOT/parsed.path.lstrip('/')).resolve()
-    if f.is_dir(): f=f/'index.html'
-    if parsed.hostname!='fritidsparken.se' or ROOT not in f.parents or not f.is_file():return route.abort()
-    return route.fulfill(path=f,content_type=mimetypes.guess_type(str(f))[0] or 'application/octet-stream')
+            if fail:
+                return route.abort()
+            boards['stockholm'].append({k: data[k] for k in ('city', 'name', 'dm')})
+            response['result'] = 'saved'
+        return route.fulfill(json=response, headers=headers)
+    f = (ROOT / parsed.path.lstrip('/')).resolve()
+    if f.is_dir():
+        f = f / 'index.html'
+    if parsed.hostname != 'fritidsparken.se' or ROOT not in f.parents or not f.is_file():
+        return route.abort()
+    return route.fulfill(path=f, content_type=mimetypes.guess_type(str(f))[0] or 'application/octet-stream')
+
+
+def selected(page, city):
+    expect(page.locator('#scoresTabs [aria-pressed=true]')).to_have_attribute('data-city', city)
+    assert page.locator('#scores').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+
+
+def browse(page, city, name):
+    page.click(f'#scoresTabs [data-city={city}]')
+    selected(page, city)
+    expect(page.locator('#scoresList li')).to_have_count(1)
+    expect(page.locator('#scoresList')).to_contain_text(name)
+    expect(page.locator('#scoresResult')).to_be_hidden()
+
+
+def jump(page, city, rank):
+    page.click('#begin')
+    page.wait_for_selector('body[data-mode=swing]')
+    page.keyboard.down('ArrowUp')
+    page.wait_for_function('Number(document.querySelector("#speed").textContent)>5')
+    page.keyboard.up('ArrowUp')
+    page.click('#hop')
+    page.wait_for_selector('body[data-mode=land]')
+    expect(page.locator('#scoresPlace')).to_contain_text(f'Plats {rank}')
+    expect(page.locator('#scoresName')).to_be_visible()
+    selected(page, city)
+    distance = page.locator('#distance').inner_text() + ' m'
+    expect(page.locator('#scoresJump')).to_have_text(distance)
+    return distance
+
 
 with sync_playwright() as pw:
-    br=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--disable-webgl','--disable-gpu'])
-    errors=[]
-    def visit(w,h):
-        p=br.new_page(viewport={'width':w,'height':h},has_touch=True,is_mobile=w<1000)
-        p.route('**/*',local)
-        p.on('pageerror',lambda e: errors.append(str(e)))
-        p.set_default_timeout(16000)
-        p.goto(url)
-        return p
-    p=visit(390,844)
+    br = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=['--disable-webgl', '--disable-gpu'])
+    errors = []
+
+    def visit(w, h):
+        page = br.new_page(viewport={'width': w, 'height': h}, has_touch=True, is_mobile=w < 1000)
+        page.route('**/*', local)
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.set_default_timeout(16000)
+        page.goto(url)
+        return page
+
+    p = visit(390, 844)
     p.click('#scoresMenu')
-    p.get_by_text('Ingen har sparat',exact=False).wait_for()
-    assert p.locator('#scoresForm').is_hidden()
+    selected(p, 'stockholm')
+    expect(p.locator('#scoresList li')).to_have_count(0)
+    expect(p.locator('#scoresForm')).to_be_hidden()
+    browse(p, 'paris', 'Falk')
+    browse(p, 'ny', 'Uggla')
+    p.locator('#scoresTabs [data-city=ny]').press('ArrowLeft')
+    selected(p, 'paris')
+    rect = p.locator('#scoresList').bounding_box()
+    session = p.context.new_cdp_session(p)
+    for event, x in [('touchStart', 0.8), ('touchMove', 0.25), ('touchEnd', None)]:
+        points = [] if x is None else [{'x': rect['x'] + x*rect['width'], 'y': rect['y'] + 20}]
+        session.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints': points})
+    selected(p, 'ny')
     p.click('#scoresClose')
-    p.click('#begin')
-    p.wait_for_selector('body[data-mode=swing]')
-    p.keyboard.down('ArrowUp')
-    p.wait_for_function('Number(document.querySelector("#speed").textContent)>5')
-    p.keyboard.up('ArrowUp')
-    p.click('#hop')
-    p.wait_for_selector('body[data-mode=land]')
-    dist=p.locator('#distance').inner_text()+' m'
+    dist = jump(p, 'stockholm', 1)
+    p.click('#scoresSkip')
+    expect(p.locator('#scores')).to_be_hidden()
     p.click('#scoresSave')
-    assert dist==p.locator('#scoresJump').inner_text()
-    p.fill('#scoresName','a@b!123')
+    expect(p.locator('#scoresPlace')).to_contain_text('Plats 1')
+    p.fill('#scoresName', 'a@b!123')
     p.click('#scoresSubmit')
-    assert p.locator('#scoresName').get_attribute('aria-invalid')=='true' and not attempts
-    p.fill('#scoresName','TestSvala')
-    fail=True
+    expect(p.locator('#scoresName')).to_have_attribute('aria-invalid', 'true')
+    p.fill('#scoresName', 'TestSvala')
+    browse(p, 'paris', 'Falk')
+    p.click('#scoresTabs [data-city=stockholm]')
+    expect(p.locator('#scoresName')).to_have_value('TestSvala')
+    assert not attempts
+
+    # A retry must reuse the same jump ID. Replay cannot create a new score.
+    fail = True
     p.click('#scoresSubmit')
-    p.get_by_text('Kunde inte bekräfta',exact=False).wait_for()
-    assert p.locator('#scoresName').input_value()=='TestSvala'
-    fail=False
+    expect(p.locator('#scoresFeedback')).to_contain_text('Kunde inte')
+    expect(p.locator('#scoresName')).to_have_value('TestSvala')
+    fail = False
     p.click('#scoresSubmit')
-    p.wait_for_selector('#scoresList li.mine')
+    expect(p.locator('#scoresList li.mine')).to_contain_text('TestSvala')
+    assert len(attempts) == 2 and attempts[0] == attempts[1]
     p.click('#scoresClose')
     p.click('#rewind')
     p.wait_for_selector('body[data-mode=land]')
+    expect(p.locator('#scores')).to_be_hidden()
     p.click('#scoresSave')
-    assert p.locator('#scoresForm').is_hidden() and len(attempts)==1
-    other=visit(1280,800)
-    other.click('#scoresMenu')
-    other.wait_for_selector('#scoresList li')
-    content=other.locator('#scoresList').inner_text()
-    assert dist in content and 'TestSvala' in content and 'Stockholm' in content
-    assert not errors,errors
+    expect(p.locator('#scoresList li.mine')).to_be_visible()
+    expect(p.locator('#scoresForm')).to_be_hidden()
+    p.close()
+
+    # Each fresh browser context sees the same server scores. The game map
+    # determines the default tab, even after browsing another city's board.
+    for city, viewport in [('paris', (1280, 800)), ('ny', (844, 390))]:
+        other = visit(*viewport)
+        other.click(f'[data-map={city}]')
+        other.click('#scoresMenu')
+        selected(other, city)
+        browse(other, 'stockholm', 'TestSvala')
+        expect(other.locator('#scoresList')).to_contain_text(dist)
+        other.click('#scoresClose')
+        jump(other, city, 2)
+        other.click('#scoresSkip')
+        other.close()
+
+    # A later equal distance loses the tiebreaker. As other players improve
+    # the fifth-place cutoff, the draft must no longer be eligible to save.
+    boards['ny'] = [{'city': 'ny', 'name': 'Fisk' + str(i), 'dm': dm}
+                    for i, dm in enumerate([950, 900, 850, 800, 700])]
+    small = visit(320, 568)
+    small.evaluate("window.SwingScores.landed('ny', 750, '01')")
+    expect(small.locator('#scoresPlace')).to_contain_text('Plats 5')
+    selected(small, 'ny')
+    expect(small.locator('#scoresList li')).to_have_count(5)
+    expect(small.locator('#scoresName')).to_be_visible()
+    boards['ny'][-1]['dm'] = 750
+    small.click('#scoresRefresh')
+    expect(small.locator('#scoresPlace')).to_contain_text('Utanför topp 5')
+    expect(small.locator('#scoresForm')).to_be_hidden()
+    small.click('#scoresSkip')
+    assert len(attempts) == 2 and not errors, errors
     br.close()
-    print('PASS menu, gameplay, landing, validation, retry, replay, independent reader')
+    print('PASS all city boards, automatic ranks, skip, retry, replay, independent readers, fifth-place tie')

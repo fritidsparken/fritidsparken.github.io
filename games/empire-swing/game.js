@@ -68,6 +68,7 @@ function hop(){
   $('measure').textContent='HOPPLÄNGD';$('distance').textContent='0,0';
   audio?.clink(.48);
   mode('flight');
+  window.SwingScores?.prepare();
   recorder?.start($('game'),map,person);
 }
 function land(){

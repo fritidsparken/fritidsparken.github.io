@@ -34,12 +34,18 @@ body:not([data-mode=land]) #scoresSave {display:none}
    short screens. Undo the game's touch and text-selection locks here. */
 #scores {
   --side-pad:clamp(14px,4vw,25px);
+  --available-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 22px);
   width:min(550px,calc(100% - 24px));max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);
-  max-height:calc(100% - 28px);max-height:min(820px,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 22px));
+  max-height:calc(100% - 28px);max-height:min(820px,var(--available-height));
   margin:auto;padding:0 0 10px;overflow:auto;overscroll-behavior:contain;
   border:1px solid #465878;border-radius:22px;background:#101c32;color:#f6f9ff;
   box-shadow:0 22px 80px #040811ac;font:700 15px/1.35 Inter,Arial,sans-serif;
   scrollbar-color:#637899 transparent;scrollbar-width:thin;
+}
+/* The buttons stay under the player's finger as lists change length. */
+#scores {margin-top:calc(11px + env(safe-area-inset-top) + max(0px,(var(--available-height) - 465px)/2))}
+@media (max-width:659px) {
+  body[data-mode=land] #scores {margin-top:calc(11px + env(safe-area-inset-top) + max(0px,(var(--available-height) - 740px)/2))}
 }
 #scores::backdrop {background:#040916c4}
 #scores,#scores * {touch-action:auto}
@@ -52,18 +58,36 @@ body:not([data-mode=land]) #scoresSave {display:none}
 }
 #scores .scores-trophy {width:clamp(29px,8vw,42px);height:auto}
 #scores h2 {font:italic 700 clamp(24px,6.8vw,35px)/1 Barlow,Impact,sans-serif;text-transform:uppercase;white-space:nowrap}
-#scoresScope {color:#b4c6de;font-size:clamp(10px,2.7vw,13px);padding-top:5px}
+#scoresScope {color:#d0def0;font-size:clamp(12px,3vw,14px);padding-top:4px}
 #scores button {touch-action:manipulation;flex:none}
 #scores button:disabled {opacity:.56;cursor:default}
 #scores .scores-head button {width:42px;height:42px;box-shadow:none;background:#fff1;border:1px solid #ffffff36;border-radius:13px;padding:0}
 #scores .scores-head button svg {width:21px;height:21px;stroke-width:2.5}
 #scoresRefresh {margin-left:auto}
-#scoresForm {margin:15px var(--side-pad) 0;padding:14px 16px 16px;background:#1f304e;border:1px solid #3b506f;border-radius:16px}
-#scores .scores-jump {display:flex;align-items:center;justify-content:space-between;font-size:16px;gap:8px}
-#scoresCity {display:inline-block;font-size:13px;color:#c3d6ef}
-#scoresCity:not(:empty)::before {content:'· ';color:#9eafc6}
-#scoresJump {color:var(--yellow);font:italic 700 clamp(26px,7vw,34px)/1 Barlow,Impact,sans-serif;white-space:nowrap}
-#scoresHint {padding:8px 0 13px;color:#d0def0;font:500 14px/1.38 system-ui,sans-serif}
+#scoresTabs {
+  display:grid;grid-template-columns:1.15fr .85fr 1fr;gap:3px;margin:14px var(--side-pad) 0;
+  padding:4px;background:#0a1427;border:1px solid #354969;border-radius:15px;
+}
+#scoresTabs button {
+  width:100%;max-width:none;height:44px;padding:0 3px;border-radius:11px;
+  background:none;box-shadow:none;border:1px solid transparent;
+  color:#e1ebff;font-size:clamp(14px,3.8vw,16px);letter-spacing:-.02em;white-space:nowrap;
+}
+#scoresTabs button[aria-pressed=true] {
+  background:linear-gradient(#ffdf5b,#ffc229);color:#241b13;border-color:#ffe990;
+}
+#scores button:focus-visible {outline-offset:1px}
+#scoresResult {
+  margin:13px var(--side-pad) 0;padding:14px 16px 10px;
+  background:linear-gradient(125deg,#243a5a,#192a47);border:1px solid #485d80;border-radius:16px;
+}
+#scores .scores-jump {display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:8px;color:#c3d6ef}
+#scoresPlace,#scoresJump {display:block;font:italic 700 clamp(26px,7.6vw,34px)/1.08 Barlow,Impact,sans-serif}
+#scoresPlace {color:var(--yellow);margin-top:3px}
+#scoresJump {color:white;white-space:nowrap}
+#scoresNote,#scoresHint {padding-top:7px;color:#d0def0;font:500 14px/1.35 system-ui,sans-serif}
+#scoresHint {padding-bottom:10px}
+#scoresHint strong {display:block;color:white;font:700 15px/1.4 Inter,Arial,sans-serif}
 #scores .scores-controls {display:flex;gap:9px}
 #scoresName {
   flex:1;width:100%;min-width:0;height:46px;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;
@@ -73,14 +97,18 @@ body:not([data-mode=land]) #scoresSave {display:none}
 #scoresName::placeholder {color:#a7b9d1;opacity:1}
 #scoresName:focus {outline:2px solid var(--yellow);outline-offset:1px}
 #scoresSubmit {width:auto;min-width:82px;height:44px;font-size:16px;padding:0 clamp(12px,4.5vw,24px);border-radius:12px;box-shadow:0 2px #ad6512}
-#scores #scoresFeedback {margin:13px var(--side-pad) 0;font-size:14px;color:#ffe488}
+#scores #scoresFeedback {margin:10px 0 0;font-size:14px;color:#ffe488}
+#scoresSkip {
+  width:100%;max-width:none;height:42px;margin-top:9px;box-shadow:none;
+  background:#ffffff0b;border:1px solid #ffffff3d;border-radius:12px;color:#ecf2ff;font-size:15px;
+}
 #scores #scoresStatus {padding:18px var(--side-pad) 24px;text-align:center;color:#c9d8ed;font-size:14px}
 #scores .scores-columns {
   display:flex;justify-content:space-between;margin:18px var(--side-pad) 0;padding-bottom:9px;
   color:#aec2de;font-size:11px;letter-spacing:.11em;text-transform:uppercase;border-bottom:1px solid #37465f;
 }
 #scoresList {list-style:none;padding:0 var(--side-pad);font-variant-numeric:tabular-nums}
-#scoresList li {display:flex;align-items:center;gap:13px;padding:10px 0;min-height:60px}
+#scoresList li {display:flex;align-items:center;gap:13px;padding:8px 0;min-height:51px}
 #scoresList li+li {border-top:1px solid #293953}
 #scoresList .score-rank {width:32px;height:32px;flex:none;display:grid;place-items:center;color:#b1c5df;font-size:14px;border-radius:50%}
 #scoresList li:nth-child(-n+3) .score-rank {color:#142038;background:linear-gradient(150deg,#fff1a2,#ffbd21);box-shadow:inset 0 -2px #0002}
@@ -96,22 +124,40 @@ body:not([data-mode=land]) #scoresSave {display:none}
 @media (max-width:370px) {
   #scores .scores-trophy {display:none}
   #scores .scores-head {padding:14px 12px}
-  #scores .scores-jump {font-size:14px}
-  #scoresCity {display:block}
-  #scoresCity:not(:empty)::before {content:none}
-  #scoresForm {padding:12px}
+  #scoresResult {padding:11px}
   #scoresList li {gap:8px}
   #scoresName {padding:0 8px}
+  #scores .scores-columns {font-size:10px;letter-spacing:.06em}
+  #scoresTabs button {font-size:13px}
+}
+/* Keep the jump and the five places side by side when there is room. */
+@media (min-width:660px) {
+  body[data-mode=land] #scores {width:min(850px,calc(100% - 32px));--side-pad:clamp(14px,2.2vw,22px)}
+  #scoresResult:not([hidden]) + .scores-board {min-width:0}
+  .scores-body:has(#scoresResult:not([hidden])) {display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  #scoresResult {margin-right:0}
+  #scoresPlace,#scoresJump {font-size:clamp(26px,3.7vw,32px)}
 }
 @media (max-height:500px) {
   #scores {border-radius:17px}
-  #scores .scores-head {padding-block:8px}
+  #scores .scores-head {padding-block:6px}
   #scores .scores-trophy {width:30px}
   #scores h2 {font-size:24px}
-  #scoresScope {padding-top:1px;font-size:11px}
-  #scoresForm {margin-top:10px;padding-block:9px 11px}
-  #scoresHint {padding-block:5px 8px}
+  #scoresScope {padding-top:1px;font-size:12px}
+  #scoresTabs {margin-top:6px;padding:2px}
+  #scoresTabs button {height:37px;font-size:14px}
+  #scoresResult {margin-top:7px;padding:8px 11px}
+  #scoresNote,#scoresHint {padding-top:4px;font-size:13px}
+  #scoresHint {padding-bottom:7px}
+  #scoresHint strong {font-size:14px}
+  #scoresSkip {margin-top:6px;height:38px}
+  #scoresName {height:41px}
+  #scoresSubmit {height:39px}
+  #scores .scores-columns {margin-top:10px;padding-bottom:5px}
+  #scoresList li {min-height:41px;padding:5px 0}
+  #scoresList .score-rank {width:28px;height:28px}
 }
 @media (hover:hover) {
-  #scoresMenu:hover,#scoresSave:hover,#scores .scores-head button:hover {background:#293e60;border-color:var(--yellow)}
+  #scoresMenu:hover,#scoresSave:hover,#scores .scores-head button:hover,
+  #scoresTabs button[aria-pressed=false]:hover,#scoresSkip:hover {background:#293e60;border-color:var(--yellow)}
 }

@@ -13,7 +13,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131e34'/%3E%3Cpath d='M7 28V24H10V19H12V9H14V6H15L16 2L17 6H18V9H20V19H22V24H25V28' fill='%23ffcb36'/%3E%3C/svg%3E">
   <link rel="preload" as="font" href="barlow-condensed.woff" crossorigin>
   <link rel="stylesheet" href="style.css?v=saltsjon5">
-  <link rel="stylesheet" href="scores.css?v=jump5-1">
+  <link rel="stylesheet" href="scores.css?v=city5-2">
 </head>
 <body data-mode="menu">
   <section id="choose" aria-label="Välj bana och spelare">
@@ -153,8 +153,8 @@
     <div class="scores-head">
       <svg class="scores-trophy" viewBox="0 0 24 24" aria-hidden="true"><use href="#scoresCup"/></svg>
       <div>
-        <h2 id="scoresTitle">Längsta hoppen</h2>
-        <p id="scoresScope">Alla tre banor · Bäst per smeknamn</p>
+        <h2 id="scoresTitle">Topplistan</h2>
+        <p id="scoresScope">Topp 5 · Stockholm</p>
       </div>
       <button id="scoresRefresh" type="button" aria-label="Uppdatera topplistan" title="Uppdatera topplistan">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4V10H15M21 10A9 9 0 1 0 20 17"/></svg>
@@ -163,21 +163,37 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M6 18L18 6"/></svg>
       </button>
     </div>
-    <form id="scoresForm" hidden novalidate autocomplete="off">
-      <div class="scores-jump">
-        <div>Ditt hopp <span id="scoresCity"></span></div>
-        <strong id="scoresJump"></strong>
+    <div id="scoresTabs" role="group" aria-label="Visa topplista för bana">
+      <button type="button" data-city="stockholm" aria-pressed="true" aria-controls="scoresList">Stockholm</button>
+      <button type="button" data-city="paris" aria-pressed="false" aria-controls="scoresList">Paris</button>
+      <button type="button" data-city="ny" aria-pressed="false" aria-controls="scoresList">New York</button>
+    </div>
+    <div class="scores-body">
+      <div id="scoresResult" hidden>
+        <div class="scores-jump">
+          <div>
+            <div>Ditt hopp i <span id="scoresCity"></span></div>
+            <strong id="scoresPlace" role="status" aria-live="polite"></strong>
+          </div>
+          <strong id="scoresJump"></strong>
+        </div>
+        <p id="scoresNote"></p>
+        <form id="scoresForm" hidden novalidate autocomplete="off">
+          <p id="scoresHint"><strong>Vill du skriva in ett smeknamn?</strong> Alla ser det på listan. Använd ett påhittat namn.</p>
+          <div class="scores-controls">
+            <input id="scoresName" name="nickname" type="text" aria-label="Smeknamn" placeholder="Smeknamn" aria-describedby="scoresHint scoresFeedback" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="14" minlength="2" enterkeyhint="send" required>
+            <button id="scoresSubmit" type="submit" class="cue">Spara</button>
+          </div>
+        </form>
+        <p id="scoresFeedback" role="status" aria-live="polite"></p>
+        <button id="scoresSkip" type="button">Fortsätt</button>
       </div>
-      <p id="scoresHint">Välj ett smeknamn. Alla ser det, banan och ditt hopp. Skriv inte ditt riktiga namn.</p>
-      <div class="scores-controls">
-        <input id="scoresName" name="nickname" type="text" aria-label="Smeknamn" placeholder="Smeknamn" aria-describedby="scoresHint scoresFeedback" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="14" minlength="2" enterkeyhint="send" required>
-        <button id="scoresSubmit" type="submit" class="cue">Spara</button>
+      <div class="scores-board">
+        <div class="scores-columns" aria-hidden="true"><span>Plats och smeknamn</span><span>Hopplängd</span></div>
+        <p id="scoresStatus" role="status" aria-live="polite"></p>
+        <ol id="scoresList" aria-label="Längsta hoppen"></ol>
       </div>
-    </form>
-    <p id="scoresFeedback" role="status" aria-live="polite"></p>
-    <div class="scores-columns" aria-hidden="true"><span>Topp 5</span><span>Hopplängd</span></div>
-    <p id="scoresStatus" role="status" aria-live="polite"></p>
-    <ol id="scoresList" aria-label="Längsta hoppen"></ol>
+    </div>
   </dialog>
   <noscript>Aktivera JavaScript för att spela.</noscript>
   <script src="../../js/vendor/three.min.js?v=r160"></script>
@@ -199,7 +215,7 @@
   <script src="harbour.js?v=saltsjon5"></script>
   <script src="engine.js?v=saltsjon5"></script>
   <script src="lite.js?v=saltsjon5"></script>
-  <script src="scores.js?v=jump5-1"></script>
-  <script src="game.js?v=jump5-1"></script>
+  <script src="scores.js?v=city5-2"></script>
+  <script src="game.js?v=city5-2"></script>
 </body>
 </html>

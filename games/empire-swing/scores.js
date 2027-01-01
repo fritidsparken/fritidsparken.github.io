@@ -1,4 +1,4 @@
-/* One shared board, independent of the local height and jump records. */
+/* One shared board per city, independent of the local height and jump records. */
 (()=>{
   'use strict';
   const endpoint='https://bglrvlswqsuahqyytvny.supabase.co/functions/v1/swing-scores';
@@ -8,7 +8,9 @@
   const dialog=$(''),form=$('Form'),input=$('Name'),list=$('List');
   const feedback=$('Feedback'),status=$('Status'),refresh=$('Refresh'),submit=$('Submit');
   const metres=dm=>(dm/10).toFixed(1).replace('.',',')+' m';
-  let landing=null,view=null,readToken=0,poll=0,previous='';
+  const tabs=[...$('Tabs').querySelectorAll('[data-city]')];
+  let landing=null,view=null,city='stockholm',boards=null,readToken=0,poll=0;
+  let loadError=false,flightRead=null;
   function uuid(){
     if(crypto.randomUUID)return crypto.randomUUID();
     const b=crypto.getRandomValues(new Uint8Array(16));
@@ -25,9 +27,13 @@
       });
       const data=await response.json();
       if(!response.ok)throw Error(data.error||'unavailable');
-      if(!Array.isArray(data.rows)||data.rows.length>5||!data.rows.every(row=>
-        typeof row.name==='string'&&Object.hasOwn(cities,row.city)&&Number.isInteger(row.dm)
-      ))throw Error('unavailable');
+      for(const key of Object.keys(cities)){
+        const rows=data.boards?.[key];
+        if(!Array.isArray(rows)||rows.length>5||!rows.every((row,i)=>
+          typeof row.name==='string'&&row.city===key&&Number.isInteger(row.dm)&&
+          row.dm>0&&(!i||row.dm<=rows[i-1].dm)
+        ))throw Error('unavailable');
+      }
       return data;
     }finally{clearTimeout(timer)}
   }
@@ -36,56 +42,117 @@
     if(cls)el.className=cls;
     return el;
   }
-  function render(rows){
-    status.textContent=rows.length?'':'Ingen har sparat ett hopp än. Blir du först?';
-    const signature=JSON.stringify([rows,view?.savedName]);
-    if(previous===signature)return;
-    previous=signature;
-    list.replaceChildren(...rows.map((row,i)=>{
+  // Earlier jumps win ties. Only the server can confirm the place when saving.
+  const possibleRank=(rows,dm)=>1+rows.filter(row=>row.dm>=dm).length;
+  function showResult(rows){
+    const active=view?.city===city;
+    $('Result').hidden=!active;
+    if(!active)return;
+    const {dm,busy,done,savedName}=view;
+    const eligible=rows&&possibleRank(rows,dm)<=5;
+    const canSave=eligible&&!done&&view.proof!==null;
+    let place='Kollar placering…',note='';
+    if(!rows){
+      if(loadError)place='Ingen kontakt';
+    }else if(savedName){
+      const rank=rows.findIndex(r=>r.name===savedName&&r.dm===dm)+1;
+      place=rank?'Plats '+rank+' av 5':'Sparat hopp';
+      note=rank?'Sparat! Du syns som '+savedName+' på listan.':'Ditt hopp har passerats.';
+    }else if(!eligible){
+      place='Utanför topp 5';
+      note='Hoppa '+metres(rows[4].dm+1-dm)+' längre för att nå plats 5.';
+    }else{
+      place='Plats '+possibleRank(rows,dm)+' av 5';
+      if(canSave)note='Din plats är preliminär tills du sparar.';
+    }
+    $('Place').textContent=place;
+    $('Note').textContent=note;
+    $('Jump').textContent=metres(dm);
+    $('City').textContent=cities[city];
+    $('SaveLabel').textContent=canSave?'Spara på topplistan':'Visa topplistan';
+    form.hidden=!canSave;
+    feedback.textContent=view.message||'';
+    submit.disabled=input.disabled=!!busy;
+    submit.textContent=busy?'Sparar …':'Spara';
+    $('Skip').textContent=canSave&&!busy?'Nej tack':'Fortsätt';
+  }
+  function render(){
+    const rows=boards?.[city];
+    showResult(rows);
+    status.textContent=loadError?(rows?'Kunde inte uppdatera. Visar senaste listan.':
+      'Kunde inte hämta listan. Tryck på uppdatera för att försöka igen.'):
+      !rows?'Hämtar topplistan …':rows.length?'':'Ingen har sparat ett hopp i '+cities[city]+' än.';
+    list.replaceChildren(...(rows||[]).map((row,i)=>{
       const li=document.createElement('li'),player=document.createElement('span');
       player.className='score-runner';
-      player.append(text('strong',row.name),text('small',cities[row.city]));
-      if(view?.savedName===row.name&&view.dm===row.dm&&view.city===row.city)li.className='mine';
+      player.append(text('strong',row.name));
+      if(view?.savedName===row.name&&view.dm===row.dm&&view.city===city)li.className='mine';
       li.append(text('span',i+1,'score-rank'),player,text('b',metres(row.dm)));
       return li;
     }));
+  }
+  function select(key){
+    city=key;
+    for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.city===key));
+    $('Scope').textContent='Topp 5 · '+cities[key];
+    list.setAttribute('aria-label','Längsta hoppen i '+cities[key]);
+    render();
+    dialog.scrollTop=0;
   }
   async function load(){
     if(!dialog.open||document.hidden||view?.busy||refresh.disabled)return;
     const token=++readToken;
     refresh.disabled=true;
-    if(!list.childElementCount)status.textContent='Hämtar topplistan …';
     try{
-      const {rows}=await request();
-      if(token===readToken)render(rows);
+      const prepared=flightRead;
+      flightRead=null;
+      const data=(prepared&&await prepared)||await request();
+      if(token!==readToken)return;
+      boards=data.boards;loadError=false;
     }catch{
-      if(token===readToken)status.textContent=list.childElementCount?
-        'Kunde inte uppdatera. Visar senaste listan.':'Kunde inte hämta listan. Tryck på uppdatera för att försöka igen.';
-    }finally{if(token===readToken)refresh.disabled=false}
-  }
-  function updateForm(){
-    form.hidden=!view||view.done||view.proof===null;
-    feedback.textContent=view?.message||'';
-    submit.disabled=input.disabled=!!view?.busy;
-    submit.textContent=view?.busy?'Sparar …':'Spara';
-    refresh.disabled=!!view?.busy;
-    if(view){
-      $('Jump').textContent=metres(view.dm);
-      $('City').textContent=cities[view.city];
-      $('SaveLabel').textContent=view.done||view.proof===null?'Visa topplistan':'Spara på topplistan';
+      if(token!==readToken)return;
+      loadError=true;
     }
+    refresh.disabled=false;render();
   }
   function open(jump){
-    view=jump;previous='';list.replaceChildren();status.textContent='';
+    view=jump;boards=null;loadError=false;readToken++;
+    refresh.disabled=!!jump?.busy;
     input.value=jump?.draft||'';input.removeAttribute('aria-invalid');
-    updateForm();dialog.showModal();dialog.scrollTop=0;
+    select(jump?.city||document.querySelector('[data-map][aria-pressed=true]')?.dataset.map||'stockholm');
+    dialog.showModal();dialog.scrollTop=0;
     load();clearInterval(poll);poll=setInterval(load,30000);
   }
+  function step(direction,focus){
+    const from=tabs.findIndex(tab=>tab.dataset.city===city);
+    const tab=tabs[(from+direction+tabs.length)%tabs.length];
+    select(tab.dataset.city);
+    if(focus)tab.focus({preventScroll:true});
+  }
+  for(const tab of tabs)tab.onclick=()=>select(tab.dataset.city);
+  $('Tabs').addEventListener('keydown',e=>{
+    if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+    e.preventDefault();step(e.key==='ArrowRight'?1:-1,true);
+  });
+  // Leave form controls and vertical scrolling to the browser.
+  let start=null;
+  dialog.addEventListener('touchstart',e=>{
+    start=e.touches.length===1&&!e.target.closest('input,button')?e.touches[0]:null;
+  },{passive:true});
+  dialog.addEventListener('touchcancel',()=>{start=null});
+  dialog.addEventListener('touchend',e=>{
+    const end=e.changedTouches[0],origin=start;
+    start=null;
+    if(!origin||origin.identifier!==end.identifier)return;
+    const dx=end.clientX-origin.clientX,dy=end.clientY-origin.clientY;
+    if(Math.abs(dx)>Math.max(55,2*Math.abs(dy)))step(dx<0?1:-1,false);
+  },{passive:true});
   $('Menu').onclick=()=>open(null);
   $('Save').onclick=()=>open(landing);
-  $('Close').onclick=()=>dialog.close();
+  $('Close').onclick=$('Skip').onclick=()=>dialog.close();
   refresh.onclick=load;
   dialog.addEventListener('close',()=>{
+    if(dialog.open)return;
     clearInterval(poll);readToken++;view=null;input.value='';
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
@@ -97,30 +164,27 @@
   form.onsubmit=async e=>{
     e.preventDefault();
     const entry=view;
-    if(!entry||entry.busy||entry.done||entry.proof===null)return;
+    if(!entry||entry.busy||entry.done||entry.proof===null||entry.city!==city||form.hidden)return;
     const name=input.value.trim().normalize('NFC');
     if(name.length>14||!/^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]{2,14}[0-9]{0,2}$/.test(name)){
       input.setAttribute('aria-invalid','true');input.focus();
-      feedback.textContent='Skriv 2–14 tecken utan mellanslag. Börja med två bokstäver. Avsluta med högst två siffror.';
+      entry.message=feedback.textContent='Skriv 2–14 tecken utan mellanslag. Börja med två bokstäver. Avsluta med högst två siffror.';
       return;
     }
-    const {attempt,city,dm,proof}=entry;
+    const {attempt,dm,proof}=entry;
     entry.draft=name;entry.busy=true;entry.message='Kontrollerar hoppet …';readToken++;
-    updateForm();
+    refresh.disabled=true;showResult(boards[city]);
     try{
-      const {rows,result}=await request({attempt,city,dm,proof,name});
-      if(!['saved','shorter','outside'].includes(result))throw Error('unavailable');
-      entry.done=true;entry.proof=null;
-      if(result==='saved'){
-        entry.savedName=name;
-        const place=rows.findIndex(row=>row.name===name&&row.dm===dm)+1;
-        entry.message='Sparat! '+name+' hoppade '+metres(dm)+(place?' och tog plats '+place:'')+'.';
-      }else if(result==='shorter'){
-        entry.message='Det finns redan ett lika långt eller längre hopp med det smeknamnet.';
+      const data=await request({attempt,city:entry.city,dm,proof,name});
+      if(!['saved','shorter','outside'].includes(data.result))throw Error('unavailable');
+      if(view===entry){boards=data.boards;loadError=false}
+      entry.message='';
+      if(data.result==='shorter'){
+        entry.message='Det smeknamnet har redan ett lika långt eller längre hopp här. Välj ett annat om det inte är ditt.';
       }else{
-        entry.message='Du hoppade '+metres(dm)+'. Hoppa längre än '+metres(rows[4].dm)+' för att nå topp 5!';
+        entry.done=true;entry.proof=null;
+        if(data.result==='saved')entry.savedName=name;
       }
-      if(view===entry)render(rows);
     }catch(err){
       entry.message=({
         nickname:'Välj ett annat smeknamn och försök igen.',
@@ -128,21 +192,25 @@
         jump:'Hoppet gick inte att bekräfta. Ladda om spelet och gör ett nytt hopp.',
         used:'Det här hoppet är redan sparat.'
       })[err.message]||'Kunde inte bekräfta att hoppet sparades. Kontrollera nätet och försök igen.';
-      if(err.message==='used')entry.done=true;
+      if(err.message==='used'||err.message==='jump')entry.done=true;
       if(view===entry&&err.message==='nickname')input.setAttribute('aria-invalid','true');
     }finally{
       entry.busy=false;
       if(landing===entry&&entry.done)$('SaveLabel').textContent='Visa topplistan';
       if(view===entry){
-        updateForm();
-        if(entry.done){dialog.scrollTop=0;$('Close').focus({preventScroll:true})}
-        if(!list.childElementCount)load();
+        refresh.disabled=false;render();
+        if(entry.done&&city===entry.city){dialog.scrollTop=0;$('Skip').focus({preventScroll:true})}
+        if(!boards)load();
       }
     }
   };
-  window.SwingScores={landed(city,dm,proof){
-    landing={city,dm,proof,attempt:uuid(),message:proof===null?
-      'Omgången var för lång för att kunna kontrolleras. Prova ett kortare försök.':''};
-    $('SaveLabel').textContent=proof===null?'Visa topplistan':'Spara på topplistan';
-  }};
+  window.SwingScores={
+    // Fetch during the flight so the result is usually ready at touchdown.
+    prepare(){flightRead=request().catch(()=>null)},
+    landed(city,dm,proof){
+      landing={city,dm,proof,attempt:uuid(),message:proof===null?
+        'Omgången var för lång för att kunna kontrolleras. Prova ett kortare försök.':''};
+      open(landing);
+    }
+  };
 })();
