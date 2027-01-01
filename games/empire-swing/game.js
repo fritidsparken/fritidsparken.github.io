@@ -19,10 +19,20 @@ const maps={
   paris:{name:'Paris',height:330,target:'Eiffeltornet',record:'ParisRecord'},
   ny:{name:'New York',height:443,target:'Empire State Building',record:'Record'}
 };
-const requested=new URLSearchParams(location.search).get('bana'),savedMap=read('Map');
+const params=new URLSearchParams(location.search);
+const requested=params.get('bana'),savedMap=read('Map');
 const known=id=>Object.prototype.hasOwnProperty.call(maps,id);
 let map=known(requested)?requested:known(savedMap)?savedMap:'stockholm';
-let person=read('Player')==='leo'?'leo':'mila';
+// Consume the one-shot rider parameter before launching. Reloading or
+// sharing the resulting ?bana= link should still open the selection screen.
+const nextRider=params.get('startaMed');
+const direct=known(requested)&&(nextRider==='leo'||nextRider==='mila');
+let person=direct?nextRider:read('Player')==='leo'?'leo':'mila';
+if(direct){
+  const address=new URL(location.href);
+  address.searchParams.delete('startaMed');
+  history.replaceState(history.state,'',address);
+}
 let recordKey,distKey,summit;
 function select(){
   document.querySelectorAll('[data-map],[data-person]').forEach(b=>{
@@ -66,7 +76,7 @@ function hop(){
   replay=false;jump=new JumpFlight(state);
   $('longest').textContent=Math.round(jump.speed*3.6)+' km/h vid hoppet';$('cameraName').textContent='DRÖNARE';
   $('measure').textContent='HOPPLÄNGD';$('distance').textContent='0,0';
-  audio?.clink(.48);
+  playClink(.48);
   mode('flight');
   window.SwingScores?.prepare();
   recorder?.start($('game'),map,person);
@@ -99,10 +109,21 @@ $('rewind').onclick=()=>{
   $('measure').textContent='HOPPLÄNGD';$('distance').textContent='0,0';
   mode('flight');
 };
-document.querySelectorAll('.choose-again').forEach(button=>button.onclick=()=>{
+function leaveCity(next){
   releaseAll();recorder?.reset();started=false;audio?.ctx.close().catch(()=>{});
   // Release the two render targets and the entire city when changing maps.
-  location.reload();
+  if(!next)return location.reload();
+  const address=new URL(location.href);
+  address.searchParams.set('bana',next);
+  address.searchParams.set('startaMed',person);
+  location.replace(address);
+}
+document.querySelectorAll('.choose-again').forEach(button=>button.onclick=()=>leaveCity());
+$('scoresNext')?.addEventListener('click',e=>{
+  const button=e.target.closest('button[data-play-city]');
+  const next=button?.dataset.playCity;
+  if(!started||!jump||jump.landTime<0||!known(next)||next===map||button.disabled)return;
+  leaveCity(next);
 });
 // Air, bearing and metal-chain noises vary with the speed of the swing.
 function sound(){
@@ -156,15 +177,17 @@ function control(){
   pressed.forEach(v=>active=v);
   pad.forEach(b=>b.classList.toggle('pressed',Number(b.dataset.d)===active));
 }
+function playClink(level){
+  try{
+    if(!audio)audio=sound();
+    if(audio?.ctx.state==='suspended')audio.ctx.resume().catch(()=>{});
+    audio?.clink(level);
+  }catch{}
+}
 function press(id,d){
   if(!playing())return;
   sync();
-  if(active!==d){
-    try{
-      if(!audio)audio=sound();
-      if(audio){if(audio.ctx.state==='suspended')audio.ctx.resume().catch(()=>{});audio.clink(.36);}
-    }catch{}
-  }
+  if(active!==d)playClink(.36);
   state.stroke=0;pressStart=time;pressed.delete(id);pressed.set(id,d);control();
 }
 function release(id,allowTap=true){
@@ -411,7 +434,7 @@ async function main(){
   }
   if(!renderer.adapt)ensureClock();
 }
-$('begin').onclick=async()=>{
+async function begin(){
   $('begin').disabled=true;
   const paris=map==='paris',city=maps[map].name;
   if(known(requested)&&requested!==map){
@@ -438,5 +461,7 @@ $('begin').onclick=async()=>{
     $('loadText').textContent='Det gick inte att ladda '+city+'. Försök igen.';
     $('load').className='error';
   }
-};
+}
+$('begin').onclick=begin;
+if(direct)begin();
 })();

@@ -13,7 +13,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131e34'/%3E%3Cpath d='M7 28V24H10V19H12V9H14V6H15L16 2L17 6H18V9H20V19H22V24H25V28' fill='%23ffcb36'/%3E%3C/svg%3E">
   <link rel="preload" as="font" href="barlow-condensed.woff" crossorigin>
   <link rel="stylesheet" href="style.css?v=saltsjon5">
-  <link rel="stylesheet" href="scores.css?v=city5-2">
+  <link rel="stylesheet" href="scores.css?v=podium-3">
 </head>
 <body data-mode="menu">
   <section id="choose" aria-label="Välj bana och spelare">
@@ -148,10 +148,35 @@
       <path d="M5 1H19V5C19 13 15 17 12 17S5 13 5 5Z" fill="currentColor" stroke="none"/>
       <path d="M12 3.2L13.3 6L16.4 6.4L14.2 8.6L14.7 11.6L12 10.1L9.3 11.6L9.8 8.6L7.6 6.4L10.7 6Z" fill="#172337" stroke="none"/>
     </symbol>
+    <symbol id="championCup" viewBox="0 0 80 80">
+      <defs>
+        <linearGradient id="cupShine" x2="1" y2=".3">
+          <stop stop-color="#ffac23"/><stop offset=".29" stop-color="#fffab4"/><stop offset=".64" stop-color="#ffce30"/><stop offset="1" stop-color="#f48311"/>
+        </linearGradient>
+      </defs>
+      <path d="M22 18H7Q7 39 27 41M58 18H73Q73 39 53 41" fill="none" stroke="#fdad1e" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M22 16H7Q7 37 27 39M58 16H73Q73 37 53 39" fill="none" stroke="#ffed83" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M35 42H45L44 53L54 61H26L36 53Z" fill="url(#cupShine)"/>
+      <path d="M17 11H63L60 27Q58 48 40 49Q22 48 20 27Z" fill="#ca6411"/>
+      <path d="M17 10H63L60 25Q58 45 40 46Q22 45 20 25Z" fill="url(#cupShine)"/>
+      <path d="M23 15L26 30L30 36L29 15" fill="#fff9cd" opacity=".8"/>
+      <path d="M40 17L43.6 24.7L52 26L45.9 31.7L47.4 40L40 36L32.6 40L34.1 31.7L28 26L36.4 24.7Z" fill="#ab5310" stroke="#fff1a0" stroke-width="1.5"/>
+      <rect x="14" y="7" width="52" height="7" rx="3.5" fill="url(#cupShine)" stroke="#fff6a6" stroke-width="1.3"/>
+      <path d="M25 59H55L59 72H21Z" fill="#27315a" stroke="#ffae25" stroke-width="3"/>
+      <path d="M17 73H63" stroke="#ffda54" stroke-width="4" stroke-linecap="round"/>
+      <rect x="32" y="63" width="16" height="6" rx="1" fill="url(#cupShine)"/>
+      <path d="M63 0L65 6L71 8L65 10L63 16L61 10L55 8L61 6ZM12 41L14 47L20 49L14 51L12 57L10 51L4 49L10 47Z" fill="white"/>
+    </symbol>
+    <symbol id="courseArrow" viewBox="0 0 24 24"><path d="M6 4Q6 2 8 3L21 11Q22.5 12 21 13L8 21Q6 22 6 20Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="scoreCrown" viewBox="0 0 44 31">
+      <path d="M4 10L14 16L22 4L30 16L40 10L36 25H8ZM9 28H35" fill="#ffcc37" stroke="#fff2a1" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+      <g fill="#fff6af"><circle cx="3" cy="8" r="3"/><circle cx="41" cy="8" r="3"/><circle cx="22" cy="3" r="3"/></g>
+    </symbol>
   </svg>
   <dialog id="scores" aria-labelledby="scoresTitle" aria-describedby="scoresScope">
     <div class="scores-head">
-      <svg class="scores-trophy" viewBox="0 0 24 24" aria-hidden="true"><use href="#scoresCup"/></svg>
+      <div class="scores-sparks" aria-hidden="true"></div>
+      <svg class="scores-trophy" viewBox="0 0 80 80" aria-hidden="true"><use href="#championCup"/></svg>
       <div>
         <h2 id="scoresTitle">Topplistan</h2>
         <p id="scoresScope">Topp 5 · Stockholm</p>
@@ -179,7 +204,7 @@
         </div>
         <p id="scoresNote"></p>
         <form id="scoresForm" hidden novalidate autocomplete="off">
-          <p id="scoresHint"><strong>Vill du skriva in ett smeknamn?</strong> Alla ser det på listan. Använd ett påhittat namn.</p>
+          <p id="scoresHint"><strong>Vill du skriva in ett smeknamn?</strong> Välj ett påhittat namn som alla får se.</p>
           <div class="scores-controls">
             <input id="scoresName" name="nickname" type="text" aria-label="Smeknamn" placeholder="Smeknamn" aria-describedby="scoresHint scoresFeedback" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="14" minlength="2" enterkeyhint="send" required>
             <button id="scoresSubmit" type="submit" class="cue">Spara</button>
@@ -188,10 +213,20 @@
         <p id="scoresFeedback" role="status" aria-live="polite"></p>
         <button id="scoresSkip" type="button">Fortsätt</button>
       </div>
+      <div id="scoresNext" hidden role="group" aria-labelledby="scoresNextTitle">
+        <h3 id="scoresNextTitle">Välj nästa bana</h3>
+        <div class="scores-destinations">
+          <button type="button" data-play-city="stockholm" aria-label="Spela i Stockholm"><svg aria-hidden="true"><use href="#courseArrow"/></svg>Stockholm</button>
+          <button type="button" data-play-city="paris" aria-label="Spela i Paris"><svg aria-hidden="true"><use href="#courseArrow"/></svg>Paris</button>
+          <button type="button" data-play-city="ny" aria-label="Spela i New York"><svg aria-hidden="true"><use href="#courseArrow"/></svg>New York</button>
+        </div>
+      </div>
       <div class="scores-board">
-        <div class="scores-columns" aria-hidden="true"><span>Plats och smeknamn</span><span>Hopplängd</span></div>
+        <div class="scores-stage">
+          <div id="scoresVacant" aria-hidden="true"></div>
+          <ol id="scoresList" aria-label="Längsta hoppen" role="list"></ol>
+        </div>
         <p id="scoresStatus" role="status" aria-live="polite"></p>
-        <ol id="scoresList" aria-label="Längsta hoppen"></ol>
       </div>
     </div>
   </dialog>
@@ -215,7 +250,7 @@
   <script src="harbour.js?v=saltsjon5"></script>
   <script src="engine.js?v=saltsjon5"></script>
   <script src="lite.js?v=saltsjon5"></script>
-  <script src="scores.js?v=city5-2"></script>
-  <script src="game.js?v=city5-2"></script>
+  <script src="scores.js?v=podium-3"></script>
+  <script src="game.js?v=podium-3"></script>
 </body>
 </html>

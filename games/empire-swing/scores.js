@@ -9,6 +9,8 @@
   const feedback=$('Feedback'),status=$('Status'),refresh=$('Refresh'),submit=$('Submit');
   const metres=dm=>(dm/10).toFixed(1).replace('.',',')+' m';
   const tabs=[...$('Tabs').querySelectorAll('[data-city]')];
+  const destinations=[...$('Next').querySelectorAll('[data-play-city]')];
+  const sparks=dialog.querySelector('.scores-sparks');
   let landing=null,view=null,city='stockholm',boards=null,readToken=0,poll=0;
   let loadError=false,flightRead=null;
   function uuid(){
@@ -42,9 +44,24 @@
     if(cls)el.className=cls;
     return el;
   }
+  function celebrate(){
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    for(let i=0;i<24;i++){
+      const piece=document.createElement('i');
+      piece.style.left=(i+.5)*100/24+'%';
+      piece.style.animationDelay=(i*173%430)+'ms';
+      piece.addEventListener('animationend',()=>piece.remove(),{once:true});
+      sparks.append(piece);
+    }
+  }
   // Earlier jumps win ties. Only the server can confirm the place when saving.
   const possibleRank=(rows,dm)=>1+rows.filter(row=>row.dm>=dm).length;
   function showResult(rows){
+    $('Next').hidden=!view;
+    for(const button of destinations){
+      button.hidden=button.dataset.playCity===view?.city;
+      button.disabled=!!view?.busy;
+    }
     const active=view?.city===city;
     $('Result').hidden=!active;
     if(!active)return;
@@ -66,6 +83,7 @@
       if(canSave)note='Din plats är preliminär tills du sparar.';
     }
     $('Place').textContent=place;
+    $('Result').classList.toggle('is-saved',!!savedName);
     $('Note').textContent=note;
     $('Jump').textContent=metres(dm);
     $('City').textContent=cities[city];
@@ -76,23 +94,37 @@
     submit.textContent=busy?'Sparar …':'Spara';
     $('Skip').textContent=canSave&&!busy?'Nej tack':'Fortsätt';
   }
+  function podiumStep(rank,row){
+    const item=document.createElement(row?'li':'div');
+    item.dataset.rank=rank;
+    const number=text('span',rank,'score-rank');
+    if(rank===1){
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      const use=document.createElementNS(svg.namespaceURI,'use');
+      svg.setAttribute('viewBox','0 0 44 31');
+      svg.setAttribute('aria-hidden','true');
+      use.setAttribute('href','#scoreCrown');
+      svg.append(use);number.append(svg);
+    }
+    const player=text('strong',row?.name||'Ledig','score-runner');
+    if(row?.name.length>9)player.classList.add('long-name');
+    item.append(number,player,text('b',row?metres(row.dm):'—'));
+    if(row&&view?.savedName===row.name&&view.dm===row.dm&&view.city===city)item.className='mine';
+    return item;
+  }
   function render(){
     const rows=boards?.[city];
     showResult(rows);
     status.textContent=loadError?(rows?'Kunde inte uppdatera. Visar senaste listan.':
       'Kunde inte hämta listan. Tryck på uppdatera för att försöka igen.'):
       !rows?'Hämtar topplistan …':rows.length?'':'Ingen har sparat ett hopp i '+cities[city]+' än.';
-    list.replaceChildren(...(rows||[]).map((row,i)=>{
-      const li=document.createElement('li'),player=document.createElement('span');
-      player.className='score-runner';
-      player.append(text('strong',row.name));
-      if(view?.savedName===row.name&&view.dm===row.dm&&view.city===city)li.className='mine';
-      li.append(text('span',i+1,'score-rank'),player,text('b',metres(row.dm)));
-      return li;
-    }));
+    list.replaceChildren(...(rows||[]).map((row,i)=>podiumStep(i+1,row)));
+    $('Vacant').replaceChildren();
+    if(rows)for(let rank=rows.length+1;rank<=3;rank++)$('Vacant').append(podiumStep(rank));
   }
   function select(key){
     city=key;
+    dialog.dataset.city=city;
     for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.city===key));
     $('Scope').textContent='Topp 5 · '+cities[key];
     list.setAttribute('aria-label','Längsta hoppen i '+cities[key]);
@@ -154,6 +186,7 @@
   dialog.addEventListener('close',()=>{
     if(dialog.open)return;
     clearInterval(poll);readToken++;view=null;input.value='';
+    sparks.replaceChildren();
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
   window.addEventListener('online',load);
@@ -183,7 +216,10 @@
         entry.message='Det smeknamnet har redan ett lika långt eller längre hopp här. Välj ett annat om det inte är ditt.';
       }else{
         entry.done=true;entry.proof=null;
-        if(data.result==='saved')entry.savedName=name;
+        if(data.result==='saved'){
+          entry.savedName=name;
+          if(view===entry&&city===entry.city)celebrate();
+        }
       }
     }catch(err){
       entry.message=({

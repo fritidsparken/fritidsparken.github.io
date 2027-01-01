@@ -2,11 +2,12 @@
 import mimetypes
 import os
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 url = 'https://fritidsparken.se/games/empire-swing/'
+cities = {'stockholm': 'Stockholm', 'paris': 'Paris', 'ny': 'New York'}
 boards = {
     'stockholm': [],
     'paris': [{'city': 'paris', 'name': 'Falk', 'dm': 11080}],
@@ -49,8 +50,28 @@ def browse(page, city, name):
     page.click(f'#scoresTabs [data-city={city}]')
     selected(page, city)
     expect(page.locator('#scoresList li')).to_have_count(1)
+    expect(page.locator('#scoresVacant [data-rank]')).to_have_count(2)
+    expect(page.locator('#scoresList [data-rank="1"]')).to_be_visible()
     expect(page.locator('#scoresList')).to_contain_text(name)
     expect(page.locator('#scoresResult')).to_be_hidden()
+
+
+def destinations(page, origin):
+    choices = page.locator('#scoresNext button[data-play-city]:visible')
+    expect(choices).to_have_count(2)
+    assert {button.get_attribute('data-play-city') for button in choices.all()} == set(cities) - {origin}
+
+
+def switch_city(page, origin, target, rider='Mila'):
+    destinations(page, origin)
+    count = len(attempts)
+    page.click(f'#scoresNext button[data-play-city={target}]')
+    page.wait_for_selector('body[data-mode=swing]')
+    expect(page.locator('#scores')).to_be_hidden()
+    expect(page.locator('#game')).to_have_attribute('aria-label', f'Gunga i {cities[target]} med {rider}')
+    expect(page.locator('#hop')).to_be_visible()
+    assert parse_qs(urlparse(page.url).query) == {'bana': [target]}
+    assert len(attempts) == count
 
 
 def jump(page, city, rank):
@@ -64,6 +85,7 @@ def jump(page, city, rank):
     expect(page.locator('#scoresPlace')).to_contain_text(f'Plats {rank}')
     expect(page.locator('#scoresName')).to_be_visible()
     selected(page, city)
+    destinations(page, city)
     distance = page.locator('#distance').inner_text() + ' m'
     expect(page.locator('#scoresJump')).to_have_text(distance)
     return distance
@@ -85,12 +107,14 @@ with sync_playwright() as pw:
     p.click('#scoresMenu')
     selected(p, 'stockholm')
     expect(p.locator('#scoresList li')).to_have_count(0)
+    expect(p.locator('#scoresVacant [data-rank]')).to_have_count(3)
     expect(p.locator('#scoresForm')).to_be_hidden()
+    expect(p.locator('#scoresNext')).to_be_hidden()
     browse(p, 'paris', 'Falk')
     browse(p, 'ny', 'Uggla')
     p.locator('#scoresTabs [data-city=ny]').press('ArrowLeft')
     selected(p, 'paris')
-    rect = p.locator('#scoresList').bounding_box()
+    rect = p.locator('.scores-stage').bounding_box()
     session = p.context.new_cdp_session(p)
     for event, x in [('touchStart', 0.8), ('touchMove', 0.25), ('touchEnd', None)]:
         points = [] if x is None else [{'x': rect['x'] + x*rect['width'], 'y': rect['y'] + 20}]
@@ -107,6 +131,7 @@ with sync_playwright() as pw:
     expect(p.locator('#scoresName')).to_have_attribute('aria-invalid', 'true')
     p.fill('#scoresName', 'TestSvala')
     browse(p, 'paris', 'Falk')
+    destinations(p, 'stockholm')
     p.click('#scoresTabs [data-city=stockholm]')
     expect(p.locator('#scoresName')).to_have_value('TestSvala')
     assert not attempts
@@ -119,6 +144,7 @@ with sync_playwright() as pw:
     fail = False
     p.click('#scoresSubmit')
     expect(p.locator('#scoresList li.mine')).to_contain_text('TestSvala')
+    destinations(p, 'stockholm')
     assert len(attempts) == 2 and attempts[0] == attempts[1]
     p.click('#scoresClose')
     p.click('#rewind')
@@ -127,6 +153,14 @@ with sync_playwright() as pw:
     p.click('#scoresSave')
     expect(p.locator('#scoresList li.mine')).to_be_visible()
     expect(p.locator('#scoresForm')).to_be_hidden()
+    switch_city(p, 'stockholm', 'paris')
+    # The direct start is consumed once. Menu still works on the new course.
+    p.get_by_role('button', name='Byt bana eller spelare').click()
+    p.wait_for_selector('body[data-mode=menu]')
+    expect(p.locator('[data-map=paris]')).to_have_attribute('aria-pressed', 'true')
+    p.click('#scoresMenu')
+    selected(p, 'paris')
+    expect(p.locator('#scoresNext')).to_be_hidden()
     p.close()
 
     # Each fresh browser context sees the same server scores. The game map
@@ -134,30 +168,40 @@ with sync_playwright() as pw:
     for city, viewport in [('paris', (1280, 800)), ('ny', (844, 390))]:
         other = visit(*viewport)
         other.click(f'[data-map={city}]')
+        other.click('[data-person=leo]')
         other.click('#scoresMenu')
         selected(other, city)
         browse(other, 'stockholm', 'TestSvala')
         expect(other.locator('#scoresList')).to_contain_text(dist)
         other.click('#scoresClose')
         jump(other, city, 2)
-        other.click('#scoresSkip')
+        # No name is entered or saved. Changing tabs does not change the
+        # two playable destinations or the rider who made the jump.
+        browse(other, 'stockholm', 'TestSvala')
+        switch_city(other, city, 'ny' if city == 'paris' else 'stockholm', 'Leo')
         other.close()
 
     # A later equal distance loses the tiebreaker. As other players improve
     # the fifth-place cutoff, the draft must no longer be eligible to save.
     boards['ny'] = [{'city': 'ny', 'name': 'Fisk' + str(i), 'dm': dm}
-                    for i, dm in enumerate([950, 900, 850, 800, 700])]
+                    for i, dm in enumerate([950, 900, 850, 800, 1])]
     small = visit(320, 568)
-    small.evaluate("window.SwingScores.landed('ny', 750, '01')")
+    small.click('[data-map=ny]')
+    small.click('#begin')
+    small.wait_for_selector('body[data-mode=swing]')
+    small.click('#hop')
+    small.wait_for_selector('body[data-mode=land]')
     expect(small.locator('#scoresPlace')).to_contain_text('Plats 5')
     selected(small, 'ny')
     expect(small.locator('#scoresList li')).to_have_count(5)
+    expect(small.locator('#scoresVacant [data-rank]')).to_have_count(0)
+    expect(small.locator('#scoresList li .score-rank')).to_have_text(['1', '2', '3', '4', '5'])
     expect(small.locator('#scoresName')).to_be_visible()
-    boards['ny'][-1]['dm'] = 750
+    boards['ny'][-1]['dm'] = round(float(small.locator('#distance').inner_text().replace(',', '.')) * 10)
     small.click('#scoresRefresh')
     expect(small.locator('#scoresPlace')).to_contain_text('Utanför topp 5')
     expect(small.locator('#scoresForm')).to_be_hidden()
-    small.click('#scoresSkip')
+    switch_city(small, 'ny', 'paris')
     assert len(attempts) == 2 and not errors, errors
     br.close()
-    print('PASS all city boards, automatic ranks, skip, retry, replay, independent readers, fifth-place tie')
+    print('PASS all boards, ranks, skip, retry, replay, independent readers, fifth-place tie, direct city switches')
