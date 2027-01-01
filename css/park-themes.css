@@ -207,13 +207,20 @@ body.std-design .park-header .fp-site-like svg {stroke:#ffc4d8}
   body.std-design.christmas .park-header .fp-brand {font-size:12px;gap:3px}
   body.std-design.christmas .park-header .fp-brand img {width:27px}
   body.std-design.christmas .park-header .std-christmas-crafts {padding-inline:3px;font-size:10px}
+  body.std-design.christmas .park-header .std-topbar > button.std-plugg {padding-inline:0}
+  body.std-design.christmas .park-header .std-topbar > button.std-plugg img {width:25px}
+  body.std-design.christmas .park-header .std-topbar .std-controls #halloweenSound {width:28px;min-width:28px;flex-basis:28px}
 }
 @media(max-width:365px) {
   body.std-design.christmas .park-header .std-topbar .std-christmas-crafts {
     width:28px;justify-content:center;padding:0;font-size:0
   }
   body.std-design.christmas .park-header .std-christmas-crafts::before {content:"🎁";font-size:17px}
-  body.std-design.christmas .park-header .std-topbar .std-controls #halloweenSound {width:28px;min-width:28px;flex-basis:28px}
+  body.std-design.christmas .park-header .std-topbar .std-controls #seasonPicker {
+    width:32px!important;min-width:32px!important;flex-basis:32px!important
+  }
+  body.std-design.christmas .park-header .std-topbar .fp-visitor-tools .std-header-search,
+  body.std-design.christmas .park-header .std-topbar .fp-site-like {width:32px;min-width:32px;padding-inline:0}
 }
 /* A suggestion can be inspected, dismissed or changed before playing. */
 .park-suggestion {
