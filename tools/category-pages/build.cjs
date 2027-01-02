@@ -74,8 +74,24 @@ function sitemap(root){
   xml=xml.replace('</urlset>',add.map(u=>'  <url><loc>'+u+'</loc></url>\n').join('')+'</urlset>');
   fs.writeFileSync(target,xml);return add.length;
 }
+// The generated category pages share this shell. Give local CSS, scripts
+// and header images a stable URL until their bytes change on the next deploy.
+function versionShell(root,html){
+  const {createHash}=require('node:crypto');
+  const versions=new Map();
+  return html.replace(/(<(?:script|link|img)\b[^>]*?\s(?:src|href)=")((?:\.\/|\/)?[\w./-]+\.(?:css|js|jpg|svg))(?:\?v=[\w.-]+)?"/gi,(tag,prefix,url)=>{
+    const file=path.resolve(root,url.replace(/^\//,''));
+    if(!file.startsWith(path.resolve(root)+path.sep)||!fs.existsSync(file))return tag;
+    if(!versions.has(file))versions.set(file,createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0,16));
+    return prefix+url+'?v='+versions.get(file)+'"';
+  });
+}
 function build(root){
-  const main=fs.readFileSync(path.join(root,'index.html'),'utf8'),draw=fs.readFileSync(path.join(root,'ritskolan/index.html'),'utf8'),d=loadCatalog(root);
+  const entry=path.join(root,'index.html');
+  const source=fs.readFileSync(entry,'utf8');
+  const main=versionShell(root,source);
+  if(main!==source)fs.writeFileSync(entry,main);
+  const draw=fs.readFileSync(path.join(root,'ritskolan/index.html'),'utf8'),d=loadCatalog(root);
   for(const route of routes.generated){
     const c=content(route,d),isDraw=route.key==='Rita steg-för-steg';
     let html=metadata(isDraw?draw:main,route,isDraw?'/ritskolan/':'/');
@@ -93,5 +109,5 @@ function build(root){
   const added=sitemap(root);
   return {pages:routes.generated.length,added,subjects:d.drawingSubjects.length};
 }
-module.exports={build,loadCatalog,content,sitemap};
+module.exports={versionShell,build,loadCatalog,content,sitemap};
 if(require.main===module)console.log('Category pages:',build(path.resolve(process.argv[2]||path.join(__dirname,'../..'))));

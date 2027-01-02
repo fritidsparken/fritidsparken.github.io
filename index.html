@@ -1,8 +1,72 @@
 <!doctype html>
 <html lang="sv">
 <head>
-<meta charset="utf-8"><script src="/games/shared/game-audio.js?v=scen-20270101-1"></script><script src="/games/shared/adventure-light.js?v=scen-20270101-1"></script><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f6f4ec"><link rel="canonical" href="https://fritidsparken.se/">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#44abff">
+<style>
+/* Keep the static, no-script page available without painting it during startup. */
+html[data-fp-loading] {background:var(--fp-start-bg)}
+html[data-fp-loading] body,html[data-fp-loading] body * {visibility:hidden!important;transition:none!important}
+body.std-design {transition:none}
+#seasonalCraftCta[hidden],#halloweenSound[hidden] {display:none!important}
+html[data-fp-loading]::before {
+  content:"";position:fixed;inset:0;margin:auto;width:28px;height:28px;
+  border:3px solid color-mix(in srgb,var(--fp-start-accent) 20%,transparent);
+  border-top-color:var(--fp-start-accent);border-radius:50%;
+  animation:fp-wait .8s linear infinite,fp-appear .15s .2s backwards
+}
+@keyframes fp-wait {to{transform:rotate(1turn)}}
+@keyframes fp-appear {from{opacity:0}}
+@media(prefers-reduced-motion:reduce){html[data-fp-loading]::before{animation:none}}
+</style>
+<script id="fp-theme-start">
+(() => {
+  const root=document.documentElement;
+  const christmasKey='fpChristmasThemeUnlocked-20261228';
+  const colors={
+    'standard-v2':['#edf3ff','#6427cd','#44abff'], neon:['#050818','#99ceff','#050919'],
+    standard:['#f2f9ff','#168836','#f2f9ff'], dark:['#181a1e','#b9c1cd','#181a1e'],
+    halloween:['#1b1327','#ffb34e','#170f21'], christmas:['#eef7f6','#b32636','#103b31']
+  };
+  function read(link) {
+    let saved=null,dark=false,christmas=false,halloween=false,preview=false;
+    try {saved=localStorage.fpSeasonTheme;dark=localStorage.fpDark==='1'} catch {}
+    try {
+      christmas=sessionStorage.getItem(christmasKey)==='1';
+      preview=christmas&&sessionStorage.getItem('fpChristmasPreview')==='1';
+      halloween=sessionStorage.getItem('fpHalloweenThemeUnlocked')==='1';
+    } catch {}
+    const october=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',month:'2-digit'}).format(new Date())==='10';
+    const regular=value=>['standard','standard-v2','neon'].includes(value);
+    const allowed=value=>regular(value)||(value==='christmas'&&christmas)||(value==='halloween'&&(october||halloween));
+    // A season link can request a locked theme, but cannot bypass its code dialog.
+    const theme=allowed(link)?link:allowed(saved)?saved:october&&saved!==null?'halloween':'standard-v2';
+    return {theme,dark:theme==='standard'&&dark,october,christmas,preview,saved};
+  }
+  function paint(theme,dark) {
+    const [bg,accent,bar]=colors[dark?'dark':theme];
+    root.style.setProperty('--fp-start-bg',bg);
+    root.style.setProperty('--fp-start-accent',accent);
+    document.querySelector('meta[name="theme-color"]').setAttribute('content',bar);
+  }
+  function apply({theme,dark}){
+    const classes=document.body.classList;
+    classes.toggle('fp-neon',theme==='neon');
+    classes.toggle('fp-v2',theme==='standard-v2');
+    classes.toggle('halloween',theme==='halloween');
+    classes.toggle('christmas',theme==='christmas');
+    classes.toggle('dark',dark);
+  }
+  const initial=read(new URLSearchParams(location.search).get('season'));
+  paint(initial.theme,initial.dark);
+  root.dataset.fpLoading=initial.theme;
+  const ready=()=>{delete root.dataset.fpLoading};
+  window.FPThemeStart={initial,read,paint,apply,ready,christmasKey};
+  document.addEventListener('DOMContentLoaded',ready,{once:true});
+})();
+</script>
+<script src="/games/shared/game-audio.js?v=scen-20270101-1"></script><script src="/games/shared/adventure-light.js?v=scen-20270101-1"></script>
+<link rel="canonical" href="https://fritidsparken.se/">
 <link rel="icon" href="/assets/fritidsparken-logo.jpg?v=park-logo-20270102-1" type="image/jpeg">
 <meta property="og:locale" content="sv_SE">
 <meta property="og:type" content="website">
@@ -82,12 +146,13 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script defer src="/js/pluggparken.js?v=park-logo-20270102-1"></script>
 </head>
 <body>
+<script>window.FPThemeStart.apply(window.FPThemeStart.initial)</script>
 <header class="top"><div class="topin"><div class="fp-sites">
 <a class="fp-brand" href="/" aria-label="Fritidsparken – startsida" data-standard-category="Alla"><img src="/assets/fritidsparken-logo.jpg?v=park-logo-20270102-1" width="44" height="44" alt="" fetchpriority="high">Fritidsparken</a>
 <button class="std-plugg" type="button" aria-label="Pluggparken.se" aria-haspopup="dialog"><img src="/assets/pluggparken-icon.svg" alt="" width="44" height="44">Pluggparken.se</button>
-</div><button type="button" class="iconbtn" id="theme" aria-label="Byt tema" aria-pressed="false">🌙</button><button type="button" class="iconbtn season-picker" id="seasonPicker" aria-label="Välj säsongstema" aria-expanded="false" title="Välj säsongstema">🎃</button><button type="button" class="iconbtn halloween-sound" id="halloweenSound" aria-label="Stäng av Halloween-ljud" aria-pressed="true" title="Stäng av Halloween-ljud" disabled>🔊</button></div></header><div id="seasonMenu" class="season-menu" hidden></div>
+</div><button type="button" class="iconbtn" id="theme" aria-label="Byt tema" aria-pressed="false">🌙</button><button type="button" class="iconbtn season-picker" id="seasonPicker" aria-label="Välj tema" aria-expanded="false" title="Välj tema"></button><button type="button" class="iconbtn halloween-sound" id="halloweenSound" aria-label="Temaljud" aria-pressed="false" hidden disabled></button></div></header><div id="seasonMenu" class="season-menu" hidden></div>
 <main class="wrap">
-<section class="hero"><div><div class="eyebrow">Välkommen till Fritidsparken</div><h1>Fritidsparken – vad vill du <span class="halloween-highlight">hitta på?</span></h1><p>Spela gratis spel, måla online och upptäck pyssel och aktiviteter för barn 6–12 år.</p><a class="halloween-cta seasonal-craft-cta" id="seasonalCraftCta" href="#catalog" data-open-seasonal>Halloweenpyssel</a></div><div class="heroart" aria-hidden="true">🦊</div></section>
+<section class="hero"><div><div class="eyebrow">Välkommen till Fritidsparken</div><h1>Fritidsparken – vad vill du <span class="halloween-highlight">hitta på?</span></h1><p>Spela gratis spel, måla online och upptäck pyssel och aktiviteter för barn 6–12 år.</p><a class="halloween-cta seasonal-craft-cta" id="seasonalCraftCta" href="#catalog" data-open-seasonal hidden></a></div><div class="heroart" aria-hidden="true">🦊</div></section>
 <div class="sectionhead" id="Aktiviteter"><div><h2>Utforska aktiviteter</h2><p>Små och stora idéer för en rolig stund på fritids.</p></div><div class="tools"><input class="search" id="search" placeholder="🔎 Sök aktivitet…" aria-label="Sök aktivitet"></div></div>
 <div class="filters" id="filters"></div><div id="catalog"></div>
 <section class="sectionhead" id="Om Fritidsparken"><div><h2>En park full av idéer</h2><p>Välj tillsammans, prova något nytt och gör plats för allas idéer.</p></div></section>
@@ -121,7 +186,7 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script src="./ritskolan/linjer-e.js?v=steg-20261231-4"></script>
 <script src="./ritskolan/kurs.js?v=steg-20261231-4"></script>
 <script src="./js/activity-icons.js?v=aktivitetsikoner-20270102-3"></script>
-<script src="./js/site.js?v=aktivitetsikoner-20270102-3"></script>
+<script src="./js/site.js?v=tema-20270102-1"></script>
 <script src="./js/data/coloring-expansion.js?v=omritade-20261124-slut"></script>
 <script src="./js/four-in-row.js?v=namn1"></script><script src="./js/flight-software-renderer.js?v=flight-adventure-20261025-2"></script><script src="./js/plane-pilot-3d.js?v=scen-20270101-4"></script><script src="./js/plane-pilot.js?v=scen-20270101-4"></script><script src="./js/stunt-bike.js?v=flyt-20270102-1"></script><script src="./js/djurkliniken.js?v=scen-20270101-3"></script><script src="./js/grodhoppet.js?v=scen-20270101-1"></script><script src="./js/vattenparken.js?v=scen-20270101-1"></script><script src="./js/byggarbetsplatsen.js?v=scen-20270101-3"></script><script src="./js/crazy-bowling.js?v=scen-20270101-3"></script><script src="./js/strafflaggaren.js?v=scen-20270101-3"></script><script src="./js/minigolf.js?v=scen-20270101-3"></script><script src="./js/wash-cover.js?v=visible-20261117"></script><script src="./js/game-hub.js?v=nova-20270102-5"></script><script defer src="./js/vendor/three.min.js?v=r160" onload="window.dispatchEvent(new Event('fp-flight-engine-ready'))"></script><script src="./assets/coloring-originals-2026/cheerful-ghost-20261020/ghost-reference-v2.js?v=3"></script><script src="assets/coloring-originals-2026/halloween-horse-20261020/horses-reference-v1.js?v=2"></script>
 <script src="./assets/mandala-halloween-2026/castle-reference-v1.js?v=1"></script>
@@ -129,10 +194,11 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script src="./js/advent-calendar-data.js?v=20261023-winter-1"></script>
 <script src="./js/advent-calendar.js?v=datumlas-20261128"></script>
 <script src="/js/daily-challenge.js?v=dagens-20261231-2"></script>
-<script src="./js/standard-home.js?v=aktivitetsikoner-20270102-2"></script>
+<script src="./js/standard-home.js?v=tema-20270102-1"></script>
 <script src="./js/game-navigation.js?v=home-left-20261113"></script><script src="./js/visitor-time.js?v=lekfull-20270101-1"></script>
 <script src="./js/park-themes.js?v=nova-20270102-5"></script>
 <script src="./js/theme-ranking.js?v=topplistan-20270101-1"></script>
+<script>window.FPThemeStart.ready()</script>
 <script defer src="/js/activity-ranking.js?v=category-links-20261231-1"></script><script id="coloring-image-no-click-20261122">
 /* Preview images are display-only; use Måla online or Skriv ut instead. */
 document.addEventListener('click',function(event){

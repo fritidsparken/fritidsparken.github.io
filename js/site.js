@@ -193,28 +193,14 @@ const halloweenPictures={hero:"./assets/embedded/halloween-hero.jpg",web:"./asse
 document.documentElement.style.setProperty("--halloween-hero","url('"+halloweenPictures.hero+"')");
 document.documentElement.style.setProperty("--halloween-web","url('"+halloweenPictures.web+"')");
 document.documentElement.style.setProperty("--halloween-mark","url('"+halloweenPictures.mark+"')");
-function stockholmDateCode(){const parts=new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Stockholm",month:"numeric",day:"numeric"}).formatToParts(new Date());return Number(parts.find(p=>p.type==="month").value)*100+Number(parts.find(p=>p.type==="day").value)}
-const todayCode=stockholmDateCode(),autoHalloween=todayCode>=1001&&todayCode<=1031;
-// Christmas is code-only until deliberately re-enabled. Version the session unlock to invalidate old previews.
-const christmasUnlockKey="fpChristmasThemeUnlocked-20261228";
-const savedTheme=readParkPreference("fpSeasonTheme");
-let christmasThemeUnlocked=false,christmasPreviewSession=false;try{christmasThemeUnlocked=sessionStorage.getItem(christmasUnlockKey)==="1";christmasPreviewSession=christmasThemeUnlocked&&sessionStorage.getItem("fpChristmasPreview")==="1";if(!christmasThemeUnlocked)sessionStorage.removeItem("fpChristmasPreview")}catch{}
-window.FPChristmasPreview=christmasPreviewSession;
-const initialChristmas=christmasThemeUnlocked&&savedTheme==="christmas";
-const parkThemes = ["neon","standard-v2"];
-// Retain a manually unlocked Halloween theme across same-tab lessons.
-let halloweenUnlocked=false;
-try{halloweenUnlocked=sessionStorage.getItem("fpHalloweenThemeUnlocked")==="1"}catch{}
-// An explicit year-round theme always wins. The automatic October
-// theme and Lekfull are defaults only and are never saved as choices.
-const regularTheme=["standard",...parkThemes].includes(savedTheme) ? savedTheme : "";
-const initialHalloween=!initialChristmas && !regularTheme &&
-  ((autoHalloween && savedTheme!==null) || (halloweenUnlocked && savedTheme==="halloween"));
-const initialTheme=initialChristmas ? "christmas" : initialHalloween ? "halloween" : regularTheme || "standard-v2";
-function setParkTheme(theme) {
-  document.body.classList.toggle("fp-neon",theme==="neon");
-  document.body.classList.toggle("fp-v2",theme==="standard-v2");
-}
+// The same decision controls the first paint, the picker and history restores.
+const themeStart=window.FPThemeStart;
+const christmasUnlockKey=themeStart.christmasKey;
+const parkThemes=["neon","standard-v2"];
+let autoHalloween=themeStart.initial.october;
+let christmasThemeUnlocked=themeStart.initial.christmas;
+window.FPChristmasPreview=themeStart.initial.preview;
+if(!christmasThemeUnlocked){try{sessionStorage.removeItem("fpChristmasPreview")}catch{}}
 function currentTheme() {
   const classes=document.body.classList;
   if(classes.contains("christmas"))return "christmas";
@@ -223,16 +209,12 @@ function currentTheme() {
   if(classes.contains("fp-v2"))return "standard-v2";
   return "standard";
 }
-setParkTheme(initialTheme);
-document.body.classList.toggle("halloween",initialHalloween&&!initialChristmas);
-document.body.classList.toggle("christmas",initialChristmas);
-if(!initialRoute||initialRoute.key==="Alla"){if(initialChristmas)category="Julpyssel";if(initialHalloween&&!initialChristmas&&category==="Julpyssel")category="Halloweenpyssel";}
-document.body.classList.toggle("dark",initialTheme==="standard" && readParkPreference("fpDark")==="1");
+if((!initialRoute||initialRoute.key==="Alla")&&themeStart.initial.theme==="christmas")category="Julpyssel";
 let halloweenTrack=null,spookyMuted=readParkPreference("fpHalloweenMuted")==="1",christmasMuted=readParkPreference("fpChristmasMuted")==="1",christmasContext=null,christmasTimer=null,christmasNote=0;
-halloweenTrack=new Audio("./assets/halloween-theme.mp3");halloweenTrack.loop=true;halloweenTrack.preload="auto";halloweenTrack.volume=.52;
+halloweenTrack=new Audio("./assets/halloween-theme.mp3");halloweenTrack.loop=true;halloweenTrack.preload="none";halloweenTrack.volume=.52;
 function startSpookyAudio(){if(!halloweenTrack||!halloweenTrack.paused)return;halloweenTrack.play().catch(err=>console.warn("Halloween-ljudet kunde inte starta",err))}
 function stopSpookyAudio(){if(!halloweenTrack)return;halloweenTrack.pause();halloweenTrack.currentTime=0}
-function startChristmasMusic(){if(christmasMuted||!document.body.classList.contains("christmas")||christmasTimer)return;const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;christmasContext=christmasContext||new AudioContextClass();christmasContext.resume();const melody=[659.25,659.25,659.25,659.25,659.25,659.25,659.25,783.99,523.25,587.33,659.25,698.46,698.46,698.46,698.46,698.46,659.25,659.25,659.25,659.25,587.33,587.33,659.25,587.33,783.99];const playBell=()=>{if(christmasMuted||!document.body.classList.contains("christmas"))return;const now=christmasContext.currentTime,frequency=melody[christmasNote++%melody.length],osc=christmasContext.createOscillator(),gain=christmasContext.createGain(),harmonic=christmasContext.createOscillator(),harmonicGain=christmasContext.createGain();osc.type="sine";osc.frequency.setValueAtTime(frequency,now);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.13,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+.62);harmonic.type="sine";harmonic.frequency.setValueAtTime(frequency*2,now);harmonicGain.gain.setValueAtTime(.0001,now);harmonicGain.gain.exponentialRampToValueAtTime(.035,now+.02);harmonicGain.gain.exponentialRampToValueAtTime(.0001,now+.4);osc.connect(gain).connect(christmasContext.destination);harmonic.connect(harmonicGain).connect(christmasContext.destination);osc.start(now);harmonic.start(now);osc.stop(now+.65);harmonic.stop(now+.42)};playBell();christmasTimer=setInterval(playBell,420)}function stopChristmasMusic(){if(christmasTimer){clearInterval(christmasTimer);christmasTimer=null}if(christmasContext&&christmasContext.state==="running")christmasContext.suspend()}let christmasAudioTrack=new Audio("./assets/jul.mp3");christmasAudioTrack.loop=true;christmasAudioTrack.preload="auto";christmasAudioTrack.volume=.55;
+function startChristmasMusic(){if(christmasMuted||!document.body.classList.contains("christmas")||christmasTimer)return;const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;christmasContext=christmasContext||new AudioContextClass();christmasContext.resume();const melody=[659.25,659.25,659.25,659.25,659.25,659.25,659.25,783.99,523.25,587.33,659.25,698.46,698.46,698.46,698.46,698.46,659.25,659.25,659.25,659.25,587.33,587.33,659.25,587.33,783.99];const playBell=()=>{if(christmasMuted||!document.body.classList.contains("christmas"))return;const now=christmasContext.currentTime,frequency=melody[christmasNote++%melody.length],osc=christmasContext.createOscillator(),gain=christmasContext.createGain(),harmonic=christmasContext.createOscillator(),harmonicGain=christmasContext.createGain();osc.type="sine";osc.frequency.setValueAtTime(frequency,now);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.13,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+.62);harmonic.type="sine";harmonic.frequency.setValueAtTime(frequency*2,now);harmonicGain.gain.setValueAtTime(.0001,now);harmonicGain.gain.exponentialRampToValueAtTime(.035,now+.02);harmonicGain.gain.exponentialRampToValueAtTime(.0001,now+.4);osc.connect(gain).connect(christmasContext.destination);harmonic.connect(harmonicGain).connect(christmasContext.destination);osc.start(now);harmonic.start(now);osc.stop(now+.65);harmonic.stop(now+.42)};playBell();christmasTimer=setInterval(playBell,420)}function stopChristmasMusic(){if(christmasTimer){clearInterval(christmasTimer);christmasTimer=null}if(christmasContext&&christmasContext.state==="running")christmasContext.suspend()}let christmasAudioTrack=new Audio("./assets/jul.mp3");christmasAudioTrack.loop=true;christmasAudioTrack.preload="none";christmasAudioTrack.volume=.55;
 function startChristmasMusic(){if(christmasMuted||!document.body.classList.contains("christmas"))return;if(christmasAudioTrack.paused)christmasAudioTrack.play().catch(err=>console.warn("Julljudet kunde inte starta",err))}
 function stopChristmasMusic(){christmasAudioTrack.pause();christmasAudioTrack.currentTime=0}
 function stopSeasonalAudio(){stopSpookyAudio();stopChristmasMusic()}
@@ -272,8 +254,8 @@ document.addEventListener("keydown",event=>{
 function updateHalloweenControls(){const halloweenOn=document.body.classList.contains("halloween"),christmasOn=document.body.classList.contains("christmas"),holidayOn=halloweenOn||christmasOn,muted=christmasOn?christmasMuted:spookyMuted,label=christmasOn?"julljud":"Halloween-ljud",themeBtn=$("#theme"),soundBtn=$("#halloweenSound"),seasonBtn=$("#seasonPicker"),craftCta=$("#seasonalCraftCta");if(craftCta){craftCta.textContent=christmasOn?"Julpyssel":"Halloweenpyssel";craftCta.classList.toggle("is-halloween-cta",!christmasOn);craftCta.hidden=!holidayOn}const selected=currentTheme(),fixedPalette=parkThemes.includes(selected);themeBtn.hidden=fixedPalette;themeBtn.style.display=holidayOn||fixedPalette?"none":"inline-grid";themeBtn.style.visibility="visible";themeBtn.setAttribute("aria-pressed",String(document.body.classList.contains("dark")));themeBtn.textContent=document.body.classList.contains("dark")?"☀️":"🌙";seasonBtn.hidden=false;if(christmasOn)seasonBtn.textContent="🎄";else if(halloweenOn)seasonBtn.textContent="🎃";else seasonBtn.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 0 18c4 0-1-6 3-6h2c6 0 5-12-5-12Z"/><circle cx="7" cy="12" r="1"/><circle cx="10" cy="8" r="1"/><circle cx="15" cy="8" r="1"/></svg>';
   seasonBtn.title="Välj tema · "+seasonChoices.find(([id])=>id===selected)[1];
   seasonBtn.setAttribute("aria-label",seasonBtn.title);
-  seasonBtn.setAttribute("aria-controls","seasonMenu");seasonBtn.setAttribute("aria-expanded",!$("#seasonMenu").hidden?"true":"false");soundBtn.hidden=false;soundBtn.style.display=holidayOn?"inline-grid":"none";soundBtn.style.visibility="visible";soundBtn.disabled=!holidayOn;soundBtn.textContent=muted?"🔇":"🔊";soundBtn.setAttribute("aria-pressed",(!muted&&holidayOn)?"true":"false");soundBtn.setAttribute("aria-label",muted?"Sätt på "+label:"Stäng av "+label);soundBtn.title=muted?"Sätt på "+label:"Stäng av "+label;document.querySelector('meta[name="theme-color"]')?.setAttribute("content",halloweenOn?"#100d0d":christmasOn?"#071b13":selected==="neon"?"#050919":selected==="standard-v2"?"#44abff":"#f6f4ec")}
-function applySeasonTheme(theme){if(theme==="christmas"&&!christmasThemeUnlocked){requestThemeCode("christmas");return}if(theme!=="christmas"){christmasThemeUnlocked=false;window.FPChristmasPreview=false;try{sessionStorage.removeItem(christmasUnlockKey);sessionStorage.removeItem("fpChristmasPreview")}catch{}}if(theme!=="halloween"){try{sessionStorage.removeItem("fpHalloweenThemeUnlocked")}catch{}}setParkTheme(theme);writeParkPreference("fpThemeSelectionSaved","1");writeParkPreference("fpSeasonTheme",theme==="auto"?"":theme);writeParkPreference("fpHalloweenManual",theme==="halloween"?"1":"0");const halloweenOn=theme==="auto"?autoHalloween:theme==="halloween",christmasOn=theme==="christmas";document.body.classList.toggle("halloween",halloweenOn&&!christmasOn);document.body.classList.toggle("christmas",christmasOn);if(!christmasOn&&mandalaStyle==="Jul"&&initialRoute?.filter!=="Jul")mandalaStyle="Alla";document.body.classList.toggle("dark",!halloweenOn&&!christmasOn&&!parkThemes.includes(theme)&&readParkPreference("fpDark")==="1");if(!initialRoute||initialRoute.key==="Alla"){if(christmasOn){category="Julpyssel";pearlPage=false;selectedPearl=null;funTool=null;$("#search").value="";}if(halloweenOn&&!christmasOn&&category==="Julpyssel")category="Halloweenpyssel";if(!halloweenOn&&!christmasOn&&(category==="Halloweenpyssel"||category==="Julpyssel"))category="Alla";}drawFilters();if(halloweenOn&&!christmasOn){stopChristmasMusic();if(!spookyMuted)startSpookyAudio()}else{stopSpookyAudio();if(christmasOn&&!christmasMuted)startChristmasMusic();else stopChristmasMusic()}updateSeasonMenu();updateHalloweenControls();draw()} function setHalloweenMode(on){applySeasonTheme(on?"halloween":"standard")}
+  seasonBtn.setAttribute("aria-controls","seasonMenu");seasonBtn.setAttribute("aria-expanded",!$("#seasonMenu").hidden?"true":"false");soundBtn.hidden=false;soundBtn.style.display=holidayOn?"inline-grid":"none";soundBtn.style.visibility="visible";soundBtn.disabled=!holidayOn;soundBtn.textContent=muted?"🔇":"🔊";soundBtn.setAttribute("aria-pressed",(!muted&&holidayOn)?"true":"false");soundBtn.setAttribute("aria-label",muted?"Sätt på "+label:"Stäng av "+label);soundBtn.title=muted?"Sätt på "+label:"Stäng av "+label;themeStart.paint(selected,document.body.classList.contains("dark"))}
+function applySeasonTheme(theme){if(theme==="christmas"&&!christmasThemeUnlocked){requestThemeCode("christmas");return}if(theme!=="christmas"){christmasThemeUnlocked=false;window.FPChristmasPreview=false;try{sessionStorage.removeItem(christmasUnlockKey);sessionStorage.removeItem("fpChristmasPreview")}catch{}}if(theme!=="halloween"){try{sessionStorage.removeItem("fpHalloweenThemeUnlocked")}catch{}}writeParkPreference("fpThemeSelectionSaved","1");writeParkPreference("fpSeasonTheme",theme==="auto"?"":theme);writeParkPreference("fpHalloweenManual",theme==="halloween"?"1":"0");const halloweenOn=theme==="auto"?autoHalloween:theme==="halloween",christmasOn=theme==="christmas";themeStart.apply({theme:theme==="auto"?(halloweenOn?"halloween":"standard"):theme,dark:!halloweenOn&&!christmasOn&&!parkThemes.includes(theme)&&readParkPreference("fpDark")==="1"});if(!christmasOn&&mandalaStyle==="Jul"&&initialRoute?.filter!=="Jul")mandalaStyle="Alla";if(!initialRoute||initialRoute.key==="Alla"){if(christmasOn){category="Julpyssel";pearlPage=false;selectedPearl=null;funTool=null;$("#search").value="";}if(halloweenOn&&!christmasOn&&category==="Julpyssel")category="Halloweenpyssel";if(!halloweenOn&&!christmasOn&&(category==="Halloweenpyssel"||category==="Julpyssel"))category="Alla";}drawFilters();if(halloweenOn&&!christmasOn){stopChristmasMusic();if(!spookyMuted)startSpookyAudio()}else{stopSpookyAudio();if(christmasOn&&!christmasMuted)startChristmasMusic();else stopChristmasMusic()}updateSeasonMenu();updateHalloweenControls();draw()} function setHalloweenMode(on){applySeasonTheme(on?"halloween":"standard")}
 updateSeasonMenu();updateHalloweenControls();drawFilters();draw();
 $("#seasonPicker").addEventListener("click",()=>{updateSeasonMenu();const menu=$("#seasonMenu");menu.hidden=!menu.hidden;updateHalloweenControls();placeSeasonMenu()});
 function closeThemeCodeGate(){const gate=$("#themeCodeGate");gate.hidden=true;$("#themeCodeInput").value="";$("#themeCodeError").textContent=""}
@@ -285,10 +267,37 @@ $("#seasonMenu").addEventListener("click",e=>{const option=e.target.closest("[da
 document.addEventListener("pointerdown",()=>{if(!spookyMuted&&document.body.classList.contains("halloween"))startSpookyAudio();if(!christmasMuted&&document.body.classList.contains("christmas"))startChristmasMusic()},{passive:true});
 document.addEventListener("click",e=>{if(!e.target.closest("#seasonMenu")&&!e.composedPath().includes($("#seasonPicker"))&&!$("#seasonMenu").hidden){$("#seasonMenu").hidden=true;updateHalloweenControls()}});
 $("#halloweenSound").addEventListener("click",()=>{if(document.body.classList.contains("christmas")){christmasMuted=!christmasMuted;writeParkPreference("fpChristmasMuted",christmasMuted?"1":"0");if(christmasMuted)stopChristmasMusic();else startChristmasMusic()}else if(document.body.classList.contains("halloween")){spookyMuted=!spookyMuted;writeParkPreference("fpHalloweenMuted",spookyMuted?"1":"0");if(spookyMuted)stopSpookyAudio();else startSpookyAudio()}updateHalloweenControls()});
-$("#theme").addEventListener("click",e=>{e.preventDefault();document.body.classList.toggle("dark");let dark=document.body.classList.contains("dark");writeParkPreference("fpDark",dark?"1":"0");$("#theme").textContent=dark?"☀️":"🌙";$("#theme").setAttribute("aria-pressed",dark?"true":"false")});
+$("#theme").addEventListener("click",e=>{e.preventDefault();document.body.classList.toggle("dark");let dark=document.body.classList.contains("dark");writeParkPreference("fpDark",dark?"1":"0");$("#theme").textContent=dark?"☀️":"🌙";$("#theme").setAttribute("aria-pressed",dark?"true":"false");themeStart.paint(currentTheme(),dark)});
 
 document.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>document.getElementById(b.dataset.jump).scrollIntoView({behavior:"smooth"}));
 
+
+// History can restore a whole old document, including its theme. Reconcile
+// before revealing it, without writing back or replaying seasonal audio.
+window.addEventListener("pagehide",event=>{
+  if(event.persisted)document.documentElement.dataset.fpLoading=currentTheme();
+});
+window.addEventListener("pageshow",event=>{
+  if(!event.persisted)return;
+  try {
+    const next=themeStart.read();
+    if(next.saved===null)return; // Storage unavailable, keep in-page choices.
+    autoHalloween=next.october;
+    christmasThemeUnlocked=next.christmas;
+    window.FPChristmasPreview=next.preview;
+    const previous=currentTheme();
+    if(previous===next.theme && next.dark===document.body.classList.contains("dark"))return;
+    if(!initialRoute||initialRoute.key==="Alla"){
+      if(next.theme==="christmas" && category==="Alla")category="Julpyssel";
+      else if(previous==="christmas" && category==="Julpyssel")category="Alla";
+    }
+    themeStart.apply(next);
+    updateSeasonMenu();
+    updateHalloweenControls();
+    drawFilters();
+    draw();
+  } finally {themeStart.ready()}
+});
 
 window.addEventListener("fp:advent-preview-request",()=>requestThemeCode("christmas"));
 

@@ -43,7 +43,7 @@
   const hero = document.createElement('section');
   hero.className = 'std-hero standard-only';
   hero.setAttribute('aria-labelledby','stdTitle');
-  hero.innerHTML = `<img class="std-hero-image" src="./assets/standard/nature-hero.jpg" alt="Barn och en hund vid en trädkoja med utsikt över en svensk sjö" width="1536" height="1024" fetchpriority="high"><div class="std-hero-copy"><h1 id="stdTitle">Fritidsparken<span>.se</span></h1><p>Aktiviteter, pyssel, spel och inspiration<br>för en rolig fritid!</p><div class="std-hero-benefits"><span>💡 Massor av idéer</span><span>💚 En roligare fritid</span><span>👋 För 6–12 år</span></div></div>`;
+  hero.innerHTML = `<img class="std-hero-image" alt="Barn och en hund vid en trädkoja med utsikt över en svensk sjö" width="1536" height="1024" fetchpriority="high"><div class="std-hero-copy"><h1 id="stdTitle">Fritidsparken<span>.se</span></h1><p>Aktiviteter, pyssel, spel och inspiration<br>för en rolig fritid!</p><div class="std-hero-benefits"><span>💡 Massor av idéer</span><span>💚 En roligare fritid</span><span>👋 För 6–12 år</span></div></div>`;
   document.querySelector('main').before(hero);
   const home = document.createElement('div');
   home.id = 'standardHome';home.className = 'standard-only';
@@ -153,6 +153,16 @@
     document.body.classList.add('std-design');
     const target=header.querySelector('.std-controls');
     for(const control of controls)if(control.parentNode!==target)target.append(control);
+    // Never queue the Standard picture behind Neon, Lekfull or a holiday.
+    const picture=hero.querySelector('.std-hero-image');
+    const art=document.body.classList.contains('fp-v2')||document.body.classList.contains('fp-neon')?'':season;
+    if(picture.dataset.art!==art){
+      picture.dataset.art=art;
+      if(art){
+        picture.alt=art==='halloween'?'Halloweenmiljö':art==='christmas'?'Julmiljö':'Barn och en hund vid en trädkoja med utsikt över en svensk sjö';
+        picture.src=art==='standard'?'./assets/standard/nature-hero.jpg':'./assets/embedded/'+art+'-hero.jpg';
+      }else if(picture.hasAttribute?.('src'))picture.removeAttribute('src');
+    }
     if(presentedSeason!==season){
       presentedSeason=season;
       home.innerHTML=homeMarkup();
@@ -161,9 +171,6 @@
       const used=new Set([...grid.querySelectorAll('img')].map(img=>new URL(img.getAttribute('src'),location.href).href));
       grid.addEventListener('error',e=>{const img=e.target;if(img.tagName!=='IMG')return;const card=img.closest('.std-color-card');if(!card)return;let next;while((next=fallback.pop())&&used.has(new URL(next.preview||next.img,location.href).href)){}if(next){used.add(new URL(next.preview||next.img,location.href).href);card.outerHTML=coloringCard(next);}else card.remove();},true);
       const shortcut=document.getElementById('advent-today-shortcut');if(shortcut)hero.append(shortcut);
-      const pic=hero.querySelector('.std-hero-image');
-      pic.src=season==='halloween'?'./assets/embedded/halloween-hero.jpg':season==='christmas'?'./assets/embedded/christmas-hero.jpg':'./assets/standard/nature-hero.jpg';
-      pic.alt=season==='halloween'?'Halloweenmiljö':season==='christmas'?'Julmiljö':'Barn och en hund vid en trädkoja med utsikt över en svensk sjö';
       hero.querySelector('.std-hero-copy p').innerHTML=season==='halloween'?'Kusligt roliga pyssel, spel och aktiviteter<br>för en spännande Halloween!':season==='christmas'?'Julpyssel, spel och aktiviteter<br>för en mysig jul!':'Aktiviteter, pyssel, spel och inspiration<br>för en rolig fritid!';
       header.querySelector('[data-seasonal-nav]')?.remove();
       if(season!=='standard'){
@@ -243,6 +250,18 @@
     if(!isStandard())return;
     const nav=e.target.closest('[data-standard-category]');if(nav){
       if(nav.tagName==='A'&&!simpleClick(e))return;
+      // Home is already mounted. Preserve normal links on category pages,
+      // including opening the logo in a new tab.
+      if(nav.dataset.standardCategory==='Alla' && nav.tagName==='A' && location.pathname==='/' && !location.search && !e.defaultPrevented){
+        e.preventDefault();
+        closeSearch();
+        if(location.hash)history.replaceState(history.state,'','/');
+        if(!document.body.classList.contains('std-home'))navigate('Alla',false);
+        header.classList.remove('menu-open');
+        header.querySelector('.std-menu-toggle').setAttribute('aria-expanded','false');
+        window.scrollTo({top:0,behavior:'instant'});
+        return;
+      }
       if(nav.hasAttribute('data-standard-browse-all')){e.preventDefault();closeSearch();navigate('Alla',false);browseAll=true;draw();scrollToActivity(results);return;}
       if(nav.tagName==='A'&&nav.getAttribute('href')===href(nav.dataset.standardCategory))return;
       e.preventDefault();location.assign(href(nav.dataset.standardCategory));return;
@@ -296,6 +315,10 @@
     const url=new URL(location.href);
     url.searchParams.delete('season');
     history.replaceState(history.state,'',url);
+    if(requestedSeason===currentTheme()){
+      applySeasonTheme(requestedSeason);
+      return;
+    }
     document.getElementById('seasonPicker').click();
     document.querySelector(`[data-season-action="${requestedSeason}"]`)?.click();
   }
