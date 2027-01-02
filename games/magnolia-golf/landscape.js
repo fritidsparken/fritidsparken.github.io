@@ -306,15 +306,6 @@ window.loadGarden=async function(element){
  const course=new T.Group(),tufts=new T.Group(),golfer=makeGolfer(T),cart=makeCart(T),ball=newBall(scene),shadow=shadowBlob(scene,.11,.08,.8);
  const feet=shadowBlob(scene,.76,1.14,.42),wheels=shadowBlob(scene,2.25,3.54,.69);
  scene.add(course,tufts,golfer.root,cart.root);
- // Subtle procedural cloth normal and fibre variation on the moving kit.
- const textile=new Set();
- golfer.root.traverse(o=>{if(o.isMesh&&o.material?.roughness>.74)textile.add(o.material)});
- for(const m of textile){
-  m.onBeforeCompile=s=>{
-   s.vertexShader='varying vec3 fabric;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n fabric=position;');
-   s.fragmentShader='varying vec3 fabric;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n float twill=sin(dot(fabric,vec3(716.,832.,650.)))*sin(dot(fabric,vec3(650.,-761.,692.))); diffuseColor.rgb*=1.0+twill*.06;');
-  }
- }
  const guide=mesh(scene,new T.RingGeometry(.79,1,64),new T.MeshBasicMaterial({color:0xffdc64,transparent:true,opacity:.83,side:T.DoubleSide,depthWrite:false}));
  guide.rotation.x=-PI/2;
  const lineGeo=geo(new Float32Array(3*60));

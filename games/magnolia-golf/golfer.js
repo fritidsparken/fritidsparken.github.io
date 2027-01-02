@@ -14,8 +14,8 @@ window.makeGolfer = function makeGolfer(T) {
   const rx=a=>Q(X,a), ry=a=>Q(Y,a), rz=a=>Q(Z,a);
   const moved = (v,q,x,y,z)=>V(x,y,z).applyQuaternion(q).add(v);
   const standard = (roughness,metalness=0)=>new T.MeshStandardMaterial({vertexColors:true,roughness,metalness});
-  const cloth=standard(.87), trim=standard(.46,.13), metal=standard(.29,.64);
-  const shirt=0x105451, pants=0x252e43, skin=0xc38660, white=0xf5f6ef, leather=0xe6e5dd, ink=0x152636, dark=0x141b22, edge=0xb3b6b9, gold=0xefbc56;
+  const textile=standard(.91), cloth=standard(.7), trim=standard(.46,.13), metal=standard(.29,.64);
+  const shirt=0x105752, pants=0x253346, skin=0xbf815f, white=0xf5f6ef, leather=0xe6e5dd, ink=0x152636, gold=0xefbc56;
   const colors = new Map();
   function color(c) {
     if (!colors.has(c)) colors.set(c,new T.Color(c));
@@ -79,12 +79,12 @@ window.makeGolfer = function makeGolfer(T) {
       parent.add(mesh);
       return mesh;
     }
-    return {loft,ell,pipe,finish,surface};
+    return {loft,ell,pipe,finish,surface,point,p,id};
   }
 
   // Position the two bones with a pole vector and skin the rounded joint in a common frame.
   // Rest heights are normalised: wrist/ankle 0, elbow/knee .5, shoulder/hip 1.
-  function limb(mesh,upper,lower) {
+  function limb(mesh,upper,lower,adjust) {
     const g=mesh.geometry, pos=g.attributes.position, base=pos.array.slice();
     pos.setUsage(T.DynamicDrawUsage);
     const weights=new Float32Array(pos.count);
@@ -95,7 +95,7 @@ window.makeGolfer = function makeGolfer(T) {
       const y=b.clone().sub(a), z=side.clone(), x=V().crossVectors(y,z).normalize();
       return m.makeBasis(x,y.multiplyScalar(2),z).setPosition(joint);
     }
-    return (a,b,pole)=>{
+    return (a,b,pole,fit)=>{
       const along=b.clone().sub(a),distance=along.length(); along.normalize();
       const side=V().crossVectors(along,pole).normalize();
       const bend=V().crossVectors(side,along);
@@ -105,16 +105,21 @@ window.makeGolfer = function makeGolfer(T) {
       const h=Math.sqrt(Math.max(.00016,.5*(k+Math.sqrt(k*k+.000006))));
       joint.copy(a).addScaledVector(along,d).addScaledVector(bend,h);
       frame(m0,b,joint,side); frame(m1,joint,a,side);
+      // Compensate for lost volume on the outside of a flexed elbow or knee.
+      const bendScale=Math.min(.55,2*h*h/(upper*upper));
       for(let i=0,j=0;i<pos.count;i++,j+=3) {
         const w=weights[i];
-        tmp.set(base[j],base[j+1]-.5,base[j+2]);
+        const x=base[j];
+        tmp.set(x>0?x*(1+bendScale*w*(1-w)):x,base[j+1]-.5,base[j+2]);
         if(w===1)tmp.applyMatrix4(m1);
         else if(w===0)tmp.applyMatrix4(m0);
-        else tmp.applyMatrix4(m0).lerp(tmp2.set(base[j],base[j+1]-.5,base[j+2]).applyMatrix4(m1),w);
+        else {tmp2.copy(tmp);tmp.applyMatrix4(m0).lerp(tmp2.applyMatrix4(m1),w)}
         pos.setXYZ(i,tmp.x,tmp.y,tmp.z);
       }
+      if(adjust)adjust(pos,fit,a);
       pos.needsUpdate=true;
       g.computeVertexNormals();
+      return joint;
     };
   }
 
@@ -135,7 +140,7 @@ window.makeGolfer = function makeGolfer(T) {
     m.ell(ink,-.064,.078,0,.025,.038,.046,rz(-9));
     m.ell(white,-.073,.092,0,.015,.022,.042,rz(-14));
     m.ell(0xd0d5d5,.071,.091,0,.057,.009,.031,rz(-24));
-    m.loft(leather,[[.085,.045,.037],[.115,.044,.038],[.177,.041,.035]],18);
+    m.loft(leather,[[.085,.045,.037],[.111,.036,.034],[.132,.033,.031]],18);
     for(const dir of [-1,1]) {
       const z=dir*.052;
       m.pipe(0xc0c6c6,[[-.055,.06,z*.8],[-.008,.052,z],[.051,.055,z],[.13,.052,z*.95],[.158,.048,z*.78]],.0019);
@@ -151,115 +156,247 @@ window.makeGolfer = function makeGolfer(T) {
   function trouser(s) {
     const m=batch();
     m.loft(pants,[
-      [-.005,.046,.04,0,0,.45],[.002,.062,.054],[.012,.063,.055],[.021,.061,.054,0,0,.72],
-      [.038,.064,.055],[.053,.055,.051],[.077,.059,.054],[.095,.055,.052],
+      [-.005,.052,.045,0,0,.45],[.002,.062,.054],[.012,.063,.055],[.021,.061,.054,0,0,.72],
+      [.038,.063,.055],[.053,.058,.052],[.077,.06,.054],[.095,.055,.052],
       [.17,.056,.052],[.25,.061,.058,-.003],[.32,.066,.059,-.003],[.39,.065,.058],
       [.43,.065,.06],[.457,.066,.059],[.474,.062,.059],[.492,.067,.061,.001],
       [.518,.069,.061],[.537,.066,.062],[.56,.071,.064],[.592,.071,.065],
-      [.68,.079,.07],[.76,.089,.078],[.85,.102,.087],[.924,.109,.092],[.997,.113,.095],
-      [1.046,.106,.091],[1.098,.088,.074,0,0,.8],[1.118,.062,.057,0,0,.6]
-    ],24,(v,a,j)=>{
+      [.68,.079,.07],[.746,.085,.075],[.793,.09,.08],[.828,.094,.084],[.862,.098,.087],
+      [.896,.102,.091],[.93,.105,.093],[.968,.109,.094],[1,.111,.094],
+      [1.035,.112,.094],[1.065,.113,.095],[1.092,.114,.096]
+    ],32,(v,a,j)=>{
       const cuff=Math.exp(-Math.pow((v.y-.053)*14,2)),knee=Math.exp(-Math.pow((v.y-.494)*11,2));
       const ripple=Math.sin(a*3+1.5*j)*.6+Math.sin(a*5-1.6*j)*.4;
       const w=cuff+knee*(.6-.42*Math.cos(a));
       const f=1+.016*Math.cos(a*5+j*.18)+.05*w*ripple;
-      v.x*=f; v.z*=f; v.y+=.017*w*Math.cos(2.4*a+j*.59);
-      return (1+.11*w*ripple)*(1+.12*s*Math.sin(a));
+      v.x*=f; v.z*=f; v.y+=.013*w*Math.cos(2*a+j*.59);
+      const crease=Math.pow(Math.abs(Math.cos(a)),50);
+      v.x+=.003*crease*Math.cos(a);
+      return (1+.075*w*ripple+.055*crease)*(1+.115*s*Math.sin(a))*(1-.12*smooth(.03,.095,v.y)*Math.exp(-((v.y-.115)**2)/.002));
     });
-    for(const side of [-1,1]) {
-      const seam=[ [.001,.054],[.075,.053],[.17,.052],[.25,.058],[.32,.059],[.43,.06],[.5,.061],[.56,.064],[.68,.07],[.76,.078],[.85,.087],[.93,.092],[1,.095]];
-      m.pipe(0x394455,seam.map(([y,z])=>[.001,y,z*side]),.0015,5);
+    // The top edge of each leg runs around half the waistband then returns
+    // down a common centre seam. Both halves share their exact seam position.
+    const crotch=[[.118,.086],[.122,.046],[.121,.006],[.112,-.039],[.092,-.079],[.054,-.096],[.008,-.104],[-.045,-.098],[-.091,-.08],[-.119,-.048],[-.133,-.006],[-.128,.047],[-.118,.086]];
+    const belt=[],hipLine=[];
+    for(let i=0;i<32;i++){
+      const n=(s*i+34)%32,a=Math.PI*n/20;
+      const x=Math.cos(a),z=Math.sin(a);
+      const [cx,cy]=crotch[32-n]||[0,0];
+      const isOuter=n<20;
+      belt.push(isOuter?V(.118*x,.086,.164*z*s):V(cx,cy,0));
+      hipLine.push(isOuter?V(.129*x-.006,-.007,.18*z*s):V(cx,cy-.024,0));
     }
-    return limb(m.finish(root,s<0?'Lead leg':'Trail leg'),.451,.441);
+    const p=V(),waist=V(),middle=V(),top=V();
+    function cut(pos,q,hip){
+      const offset=V(0,0,-s*.094).applyQuaternion(q).add(hip);
+      for(let i=0;i<32;i++){
+        waist.copy(belt[i]).applyQuaternion(q).add(offset);
+        middle.copy(hipLine[i]).applyQuaternion(q).add(offset);
+        const first=22*32+i;
+        p.fromBufferAttribute(pos,first);
+        for(let k=1;k<=9;k++){
+          const idx=first+k*32,t=k/9;
+          top.copy(p).multiplyScalar((1-t)**2).addScaledVector(middle,2*t*(1-t)).addScaledVector(waist,t*t);
+          const blend=1-smooth(0,.66,t);
+          if(blend)top.lerp(a.fromBufferAttribute(pos,idx),blend);
+          pos.setXYZ(idx,top.x,top.y,top.z);
+        }
+      }
+    }
+    const a=V();
+    return limb(m.finish(root,s<0?'Lead leg':'Trail leg',textile),.451,.441,cut);
   }
   const feet=[shoe(-1),shoe(1)],legs=[trouser(-1),trouser(1)];
   const pelvis=(()=>{
     const m=batch();
-    m.loft(pants,[[-.086,.03,.063,-.012,0,.65],[-.066,.072,.113,-.008],[-.047,.098,.152,-.007],[-.01,.116,.176,-.006],[.046,.124,.18],[.079,.114,.167],[.102,.108,.16]],30,(v,a,j)=>{
-      v.x+=.003*Math.cos(6*a+j*.7);return j<3?.75:1;
-    });
-    m.loft(leather,[[.065,.118,.175,0,0,.68],[.069,.12,.176],[.098,.118,.17],[.103,.114,.168]],36);
+    // Dark woven belt with a rectangular brushed buckle, tucked-in loops.
+    m.loft(0x16212b,[[.064,.113,.159,0,0,.54],[.066,.123,.175],[.071,.124,.175],[.098,.12,.171],[.103,.118,.168],[.103,.105,.152]],48);
     for(const a of [-2.46,-1.34,-.53,.53,1.34,2.46,Math.PI]){
       const x=Math.cos(a),z=Math.sin(a);
-      m.pipe(pants,[[.116*x,.052,.181*z],[.123*x,.075,.178*z],[.119*x,.103,.172*z],[.115*x,.11,.165*z]],.007,8);
+      m.surface(5,5,pants,(j,u)=>{
+        const h=[.058,.067,.077,.101,.108][j],f=(u-.5)*.014;
+        return [V([.116,.124,.126,.121,.113][j]*x-z*f,h,[.168,.175,.177,.172,.163][j]*z+x*f),.86+.25*Math.sin(u*Math.PI)];
+      },false);
     }
-    m.ell(0x71777a,.12,.086,0,.007,.022,.035);
-    m.ell(0x354854,.124,.086,0,.005,.015,.029);
-    for(const s of [-1,1]) {
-      m.pipe(0x18202d,[[-.119,.045,s*.047],[-.11,.043,s*.094],[-.081,.04,s*.141]],.003);
-      m.ell(0x414858,-.115,.035,s*.081,.005,.006,.006);
-    }
+    m.pipe(0xabb3af,[[.126,.069,-.024],[.126,.069,.024],[.123,.099,.024],[.123,.099,-.024],[.126,.069,-.024]],.003);
+    m.pipe(0x9ea5a8,[[.124,.084,-.023],[.126,.084,.005]],.002);
     return m.finish(root,'Tailored waistband');
   })();
 
   const torso=(()=>{
     const m=batch();
+    // One indexed panel from the waistband to the collar. Leave two armholes,
+    // then sew each moving sleeve directly to its boundary vertices.
     const rows=[
-      [.051,.083,.125,0,0,.53],[.08,.107,.149,0,0,.64],[.103,.111,.158],[.114,.119,.17],
-      [.125,.122,.177],[.139,.126,.179],[.15,.122,.171],[.163,.126,.174],
-      [.17,.119,.17],[.19,.124,.174],[.214,.119,.167],[.239,.117,.164],
-      [.26,.12,.164],[.306,.126,.17],[.353,.13,.184],[.396,.134,.192,.002],
-      [.434,.139,.206,.003],[.467,.131,.224,.003],[.498,.119,.221],
-      [.518,.11,.21],[.538,.099,.18],[.555,.088,.131],[.566,.076,.083],[.565,.058,.063]
+      [.074,.103,.15],[.095,.108,.156],[.105,.112,.166],[.113,.123,.175],
+      [.123,.13,.177],[.136,.129,.18],[.15,.128,.176],[.161,.126,.177],
+      [.174,.125,.178],[.189,.123,.174],[.206,.124,.172],[.223,.123,.17],
+      [.242,.121,.169],[.265,.122,.17],[.287,.125,.172],[.31,.128,.175],
+      [.331,.131,.178],[.363,.133,.178],[.375,.135,.181],[.388,.137,.193],
+      [.409,.14,.196],[.43,.141,.201],[.451,.14,.205],[.474,.136,.207],
+      [.495,.128,.203],[.515,.116,.193],[.532,.105,.173],[.545,.092,.146],
+      [.553,.084,.116],[.562,.075,.09],[.565,.058,.063]
     ];
-    m.loft(shirt,rows,44,(v,a,j)=>{
-      const fall=Math.exp(-Math.pow((v.y-.15)*11,2)), underarm=Math.pow(Math.abs(Math.sin(a)),7);
-      const folds=Math.sin(a*5+j*.72)+.5*Math.sin(9*a-j*.31)+.33*Math.sin(16*a+j*.29);
-      const f=1+folds*(.009+.018*fall+.012*underarm);
-      v.x*=f; v.z*=f;
-      v.y+=.005*folds*fall;
-      return (1+.06*folds*(.3+fall))*(1-.38*underarm*smooth(.28,.5,v.y))*(.8+.2*smooth(.1,.25,v.y));
-    });
-    for(const s of [-1,1]){
-      m.pipe(0x104f4e,rows.slice(5,18).map(([y,,az])=>[-.012,y,az*s]),.0018);
-      m.pipe(0x216d64,[[-.073,.512,s*.042],[-.074,.503,s*.12],[-.069,.479,s*.179],[-.052,.45,s*.201]],.0015);
+    const N=48,lo=17,hi=27,half=6, count=4*half+2*(hi-lo);
+    const vertex=(j,i)=>j*N+(i+N)%N;
+    const bell=x=>Math.exp(-x*x);
+    for(let j=0;j<rows.length;j++)for(let i=0;i<N;i++){
+      const [y,rx,rz]=rows[j],a=i*tau/N,ca=Math.cos(a),sa=Math.sin(a);
+      const waist=bell((y-.153)/.095);
+      const diagonal=y+.043*ca-.026*Math.sin(2*a+.2);
+      const bunch=Math.sin(114*diagonal+.45*Math.sin(4*a))+ .47*Math.sin(173*y-3*a);
+      const dart=bell((y-.35-.063*Math.sin(2*a))/.061)*Math.sin(98*y-5*a);
+      const fold=waist*(.35+.56*Math.abs(ca))*bunch+.55*dart+.25*Math.sin(a*9+4*y)*bell((y-.29)/.125);
+      const radius=.0042*fold;
+      const v=V((rx+radius)*ca,y,(rz+radius)*sa);
+      v.x+=.004*bell((y-.435)/.065)*ca*ca;
+      v.y+=.034*bell((y-.35)/.09)*Math.pow(Math.abs(sa),5)+.004*waist*Math.sin(3*a+.16*j);
+      const dim=1-.31*Math.pow(Math.abs(sa),8)*bell((y-.362)/.092);
+      m.point(v,shirt,(.75+.25*smooth(.093,.15,y))*dim*(1+.059*fold));
+      if(!j||j>lo&&j<=hi&&Math.abs(i%(N/2)+.5-N/4)<half)continue;
+      const l=vertex(j,i),r=vertex(j,i+1);
+      m.id.push(l-N,l,r-N,r-N,l,r);
     }
-    // Folded pique collar, placket and buttons
-    m.loft(0x0b4847,[[.513,.091,.116],[.533,.096,.112],[.58,.079,.089],[.592,.083,.088]],28,(v,a)=>{v.y-=.036*Math.max(0,Math.cos(a));});
-    m.loft(0x19706b,[[.534,.113,.131],[.541,.112,.129],[.58,.085,.097],[.59,.082,.091]],36,(v,a,j)=>{
-      const peak=Math.exp(-Math.pow((Math.abs(Math.sin(a))-.37)*6,2))*Math.max(0,Math.cos(a));
-      v.y-=.041*Math.max(0,Math.cos(a))+.027*peak*(1-j/3);
-      v.x+=.017*peak*(1-j/3);
+    const panels=[-1,1].map(s=>{
+      const mid=s<0?36:12,rim=[];
+      for(let k=0;k<half;k++)rim.push(vertex(hi,mid-k));
+      for(let j=hi;j>lo;j--)rim.push(vertex(j,mid-half));
+      for(let k=-half;k<half;k++)rim.push(vertex(lo,mid+k));
+      for(let j=lo;j<hi;j++)rim.push(vertex(j,mid+half));
+      for(let k=half;k>0;k--)rim.push(vertex(hi,mid+k));
+      const start=m.p.length/3, pattern=[];
+      // Sleeve cap, drape, two rows of topstitching, folded hem, inside.
+      for(const [u,r,shade] of [[.09,0,1],[.21,0,1],[.36,0,1],[.51,0,1],[.66,0,1],[.8,0,1],[.91,0,1],[1,.071,1],
+        [1.12,.069,1],[1.26,.067,1],[1.4,.065,1],[1.55,.064,.99],[1.61,.062,.86],[1.64,.063,1.08],[1.74,.063,1],[1.77,.062,.93],[1.77,.054,.4],[1.68,.046,.32]]){
+        for(let i=0;i<count;i++){
+          const a=tau*i/count,c=Math.cos(a),b=Math.sin(a);
+          const light=1-.31*Math.max(0,-c)*Math.max(0,1-u*.58);
+          const crease=(.55*Math.cos(4*a+5*u)+.45*Math.sin(6*a-2*u))*smooth(.32,.93,u);
+          const k=m.p.length/3,next=i+1===count?1-count:1;
+          const prev=k<start+count?rim[i]:k-count;
+          const prevNext=k<start+count?rim[(i+1)%count]:k-count+next;
+          m.id.push(prev,k,prevNext,prevNext,k,k+next);
+          m.point(V(),u===1.64?0x21736b:shirt,shade*light*(1+.085*crease));
+          pattern.push({u,r:r+.0028*crease,c,b});
+        }
+      }
+      return {rim,start,pattern,s};
     });
-    m.pipe(0x0f524e,[[.136,.398,0],[.143,.433,0],[.136,.465,0],[.122,.5,0],[.102,.536,0]],.007);
-    for(const [x,y] of [[.147,.427],[.14,.46],[.13,.489]])m.ell(white,x,y,0,.003,.004,.004,null,8,6);
+    // Open placket. The two leaves lie over the chest, meeting at the nape.
+    for(const s of [-1,1]){
+      const points=[[.072,.598,.009,.137,.487,.061],[.068,.6,.034,.127,.493,.075],
+        [.057,.602,.055,.101,.522,.10],[.035,.603,.071,.061,.543,.118],
+        [0,.605,.075,.005,.552,.122],[-.038,.605,.066,-.049,.555,.108],
+        [-.063,.605,.046,-.091,.555,.073],[-.074,.604,.024,-.098,.545,.036],[-.078,.604,0,-.102,.544,0]];
+      const leaf=new T.CatmullRomCurve3(points.map(r=>V(...r.slice(3))));
+      const fold=new T.CatmullRomCurve3(points.map(r=>V(...r.slice(0,3))));
+      m.surface(7,32,0x155b57,(j,u)=>{
+        const t=s<0?1-u:u;
+        const v=fold.getPoint(t),l=leaf.getPoint(t);
+        const k=[1,.98,.89,.52,.11,0,0][j];
+        v.lerp(l,k);v.z*=s;
+        v.y+=.004*Math.sin(Math.PI*k);
+        if(j===6){v.y-=.055;v.x*=.87;v.z*=.87}
+        return [v,[.62,1.1,1,.97,.94,1.05,.48][j]];
+      },false);
+    }
+    m.surface(6,5,0x0f504e,(j,u)=>{
+      const [x,y]=[[.142,.406],[.146,.43],[.14,.466],[.13,.495],[.113,.52],[.088,.548]][j];
+      return [V(x+.002*Math.sin(Math.PI*u),y,(u-.5)*.021),.78+.22*Math.sin(Math.PI*u)];
+    },false);
+    for(const [x,y] of [[.149,.429],[.142,.461],[.133,.49]])m.ell(0xb9ccbf,x,y,0,.002,.0037,.0037,null,10,5);
     m.pipe(white,[[.122,.437,-.107],[.126,.451,-.095],[.128,.437,-.083]],.002);
     m.pipe(gold,[[.126,.436,-.096],[.128,.441,-.091],[.13,.436,-.086]],.0017);
-    const mesh=m.finish(root,'Piqué polo');
+    const mesh=m.finish(root,'Piqué polo',textile);
+    // Relax the seam allowance and sleeve cap in the posed garment.
+    const active=[],links=Array.from({length:panels[1].start+panels[1].pattern.length},()=>new Set());
+    for(let i=0;i<m.id.length;i+=3){
+      const face=m.id.slice(i,i+3);
+      if(face[0]>=links.length)break;
+      for(let j=0;j<3;j++){
+        const a=face[j],b=face[(j+1)%3];
+        links[a].add(b);links[b].add(a);
+      }
+    }
+    const next=new Float32Array(links.length*3);
+    links.forEach((nb,i)=>{
+      if(!nb.size)return;
+      const weight=i<panels[0].start?smooth(.285,.35,m.p[3*i+1])*(1-smooth(.53,.56,m.p[3*i+1]))*(.21+.79*smooth(.074,.131,Math.abs(m.p[3*i+2]))):
+        1-smooth(5,10,Math.floor(((i-panels[0].start)%panels[0].pattern.length)/count));
+      if(weight>0)active.push({v:3*i,nb:[...nb].map(x=>3*x),k:.62*weight});
+    });
+    function drape(p){
+      for(let pass=0;pass<6;pass++){
+        for(const {v,nb,k} of active){
+          let x=0,y=0,z=0;
+          for(let j=0;j<nb.length;j++){
+            const l=nb[j];
+            x+=p[l];y+=p[l+1];z+=p[l+2];
+          }
+          next[v]=lerp(p[v],x/nb.length,k);
+          next[v+1]=lerp(p[v+1],y/nb.length,k);
+          next[v+2]=lerp(p[v+2],z/nb.length,k);
+        }
+        for(const {v} of active){p[v]=next[v];p[v+1]=next[v+1];p[v+2]=next[v+2]}
+      }
+    }
     const g=mesh.geometry,pos=g.attributes.position,base=pos.array.slice();
     const w=Array.from({length:pos.count},(_,i)=>smooth(.1,.4,base[i*3+1]));
     mesh.frustumCulled=false;pos.setUsage(T.DynamicDrawUsage);
-    const v=V(),a=V();
-    return (hip,qPelvis,qSpine)=>{
+    const v=V(),a=V(),edge=V(),radial=V(),end=V();
+    return (hip,qPelvis,qSpine,sockets)=>{
       mesh.position.copy(hip);
       for(let i=0;i<pos.count;i++) {
+        if(i===panels[0].start)i+=panels[0].pattern.length*2;
         v.fromArray(base,i*3);
         if(w[i]===1)v.applyQuaternion(qSpine);
         else v.applyQuaternion(qPelvis).lerp(a.fromArray(base,i*3).applyQuaternion(qSpine),w[i]);
         pos.setXYZ(i,v.x,v.y,v.z);
       }
-      pos.needsUpdate=true;g.computeVertexNormals();
+      panels.forEach(({rim,start,pattern,s},k)=>{
+        const {shoulder,elbow,sweep}=sockets[k];
+        const d=elbow.clone().sub(shoulder).normalize(),origin=shoulder.clone().sub(hip);
+        const out=V(0,0,s).applyQuaternion(qSpine),q=new T.Quaternion().setFromUnitVectors(out,d);
+        const up=Y.clone().applyQuaternion(qSpine).applyQuaternion(q);
+        const across=V(s,0,0).applyQuaternion(qSpine).applyQuaternion(q);
+        out.addScaledVector(X.clone().applyQuaternion(qSpine),.68*sweep).normalize();
+        for(let j=0;j<pattern.length;j++){
+          const {u,r,c,b}=pattern[j];
+          radial.copy(up).multiplyScalar(c).addScaledVector(across,b);
+          const hem=-.012*c-.004*s*b;
+          if(u<1){
+            edge.fromBufferAttribute(pos,rim[j%count]);
+            end.copy(origin).addScaledVector(d,.1+hem).addScaledVector(radial,.071);
+            const t=1-u;
+            v.copy(edge).multiplyScalar(t*t*(1+2*u)).addScaledVector(end,u*u*(3-2*u));
+            v.addScaledVector(out,3*t*t*u*(.054+.034*c+.025*sweep)).addScaledVector(d,-(.168+.048*sweep)*t*u*u);
+          }else v.copy(origin).addScaledVector(d,.1*u+hem).addScaledVector(radial,r);
+          pos.setXYZ(start+j,v.x,v.y,v.z);
+        }
+      });
+      drape(pos.array);pos.needsUpdate=true;g.computeVertexNormals();
     };
   })();
   function arm(s) {
     const m=batch();
+    // Wrist, radial taper, forearm, olecranon, upper arm. The outside of
+    // the elbow stays defined, with a much shallower crease on the inside.
     m.loft(skin,[
-      [-.051,.028,.026,0,0,.68],[.035,.029,.026],[.093,.032,.029],[.167,.036,.032],
-      [.245,.042,.037],[.325,.047,.043],[.399,.047,.043],[.448,.04,.039],
-      [.48,.041,.037],[.508,.043,.04,.002],[.544,.042,.04],[.61,.045,.043],[.706,.055,.049],[.79,.05,.049]
-    ],18,(v,a,j)=>1-.23*smooth(.62,.71,v.y));
-    m.loft(shirt,[
-      [.662,.052,.047,0,0,.44],[.658,.065,.06],[.674,.065,.062],[.704,.066,.063],
-      [.712,.064,.062],[.731,.066,.065],[.76,.068,.064],[.803,.067,.062],[.843,.072,.064],
-      [.897,.075,.069],[.955,.078,.073],[.997,.077,.072],[1.035,.071,.069],
-      [1.061,.063,.059],[1.083,.051,.048],[1.098,.03,.029],[1.102,.003,.003]
-    ],24,(v,a,j)=>{
-      const r=Math.sin(a*6+j*.61)*.6+Math.cos(a*4-j*.91)*.4;
-      const k=1+.024*r;
-      v.x*=k; v.z*=k;
-      return 1+.08*r;
+      [-.046,.018,.016,0,0,.68],[-.018,.024,.021],[.004,.026,.024],[.032,.027,.025],[.064,.028,.026],
+      [.117,.031,.029],[.167,.035,.032],[.218,.039,.036],[.27,.044,.039,-.002],
+      [.317,.047,.042,-.003],[.365,.048,.043,-.004],[.403,.046,.043,-.004],
+      [.432,.042,.041,-.002],[.458,.038,.039],[.478,.037,.039,.002],
+      [.495,.037,.04,.003],[.51,.037,.039,.003],[.529,.038,.038,.001],
+      [.551,.04,.039,-.001],[.58,.043,.041,-.003],[.625,.048,.044,-.004],
+      [.674,.051,.047,-.003],[.721,.053,.049,0,0,.85],[.77,.051,.046,0,0,.42],[.81,.049,.043,0,0,.3]
+    ],24,(v,a)=>{
+      const x=Math.cos(a),z=Math.sin(a),flex=Math.exp(-(((v.y-.5)/.041)**2));
+      v.z+=s*.004*Math.sin(6.5*v.y);
+      v.x+=.003*flex*x*x;
+      return (1-.18*flex*Math.max(0,-x))*(1-.07*z*s);
     });
-    m.loft(0x77aba0,[[.68,.066,.063],[.685,.066,.063]],24);
+    if(s<0)m.loft(white,[[-.029,.0255,.023],[-.009,.029,.026],[.033,.029,.026],
+      [.036,.03,.027],[.061,.03,.027],[.064,.028,.025,0,0,.65]],24);
     return limb(m.finish(root,s<0?'Lead arm':'Trail arm'),.315,.266);
   }
   const arms=[arm(-1),arm(1)];
@@ -295,21 +432,21 @@ window.makeGolfer = function makeGolfer(T) {
       m.ell(0xc5ac93,.082,-.006,.032*s,.009,.005,.014,ry(-s*19));
       m.ell(0x44332a,.09,-.006,.031*s,.0033,.005,.005,ry(-s*18));
       m.pipe(0x432d24,[[.093,.006,s*.015],[.09,.009,s*.031],[.083,.01,s*.044],[.069,.004,s*.056]],[.003,.004,.004,.0015],7);
-      m.ell(skin,-.013,-.024,s*.079,.017,.031,.015,rz(10));
-      m.ell(0x965638,-.014,-.023,s*.09,.011,.021,.005,rz(10));
-      m.ell(0xbf7a55,-.011,-.025,s*.092,.006,.011,.004,rz(18));
+      m.ell(skin,-.012,-.025,s*.075,.015,.029,.014,rz(12),20,13);
+      m.ell(0x945a42,-.014,-.023,s*.086,.01,.019,.003,rz(12));
+      m.pipe(skin,[[-.012,-.043,s*.085],[-.019,-.029,s*.089],[-.019,-.016,s*.089],[-.01,-.011,s*.087],[-.005,-.019,s*.087]],[.002,.003,.003,.002,.001]);
       m.ell(hair,.009,.01,s*.076,.01,.038,.006,rz(10));
       m.pipe(0x694633,[[.011,-.018,s*.074],[.012,-.039,s*.072],[.018,-.056,s*.065]],[.004,.003,.001]);
     }
-    m.loft(hair,[[-.078,.033,.055,-.048],[-.062,.042,.068,-.054],[-.038,.048,.077,-.06],[-.012,.057,.081,-.051],[.011,.071,.083,-.034],[.04,.086,.084,-.014],[.055,.084,.085,-.009]],30,(v,a,j)=>{
-      const ripple=Math.sin(a*16+j*.81);v.y+=ripple*.004;v.z*=1+.017*ripple;return 1+.17*ripple;
+    m.loft(hair,[[-.079,.029,.05,-.049],[-.072,.039,.061,-.049],[-.064,.047,.067,-.047],
+      [-.052,.051,.072,-.046],[-.036,.056,.075,-.044],[-.025,.062,.078,-.038],
+      [-.009,.069,.079,-.027],[.009,.077,.08,-.018],[.032,.081,.079,-.012]],48,(v,a,j)=>{
+      const strand=Math.sin(38*a+.22*j)+.53*Math.cos(23*a-.15*j);
+      v.x+=.001*strand;v.y+=.0018*strand*(1-j/9);
+      return .93+.12*strand;
     });
-    for(let i=0;i<18;i++) {
-      const a=i/17*2.7+.23;
-      m.ell(i%3===0?0x412d22:hair,-.054-.044*Math.sin(a),-.051+.006*Math.cos(i*1.78),.069*Math.cos(a),.013,.018,.012,ry(i*17),7,6);
-    }
-    const cap=[[-.008,.102,.087,-.005,0,.86],[-.003,.106,.09,-.005],[.008,.106,.09,-.005],[.048,.106,.089,-.005],[.074,.095,.083,-.005],[.094,.079,.069,-.005],[.115,.044,.042,-.005],[.122,.017,.018,-.005],[.123,.001,.001,-.005]];
-    m.loft(white,cap,36,(v,a,j)=>{
+    const cap=[[-.008,.105,.089,-.005,0,.84],[-.003,.106,.09,-.005],[.008,.106,.09,-.005],[.048,.106,.089,-.005],[.074,.095,.083,-.005],[.094,.079,.069,-.005],[.115,.044,.042,-.005],[.122,.017,.018,-.005],[.123,.001,.001,-.005]];
+    m.loft(white,cap,60,(v,a,j)=>{
       const w=Math.pow(Math.abs(Math.cos(a*3)),18);
       v.y+=.028*Math.cos(a)*Math.max(0,1-j*.19);
       v.x*=1-w*.008; v.z*=1-w*.008;
@@ -321,7 +458,9 @@ window.makeGolfer = function makeGolfer(T) {
       m.ell(0xb7b9b6,.091*Math.cos(a+.48)-.005,.074,.077*Math.sin(a+.48),.003,.003,.003,null,8,6);
     }
     m.ell(white,-.005,.123,0,.01,.005,.01);
-    m.pipe(0xcfcecb,[[-.109,-.032,-.043],[-.112,-.033,0],[-.109,-.032,.043]],.004);
+    m.pipe(shirt,[[.098,.049,-.021],[.096,.059,-.012],[.093,.068,0],[.096,.059,.012],[.098,.049,.021]],.0026);
+    m.pipe(gold,[[.101,.049,-.01],[.099,.059,0],[.101,.049,.01]],.0022);
+    m.pipe(0xcfcecb,[[-.101,-.032,-.042],[-.11,-.034,0],[-.101,-.032,.042]],.004);
     // Closed curved brim with dark inner lining visible from the side.
     m.surface(6,42,white,(j,u)=>{
       const a=u*tau, x=Math.cos(a),z=Math.sin(a);
@@ -339,21 +478,25 @@ window.makeGolfer = function makeGolfer(T) {
     const m=batch();
     for(const s of [-1,1]){
       const lead=s<0, y=-.043*s, base=lead?white:skin;
-      m.ell(base,-.013,y,s*.021,.035,.047,.021,rz(13));
-      m.ell(base,-.032,y+.025,s*.022,.029,.037,.026,rz(21));
-      m.ell(base,-.006,y-.018,s*.017,.026,.032,.022);
+      // The palm and knuckles form one tapered surface around the handle.
+      m.loft(base,[[-.041,.009,.009,-.008],[-.035,.022,.015,-.01],[-.024,.029,.018,-.012],
+        [-.005,.033,.02,-.013],[.015,.035,.021,-.015],[.028,.033,.021,-.021],
+        [.041,.028,.022,-.029],[.05,.019,.018,-.035],[.056,.009,.01,-.038]],22,(v,a,j)=>{
+        v.z=v.z+s*(.019+.004*Math.sin(j*.47));v.y+=y;
+        return .89+.11*s*Math.sin(a);
+      });
       for(let j=0;j<4;j++) {
-        const yy=y+.03-j*.019;
-        m.pipe(base,[[-.026,yy+.005,.022*s],[-.002,yy,.028*s],[.017,yy-.004,.019*s],[.021,yy-.007,.003*s],[.014,yy-.008,-.011*s],[.002,yy-.006,-.017*s]],[.011,.011,.0105,.01,.009,.008]);
-        m.ell(base,.003,yy-.006,-.016*s,.008,.008,.008);
+        const yy=y+.029-j*.0185,r=[.0087,.0098,.0099,.0091][j];
+        const length=[.82,.97,1,.96][j];
+        m.pipe(base,[[-.022,yy+.005,.022*s],[-.004,yy,.028*s],[.011,yy-.002,.022*s],
+          [.021,yy-.005,.01*s],[.022,yy-.007,-.004*s],[.015,yy-.008,-.015*s],
+          [.006,yy-.007,-.019*s],[.002,yy-.006,-.018*s]].map(([x,h,z])=>[x*length,h,z]),
+          [1,1.04,1,.97,.9,.83,.62,.06].map(v=>r*v),10);
       }
-      m.pipe(base,[[-.028,y+.019,.019*s],[-.026,y-.009,.005*s],[-.021,y-.026,-.008*s],[-.018,y-.045,-.012*s]],[.018,.016,.013,.011]);
-      m.ell(base,-.018,y-.046,-.012*s,.012,.013,.012);
+      m.pipe(base,[[-.032,y+.026,.019*s],[-.035,y+.006,.009*s],[-.029,y-.013,-.004*s],[-.024,y-.029,-.011*s],[-.017,y-.042,-.011*s],[-.014,y-.047,-.012*s]],[.018,.017,.014,.011,.009,.002],10);
       if(lead) {
-        m.ell(0xb4bbb7,-.022,y+.016,-.041,.019,.02,.004,rz(-17));
-        m.ell(white,-.022,y+.016,-.043,.017,.017,.004,rz(-17));
-        m.ell(ink,-.022,y+.018,-.046,.007,.007,.002);
-        for(let i=0;i<3;i++)m.ell(0x939c9e,.002,y+.016-.01*i,-.039,.002,.002,.002,null,6,5);
+        m.surface(4,4,0xcdd4ce,(j,u)=>[V(-.047+u*.036,y-.004+j*.012,-.042+.003*Math.abs(2*u-1)),j===0?.8:1],false);
+        m.pipe(ink,[[-.036,y+.012,-.043],[-.03,y+.019,-.043],[-.023,y+.012,-.043]],.0018);
       }
     }
     return m.finish(grip,'Interlocking grip');
@@ -514,7 +657,7 @@ window.makeGolfer = function makeGolfer(T) {
       qSpine.premultiply(rx(-offset*86));
     }
     pelvis.position.copy(hip);pelvis.quaternion.copy(qPelvis);
-    torso(hip,qPelvis,qSpine);
+    const sockets=[];
     neck.position.copy(moved(hip,qSpine,0,.543,0));
     neck.quaternion.copy(rz(-leanForward-6));
     head.position.copy(moved(neck.position,neck.quaternion,0,.157,0));
@@ -531,18 +674,48 @@ window.makeGolfer = function makeGolfer(T) {
       const ankle=moved(foot.position,foot.quaternion,0,.088,0);
       const legTop=moved(hip,qPelvis,0,0,s*.094);
       const kneeYaw=i?yaw+Math.max(0,hips*turn)*.82:yaw+Math.min(0,hips*turn)*.65;
-      legs[i](legTop,ankle,X.clone().applyQuaternion(ry(kneeYaw)));
+      legs[i](legTop,ankle,X.clone().applyQuaternion(ry(kneeYaw)),qPelvis);
       const address=1-smooth(5,70,Math.abs(shoulders));
-      const shoulder=moved(hip,qSpine,.006+(i?.028:0)*address,.506-s*.014*address,s*(.184-.009*address));
-      const wrist=moved(grip.position,grip.quaternion,-.034,-s*.041+.024+.012*s,s*.021);
+      // The scapula glides forward when the arm crosses the chest.
+      const sweep=putt?0:smooth(47,99,s*shoulders);
+      const shoulder=moved(hip,qSpine,.012+(i?.025:0)*address+(i?.075:.041)*sweep,
+        .498-s*.006*address+.008*sweep,s*(.18-.006*address-.021*sweep));
+      const wrist=moved(grip.position,grip.quaternion,-.036,-s*.043+.033,s*.022);
       // Clavicle protraction allows the lead arm to cross the chest without stretching.
       const reach=wrist.clone().sub(shoulder);
       shoulder.addScaledVector(reach.normalize(),.028*smooth(.589,.67,wrist.distanceTo(shoulder)));
-      const pole=V(-.65,-.95,s*.52).applyQuaternion(ry(shoulders*turn*.67));
-      arms[i](shoulder,wrist,pole);
+      const pole=V(-.91,-.76,s*(putt?.23:.45)).applyQuaternion(ry(shoulders*turn*.67));
+      if(i)pole.lerp(V(1,-.28,.32).applyQuaternion(qSpine),sweep);
+      const elbow=arms[i](shoulder,wrist,pole);
+      sockets.push({shoulder,elbow,sweep});
     }
+    torso(hip,qPelvis,qSpine,sockets);
   }
   pose(0);
+  // Bind the weave to the rest pose. Screen-space filtering suppresses
+  // flicker on distant surfaces and during camera changes.
+  root.traverse(obj=>{
+    if(obj.material===textile){
+      const attr=obj.geometry.attributes.position;
+      obj.geometry.setAttribute('cutPosition',new T.BufferAttribute(attr.array.slice(),3));
+    }
+  });
+  textile.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute vec3 cutPosition; varying vec3 vCut;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCut = cutPosition;');
+    shader.fragmentShader='varying vec3 vCut;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 yarn = vec2(dot(vCut,vec3(710.,240.,680.)),dot(vCut,vec3(280.,930.,-320.)));
+        vec2 footprint=fwidth(yarn);
+        float fine=1.0-smoothstep(1.0,3.0,max(footprint.x,footprint.y));
+        diffuseColor.rgb *= 1.0 + 0.075 * fine * sin(yarn.x) * sin(yarn.y);
+      `).replace('#include <opaque_fragment>',`
+        float fuzz = 1.0 - clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);
+        outgoingLight += diffuseColor.rgb * (0.18 * fuzz * fuzz);
+        #include <opaque_fragment>
+      `);
+  };
   return {root,pose,impact};
 };
 })();
