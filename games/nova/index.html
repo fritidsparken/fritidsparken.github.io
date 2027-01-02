@@ -8853,6 +8853,7 @@ boot()
  const chapters=[...document.querySelectorAll('template')];
  const chapter=chapters[choice[2]].content.cloneNode(true);
  if(choice[0]==='rymden'){
+  chapter.querySelector('#game').setAttribute('aria-label','NOVA – '+choice[1]+', ett plattformsäventyr i rymden');
   chapter.querySelector('.season h1').textContent=choice[1];
   chapter.querySelector('#introText').textContent=choice[1];
   chapter.querySelector('#load').textContent='Startar Stjärnhamnen …';
