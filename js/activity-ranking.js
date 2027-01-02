@@ -5,14 +5,14 @@
   // The Pages build generates the registry from the hub and game directories.
   // The static names/aliases above are fallbacks for older cached/offline pages.
   const registeredGames = Array.isArray(window.FPActivityRegistry) ? window.FPActivityRegistry : [];
-  for (const game of [...registeredGames,...(window.FPGameHub?.games || [])]) {
+  for (const game of [...(window.FPGameHub?.games || []),...registeredGames]) {
     const id = game.statsId || (Object.hasOwn(aliases,game.id) ? aliases[game.id] : game.id);
     if (typeof id !== 'string' || !/^[a-z0-9-]{1,60}$/.test(id) || typeof game.title !== 'string') continue;
-    // Prefer generated canonical IDs when a hub ID differs from its URL.
-    const canonicalId = Object.hasOwn(aliases,game.id) ? aliases[game.id] : id;
-    names[canonicalId] = game.title;
-    aliases[game.id] = canonicalId;
-    if (game.directory) aliases[game.directory] = canonicalId;
+    // Generated IDs take precedence over both legacy aliases and menu IDs.
+    names[id] = game.title;
+    aliases[id] = id;
+    aliases[game.id] = id;
+    if (game.directory) aliases[game.directory] = id;
   }
   const categories = {'Mandala':'mala-online','Rita steg-för-steg':'rita-steg-for-steg','Klippdockor':'klippdockor','Julpyssel':'julpyssel','Halloweenpyssel':'halloweenpyssel'};
   const endpoint = 'https://bglrvlswqsuahqyytvny.supabase.co/functions/v1/activity-stats';
@@ -28,11 +28,14 @@
   let trackingAllowed = window.self === window.top;
   if (!trackingAllowed && standalone && path[0] === 'games') {
     try {
+      const parentHub = window.parent.FPGameHub;
       trackingAllowed = window.parent.location.origin === location.origin &&
-        window.parent.FPGameHub?.tracksEmbeddedPages === true;
+        parentHub?.tracksEmbeddedPages === true && !parentHub.activeStatsId;
     } catch { /* Cross-origin frame. */ }
   }
-  let inlineGame=null, visit=null, lastInput=Date.now();
+  // Adopt a game that actually started during page parsing. Never infer
+  // visits from a query parameter: the user may have left or switched games.
+  let inlineGame=window.FPGameHub?.activeStatsId || null, visit=null, lastInput=Date.now();
   function current() {
     if (standalone) return canonical(standalone);
     if (inlineGame) return canonical(inlineGame);

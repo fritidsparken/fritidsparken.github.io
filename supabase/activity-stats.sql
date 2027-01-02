@@ -73,4 +73,22 @@ $function$;
 -- CREATE OR REPLACE retains the existing RPC ACL. Enforce service-only access explicitly.
 revoke execute on function public.fp_activity_event(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.fp_activity_event(uuid,text,text) to service_role;
+
+-- Both time and opens are ranked in the browser. Do not truncate by opens
+-- before the time ranking has seen every activity in the same 30-day window.
+create or replace function public.fp_activity_leaderboard()
+returns table(activity_id text, opens bigint, seconds bigint)
+language sql
+stable
+security invoker
+set search_path to ''
+as $function$
+  select d.activity_id, sum(d.opens)::bigint, sum(d.seconds)::bigint
+  from fp_activity_private.daily_counts as d
+  where d.day >= (now() at time zone 'Europe/Stockholm')::date - 29
+  group by d.activity_id
+  order by sum(d.opens) desc, sum(d.seconds) desc, d.activity_id
+$function$;
+revoke execute on function public.fp_activity_leaderboard() from public,anon,authenticated;
+grant execute on function public.fp_activity_leaderboard() to service_role;
 commit;

@@ -32,6 +32,20 @@ begin
      or has_function_privilege('authenticated','public.fp_activity_event(uuid,text,text)','execute') then
     raise exception 'public RPC write privilege';
   end if;
+  -- The activity with the most time must remain visible even if more
+  -- than a hundred activities have more opens. Rolled back below.
+  insert into fp_activity_private.daily_counts(day,activity_id,opens,seconds)
+    select (now() at time zone 'Europe/Stockholm')::date,v_id||'-'||i,2,1
+    from generate_series(1,101) i;
+  if not exists(select from public.fp_activity_leaderboard()
+                where activity_id=v_id and opens=1 and seconds=55) then
+    raise exception 'time ranking lost an activity with fewer opens';
+  end if;
+  if has_function_privilege('anon','public.fp_activity_leaderboard()','execute')
+     or has_function_privilege('authenticated','public.fp_activity_leaderboard()','execute')
+     or not has_function_privilege('service_role','public.fp_activity_leaderboard()','execute') then
+    raise exception 'incorrect leaderboard privileges';
+  end if;
 end
 $$;
 rollback;

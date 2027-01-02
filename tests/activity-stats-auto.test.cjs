@@ -5,6 +5,7 @@ const os=require('node:os');
 const path=require('node:path');
 const vm=require('node:vm');
 const {collect,inject,build}=require('../tools/activity-stats/build-registry.cjs');
+require('./activity-game-entry.cjs');
 const source=fs.readFileSync(path.join(__dirname,'../supabase/functions/activity-stats/index.ts'),'utf8');
 test('new standalone, inline and unlisted games are discovered and instrumented at build time',()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'fp-stats-'));
@@ -18,6 +19,9 @@ test('new standalone, inline and unlisted games are discovered and instrumented 
     put('index.html','<html><head></head><body></body></html>');
     put('games/brand-new/index.html','<html><head><title>Nytt spel</title></head><body>game</body></html>');
     put('games/brand-new/level2.html','<html><body>level</body></html>');
+    put('games/brand-new/worlds/ice/index.html','<html><body>nested level</body></html>');
+    put('games/brand-new/assets/demo.html','<html>asset</html>');
+    put('games/brand-new/qa/index.html','<html>test</html>');
     put('games/brand-new/credits.html','<html><body>credits</body></html>');
     put('games/unlisted/index.html','<html><head><title>Framtidsvärld | Fritidsparken</title></head></html>');
     put('games/old-alias/index.html',"<html><link rel=\"canonical\" href=\"https://fritidsparken.se/games/brand-new/\"><script>location.replace('/games/brand-new/')</script></html>");
@@ -27,7 +31,7 @@ test('new standalone, inline and unlisted games are discovered and instrumented 
     vm.runInNewContext(read('js/activity-game-registry.js'),{window:registry});
     assert.equal(registry.FPActivityRegistry.find(g=>g.statsId==='brand-new').id,'brand-new-card');
     assert.equal(registry.FPActivityRegistry.find(g=>g.statsId==='unlisted').title,'Framtidsvärld');
-    for(const file of ['index.html','ritskolan/index.html','games/brand-new/index.html','games/brand-new/level2.html','games/unlisted/index.html']){
+    for(const file of ['index.html','ritskolan/index.html','games/brand-new/index.html','games/brand-new/level2.html','games/brand-new/worlds/ice/index.html','games/unlisted/index.html']){
       const html=read(file);
       assert.equal((html.match(/activity-game-registry\.js\?/g)||[]).length,1);
       assert.equal((html.match(/activity-ranking\.js\?/g)||[]).length,1);
@@ -35,9 +39,17 @@ test('new standalone, inline and unlisted games are discovered and instrumented 
       assert.ok(html.indexOf('activity-game-registry.js')<html.indexOf('activity-ranking.js'));
       assert.equal(inject(html,result.version),html);
     }
-    for(const file of ['games/brand-new/credits.html','games/old-alias/index.html'])assert.doesNotMatch(read(file),/activity-ranking|visitor-time/);
+    for(const file of ['games/brand-new/credits.html','games/brand-new/assets/demo.html','games/brand-new/qa/index.html','games/old-alias/index.html'])assert.doesNotMatch(read(file),/activity-ranking|visitor-time/);
     const snapshot=read('games/brand-new/index.html');
     build(root);assert.equal(read('games/brand-new/index.html'),snapshot);
+    put('js/game-hub.js',"window.FPGameHub={games:[{id:'brand-new-card',title:'Nytt spel',url:'./games/brand-new/worlds/ice/'},{id:'inline-new',statsId:'inline-history',title:'Pussel',module:'NewModule'}]};");
+    put('games/inline-new/index.html','<html><body>also playable directly</body></html>');
+    const updated=build(root).games;
+    assert.equal(updated.find(g=>g.statsId==='brand-new').url,'/games/brand-new/worlds/ice/');
+    assert.equal(updated.find(g=>g.directory==='inline-new').statsId,'inline-history');
+    assert.equal(updated.length,3);
+    put('js/game-hub.js',"window.FPGameHub={games:[{id:'racing',title:'Bil',url:'./games/brand-new/'},{id:'brand-new',statsId:'bike-two',title:'Cykel'}]};");
+    assert.throws(()=>collect(root),/Conflicting game statistics ID: brand-new/);
   }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
 test('existing tracker tags are refreshed/deduplicated without rewriting playable HTML',()=>{

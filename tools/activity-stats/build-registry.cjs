@@ -11,6 +11,7 @@ const TRACKER_TAG=/<script\b[^>]*\bsrc\s*=\s*["'][^"']*activity-(?:ranking|game-
 const TRACKER=new RegExp(TRACKER_TAG.source+'(?:\\s*'+TRACKER_TAG.source+')*','gi');
 const VISITOR=/<script\b[^>]*?\s+src\s*=\s*["'](?:\.{1,2}\/|\/)*(?:js\/)?visitor-time\.js(?:[?#][^"']*)?["'][^>]*>\s*<\/script\s*>/gi;
 const nonPlay=/^(?:credits?|references?|readme|docs?|test(?:s|[-_].*)?|preview|license|legal|about|help|privacy)\.html$/i;
+const nonPlayDir=/^(?:[._].*|assets?|vendor|node_modules|docs?|credits?|references?|examples?|qa|tests?|previews?|licenses?|legal|help|privacy)$/i;
 
 function loadGames(root){
   const window={};
@@ -22,7 +23,7 @@ function loadGames(root){
 }
 function routeInfo(value){
   const url=new URL(value,origin+'/');
-  const match=url.pathname.match(/^\/games\/([a-z0-9-]{1,60})\/(?:[a-zA-Z0-9._-]+\.html)?$/);
+  const match=url.pathname.match(/^\/games\/([a-z0-9-]{1,60})\/(?:[a-zA-Z0-9_-]+\/)*(?:[a-zA-Z0-9._-]+\.html)?$/);
   if(url.origin!==origin||!match)throw Error('Game URL must identify a local game page: '+value);
   return {directory:match[1],url:url.pathname+url.search+url.hash,file:url.pathname.endsWith('/')?url.pathname.slice(1)+'index.html':url.pathname.slice(1)};
 }
@@ -43,20 +44,28 @@ function isRedirect(html,dir){
 function collect(root){
   const categoryPages=require('../../js/category-routes.js').generated.map(a=>a.path.slice(1)+'index.html');
   const games=[],pages=new Set(['index.html','ansiktsloppan/index.html','ritskolan/index.html',...categoryPages].filter(f=>fs.existsSync(path.join(root,f))));
-  const ids=new Set(),dirs=new Set();
+  const byAlias=new Map(),dirs=new Set();
   function add(g){
-    if(!slugPattern.test(g.id)||!slugPattern.test(g.statsId)||typeof g.title!=='string'||!g.title.trim())throw Error('Invalid game metadata: '+g.id);
-    if(ids.has(g.statsId))throw Error('Duplicate canonical statistics ID: '+g.statsId);
-    ids.add(g.statsId);games.push(g);
+    if(typeof g.id!=='string'||typeof g.statsId!=='string'||!slugPattern.test(g.id)||!slugPattern.test(g.statsId)||typeof g.title!=='string'||!g.title.trim())throw Error('Invalid game metadata: '+g.id);
+    // Hub IDs, statistics IDs and page directories share one lookup in the browser.
+    for(const key of new Set([g.id,g.statsId,g.directory].filter(Boolean))){
+      if(byAlias.has(key))throw Error('Conflicting game statistics ID: '+key+' ('+byAlias.get(key).title+' / '+g.title+')');
+      byAlias.set(key,g);
+    }
+    games.push(g);
   }
   function addDirectory(dir){
     if(dirs.has(dir))return;
     dirs.add(dir);
-    // Standalone root entry and playable root-level subpages. Nested
-    // asset credits, references and QA pages are intentionally excluded.
-    for(const entry of fs.readdirSync(path.join(root,'games',dir),{withFileTypes:true})){
-      if(entry.isFile()&&entry.name.endsWith('.html')&&!nonPlay.test(entry.name))pages.add('games/'+dir+'/'+entry.name);
+    // All levels below a game share its activity ID. Skip supporting material.
+    function visit(folder){
+      for(const entry of fs.readdirSync(path.join(root,folder),{withFileTypes:true})){
+        const file=folder+'/'+entry.name;
+        if(entry.isDirectory()&&!nonPlayDir.test(entry.name))visit(file);
+        if(entry.isFile()&&entry.name.endsWith('.html')&&!nonPlay.test(entry.name))pages.add(file);
+      }
     }
+    visit('games/'+dir);
   }
   for(const g of loadGames(root)){
     const route=g.url||g.statsPage?routeInfo(g.url||g.statsPage):null;
@@ -64,7 +73,7 @@ function collect(root){
     add({id:g.id,statsId:g.statsId||route?.directory||g.id,title:g.title,
       ...(g.url?{url:route.url}:g.statsPage?{statsPage:route.url}:{}),
       ...(route?{directory:route.directory}:{}),...(g.image?{image:g.image}:{})});
-    if(route)addDirectory(route.directory);
+    if(route){pages.add(route.file);addDirectory(route.directory);}
   }
   // Also register real standalone games even if their hub card is added later.
   for(const entry of fs.readdirSync(path.join(root,'games'),{withFileTypes:true})){
@@ -74,10 +83,10 @@ function collect(root){
     const html=fs.readFileSync(file,'utf8');
     if(isRedirect(html,entry.name))continue;
     if(!slugPattern.test(entry.name))throw Error('Invalid game directory: '+entry.name);
-    if(ids.has(entry.name)){
+    if(byAlias.has(entry.name)){
       // Hub declares an inline module with this ID, but the game also has a
       // playable page. Keep one canonical activity for either entry.
-      const g=games.find(g=>g.statsId===entry.name);
+      const g=byAlias.get(entry.name);
       if(g.url||g.statsPage)throw Error('Conflicting game directory: '+entry.name);
       g.directory=entry.name;g.statsPage='/games/'+entry.name+'/';
     }else{
@@ -117,6 +126,8 @@ function build(root){
   const {games,pages}=collect(root);
   const registry='window.FPActivityRegistry='+JSON.stringify(games)+';\n';
   const manifest=JSON.stringify({version:1,activities:games.map(g=>g.statsId)},null,2)+'\n';
+  // Match the limits enforced by the deployed activity-stats endpoint.
+  if(games.length>2000||Buffer.byteLength(manifest)>131072)throw Error('Activity manifest exceeds server limits');
   const version=crypto.createHash('sha256').update(registry)
     .update(fs.readFileSync(path.join(root,'js/activity-ranking.js')))
     .update(fs.readFileSync(path.join(root,'js/visitor-time.js')))
@@ -128,6 +139,10 @@ function build(root){
     const original=fs.readFileSync(target,'utf8');
     const tracked=inject(original,version);
     const changed=file==='games/monster-truck-legends/index.html'?attachTruckRecords(tracked):tracked;
+    for(const name of ['activity-game-registry','activity-ranking']){
+      const tag='<script defer src="/js/'+name+'.js?v='+version+'"></script>';
+      if(changed.split(tag).length!==2)throw Error('Missing or duplicate '+name+': '+file);
+    }
     if((changed.match(VISITOR)||[]).length!==1)throw Error('Missing or duplicate visitor timer: '+file);
     if(changed!==original)fs.writeFileSync(target,changed);
   }

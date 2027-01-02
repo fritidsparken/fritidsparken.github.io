@@ -47,28 +47,58 @@
     const label=releaseLabel(game);
     return label?`<span class="fp-game-release-badge" data-release="${game.graphicsUpdate?'graphics':'new'}">${label}</span>`:'';
   };
-  let current=null;
+  // A direct link can open a game before the deferred tracker runs.
+  // Keep the current owner only. A game already closed must not be replayed.
+  let current=null, activeStatsId=null;
   function gallery(){return `<section class="games-page"><header class="games-heading"><span class="games-eyebrow">EN LITEN SPELPAUS</span><h2>Redo för en omgång?</h2><p>Välj en utmaning och sätt igång.</p></header><div class="games-grid">${games.map(g=>`<article class="game-card game-card-${g.id}"><button class="game-cover" data-game-launch="${g.id}" aria-label="Spela ${g.title}${releaseLabel(g)?' · '+releaseLabel(g):''}"><img src="./assets/${g.image}?v=${g.id==='nova'?'nova-4-20261216':'game-icons-20261102'}" alt=""/><span class="game-type">${g.type}</span>${releaseBadge(g)}<span class="game-cover-play" aria-hidden="true">▶</span></button><div class="game-card-copy"><span class="game-card-tag">${g.tag}</span><h3>${g.title}</h3><p>${g.text}</p><button class="game-launch" data-game-launch="${g.id}">Spela nu <span aria-hidden="true">→</span></button></div></article>`).join('')}</div><div class="game-stage" id="gameStage"></div></section>`;}
-  function stop(){if(current)window.fpStatsGame?.(null);window.FPGameNavigation?.remove();for(const g of games)window[g.module]?.destroy?.();current=null;}
+  function stop(){
+    const wasOpen=current!==null;
+    current=null;
+    activeStatsId=null;
+    if(wasOpen)window.fpStatsGame?.(null);
+    window.FPGameNavigation?.remove();
+    for(const g of games)window[g.module]?.destroy?.();
+  }
   function render(){stop();const root=document.querySelector('#catalog');if(!root)return;root.innerHTML=gallery();mount();window.fpDrawWashCover?.();}
   function mount(){const root=document.querySelector('#catalog');if(!root||root.dataset.gameHubBound)return;root.dataset.gameHubBound='true';root.addEventListener('click',e=>{const game=e.target.closest('[data-game-launch]');if(game){open(game.dataset.gameLaunch);return;}if(e.target.closest('[data-game-back]')){render();document.querySelector('.games-heading')?.scrollIntoView({behavior:'smooth',block:'start'});}});}
   function ownsEmbeddedPage(game,stage){
-    if(game.statsPage || window.FPActivityRegistry?.some(entry=>entry.id===game.id&&entry.statsPage))return true;
-    // Future modules may launch a registered same-origin game iframe even
-    // without an explicit statsPage property. Let that frame track itself.
-    const frame=stage.querySelector?.('iframe[src]');
+    if(game.statsPage)return true;
+    // A standalone version in the registry does not imply the module
+    // actually uses it. Check the frame created by this particular launch.
+    const frame=stage.querySelector?.('iframe[src],iframe[data-src]');
     if(!frame)return false;
     try{
-      const url=new URL(frame.src,location.href);
+      const url=new URL(frame.dataset?.src || frame.src,document.baseURI || location.href);
       const dir=url.pathname.match(/^\/games\/([a-z0-9-]+)\//)?.[1];
       return url.origin===location.origin && !!dir &&
-        !!window.FPActivityRegistry?.some(entry=>entry.directory===dir);
+        (!window.FPActivityRegistry || window.FPActivityRegistry.some(entry=>entry.directory===dir));
     }catch{return false;}
   }
-  function open(id){const game=games.find(g=>g.id===id);if(!game)return;if(game.url){stop();window.location.assign(game.url);return}const api=window[game.module];if(!api)return;stop();const root=document.querySelector('#catalog'),stage=root?.querySelector('#gameStage');if(!stage)return;current=id;root.querySelector('.games-heading').hidden=true;root.querySelector('.games-grid').hidden=true;stage.innerHTML=`<div class="game-running"><button class="game-back" data-game-back>← Tillbaka till spelmenyn</button>${api.gallery()}</div>`;api.start();if(!ownsEmbeddedPage(game,stage))window.fpStatsGame?.(game.statsId || id);// A full-screen frame with no exit of its own needs a return button.
+  function open(id){
+    const game=games.find(g=>g.id===id);
+    if(!game)return;
+    if(game.url){stop();window.location.assign(game.url);return;}
+    const api=window[game.module];
+    if(!api)return;
+    stop();
+    const root=document.querySelector('#catalog'),stage=root?.querySelector('#gameStage');
+    if(!stage)return;
+    current=id;
+    root.querySelector('.games-heading').hidden=true;
+    root.querySelector('.games-grid').hidden=true;
+    stage.innerHTML=`<div class="game-running"><button class="game-back" data-game-back>← Tillbaka till spelmenyn</button>${api.gallery()}</div>`;
+    api.start();
+    if(current!==id)return;
+    if(!ownsEmbeddedPage(game,stage)){
+      activeStatsId=game.statsId || id;
+      window.fpStatsGame?.(activeStatsId);
+    }
+    // A full-screen frame with no exit of its own needs a return button.
     // Other frames have their own header. Inline games use data-game-back.
     if(stage.querySelector?.('iframe')&&!['bowling','construction','minigolf','penalty','clinic'].includes(id))window.FPGameNavigation?.mount();
-    stage.scrollIntoView({behavior:'smooth',block:'start'});}
-  window.FPGameHub={games,gallery,mount,render,open,stop,releaseLabel,releaseBadge,tracksEmbeddedPages:true};
+    stage.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  window.FPGameHub={games,gallery,mount,render,open,stop,releaseLabel,releaseBadge,
+    tracksEmbeddedPages:true,get activeStatsId(){return activeStatsId;}};
   if(document.querySelector('#filters .active')?.dataset.cat==='Spel'){render();if(window.FPPendingGame){open(window.FPPendingGame);delete window.FPPendingGame;}}
 })();

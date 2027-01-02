@@ -100,9 +100,14 @@ test('How to Draw keeps its historical activity and links directly to the school
 test('direct pages send one open with the canonical ID, including all new games',async()=>{
   for(const g of games.filter(g=>g.url||g.statsPage)){
     const b=browser({pathname:new URL(g.url||g.statsPage,'https://fritidsparken.se/').pathname});
-    await flush();
-    assert.deepEqual(b.actions,['open'],g.id);
-    assert.equal(b.posts[0].activity,slug(g));
+    await b.step(31000);
+    await b.visibility(true);
+    await b.step(45000);
+    await b.visibility(false);
+    await b.event('pagehide');
+    assert.deepEqual(b.actions,['open','tick','pause','resume','stop'],g.id);
+    assert.ok(b.posts.every(post=>post.activity===slug(g)),g.id);
+    assert.equal(new Set(b.posts.map(post=>post.session)).size,1,g.id);
   }
   for(const sub of ['moon.html','cave.html']){
     const b=browser({pathname:'/games/prince-of-persia/'+sub});
@@ -147,12 +152,28 @@ test('an unconfirmed opening is retried using the same session and resyncs the c
   assert.equal(new Set(b.posts.map(p=>p.session)).size,1);
 });
 test('only same-origin opted-in standalone iframe owns telemetry',async()=>{
-  for(const options of [{embedded:true,optIn:false},{embedded:true,external:true}]){
+  for(const options of [{embedded:true,optIn:false},{embedded:true,external:true},
+    {embedded:true,hub:{tracksEmbeddedPages:true,activeStatsId:'minigolf'}}]){
     const b=browser({pathname:'/games/minigolf/',...options});
     await flush();assert.deepEqual(b.actions,[]);
   }
   const b=browser({pathname:'/games/minigolf/',embedded:true});
   await b.step(30000);assert.deepEqual(b.actions,['open','tick']);
+});
+test('all frame routes report once from their page, including a nested level',async()=>{
+  for(const g of games.filter(game=>game.statsPage)){
+    const pathname=new URL(g.statsPage,'https://fritidsparken.se/').pathname;
+    const b=browser({pathname,embedded:true});
+    await b.step(31000);
+    await b.event('pagehide');
+    assert.deepEqual(b.actions,['open','tick','stop'],g.id);
+    assert.ok(b.posts.every(post=>post.activity===slug(g)),g.id);
+  }
+  const gameRegistry=[{id:'kart',statsId:'new-kart-history',title:'Kart',directory:'kart-world'}];
+  const level=browser({pathname:'/games/kart-world/tracks/ice/',embedded:true,gameRegistry});
+  await level.step(31000);
+  assert.deepEqual(level.actions,['open','tick']);
+  assert.ok(level.posts.every(post=>post.activity==='new-kart-history'));
 });
 test('inline games use canonical ID; changing/leaving closes exactly one visit',async()=>{
   const b=browser();
