@@ -8,16 +8,29 @@
   <meta name="description" content="Rita djur, figurer och landskap med svenska instruktioner. Följ pennan på papper, rita på skärmen eller öva tillsammans i klassrummet.">
   <link rel="canonical" href="https://fritidsparken.se/how-to-draw/">
   <link rel="icon" href="/assets/fritidsparken-logo.jpg">
+  <style>
+/* The root also covers photos, game covers, emoji and dynamically added artwork.
+   Native dialogs and full-screen elements can be painted in a separate layer. */
+@media screen {
+  html:is([data-tema="standard"],[data-tema="dark"]) {background:var(--fp-start-bg,#f7f7f7);accent-color:#333;filter:grayscale(1)}
+  html:is([data-tema="standard"],[data-tema="dark"]) dialog, html:is([data-tema="standard"],[data-tema="dark"]) :fullscreen {filter:grayscale(1)!important}
+  html:is([data-tema="standard"],[data-tema="dark"]) dialog::backdrop {background:#111b!important}
+}
+  </style>
   <script>
     function ritTema() {
       try {
-        const name=localStorage.fpSeasonTheme, month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',month:'2-digit'}).format(new Date());
-        document.documentElement.dataset.tema=name==='standard' ? (localStorage.fpDark==='1'?'dark':'standard')
+        const name=sessionStorage.getItem("fpSeasonTheme"), month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',month:'2-digit'}).format(new Date());
+        let dark=false;
+        try {dark=localStorage.fpDark==='1'} catch {}
+        document.documentElement.dataset.tema=name==='standard' ? (dark?'dark':'standard')
           : ['standard-v2','neon'].includes(name) ? name
           : name==='christmas' && sessionStorage['fpChristmasThemeUnlocked-20261228']==='1' ? 'christmas'
-          : month==='10'||(name==='halloween' && sessionStorage.fpHalloweenThemeUnlocked==='1') ? 'halloween'
+          : name==='halloween' && (month==='10'||sessionStorage.fpHalloweenThemeUnlocked==='1') ? 'halloween'
           : 'standard-v2';
       } catch {document.documentElement.dataset.tema='standard-v2'}
+      const theme=document.documentElement.dataset.tema;
+      document.querySelector('meta[name="theme-color"]').setAttribute('content',theme==='dark'?'#171717':theme==='standard'?'#111111':'#175849');
     }
     ritTema(); addEventListener('pageshow',ritTema);
   </script>

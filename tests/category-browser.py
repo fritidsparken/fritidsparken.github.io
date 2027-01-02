@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     p=br.new_page(viewport={'width':width,'height':844},has_touch=width<500,reduced_motion='reduce')
     p.set_default_timeout(5000);p.route('**/*',mock)
     errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
-    p.add_init_script('localStorage.fpSeasonTheme="'+theme+'";sessionStorage.fpHalloweenThemeUnlocked="1";sessionStorage["fpChristmasThemeUnlocked-20261228"]="1";')
+    p.add_init_script('sessionStorage.fpSeasonTheme="'+theme+'";sessionStorage.fpHalloweenThemeUnlocked="1";sessionStorage["fpChristmasThemeUnlocked-20261228"]="1";')
     paths=routes if theme=='standard' else [r for r in routes if r['path'] in ['/spel/','/pyssel/','/topplistan/','/how-to-draw/djur/','/farglagga/djur/']]
     for r in paths:
       print("CHECK",theme,r["path"],flush=True)

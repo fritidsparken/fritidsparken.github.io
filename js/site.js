@@ -197,7 +197,7 @@ document.documentElement.style.setProperty("--halloween-mark","url('"+halloweenP
 const themeStart=window.FPThemeStart;
 const christmasUnlockKey=themeStart.christmasKey;
 const parkThemes=["neon","standard-v2"];
-let autoHalloween=themeStart.initial.october;
+let halloweenAvailable=themeStart.initial.october;
 let christmasThemeUnlocked=themeStart.initial.christmas;
 window.FPChristmasPreview=themeStart.initial.preview;
 if(!christmasThemeUnlocked){try{sessionStorage.removeItem("fpChristmasPreview")}catch{}}
@@ -220,17 +220,16 @@ function stopChristmasMusic(){christmasAudioTrack.pause();christmasAudioTrack.cu
 function stopSeasonalAudio(){stopSpookyAudio();stopChristmasMusic()}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopSeasonalAudio()});window.addEventListener("pagehide",stopSeasonalAudio);window.addEventListener("blur",stopSeasonalAudio);
 const seasonChoices = [
-  ["standard","Standard",""],
-  ["neon","Neon","🌌"],
   ["standard-v2","Lekfull","🎮"],
+  ["standard","Svartvitt","◐"],
+  ["neon","Neon","🌌"],
   ["christmas","Jul","🎄"],
   ["halloween","Halloween","🎃"]
 ];
 function updateSeasonMenu(){
   const current=currentTheme();
   $("#seasonMenu").innerHTML=seasonChoices.map(([key,label,icon])=>{
-    const art=icon ? '<span class="theme-option-icon" aria-hidden="true">'+icon+'</span>' :
-      '<img class="theme-option-icon" src="./assets/fritidsparken-logo.jpg?v=park-logo-20270102-1" alt="">';
+    const art='<span class="theme-option-icon" aria-hidden="true">'+icon+'</span>';
     return '<button type="button" data-season-action="'+key+'" aria-pressed="'+(current===key)+'">'+art+label+'</button>';
   }).join("");
 }
@@ -255,7 +254,12 @@ function updateHalloweenControls(){const halloweenOn=document.body.classList.con
   seasonBtn.title="Välj tema · "+seasonChoices.find(([id])=>id===selected)[1];
   seasonBtn.setAttribute("aria-label",seasonBtn.title);
   seasonBtn.setAttribute("aria-controls","seasonMenu");seasonBtn.setAttribute("aria-expanded",!$("#seasonMenu").hidden?"true":"false");soundBtn.hidden=false;soundBtn.style.display=holidayOn?"inline-grid":"none";soundBtn.style.visibility="visible";soundBtn.disabled=!holidayOn;soundBtn.textContent=muted?"🔇":"🔊";soundBtn.setAttribute("aria-pressed",(!muted&&holidayOn)?"true":"false");soundBtn.setAttribute("aria-label",muted?"Sätt på "+label:"Stäng av "+label);soundBtn.title=muted?"Sätt på "+label:"Stäng av "+label;themeStart.paint(selected,document.body.classList.contains("dark"))}
-function applySeasonTheme(theme){if(theme==="christmas"&&!christmasThemeUnlocked){requestThemeCode("christmas");return}if(theme!=="christmas"){christmasThemeUnlocked=false;window.FPChristmasPreview=false;try{sessionStorage.removeItem(christmasUnlockKey);sessionStorage.removeItem("fpChristmasPreview")}catch{}}if(theme!=="halloween"){try{sessionStorage.removeItem("fpHalloweenThemeUnlocked")}catch{}}writeParkPreference("fpThemeSelectionSaved","1");writeParkPreference("fpSeasonTheme",theme==="auto"?"":theme);writeParkPreference("fpHalloweenManual",theme==="halloween"?"1":"0");const halloweenOn=theme==="auto"?autoHalloween:theme==="halloween",christmasOn=theme==="christmas";themeStart.apply({theme:theme==="auto"?(halloweenOn?"halloween":"standard"):theme,dark:!halloweenOn&&!christmasOn&&!parkThemes.includes(theme)&&readParkPreference("fpDark")==="1"});if(!christmasOn&&mandalaStyle==="Jul"&&initialRoute?.filter!=="Jul")mandalaStyle="Alla";if(!initialRoute||initialRoute.key==="Alla"){if(christmasOn){category="Julpyssel";pearlPage=false;selectedPearl=null;funTool=null;$("#search").value="";}if(halloweenOn&&!christmasOn&&category==="Julpyssel")category="Halloweenpyssel";if(!halloweenOn&&!christmasOn&&(category==="Halloweenpyssel"||category==="Julpyssel"))category="Alla";}drawFilters();if(halloweenOn&&!christmasOn){stopChristmasMusic();if(!spookyMuted)startSpookyAudio()}else{stopSpookyAudio();if(christmasOn&&!christmasMuted)startChristmasMusic();else stopChristmasMusic()}updateSeasonMenu();updateHalloweenControls();draw()} function setHalloweenMode(on){applySeasonTheme(on?"halloween":"standard")}
+function applySeasonTheme(theme){if(theme==="christmas"&&!christmasThemeUnlocked){requestThemeCode("christmas");return}if(theme!=="christmas"){christmasThemeUnlocked=false;window.FPChristmasPreview=false;try{sessionStorage.removeItem(christmasUnlockKey);sessionStorage.removeItem("fpChristmasPreview")}catch{}}if(theme!=="halloween"){try{sessionStorage.removeItem("fpHalloweenThemeUnlocked")}catch{}}
+  if(theme==="auto")theme="standard-v2";
+  try{sessionStorage.setItem("fpSeasonTheme",theme)}catch{}
+  const halloweenOn=theme==="halloween",christmasOn=theme==="christmas";
+  themeStart.apply({theme,dark:theme==="standard"&&readParkPreference("fpDark")==="1"});
+  if(!christmasOn&&mandalaStyle==="Jul"&&initialRoute?.filter!=="Jul")mandalaStyle="Alla";if(!initialRoute||initialRoute.key==="Alla"){if(christmasOn){category="Julpyssel";pearlPage=false;selectedPearl=null;funTool=null;$("#search").value="";}if(halloweenOn&&!christmasOn&&category==="Julpyssel")category="Halloweenpyssel";if(!halloweenOn&&!christmasOn&&(category==="Halloweenpyssel"||category==="Julpyssel"))category="Alla";}drawFilters();if(halloweenOn&&!christmasOn){stopChristmasMusic();if(!spookyMuted)startSpookyAudio()}else{stopSpookyAudio();if(christmasOn&&!christmasMuted)startChristmasMusic();else stopChristmasMusic()}updateSeasonMenu();updateHalloweenControls();draw()} function setHalloweenMode(on){applySeasonTheme(on?"halloween":"standard-v2")}
 updateSeasonMenu();updateHalloweenControls();drawFilters();draw();
 $("#seasonPicker").addEventListener("click",()=>{updateSeasonMenu();const menu=$("#seasonMenu");menu.hidden=!menu.hidden;updateHalloweenControls();placeSeasonMenu()});
 function closeThemeCodeGate(){const gate=$("#themeCodeGate");gate.hidden=true;$("#themeCodeInput").value="";$("#themeCodeError").textContent=""}
@@ -263,7 +267,7 @@ function requestThemeCode(theme){const gate=$("#themeCodeGate");gate.dataset.the
 $("#themeCodeForm").addEventListener("submit",e=>{e.preventDefault();const gate=$("#themeCodeGate"),theme=gate.dataset.theme,code=$("#themeCodeInput").value.trim().toLocaleLowerCase("sv"),correct=theme==="christmas"?"julafton":"halloween";if(code!==correct){$("#themeCodeError").textContent="Koden stämmer inte. Försök igen.";$("#themeCodeInput").select();return}writeParkPreference("fpThemeCodeUnlocked","1");if(theme==="halloween"){try{sessionStorage.setItem("fpHalloweenThemeUnlocked","1")}catch{}}if(theme==="christmas"){christmasThemeUnlocked=true;window.FPChristmasPreview=true;try{sessionStorage.setItem(christmasUnlockKey,"1");sessionStorage.setItem("fpChristmasPreview","1")}catch{}}closeThemeCodeGate();applySeasonTheme(theme);if(theme==="christmas")window.dispatchEvent(new Event("fp:christmas-preview"))});
 $("#themeCodeCancel").addEventListener("click",closeThemeCodeGate);
 $("#themeCodeGate").addEventListener("click",e=>{if(e.target===$("#themeCodeGate"))closeThemeCodeGate()});
-$("#seasonMenu").addEventListener("click",e=>{const option=e.target.closest("[data-season-action]");if(!option||option.disabled)return;const action=option.dataset.seasonAction,christmasOn=document.body.classList.contains("christmas");$("#seasonMenu").hidden=true;if(action==="standard"||parkThemes.includes(action))applySeasonTheme(action);else if(action==="christmas"&&!christmasOn)requestThemeCode("christmas");else if(action==="halloween"&&autoHalloween)applySeasonTheme("halloween");else if(action==="halloween")requestThemeCode("halloween");updateHalloweenControls();if($("#themeCodeGate").hidden)$("#seasonPicker").focus({preventScroll:true})});
+$("#seasonMenu").addEventListener("click",e=>{const option=e.target.closest("[data-season-action]");if(!option||option.disabled)return;const action=option.dataset.seasonAction,christmasOn=document.body.classList.contains("christmas");$("#seasonMenu").hidden=true;if(action==="standard"||parkThemes.includes(action))applySeasonTheme(action);else if(action==="christmas"&&!christmasOn)requestThemeCode("christmas");else if(action==="halloween"&&halloweenAvailable)applySeasonTheme("halloween");else if(action==="halloween")requestThemeCode("halloween");updateHalloweenControls();if($("#themeCodeGate").hidden)$("#seasonPicker").focus({preventScroll:true})});
 document.addEventListener("pointerdown",()=>{if(!spookyMuted&&document.body.classList.contains("halloween"))startSpookyAudio();if(!christmasMuted&&document.body.classList.contains("christmas"))startChristmasMusic()},{passive:true});
 document.addEventListener("click",e=>{if(!e.target.closest("#seasonMenu")&&!e.composedPath().includes($("#seasonPicker"))&&!$("#seasonMenu").hidden){$("#seasonMenu").hidden=true;updateHalloweenControls()}});
 $("#halloweenSound").addEventListener("click",()=>{if(document.body.classList.contains("christmas")){christmasMuted=!christmasMuted;writeParkPreference("fpChristmasMuted",christmasMuted?"1":"0");if(christmasMuted)stopChristmasMusic();else startChristmasMusic()}else if(document.body.classList.contains("halloween")){spookyMuted=!spookyMuted;writeParkPreference("fpHalloweenMuted",spookyMuted?"1":"0");if(spookyMuted)stopSpookyAudio();else startSpookyAudio()}updateHalloweenControls()});
@@ -282,7 +286,7 @@ window.addEventListener("pageshow",event=>{
   try {
     const next=themeStart.read();
     if(next.saved===null)return; // Storage unavailable, keep in-page choices.
-    autoHalloween=next.october;
+    halloweenAvailable=next.october;
     christmasThemeUnlocked=next.christmas;
     window.FPChristmasPreview=next.preview;
     const previous=currentTheme();

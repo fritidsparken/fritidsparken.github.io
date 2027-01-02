@@ -96,7 +96,7 @@ def check(browser, theme, width, height):
                             has_touch=mobile, reduced_motion='reduce')
     page.clock.set_fixed_time(datetime(2027, 1, 15, tzinfo=timezone.utc))
     page.route('**/*', lambda route: local(route, calls))
-    page.add_init_script(f"""localStorage.fpSeasonTheme = '{theme}';
+    page.add_init_script(f"""sessionStorage.fpSeasonTheme = '{theme}';
         sessionStorage.fpHalloweenThemeUnlocked = '1';
         sessionStorage['fpChristmasThemeUnlocked-20261228'] = '1';""")
     page.goto(BASE + '/topplistan/')

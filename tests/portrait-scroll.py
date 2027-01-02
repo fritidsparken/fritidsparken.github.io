@@ -71,7 +71,7 @@ with sync_playwright() as pw:
                                 reduced_motion='no-preference' if i == 0 else 'reduce')
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.route('**/*',local)
-        page.add_init_script('localStorage.fpSeasonTheme="'+theme+'";sessionStorage.fpHalloweenThemeUnlocked="1";sessionStorage["fpChristmasThemeUnlocked-20261228"]="1";')
+        page.add_init_script('sessionStorage.fpSeasonTheme="'+theme+'";sessionStorage.fpHalloweenThemeUnlocked="1";sessionStorage["fpChristmasThemeUnlocked-20261228"]="1";')
         page.set_default_timeout(5000)
         page.goto(BASE+'/')
         assert page.evaluate('scrollY') == 0

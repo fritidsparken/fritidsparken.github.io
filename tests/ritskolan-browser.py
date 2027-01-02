@@ -128,7 +128,7 @@ def check_page(br,theme,w,h):
     p.route('**/*',mock)
     errors=[]
     p.on('pageerror',lambda e: errors.append(str(e)))
-    p.add_init_script('localStorage.fpSeasonTheme="'+theme+'";sessionStorage.fpHalloweenThemeUnlocked="1";sessionStorage["fpChristmasThemeUnlocked-20261228"]="1";')
+    p.add_init_script('sessionStorage.fpSeasonTheme="'+theme+'";sessionStorage.fpHalloweenThemeUnlocked="1";sessionStorage["fpChristmasThemeUnlocked-20261228"]="1";')
     p.goto(url)
     assert p.locator('#cards a').count()==100
     assert p.locator('#hero h1').inner_text()=='How to Draw.'

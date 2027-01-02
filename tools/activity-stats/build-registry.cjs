@@ -134,6 +134,10 @@ function build(root){
     .digest('hex').slice(0,16);
   fs.writeFileSync(path.join(root,'js/activity-game-registry.js'),registry);
   fs.writeFileSync(path.join(root,'activity-games.json'),manifest);
+  // Inline and standalone games must agree on nickname validation after an update.
+  const recordFile=path.join(root,'js/rekord.js');
+  const recordVersion=fs.existsSync(recordFile)
+    ?crypto.createHash('sha256').update(fs.readFileSync(recordFile)).digest('hex').slice(0,16):null;
   for(const file of pages){
     const target=path.join(root,file);
     const original=fs.readFileSync(target,'utf8');
@@ -142,7 +146,11 @@ function build(root){
       /(<script\b[^>]*\bsrc=["'][^"']*\/shared\/together\.js)(?:\?[^"']*)?(?=["'])/gi,
       '$1?v=namn1'
     );
-    const changed=file==='games/monster-truck-legends/index.html'?attachTruckRecords(tracked):tracked;
+    const attached=file==='games/monster-truck-legends/index.html'?attachTruckRecords(tracked):tracked;
+    const changed=recordVersion?attached.replace(
+      /(<script\b[^>]*\bsrc=["'](?:\.{1,2}\/|\/)*js\/rekord\.js)(?:\?[^"']*)?(?=["'])/gi,
+      (_,src)=>src+'?v='+recordVersion
+    ):attached;
     for(const name of ['activity-game-registry','activity-ranking']){
       const tag='<script defer src="/js/'+name+'.js?v='+version+'"></script>';
       if(changed.split(tag).length!==2)throw Error('Missing or duplicate '+name+': '+file);

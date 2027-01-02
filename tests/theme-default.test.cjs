@@ -25,7 +25,7 @@ function element() {
 }
 
 // Run both real entry points with the same storage and Stockholm clock.
-function load({local={}, session={}, date='2027-01-01T10:00:00Z', path='/'}={}, lesson=false) {
+function load({local={}, session={}, date='2027-01-01T10:00:00Z', path='/',search=''}={}, lesson=false) {
   const nodes = new Map();
   function get(selector) {
     if (!nodes.has(selector)) nodes.set(selector,element());
@@ -33,7 +33,7 @@ function load({local={}, session={}, date='2027-01-01T10:00:00Z', path='/'}={}, 
   }
   const document = {body:element(),documentElement:element(),querySelector:get,querySelectorAll:()=>[],addEventListener(){}};
   const page = {
-    document, location:{pathname:path,search:''}, URLSearchParams, setTimeout(){},
+    document, location:{pathname:path,search}, URLSearchParams, setTimeout(){},
     FPCategoryRoutes:{fromPath: p => ({key:p==='/spel/'?'Spel':'Alla'})},
     Audio:class {constructor(){this.paused=true;} pause(){} play(){return Promise.resolve();}},
     Date:class extends Date {constructor(){super(date);}},
@@ -71,38 +71,59 @@ test('Lekfull is the unsaved default, even with a leftover dark setting',()=>{
 });
 
 test('Valid choices survive reloads, lesson navigation and a return from page cache',()=>{
-  const local={};
-  const park=load({local}), lesson=load({local},true);
+  const session={};
+  const park=load({session}), lesson=load({session},true);
   for(const name of ['standard','neon','standard-v2']){
     park.page.applySeasonTheme(name);
-    assert.equal(local.fpSeasonTheme,name);
+    assert.equal(session.fpSeasonTheme,name);
     lesson.page.pageshow();
     assert.equal(lesson.theme(),name);
-    expectBoth({local},name);
+    expectBoth({session},name);
+    assert.equal(park.page.document.documentElement.dataset.fpTheme,name);
   }
-  expectBoth({local:{fpSeasonTheme:'standard',fpDark:'1'}},'dark');
-  expectBoth({local:{fpSeasonTheme:'neon',fpDark:'1'}},'neon');
-  expectBoth({local:{fpSeasonTheme:'standard'},session:null},'standard');
+  expectBoth({local:{fpDark:'1'},session:{fpSeasonTheme:'standard'}},'dark');
+  expectBoth({local:{fpDark:'1'},session:{fpSeasonTheme:'neon'}},'neon');
+  expectBoth({local:{fpSeasonTheme:'standard'},session:null},'standard-v2');
 });
 
 test('An obsolete preference or expired unlock never exposes a locked theme',()=>{
   for(const name of ['obsolete','halloween','christmas']){
-    expectBoth({local:{fpSeasonTheme:name,fpThemeCodeUnlocked:'1',fpThemeSelectionSaved:'1'}},'standard-v2');
+    expectBoth({session:{fpSeasonTheme:name,fpThemeCodeUnlocked:'1',fpThemeSelectionSaved:'1'}},'standard-v2');
   }
-  expectBoth({local:{fpSeasonTheme:'christmas'},session:{[christmasKey]:'1'}},'christmas');
-  expectBoth({local:{fpSeasonTheme:'halloween'},session:{fpHalloweenThemeUnlocked:'1'}},'halloween');
+  expectBoth({session:{fpSeasonTheme:'christmas',[christmasKey]:'1'}},'christmas');
+  expectBoth({session:{fpSeasonTheme:'halloween',fpHalloweenThemeUnlocked:'1'}},'halloween');
   const {page,get,theme}=load();
   page.applySeasonTheme('christmas');
   assert.equal(get('#themeCodeGate').hidden,false);
   assert.equal(theme(),'standard-v2');
 });
 
-test('Only visitors without an active choice receive automatic Halloween in Stockholm',()=>{
-  const date='2027-09-30T22:30:00Z';
-  expectBoth({date},'halloween');
-  expectBoth({date,local:{fpSeasonTheme:'standard'}},'standard');
-  expectBoth({date,local:{fpSeasonTheme:'neon'}},'neon');
-  expectBoth({date,local:{fpSeasonTheme:'standard-v2'}},'standard-v2');
+test('Lekfull always starts a fresh visit, even in October and after an older saved choice',()=>{
+  for(const date of ['2027-01-02T12:00:00Z','2027-09-30T22:30:00Z']){
+    expectBoth({date},'standard-v2');
+    for(const name of ['standard','neon','halloween','christmas']){
+      expectBoth({date,local:{fpSeasonTheme:name,fpDark:'1'}},'standard-v2');
+    }
+  }
+  expectBoth({date:'2027-10-10T12:00:00Z',session:{fpSeasonTheme:'halloween'}},'halloween');
+});
+
+test('Svartvitt also covers images and dialogs, with a neutral browser bar',()=>{
+  for(const search of ['?season=svartvitt','?season=standard']){
+    const {page,get,theme}=load({search});
+    assert.equal(theme(),'standard');
+    assert.match(get('#seasonMenu').innerHTML,/Svartvitt/);
+    assert.doesNotMatch(get('#seasonMenu').innerHTML,/>Standard</);
+    assert.equal(page.document.documentElement.dataset.fpTheme,'standard');
+    assert.equal(get('meta[name="theme-color"]').content,'#111111');
+    get('#theme').click({preventDefault(){}});
+    assert.equal(theme(),'dark');
+    assert.equal(page.document.documentElement.dataset.fpTheme,'standard');
+    page.applySeasonTheme('standard-v2');
+    assert.equal(page.document.documentElement.dataset.fpTheme,'standard-v2');
+    assert.equal(get('meta[name="theme-color"]').content,'#44abff');
+  }
+  for(const file of ['index.html','ritskolan/index.html'])assert.match(source(file),/filter:grayscale\(1\)/);
 });
 
 test('Denied reads or writes leave the picker usable in the current page',()=>{
@@ -122,7 +143,7 @@ test('The head chooses a single palette before any external scripts or banner ma
   assert.ok(shell.indexOf('FPThemeStart.ready()')>shell.indexOf('js/park-themes.js'));
   assert.doesNotMatch(shell.match(/<header[\s\S]*?<\/header>/)[0],/🎃|Halloween-ljud/);
   for(const name of ['standard','standard-v2','neon','christmas','halloween']){
-    const {page,theme}=load({local:{fpSeasonTheme:name},session:{[christmasKey]:'1',fpHalloweenThemeUnlocked:'1'}});
+    const {page,theme}=load({session:{fpSeasonTheme:name,[christmasKey]:'1',fpHalloweenThemeUnlocked:'1'}});
     assert.equal(page.document.documentElement.dataset.fpLoading,name);
     assert.equal(theme(),name);
     page.FPThemeStart.ready();
@@ -131,17 +152,17 @@ test('The head chooses a single palette before any external scripts or banner ma
 });
 
 test('Going back reconciles a cached document before exposing it',()=>{
-  const local={fpSeasonTheme:'neon',fpDark:'1'};
-  const {page,theme}=load({local});
+  const session={fpSeasonTheme:'neon'};
+  const {page,theme}=load({session,local:{fpDark:'1'}});
   page.FPThemeStart.ready();
   for(const [name,expected] of [['standard','dark'],['halloween','standard-v2'],['neon','neon']]){
     page.pagehide({persisted:true});
     assert.ok(page.document.documentElement.dataset.fpLoading);
-    local.fpSeasonTheme=name;
+    session.fpSeasonTheme=name;
     page.pageshow({persisted:true});
     assert.equal(theme(),expected);
     assert.equal(page.document.documentElement.dataset.fpLoading,undefined);
-    assert.equal(local.fpSeasonTheme,name);
+    assert.equal(session.fpSeasonTheme,name);
   }
   assert.equal(page.FPThemeStart.read('standard').dark,true);
   assert.equal(page.FPThemeStart.read('christmas').theme,'neon');

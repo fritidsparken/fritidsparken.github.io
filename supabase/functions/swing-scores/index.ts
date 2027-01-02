@@ -1,5 +1,6 @@
 // Deploy with games/empire-swing/physics.js beside this entry point. The same
 // pendulum and launch model must run on both sides. No user login required.
+import {scoreName} from "./score-name.ts";
 import "./physics.js";
 
 const origin = "https://fritidsparken.se";
@@ -30,13 +31,6 @@ async function rpc(name:string, args:Record<string,unknown>) {
   return await r.json();
 }
 
-function acceptable(name:string) {
-  if(name.length>14 || !/^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]{2,14}[0-9]{0,2}$/.test(name))return false;
-  const plain=name.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replace(/(.)\1{2,}/g,"$1$1");
-  return !/(knull|kuk|fitta|hora|bajs|pung|nigg|neger|nazist|hitler|bög|fuck|dick|bitch|porn|penis|vagina|sex|sugav|admin|moderator|fritidsparken)/i.test(plain)
-    && !/^(bog|fan|idiot|javel|javlar|skit|anus|snopp|snippa)\d*$/.test(plain);
-}
-
 // Rate limit per network and minute, with plenty of room for a school network.
 // The rotating bucket is never returned, nor are network addresses stored in the score table.
 async function bucket(req:Request) {
@@ -63,8 +57,9 @@ Deno.serve(async (req:Request)=>{
       if(body.length>401000)return json({error:"body"},400);
       data=JSON.parse(body);
     }catch{return json({error:"body"},400)}
-    const {name,city,attempt,proof,dm}=data||{};
-    if(typeof name!=="string"||!acceptable(name))return json({error:"nickname"},400);
+    const {city,attempt,proof,dm}=data||{};
+    const name=scoreName(data?.name);
+    if(name===null)return json({error:"nickname"},400);
     if(!["stockholm","paris","ny"].includes(city)||typeof attempt!=="string"||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(attempt))
       return json({error:"attempt"},400);

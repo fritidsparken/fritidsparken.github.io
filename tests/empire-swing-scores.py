@@ -13,6 +13,7 @@ boards = {
     'paris': [{'city': 'paris', 'name': 'Falk', 'dm': 11080}],
     'ny': [{'city': 'ny', 'name': 'Uggla', 'dm': 11070}],
 }
+nickname = '<b>🚀  星 🧑🏽‍🚀@!'
 weekly = None
 attempts = []
 fail = False
@@ -29,7 +30,7 @@ def local(route):
         if req.method == 'POST':
             data = req.post_data_json
             assert set(data) == {'name', 'dm', 'city', 'proof', 'attempt'}
-            assert data['name'] == 'TestSvala' and data['city'] == 'stockholm' and data['proof']
+            assert data['name'] == nickname and data['city'] == 'stockholm' and data['proof']
             attempts.append(data['attempt'])
             if fail:
                 return route.abort()
@@ -138,24 +139,32 @@ with sync_playwright() as pw:
     expect(p.locator('#scores')).to_be_hidden()
     p.click('#scoresSave')
     expect(p.locator('#scoresPlace')).to_contain_text('Plats 1')
-    p.fill('#scoresName', 'a@b!123')
-    p.click('#scoresSubmit')
-    expect(p.locator('#scoresName')).to_have_attribute('aria-invalid', 'true')
-    p.fill('#scoresName', 'TestSvala')
+    for invalid in ['   ', '\u200b', '🚀'*21]:
+        p.fill('#scoresName', invalid)
+        p.click('#scoresSubmit')
+        expect(p.locator('#scoresName')).to_have_attribute('aria-invalid', 'true')
+    p.fill('#scoresName', '<b>🚀')
+    p.locator('#scoresName').press('Space')
+    p.locator('#scoresName').press('Space')
+    p.keyboard.insert_text('星 🧑🏽‍🚀@!')
+    expect(p.locator('#scoresName')).to_have_value(nickname)
     browse(p, 'paris', 'Falk')
     destinations(p, 'stockholm')
     p.click('#scoresTabs [data-city=stockholm]')
-    expect(p.locator('#scoresName')).to_have_value('TestSvala')
+    expect(p.locator('#scoresName')).to_have_value(nickname)
     assert not attempts
 
     # A retry must reuse the same jump ID. Replay cannot create a new score.
     fail = True
     p.click('#scoresSubmit')
     expect(p.locator('#scoresFeedback')).to_contain_text('Kunde inte')
-    expect(p.locator('#scoresName')).to_have_value('TestSvala')
+    expect(p.locator('#scoresName')).to_have_value(nickname)
     fail = False
     p.click('#scoresSubmit')
-    expect(p.locator('#scoresList li.mine')).to_contain_text('TestSvala')
+    expect(p.locator('#scoresList li.mine')).to_contain_text(nickname)
+    runner = p.locator('#scoresList li.mine .score-runner')
+    assert runner.text_content() == nickname
+    expect(runner.locator('b')).to_have_count(0)
     destinations(p, 'stockholm')
     assert len(attempts) == 2 and attempts[0] == attempts[1]
     p.click('#scoresClose')
@@ -183,13 +192,13 @@ with sync_playwright() as pw:
         other.click('[data-person=leo]')
         other.click('#scoresMenu')
         selected(other, city)
-        browse(other, 'stockholm', 'TestSvala')
+        browse(other, 'stockholm', nickname)
         expect(other.locator('#scoresList')).to_contain_text(dist)
         other.click('#scoresClose')
         jump(other, city, 2)
         # No name is entered or saved. Changing tabs does not change the
         # two playable destinations or the rider who made the jump.
-        browse(other, 'stockholm', 'TestSvala')
+        browse(other, 'stockholm', nickname)
         switch_city(other, city, 'ny' if city == 'paris' else 'stockholm', 'Leo')
         other.close()
 
@@ -235,25 +244,25 @@ with sync_playwright() as pw:
         period = mobile.locator('#scoresPeriods [aria-pressed=true]')
         expect(period).to_have_attribute('data-period', 'all' if both else 'weekly')
         expect(mobile.locator('#scoresName')).to_have_accessible_name('Offentligt smeknamn')
-        mobile.fill('#scoresName', 'TestSvala')
+        mobile.fill('#scoresName', nickname)
         mobile.click('[data-period=all]')
         if not both:
             expect(mobile.locator('#scoresPlace')).to_contain_text('Utanför topp 5')
             expect(mobile.locator('#scoresNote')).to_contain_text('Plats 1 den här veckan')
-        expect(mobile.locator('#scoresName')).to_have_value('TestSvala')
+        expect(mobile.locator('#scoresName')).to_have_value(nickname)
         mobile.click('#scoresSubmit')
-        expect(mobile.locator('#scoresList li.mine')).to_contain_text('TestSvala')
+        expect(mobile.locator('#scoresList li.mine')).to_contain_text(nickname)
         expect(period).to_have_attribute('data-period', 'all' if both else 'weekly')
         if both:
             expect(mobile.locator('#scoresNote')).to_contain_text('på båda listorna')
         mobile.click('[data-period=weekly]')
-        expect(mobile.locator('#scoresList li.mine')).to_contain_text('TestSvala')
+        expect(mobile.locator('#scoresList li.mine')).to_contain_text(nickname)
         mobile.click('[data-period=all]')
         expect(mobile.locator('#scoresList li.mine')).to_have_count(int(both))
         expect(mobile.locator('#scoresForm')).to_be_hidden()
         mobile.click('#scoresClose')
         mobile.click('#scoresSave')
-        expect(mobile.locator('#scoresList li.mine')).to_contain_text('TestSvala')
+        expect(mobile.locator('#scoresList li.mine')).to_contain_text(nickname)
         expect(mobile.locator('#scoresForm')).to_be_hidden()
         switch_city(mobile, 'stockholm', 'paris')
         mobile.close()

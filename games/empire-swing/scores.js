@@ -131,6 +131,7 @@
       svg.append(use);number.append(svg);
     }
     const player=text('strong',row?.name||'Ledig','score-runner');
+    player.dir='auto';
     if(row?.name.length>9)player.classList.add('long-name');
     item.append(number,player,text('b',row?metres(row.dm):'—'));
     if(row&&view?.savedName===row.name&&view.dm===row.dm&&view.city===city)item.className='mine';
@@ -224,14 +225,26 @@
     if(view){view.draft=input.value;view.message=''}
     feedback.textContent='';input.removeAttribute('aria-invalid');
   });
+  // Match Rekordhallen and both score services. A joined emoji is one character.
+  function recordName(raw){
+    const name=raw.trim().normalize('NFC');
+    if([...name].length>256||/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name)||!/[^\p{Default_Ignorable_Code_Point}\p{White_Space}\p{M}\u2800]/u.test(name))return '';
+    if(typeof Intl.Segmenter==='function'){
+      const segments=new Intl.Segmenter('sv',{granularity:'grapheme'}).segment(name);
+      if([...segments].length>20)return '';
+    }
+    return name;
+  }
+  // Do not let game controls consume Space or move the player while editing.
+  for(const key of ['keydown','keyup','keypress'])input.addEventListener(key,e=>e.stopPropagation());
   form.onsubmit=async e=>{
     e.preventDefault();
     const entry=view;
     if(!entry||entry.busy||entry.done||entry.proof===null||entry.city!==city||form.hidden)return;
-    const name=input.value.trim().normalize('NFC');
-    if(name.length>14||!/^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]{2,14}[0-9]{0,2}$/.test(name)){
+    const name=recordName(input.value);
+    if(!name){
       input.setAttribute('aria-invalid','true');input.focus();
-      entry.message=feedback.textContent='Skriv 2–14 tecken utan mellanslag. Börja med två bokstäver. Avsluta med högst två siffror.';
+      entry.message=feedback.textContent='Skriv ett synligt namn med 1–20 tecken. Mellanslag och emojis går bra.';
       return;
     }
     const {attempt,dm,proof}=entry;

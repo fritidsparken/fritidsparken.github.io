@@ -53,18 +53,35 @@ with sync_playwright() as pw:
     board('[data-period=all]').click()
     expect(board('#place')).to_have_text('Utanför topp 5')
     expect(board('#form')).to_be_visible()
+    for bad in ['   ', '\u200d\ufe0f', '🏳️‍🌈'*21]:
+        board('#nick').fill(bad)
+        board('#save').click()
+        expect(board('#nick')).to_have_attribute('aria-invalid','true')
+    assert not attempts
+    # A game's spacebar shortcut must not steal keyboard input. This name
+    # contains exactly 20 grapheme clusters, including two interior spaces.
+    page.evaluate("""() => window.addEventListener('keydown', e => {
+        if(e.code === 'Space')e.preventDefault();
+    })""")
+    nick='Svala123456  <i>👩🏽‍🚀é猫!'
     board('#nick').fill('Svala123456')
-    board('#save').click()
-    expect(board('#nick')).to_have_attribute('aria-invalid','true')
-    board('#nick').fill('Skugga')
+    board('#nick').press('End')
+    board('#nick').press('Space')
+    board('#nick').press('Space')
+    page.keyboard.insert_text('<i>👩🏽‍🚀e\u0301猫!')
+    draft=board('#nick').input_value()
+    assert draft.startswith('Svala123456  <i>')
     board('#next').click()
     expect(board('#result')).to_be_hidden()
     board('#prev').click()
-    expect(board('#nick')).to_have_value('Skugga')
+    expect(board('#nick')).to_have_value(draft)
     board('#save').click()
     expect(board('#form')).to_be_hidden()
     expect(board('[data-period=week]')).to_have_attribute('aria-pressed','true')
-    expect(board('li.mine')).to_contain_text('Skugga')
+    assert attempts[0]['name']==nick
+    assert board('li.mine strong').text_content()==nick
+    assert board('#note bdi').text_content()==nick
+    assert board('li.mine strong i').count()==0
     board('#skip').click()
     page.evaluate('FPRecords.finish(run)')
     expect(board('li.mine')).to_be_visible()
@@ -85,7 +102,7 @@ with sync_playwright() as pw:
     board('#back').click()
     board('#cards button').filter(has_text='Downhill').click()
     board('#group').select_option(label='Tidtagning · med styrhjälp')
-    expect(board('#rows')).to_contain_text('Skugga')
+    expect(board('#rows')).to_contain_text(nick)
     expect(board('#result')).to_be_hidden()
     board('[data-period=all]').click()
     expect(board('#rows li')).to_have_count(5)

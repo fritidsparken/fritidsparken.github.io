@@ -309,7 +309,7 @@
     for(const [key,value] of entry)if(key!=='category'&&key!=='tema')target.searchParams.append(key,value);
     location.replace(target.href);return;
   }else if(entry.has('q')){searchInput.value=entry.get('q');search();}
-  const requestedSeason=entry.get('season');
+  const requestedSeason=window.FPThemeStart?.requested??entry.get('season');
   if(['standard','christmas','halloween','neon','standard-v2'].includes(requestedSeason)){
     // A theme link applies once. Later choices must survive reloading this page.
     const url=new URL(location.href);

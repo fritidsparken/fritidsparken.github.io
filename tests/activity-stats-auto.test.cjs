@@ -15,9 +15,10 @@ test('new standalone, inline and unlisted games are discovered and instrumented 
     put('js/game-hub.js',"window.FPGameHub={games:[{id:'brand-new-card',title:'Nytt spel',url:'./games/brand-new/'},{id:'inline-new',title:'Nytt pussel',module:'NewModule'}]};");
     put('js/activity-ranking.js','// tracking');
     put('js/visitor-time.js','// site time');
+    put('js/rekord.js','// names');
     put('ritskolan/index.html','<html><body></body></html>');
     put('index.html','<html><head></head><body></body></html>');
-    put('games/brand-new/index.html','<html><head><title>Nytt spel</title></head><body>game</body></html>');
+    put('games/brand-new/index.html','<html><head><title>Nytt spel</title><script defer src="/js/rekord.js?v=old"></script></head><body>game</body></html>');
     put('games/brand-new/level2.html','<html><body>level</body></html>');
     put('games/brand-new/worlds/ice/index.html','<html><body>nested level</body></html>');
     put('games/brand-new/assets/demo.html','<html>asset</html>');
@@ -41,7 +42,10 @@ test('new standalone, inline and unlisted games are discovered and instrumented 
     }
     for(const file of ['games/brand-new/credits.html','games/brand-new/assets/demo.html','games/brand-new/qa/index.html','games/old-alias/index.html'])assert.doesNotMatch(read(file),/activity-ranking|visitor-time/);
     const snapshot=read('games/brand-new/index.html');
+    assert.match(snapshot,/rekord\.js\?v=[a-f0-9]{16}"/);
     build(root);assert.equal(read('games/brand-new/index.html'),snapshot);
+    put('js/rekord.js','// changed names');
+    build(root);assert.notEqual(read('games/brand-new/index.html'),snapshot);
     put('js/game-hub.js',"window.FPGameHub={games:[{id:'brand-new-card',title:'Nytt spel',url:'./games/brand-new/worlds/ice/'},{id:'inline-new',statsId:'inline-history',title:'Pussel',module:'NewModule'}]};");
     put('games/inline-new/index.html','<html><body>also playable directly</body></html>');
     const updated=build(root).games;

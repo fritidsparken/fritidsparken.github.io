@@ -1,4 +1,5 @@
 // Deploy together with js/rekord-banor.js. Never pass the service token to a game.
+import {scoreName} from "./score-name.ts";
 import "./rekord-banor.js";
 type Course = { key:string; min:number; max:number; lower:boolean; step:number };
 const games = (globalThis as typeof globalThis & {FPRecordGames:Record<string,{courses:Course[]}>}).FPRecordGames;
@@ -30,13 +31,6 @@ async function rpc(name:string, args:Record<string,unknown>) {
   return await r.json();
 }
 
-function acceptable(name:string) {
-  if(name.length>14 || !/^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]{2,14}[0-9]{0,2}$/.test(name))return false;
-  const plain=name.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replace(/(.)\1{2,}/g,"$1$1");
-  return !/(knull|kuk|fitta|hora|bajs|pung|nigg|neger|nazist|hitler|bog|fuck|dick|bitch|porn|penis|vagina|sex|sugav|admin|moderator|fritidsparken)/i.test(plain)
-    && !/^(bog|fan|idiot|javel|javlar|skit|anus|snopp|snippa)\d*$/.test(plain);
-}
-
 // Rate limit per network and minute, with plenty of room for a school network.
 // The rotating bucket is never returned, nor are network addresses stored in the score table.
 async function bucket(req:Request) {
@@ -60,15 +54,16 @@ Deno.serve(async (req:Request)=>{
     // Empire Swing writes are accepted only by its replay verifier.
     if(game==="empire-swing")return json({error:"game"},400);
     if(!req.headers.get("content-type")?.startsWith("application/json") ||
-      Number(req.headers.get("content-length"))>1024)return json({error:"body"},400);
+      Number(req.headers.get("content-length"))>2048)return json({error:"body"},400);
     let data;
     try{
       const body=await req.text();
-      if(body.length>1024)return json({error:"body"},400);
+      if(body.length>2048)return json({error:"body"},400);
       data=JSON.parse(body);
     }catch{return json({error:"body"},400)}
-    const {name,attempt,course,value}=data||{};
-    if(typeof name!=="string"||!acceptable(name))return json({error:"nickname"},400);
+    const {attempt,course,value}=data||{};
+    const name=scoreName(data?.name);
+    if(name===null)return json({error:"nickname"},400);
     if(typeof attempt!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(attempt))
       return json({error:"attempt"},400);
     const spec=games[game].courses.find(c=>c.key===course);

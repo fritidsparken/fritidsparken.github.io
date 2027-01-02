@@ -27,7 +27,7 @@
   document.body.append(dialog);
   const root=host.attachShadow({mode:'open'});
   root.innerHTML=`
-    <link rel="stylesheet" href="/css/rekord.css?v=hall2">
+    <link rel="stylesheet" href="/css/rekord.css?v=namn1">
     <div id="shell">
       <div class="top">
         <svg id="cup" aria-hidden="true" viewBox="0 0 64 64">
@@ -69,8 +69,8 @@
             <p id="note"></p>
             <form id="form" autocomplete="off" novalidate hidden>
               <label for="nick">Vill du spara ditt resultat?</label>
-              <p id="privacy">Alla kan se ditt smeknamn. Hitta på ett namn.</p>
-              <div><input id="nick" aria-label="Smeknamn" aria-describedby="privacy feedback" placeholder="Smeknamn" spellcheck="false" maxlength="14" autocorrect="off" enterkeyhint="send" required>
+              <p id="privacy">Alla kan se ditt smeknamn. Hitta på ett namn med 1–20 tecken. Mellanslag och emojis går bra!</p>
+              <div><input id="nick" dir="auto" aria-label="Smeknamn" aria-describedby="privacy feedback" placeholder="Smeknamn" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="send" required>
               <button id="save" type="submit">Spara</button></div>
             </form>
             <p id="feedback" role="status"></p>
@@ -94,6 +94,19 @@
     return node;
   };
   const periods=[...root.querySelectorAll('[data-period]')];
+  // Count user-perceived characters only on submission. Native maxlength
+  // counts UTF-16 units and can cut an emoji or interrupt IME composition.
+  function recordName(raw){
+    const name=raw.trim().normalize('NFC');
+    if([...name].length>256||/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name)||
+       !/[^\p{Default_Ignorable_Code_Point}\p{White_Space}\p{M}\u2800]/u.test(name))return '';
+    // Older browsers defer the grapheme limit to the server.
+    if(typeof Intl.Segmenter==='function'){
+      const segments=new Intl.Segmenter('sv',{granularity:'grapheme'}).segment(name);
+      if([...segments].length>20)return '';
+    }
+    return name;
+  }
   let catalog,loading,game,course,entry,pair,data,period='week',error=false,version=0,interval;
   const valid=(c,value)=>Number.isSafeInteger(value)&&value>=c.min&&value<=c.max&&(value-c.min)%c.step===0;
   function format(c,v){
@@ -190,7 +203,9 @@
         const row=rows[i],item=make('li','');
         if(!row){item.className='empty';item.setAttribute('aria-hidden','true')}
         else if(match&&entry.saved===row.name&&entry.value===row.value)item.className='mine';
-        item.append(make('span',i+1,'medal'),make('strong',row?.name||'Ledig'),make('b',row?format(course,row.value):'—'));
+        const label=make('strong',row?.name||'Ledig');
+        label.dir='auto';
+        item.append(make('span',i+1,'medal'),label,make('b',row?format(course,row.value):'—'));
         $('rows').append(item);
       }
     }
@@ -202,7 +217,8 @@
     $('score').textContent=format(course,entry.value);
     $('result').classList.toggle('saved',!!entry.saved);
     const second=inFive(other)?'Plats '+other+(period==='week'?' genom tiderna.':' den här veckan.'):'';
-    $('note').textContent=entry.saved?'Sparat som '+entry.saved+'! '+second:!data?'':canSave?
+    if(entry.saved)$('note').replaceChildren('Sparat som ',make('bdi',entry.saved),'! '+second);
+    else $('note').textContent=!data?'':canSave?
       'Preliminär plats tills du sparar. '+second:!qualifies&&rows.length===5?
       'Femte plats har '+format(course,rows[4].value)+'.':'';
     $('form').hidden=!canSave;
@@ -285,9 +301,9 @@
   $('form').onsubmit=async e=>{
     e.preventDefault();
     if(!entry||entry.busy||entry.saved||entry.done||entry.course!==course.key||$('form').hidden)return;
-    const name=$('nick').value.trim().normalize('NFC');
-    if(name.length>14||!/^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]{2,14}[0-9]{0,2}$/.test(name)){
-      entry.message=$('feedback').textContent='Välj 2–14 tecken. Använd bokstäver och högst två siffror på slutet.';
+    const name=recordName($('nick').value);
+    if(!name){
+      entry.message=$('feedback').textContent='Välj ett smeknamn med 1–20 tecken. Skriv minst ett synligt tecken.';
       $('nick').setAttribute('aria-invalid','true');$('nick').focus();return;
     }
     const run=entry;

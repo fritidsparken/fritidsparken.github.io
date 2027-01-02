@@ -517,3 +517,14 @@ body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standar
 .fp-static-collection nav{margin:1rem 0;line-height:2}
 .fp-static-collection a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .fp-static-collection li{margin:.45rem 0}
+
+/* Svartvitt keeps its light/dark switch and the original layout. */
+html[data-fp-theme="standard"] body.std-design:not(.dark){
+  --bg:#f6f6f6;--paper:#fff;--ink:#111;--muted:#505050;--green:#242424;
+  --line:#d6d6d6;--mint:#ededed;--header:#111;--hero-wash:#f5f5f5;--hero-ink:#111
+}
+html[data-fp-theme="standard"] body.std-design.dark{
+  --bg:#171717;--paper:#242424;--ink:#fff;--muted:#ccc;--green:#ddd;
+  --line:#444;--mint:#343434;--header:#080808
+}
+body.std-design #seasonMenu [data-season-action="standard"] .theme-option-icon{font:700 1.4em/1 system-ui}

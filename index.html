@@ -4,6 +4,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#44abff">
 <style>
+/* The root also covers photos, game covers, emoji and dynamically added artwork.
+   Native dialogs and full-screen elements can be painted in a separate layer. */
+@media screen {
+  html[data-fp-theme="standard"] {background:var(--fp-start-bg,#f7f7f7);accent-color:#333;filter:grayscale(1)}
+  html[data-fp-theme="standard"] dialog, html[data-fp-theme="standard"] :fullscreen {filter:grayscale(1)!important}
+  html[data-fp-theme="standard"] dialog::backdrop {background:#111b!important}
+}
 /* Keep the static, no-script page available without painting it during startup. */
 html[data-fp-loading] {background:var(--fp-start-bg)}
 html[data-fp-loading] body,html[data-fp-loading] body * {visibility:hidden!important;transition:none!important}
@@ -25,13 +32,15 @@ html[data-fp-loading]::before {
   const christmasKey='fpChristmasThemeUnlocked-20261228';
   const colors={
     'standard-v2':['#edf3ff','#6427cd','#44abff'], neon:['#050818','#99ceff','#050919'],
-    standard:['#f2f9ff','#168836','#f2f9ff'], dark:['#181a1e','#b9c1cd','#181a1e'],
+    standard:['#f7f7f7','#202020','#111111'], dark:['#171717','#dedede','#171717'],
     halloween:['#1b1327','#ffb34e','#170f21'], christmas:['#eef7f6','#b32636','#103b31']
   };
   function read(link) {
     let saved=null,dark=false,christmas=false,halloween=false,preview=false;
-    try {saved=localStorage.fpSeasonTheme;dark=localStorage.fpDark==='1'} catch {}
+    try {dark=localStorage.fpDark==='1'} catch {}
     try {
+      // Only a choice made in this tab overrides Lekfull. Never inherit an old visit's theme.
+      saved=sessionStorage.getItem('fpSeasonTheme') || '';
       christmas=sessionStorage.getItem(christmasKey)==='1';
       preview=christmas&&sessionStorage.getItem('fpChristmasPreview')==='1';
       halloween=sessionStorage.getItem('fpHalloweenThemeUnlocked')==='1';
@@ -40,10 +49,11 @@ html[data-fp-loading]::before {
     const regular=value=>['standard','standard-v2','neon'].includes(value);
     const allowed=value=>regular(value)||(value==='christmas'&&christmas)||(value==='halloween'&&(october||halloween));
     // A season link can request a locked theme, but cannot bypass its code dialog.
-    const theme=allowed(link)?link:allowed(saved)?saved:october&&saved!==null?'halloween':'standard-v2';
+    const theme=allowed(link)?link:allowed(saved)?saved:'standard-v2';
     return {theme,dark:theme==='standard'&&dark,october,christmas,preview,saved};
   }
   function paint(theme,dark) {
+    root.dataset.fpTheme=theme;
     const [bg,accent,bar]=colors[dark?'dark':theme];
     root.style.setProperty('--fp-start-bg',bg);
     root.style.setProperty('--fp-start-accent',accent);
@@ -57,11 +67,13 @@ html[data-fp-loading]::before {
     classes.toggle('christmas',theme==='christmas');
     classes.toggle('dark',dark);
   }
-  const initial=read(new URLSearchParams(location.search).get('season'));
+  const link=new URLSearchParams(location.search).get('season');
+  const requested=link==='svartvitt'?'standard':link==='lekfull'?'standard-v2':link;
+  const initial=read(requested);
   paint(initial.theme,initial.dark);
   root.dataset.fpLoading=initial.theme;
   const ready=()=>{delete root.dataset.fpLoading};
-  window.FPThemeStart={initial,read,paint,apply,ready,christmasKey};
+  window.FPThemeStart={initial,requested,read,paint,apply,ready,christmasKey};
   document.addEventListener('DOMContentLoaded',ready,{once:true});
 })();
 </script>
@@ -98,7 +110,7 @@ html[data-fp-loading]::before {
 <link rel="stylesheet" href="./css/advent-calendar.css?v=restore-opening-20261112">
 <link rel="stylesheet" href="./css/spin-wheel.css?v=20261023-4">
 <link rel="stylesheet" href="./css/activity-icons.css?v=aktivitetsikoner-20270102-3">
-<link rel="stylesheet" href="./css/standard-home.css?v=aktivitetsikoner-20270102-2">
+<link rel="stylesheet" href="./css/standard-home.css?v=lekfull-20270102-2">
 <link rel="stylesheet" href="./css/visitor-time.css?v=lika-20270102-1">
 <link rel="stylesheet" href="./css/site-header.css?v=lika-20270102-1"><link rel="stylesheet" href="./games/shared/control-gestures.css"><script defer src="./games/shared/control-gestures.js"></script><style>
 .fp-about{max-width:70ch;margin:32px auto 20px;color:var(--ink);line-height:1.65}.fp-about h2{font-size:clamp(20px,3vw,26px);line-height:1.25}.fp-about a{color:inherit;text-decoration:underline;text-underline-offset:3px}.fp-about nav{line-height:2}
@@ -140,7 +152,7 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <link rel="stylesheet" href="./css/park-themes.css?v=meny-20270102-2">
 <link rel="stylesheet" href="./css/theme-ranking.css?v=topplistan-20270101-1">
 <link rel="stylesheet" href="/css/rekord-lankar.css?v=hall1">
-<script defer src="/js/rekord.js?v=hall2"></script>
+<script defer src="/js/rekord.js?v=lekfull-20270102-2"></script>
 <script defer src="/js/rekord-links.js?v=hall1"></script>
 <script defer src="/js/category-scroll.js?v=20261231-1"></script>
 <script defer src="/js/pluggparken.js?v=park-logo-20270102-1"></script>
@@ -186,7 +198,7 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script src="./ritskolan/linjer-e.js?v=steg-20261231-4"></script>
 <script src="./ritskolan/kurs.js?v=steg-20261231-4"></script>
 <script src="./js/activity-icons.js?v=aktivitetsikoner-20270102-3"></script>
-<script src="./js/site.js?v=tema-20270102-1"></script>
+<script src="./js/site.js?v=lekfull-20270102-2"></script>
 <script src="./js/data/coloring-expansion.js?v=omritade-20261124-slut"></script>
 <script src="./js/four-in-row.js?v=namn1"></script><script src="./js/flight-software-renderer.js?v=flight-adventure-20261025-2"></script><script src="./js/plane-pilot-3d.js?v=scen-20270101-4"></script><script src="./js/plane-pilot.js?v=scen-20270101-4"></script><script src="./js/stunt-bike.js?v=flyt-20270102-1"></script><script src="./js/djurkliniken.js?v=scen-20270101-3"></script><script src="./js/grodhoppet.js?v=scen-20270101-1"></script><script src="./js/vattenparken.js?v=scen-20270101-1"></script><script src="./js/byggarbetsplatsen.js?v=scen-20270101-3"></script><script src="./js/crazy-bowling.js?v=scen-20270101-3"></script><script src="./js/strafflaggaren.js?v=scen-20270101-3"></script><script src="./js/minigolf.js?v=scen-20270101-3"></script><script src="./js/wash-cover.js?v=visible-20261117"></script><script src="./js/game-hub.js?v=nova-20270102-5"></script><script defer src="./js/vendor/three.min.js?v=r160" onload="window.dispatchEvent(new Event('fp-flight-engine-ready'))"></script><script src="./assets/coloring-originals-2026/cheerful-ghost-20261020/ghost-reference-v2.js?v=3"></script><script src="assets/coloring-originals-2026/halloween-horse-20261020/horses-reference-v1.js?v=2"></script>
 <script src="./assets/mandala-halloween-2026/castle-reference-v1.js?v=1"></script>
@@ -194,7 +206,7 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script src="./js/advent-calendar-data.js?v=20261023-winter-1"></script>
 <script src="./js/advent-calendar.js?v=datumlas-20261128"></script>
 <script src="/js/daily-challenge.js?v=dagens-20261231-2"></script>
-<script src="./js/standard-home.js?v=tema-20270102-1"></script>
+<script src="./js/standard-home.js?v=lekfull-20270102-2"></script>
 <script src="./js/game-navigation.js?v=home-left-20261113"></script><script src="./js/visitor-time.js?v=lekfull-20270101-1"></script>
 <script src="./js/park-themes.js?v=nova-20270102-5"></script>
 <script src="./js/theme-ranking.js?v=topplistan-20270101-1"></script>
