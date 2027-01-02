@@ -69,7 +69,7 @@
             <p id="note"></p>
             <form id="form" autocomplete="off" novalidate hidden>
               <label for="nick">Vill du spara ditt resultat?</label>
-              <p id="privacy">Alla kan se ditt smeknamn. Hitta på ett namn med 1–20 tecken. Mellanslag och emojis går bra!</p>
+              <p id="privacy">Alla kan se ditt smeknamn. Hitta på ett namn med 1–20 tecken. Mellanslag och emojis går bra! Skriv inte e-postadress eller telefonnummer.</p>
               <div><input id="nick" dir="auto" aria-label="Smeknamn" aria-describedby="privacy feedback" placeholder="Smeknamn" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="send" required>
               <button id="save" type="submit">Spara</button></div>
             </form>
@@ -126,7 +126,7 @@
         body:body?JSON.stringify(body):undefined
       });
       const json=await r.json();
-      if(!r.ok)throw Error(json.error||'network');
+      if(!r.ok)throw Error(json.error==='nickname'&&json.reason==='contact'?'nickname_contact':json.error||'network');
       for(const key of ['week','all']){
         if(!json[key]||typeof json[key]!=='object'||Array.isArray(json[key]))throw Error('network');
         for(const [code,rows] of Object.entries(json[key])){
@@ -303,7 +303,7 @@
     if(!entry||entry.busy||entry.saved||entry.done||entry.course!==course.key||$('form').hidden)return;
     const name=recordName($('nick').value);
     if(!name){
-      entry.message=$('feedback').textContent='Välj ett smeknamn med 1–20 tecken. Skriv minst ett synligt tecken.';
+      entry.message=$('feedback').textContent='Skriv ett synligt smeknamn med 1–20 tecken, inte e-postadress eller telefonnummer.';
       $('nick').setAttribute('aria-invalid','true');$('nick').focus();return;
     }
     const run=entry;
@@ -321,7 +321,10 @@
         if(run.saved&&course.key===run.course&&!inFive(rank(period))&&inFive(rank(other)))period=other;
       }
     }catch(err){
-      run.message=({wait:'Många sparar samtidigt. Försök igen om en minut.',nickname:'Välj ett annat smeknamn.',score:'Resultatet gick inte att bekräfta.',used:'Resultatet är redan sparat.'})[err.message]||'Kunde inte bekräfta att det sparades. Försök igen.';
+      run.message=({wait:'Många sparar samtidigt. Försök igen om en minut.',nickname:'Prova ett annat smeknamn, till exempel Rymdräven 🚀.',nickname_contact:'Använd ett smeknamn i stället för e-postadress eller telefonnummer. Prova gärna Rymdräven 🚀!',score:'Resultatet gick inte att bekräfta.',used:'Resultatet är redan sparat.'})[err.message]||'Kunde inte bekräfta att det sparades. Försök igen.';
+      if(entry===run&&(err.message==='nickname'||err.message==='nickname_contact')){
+        $('nick').setAttribute('aria-invalid','true');
+      }
     }finally{
       run.busy=false;
       if(entry===run){

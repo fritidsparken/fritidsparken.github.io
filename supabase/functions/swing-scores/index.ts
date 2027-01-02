@@ -1,6 +1,6 @@
 // Deploy with games/empire-swing/physics.js beside this entry point. The same
 // pendulum and launch model must run on both sides. No user login required.
-import {scoreName} from "./score-name.ts";
+import {validateScoreName} from "./score-name.ts";
 import "./physics.js";
 
 const origin = "https://fritidsparken.se";
@@ -58,8 +58,8 @@ Deno.serve(async (req:Request)=>{
       data=JSON.parse(body);
     }catch{return json({error:"body"},400)}
     const {city,attempt,proof,dm}=data||{};
-    const name=scoreName(data?.name);
-    if(name===null)return json({error:"nickname"},400);
+    const {name,reason}=validateScoreName(data?.name);
+    if(name===null)return json({error:"nickname",reason},400);
     if(!["stockholm","paris","ny"].includes(city)||typeof attempt!=="string"||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(attempt))
       return json({error:"attempt"},400);

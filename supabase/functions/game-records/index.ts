@@ -1,5 +1,5 @@
 // Deploy together with js/rekord-banor.js. Never pass the service token to a game.
-import {scoreName} from "./score-name.ts";
+import {validateScoreName} from "./score-name.ts";
 import "./rekord-banor.js";
 type Course = { key:string; min:number; max:number; lower:boolean; step:number };
 const games = (globalThis as typeof globalThis & {FPRecordGames:Record<string,{courses:Course[]}>}).FPRecordGames;
@@ -62,8 +62,8 @@ Deno.serve(async (req:Request)=>{
       data=JSON.parse(body);
     }catch{return json({error:"body"},400)}
     const {attempt,course,value}=data||{};
-    const name=scoreName(data?.name);
-    if(name===null)return json({error:"nickname"},400);
+    const {name,reason}=validateScoreName(data?.name);
+    if(name===null)return json({error:"nickname",reason},400);
     if(typeof attempt!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(attempt))
       return json({error:"attempt"},400);
     const spec=games[game].courses.find(c=>c.key===course);

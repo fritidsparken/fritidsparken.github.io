@@ -30,7 +30,7 @@
         body:body?JSON.stringify(body):undefined
       });
       const data=await response.json();
-      if(!response.ok)throw Error(data.error||'unavailable');
+      if(!response.ok)throw Error(data.error==='nickname'&&data.reason==='contact'?'nickname_contact':data.error||'unavailable');
       const sets=data.weekly==null?[data.boards]:[data.boards,data.weekly];
       for(const set of sets)for(const key of Object.keys(cities)){
         const rows=set?.[key];
@@ -244,7 +244,7 @@
     const name=recordName(input.value);
     if(!name){
       input.setAttribute('aria-invalid','true');input.focus();
-      entry.message=feedback.textContent='Skriv ett synligt namn med 1–20 tecken. Mellanslag och emojis går bra.';
+      entry.message=feedback.textContent='Skriv ett synligt smeknamn med 1–20 tecken, inte e-postadress eller telefonnummer.';
       return;
     }
     const {attempt,dm,proof}=entry;
@@ -266,13 +266,14 @@
       if(view===entry)updateBoards(data);
     }catch(err){
       entry.message=({
-        nickname:'Välj ett annat smeknamn och försök igen.',
+        nickname:'Prova ett annat smeknamn, till exempel Rymdräven 🚀.',
+        nickname_contact:'Använd ett smeknamn i stället för e-postadress eller telefonnummer. Prova gärna Rymdräven 🚀!',
         wait:'Många sparar just nu. Vänta en minut och försök igen.',
         jump:'Hoppet gick inte att bekräfta. Ladda om spelet och gör ett nytt hopp.',
         used:'Det här hoppet är redan sparat.'
       })[err.message]||'Kunde inte bekräfta att hoppet sparades. Kontrollera nätet och försök igen.';
       if(err.message==='used'||err.message==='jump')entry.done=true;
-      if(view===entry&&err.message==='nickname')input.setAttribute('aria-invalid','true');
+      if(view===entry&&(err.message==='nickname'||err.message==='nickname_contact'))input.setAttribute('aria-invalid','true');
     }finally{
       entry.busy=false;
       if(landing===entry&&entry.done)$('SaveLabel').textContent='Visa topplistan';

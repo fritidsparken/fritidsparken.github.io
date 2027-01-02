@@ -16,7 +16,8 @@ const runtime=vm.createContext({Deno:{serve:fn=>handler=fn,env:{get:name=>env[na
 });
 vm.runInContext(read('js/rekord-banor.js'),runtime);
 const games=runtime.FPRecordGames;
-const code=read('supabase/functions/game-records/index.ts').replace('import "./rekord-banor.js";','');
+vm.runInContext(stripTypeScriptTypes(read('supabase/functions/_shared/score-name.ts').replace(/^export /gm,'')),runtime);
+const code=read('supabase/functions/game-records/index.ts').replace(/^import .*$/gm,'');
 vm.runInContext(stripTypeScriptTypes(code),runtime);
 const request=(game,body,origin='https://fritidsparken.se')=>handler(new Request('https://test.invalid/game-records?game='+game,{
   headers:{origin,apikey:'test-key','Content-Type':'application/json'},
@@ -62,7 +63,7 @@ test('ATV accepts only completed times in hundredths and real trick point increm
 test('rejects unknown boards, wrong step, invalid names and off-site submissions before RPC',async()=>{
   const count=calls.length;
   const input={...attempt,course:'hard-1',value:1520};
-  for(const bad of [{value:1519},{value:'1520'},{name:'<script>'},{name:'1234'},{name:'admin'},{course:'unused'},{attempt:'abc'}]){
+  for(const bad of [{value:1519},{value:'1520'},{name:'a@b.invalid'},{name:'000-000-0000'},{name:'\u200b'},{name:'admin'},{course:'unused'},{attempt:'abc'}]){
     assert.equal((await request('grodhoppet',{...input,...bad})).status,400);
   }
   assert.equal((await request('constructor')).status,400);
