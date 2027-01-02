@@ -22,7 +22,7 @@ const stat=(key,value)=>'<div class="stat"><span>'+key+'</span><b>'+value+'</b><
 document.documentElement.style.setProperty('--cover','url("'+window.art('cover')+'")');
 let G=null,S=null,h,radar,p,flag,config,aim,muted=false,menu='',phase='home',closeFn=null;
 let sw,car,route,dest,clock=0,elapsed=0,toastTimer,drag,held={},fast=false,room=null,my=0,waiting=false,loading=null;
-let viewMode=0,cartCam=false;
+let viewMode=0,cartCam=false,tour=null;
 let incoming=[],busy=false,localSave=null,changed=0,animating=false,netAt=0,revQueued=-1;
 const canAct=()=>!room||room.connected&&S.turn===my&&!waiting;
 const isHost=()=>!room||room.host;
@@ -52,6 +52,7 @@ function panel(key,body,back=close,wide=false){
 }
 function help(back=close){
  panel('help',title('MAGNOLIA GOLF','Så spelar du')+
+ '<p><b>Se hålet före utslaget.</b> Välj Flyg över hålet eller tryck F. Pausa med pausknappen eller P. Hoppa över med mellanslag.</p>'+
  '<p><b>1. Sikta.</b> Dra i bilden eller använd ← och →. Tryck på kartan för att välja en punkt. Siktet föreslår klubba, riktning och kraft.</p>'+
  '<p><b>2. Slå.</b> Justera kraften med reglaget eller ↑ och ↓. Tryck på Svinga och sedan på Träffa när strecket når mitten. Mellanslag fungerar också. På greenen väljer spelet puttern.</p>'+
  '<p><b>Kamera.</b> Tryck på kamerasymbolen eller C för att växla mellan vyerna. Du kan se svingen från sidan och hela hålet uppifrån. Tryck på banan under bollflykten för att spola framåt.</p><p><b>3. Kör.</b> Styr med pilarna på skärmen, piltangenterna eller WASD. Följ den gula pilen till bollen och kör över broarna. Nära hålet går du direkt till nästa slag.</p>'+
@@ -61,7 +62,9 @@ function help(back=close){
 click('how',()=>help());
 function preview(i,back=gallery){
  const a=holes[i];panel('preview',photo(i)+title('HÅL '+(i+1)+' &nbsp; / &nbsp; PAR '+a.par+' &nbsp; / &nbsp; '+a.length+' M',a.name)+
- '<p>'+a.tip+'</p>'+action('practiceOne','Träna på hålet '+icon('go'))+action('browse','Visa alla hål','ghost'),back);
+ '<p>'+a.tip+'</p>'+action('practiceOne','Träna på hålet '+icon('go'))+
+ (window.golfFlight?action('previewFly',icon('fly')+' Flyg över hålet','secondary'):'')+action('browse','Visa alla hål','ghost'),back);
+ if(window.golfFlight)click('previewFly',()=>begin(newRound(1,i,true),true));
  click('practiceOne',()=>begin(newRound(1,i,true)));click('browse',gallery)
 }
 function gallery(){
@@ -88,6 +91,7 @@ function disconnect(){
  room?.close();room=null;incoming=[];waiting=false;my=0;revQueued=-1
 }
 function home(){
+ endFly(false);
  ++changed;save();close();disconnect();S=null;phase='home';A.stop();held={};hideToast();show('home');show('hud',false);show('loading',false);readSave()
 }
 function together(){
@@ -120,6 +124,7 @@ function pair(code){
 }
 function lost(){
  if(!room)return;
+ endFly();
  panel('lost',title('RUM '+room.code,'Kontakten bröts')+'<p>Väntar på den andra spelaren. Ni kan fortsätta turas om på den här skärmen.</p>'+action('offline','Dela skärmen nu')+action('leave','Till startmenyn','ghost'),null);
  click('offline',()=>{disconnect();close();enter()});click('leave',home)
 }
@@ -155,7 +160,8 @@ function advance(next){
  }
  S.rev++;S.phase=next;save();sync();enter()
 }
-async function begin(state){
+async function begin(state,autoFly=false){
+ endFly(false);
  const id=++changed;busy=true;close();hideToast();S=state;phase='loading';held={};waiting=false;fast=false;
  show('home',false);show('hud',false);show('loading');$('loadingName').textContent=(S.i+1)+' · '+holes[S.i].name;A.start();
  try{
@@ -163,7 +169,7 @@ async function begin(state){
   G=await loading;
   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));if(id!==changed)return;
   h=holes[S.i];flag={x:h.pinX,d:h.length};G.setHole(h);radar=makeRadar($('radar'),h);
-  busy=false;show('loading',false);show('hud');save();enter();
+  busy=false;show('loading',false);show('hud');save();enter();if(autoFly)startFly();
   if(!animating){animating=true;requestAnimationFrame(tick)}
  }catch(e){
   console.error(e);busy=false;loading=null;show('loading',false);show('hud',false);show('home');disconnect();S=null;phase='home';
@@ -171,10 +177,12 @@ async function begin(state){
  }
 }
 function enter(){
+ endFly(false);
  if(menu&&menu!=='lost')close();
  p=S.players[S.turn];elapsed=0;held={};drag=null;fast=false;waiting=false;hideToast();show('timing',false);
  ['greenInfo','wheel','nav','readout','swingbar','pin','target','tracer'].forEach(id=>show(id,false));G.setDriving(false);G.place(p.ball);G.shadow.scale.setScalar(1);
  $('power').disabled=false;phase=S.phase;paintHeader();A.drive(0);sw=null;
+ show('fly',canFly());
  if(phase==='ready'){
   config=F.recommend(h,p.ball);setConfig();show('swingbar',canAct());show('pin');
   if(canAct()&&!p.n)toast(h.tip,4100);
@@ -230,8 +238,9 @@ $('radar').onpointerdown=e=>{
 };
 function checkShot(o){return Number.isInteger(o.idx)&&clubs[o.idx]&&Number.isFinite(o.angle)&&Number.isFinite(o.error)&&abs(o.error)<=1&&Number.isFinite(o.power)&&o.power>=.002&&o.power<=1}
 function hit(){
- if(!S||menu||!canAct())return;
+ if(!S||menu||tour||!canAct())return;
  if(phase==='ready'){
+  show('fly',false);
   phase='timing';elapsed=0;drag=null;held={};hideToast();show('timing');$('needle').style.left='0';
   $('power').disabled=true;html('hit','Träffa!');return
  }
@@ -242,10 +251,11 @@ function hit(){
 }
 click('hit',hit);
 function animateShot(m){
+ endFly(false);show('fly',false);
  config={idx:m.idx,angle:m.angle,power:m.power};setConfig();phase='swing';elapsed=0;fast=false;if(viewMode===1)viewMode=0;
  hideToast();show('timing',false);show('swingbar',false);show('target',false);show('greenInfo',false);G.puttLine?.(p.ball,0,0);$('power').disabled=false;
  const club=clubs[config.idx];sw={type:club.type,duration:club.type==='putter'?1.18:club.type==='driver'?1.84:1.55,
-  result:F.shoot(h,p.ball,config.idx,config.angle,config.power,m.error),idx:0,time:0,hit:false,whoosh:false,bounced:false};
+  error:m.error,result:F.shoot(h,p.ball,config.idx,config.angle,config.power,m.error),idx:0,time:0,hit:false,whoosh:false,bounced:false};
  G.guide.visible=false;G.pose(p.ball,config.angle,0,sw.type,config.power);
  if(abs(m.error)<.001)toast('Perfekt träff!',1250);
 }
@@ -257,7 +267,11 @@ function stepShot(dt){
  }else if(swingT<1.1)G.pose(p.ball,config.angle,min(1,swingT),type,config.power);
  if(!sw.whoosh&&elapsed>=duration*.62-.17){A.swing(type,config.power);sw.whoosh=true}
  if(swingT<.62)return;
- if(!sw.hit){if(h.lie(p.ball.x,p.ball.d)==='sand')G.spray?.(p.ball.x,p.ball.d,false,config.angle);A.hit(type,config.power);sw.hit=true;phase='flight';show('readout');show('pin',false)}
+ if(!sw.hit){
+  const lie=h.lie(p.ball.x,p.ball.d);
+  if(lie==='sand')G.spray?.(p.ball.x,p.ball.d,false,config.angle);
+  A.hit(type,config.power,lie,sw.error);sw.hit=true;phase='flight';show('readout');show('pin',false)
+ }
  sw.time+=dt*(fast?6:type==='putter'?1.17:1.54);
  let t=min(sw.time,end.t);while(sw.idx<pp.length-2&&pp[sw.idx+1].t<t)sw.idx++;
  const i=sw.idx,a=pp[i],b=pp[i+1],k=clamp((t-a.t)/max(.00001,b.t-a.t),0,1);
@@ -380,7 +394,7 @@ function scores(back=close){
 }
 function pause(){
  if(!S||menu||busy)return;
- if(phase==='timing'){phase='ready';$('power').disabled=false;show('timing',false);setConfig()}
+ if(phase==='timing'){phase='ready';$('power').disabled=false;show('timing',false);setConfig();show('fly',canFly())}
  A.drive(0);
  panel('pause',title(room?'RUM '+room.code:'MAGNOLIA GOLF','Spelmeny')+
  '<div class="row"><button class="round mute" aria-label="Ljud"></button><button class="round full" aria-label="Helskärm">'+icon('full')+'</button></div>'+
@@ -462,12 +476,45 @@ click('cam',()=>{
  if(phase==='drive'){cartCam=!cartCam;toast(cartCam?'Hög kamera':'Följ bilen',1050)}
  else if(phase==='ready'){viewMode=(viewMode+1)%3;toast(['Bakom bollen','Överblick','Från sidan'][viewMode],1050)}
 });
+// A local camera only. Do not advance play or broadcast a preview to a partner.
+function canFly(){return phase==='ready'&&!p.n&&typeof window.golfFlight==='function'}
+function startFly(){
+ if(!S||menu||busy||tour||!canFly())return;
+ tour={t:0,duration:clamp(7.5+h.length*.015,10,16),paused:false};
+ drag=null;held={};hideToast();G.guide.visible=false;G.puttLine?.(p.ball,0,0);
+ $('flyDetails').textContent='HÅL '+h.number+'  ·  PAR '+h.par+'  ·  '+h.length+' M';
+ $('flyName').textContent=h.name;
+ $('flyProgress').style.transform='scaleX(0)';
+ show('hud',false);show('overflight');flyControl();
+ $('pauseFly').focus?.({preventScroll:true});
+}
+function flyControl(){
+ html('pauseFly',icon(tour.paused?'play':'pause'));
+ $('pauseFly').setAttribute('aria-label',tour.paused?'Fortsätt flygningen':'Pausa flygningen');
+}
+function pauseFly(){if(tour){tour.paused=!tour.paused;flyControl()}}
+function endFly(restore=true){
+ if(!tour)return;
+ tour=null;drag=null;held={};show('overflight',false);show('hud');
+ if(restore){setConfig();camera(0);$('fly').focus?.({preventScroll:true})}
+}
+function stepFly(dt){
+ if(!tour.paused)tour.t+=dt;
+ if(tour.t>=tour.duration){endFly();return}
+ const u=tour.t/tour.duration,cam=G.camera,frame=window.golfFlight(h,u);
+ cam.position.set(...frame.eye);cam.lookAt(...frame.look);cam.fov=frame.fov;
+ cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ $('flyProgress').style.transform='scaleX('+u+')';
+}
+click('fly',startFly);click('skipFly',()=>endFly());click('pauseFly',pauseFly);
 function tick(time){
  if(!S||phase==='home'){animating=false;return}
  requestAnimationFrame(tick);
  const dt=max(.001,min(.065,(time-lastTime)*.001||.016));lastTime=time;
  if(busy||!G||document.hidden||menu&&menu!=='summary'&&!room)return;
- elapsed+=dt;clock+=dt;
+ clock+=dt;
+ if(tour){stepFly(dt);G.render(clock,dt);return}
+ elapsed+=dt;
  if(phase==='ready'&&canAct()&&!menu){
   const turn=key('ArrowRight','KeyD')-key('ArrowLeft','KeyA'),power=key('ArrowUp','KeyW')-key('ArrowDown','KeyS');
   if(turn||power){
@@ -482,7 +529,7 @@ function tick(time){
  show('cam',phase==='drive'||phase==='ready');camera(dt);G.render(clock,dt);
 }
 $('world').onpointerdown=e=>{
- if(menu||!S||busy)return;
+ if(menu||!S||busy||tour)return;
  if(phase==='flight'){fast=true;return}
  if(phase!=='ready'||!canAct())return;
  drag={x:e.clientX,angle:config.angle};$('world').setPointerCapture(e.pointerId)
@@ -494,8 +541,16 @@ document.querySelectorAll('[data-key]').forEach(el=>{
  el.onpointerup=el.onlostpointercapture=el.onpointercancel=()=>{held[el.dataset.key]=false}
 });
 addEventListener('keydown',e=>{
+ if(tour){
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(['Space','Escape','KeyF','KeyP'].includes(e.code)||e.key==='Escape'){
+   e.preventDefault();if(!e.repeat){if(e.code==='KeyP')pauseFly();else endFly()}
+  }
+  return
+ }
  if(e.key==='Escape'){if(menu)closeFn?.();else pause();return}
  if(menu||!S||busy||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.code==='KeyF'&&!e.repeat)startFly();
  if(e.code==='Space'){e.preventDefault();if(!e.repeat){if(phase==='flight')fast=true;else hit()}return}
  if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','KeyW','KeyS','KeyA','KeyD','ShiftLeft'].includes(e.code)){
   e.preventDefault();held[e.code]=true

@@ -208,3 +208,28 @@ tr.active{background:#edce751c}
 @media(max-width:640px){.park{font-size:13px;margin-right:12px}.brand{font-size:12px;letter-spacing:.13em}}
 @media(max-width:368px){.brand{font-size:0}.brand svg{width:34px;height:34px}}
 @media(max-width:300px){.brand{display:none}}
+
+/* Optional tee-to-green preview */
+#fly{position:absolute;left:calc(var(--edge) + 56px);top:max(90px,calc(env(safe-area-inset-top) + 71px));height:46px;padding:0 16px;gap:8px;font-size:14px;border-radius:28px;background:#082a23e3}
+#fly svg,#previewFly svg{color:var(--gold)}
+#overflight{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;touch-action:none;padding:max(4vh,env(safe-area-inset-top)) 16px max(4vh,env(safe-area-inset-bottom));background:linear-gradient(to bottom,#031b17b8,transparent 25%,transparent 77%,#031712b0)}
+.flyTitle{text-align:center;text-shadow:0 1px 5px #021b12b8}
+#flyDetails{font:700 clamp(10px,1.3vw,12px) var(--ui);letter-spacing:.17em;color:#ffe7a7}
+#flyName{font:italic clamp(25px,4.6vh,46px)/1.15 var(--serif);margin-top:4px}
+.flyTools{display:flex;width:min(520px,100%);align-items:center;gap:clamp(10px,3vw,22px)}
+#pauseFly,#skipFly{background:#07251de0;height:46px}
+#skipFly{padding:0 16px;border-radius:26px;font-size:14px;gap:8px}
+#skipFly svg{width:18px;color:var(--gold)}
+.flyTrack{flex:1;background:#ffffff59;height:3px;border-radius:2px;box-shadow:0 1px 4px #071a1488}
+#flyProgress{height:100%;border-radius:2px;transform-origin:left;background:var(--gold)}
+@media(max-width:850px){
+ #fly{left:max(var(--edge),env(safe-area-inset-left));top:max(145px,calc(env(safe-area-inset-top) + 126px));height:42px;padding:0 12px;font-size:13px;gap:6px}
+ #fly:not([hidden])~#greenInfo{margin-top:46px}
+}
+@media(max-width:640px){#fly{top:max(119px,calc(env(safe-area-inset-top) + 102px))}}
+@media(max-height:550px){
+ #fly{left:max(var(--edge),env(safe-area-inset-left));top:103px;height:38px;font-size:13px}
+ #fly:not([hidden])~#greenInfo{margin-top:43px}
+ #overflight{padding-top:max(12px,env(safe-area-inset-top))}
+ #flyName{font-size:23px;margin-top:1px}
+}

@@ -4,7 +4,7 @@
  */
 (function () {
 'use strict';
-let ac, output, noise, motor, birdTimer, muted=false, active=false, stopTimer;
+let ac, output, strikes, noise, motor, birdTimer, muted=false, active=false, stopTimer;
 const clip=n=>Math.min(1,Math.max(0,Number(n)||0));
 const rand=(a,b)=>a+(b-a)*Math.random();
 const ready=()=>active&&!muted&&ac&&ac.state==='running';
@@ -21,7 +21,7 @@ function pan(parent,value) {
 }
 function filtered(parent,type,hz,q=.62) {
   const f=ac.createBiquadFilter();f.type=type;f.frequency.value=hz;f.Q.value=q;
-  f.connect(parent);return f;
+  if(parent)f.connect(parent);return f;
 }
 function oscillator(parent,hz,shape='sine') {
   const n=ac.createOscillator();n.type=shape;n.frequency.value=hz;n.connect(parent);return n;
@@ -41,19 +41,35 @@ function envelope(parent,t,duration,attack,level) {
   return v;
 }
 // Short inharmonic modes provide the resonance of metal, turf and the cup.
-function mode(t,freq,decay,level,end=freq,side=0,rise=.0012) {
-  const v=envelope(pan(output,side),t,decay,rise,level);
+function mode(t,freq,decay,level,end=freq,side=0,rise=.0012,bus=output) {
+  const v=envelope(pan(bus,side),t,decay,rise,level);
   const o=oscillator(v,freq);
   o.frequency.setValueAtTime(freq,t);
   o.frequency.exponentialRampToValueAtTime(end,t+decay);
   o.start(t);o.stop(t+decay+.003);
 }
-function air(t,from,to,duration,attack,level,q=.7,side=0,kind='bandpass') {
-  const v=envelope(pan(output,side),t,duration,attack,level);
+function air(t,from,to,duration,attack,level,q=.7,side=0,kind='bandpass',bus=output) {
+  const v=envelope(pan(bus,side),t,duration,attack,level);
   const f=filtered(v,kind,from,q);
   f.frequency.setValueAtTime(from,t);
   f.frequency.exponentialRampToValueAtTime(to,t+duration);
   const n=windNoise(f);n.start(t,rand(0,noise.duration));n.stop(t+duration+.003);
+}
+// Keep the direct impact centred. Mix a few filtered reflections of that
+// exact impact off the ground and tree line. No feedback or long indoor tail.
+function strikeMix() {
+  const direct=gain(output,.84);
+  const reflections=filtered(null,'lowpass',3850);
+  for(const [seconds,level,side] of [[.007,.19,.15],[.043,.108,-.7],[.069,.079,.77],[.124,.043,-.27]]){
+    const tap=ac.createDelay(.15);
+    tap.delayTime.value=seconds;
+    tap.connect(gain(pan(output,side),level));
+    reflections.connect(tap);
+  }
+  const shaper=ac.createWaveShaper();
+  shaper.curve=Float32Array.from({length:2049},(_,i)=>Math.tanh(1.7*(i/1024-1)));
+  shaper.connect(direct);shaper.connect(reflections);
+  return filtered(shaper,'highpass',94);
 }
 function nextBird(delay) {
   clearTimeout(birdTimer);
@@ -80,8 +96,9 @@ function nextBird(delay) {
 function build() {
   const Audio=window.AudioContext||window.webkitAudioContext;
   if(!Audio)return false;
-  ac=new Audio();
+  ac=new Audio({latencyHint:'interactive'});
   output=gain(ac.destination,0);
+  strikes=strikeMix();
   noise=ac.createBuffer(1,Math.floor(ac.sampleRate*5.73),ac.sampleRate);
   const data=noise.getChannelData(0);
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
@@ -136,31 +153,51 @@ function stop() {
 }
 function swing(type,power) {
   if(!ready()||type==='putter')return;
-  const t=ac.currentTime,p=clip(power),k=(type==='wedge'?.56:1)*(.18+.82*p);
-  air(t,225,1640,.292,.14,.21*k,.95,.12);
-  air(t+.085,675,3850,.159,.059,.14*k,1.4,-.17);
+  // Peak just ahead of contact, 170 ms after the downswing cue.
+  const t=ac.currentTime,p=Math.sqrt(clip(power)),k=(type==='wedge'?.57:type==='iron'?.82:1)*(.08+.92*p);
+  const motion=pan(output,.36);
+  if(motion.pan){
+    motion.pan.setValueAtTime(.42,t);
+    motion.pan.linearRampToValueAtTime(-.35,t+.19);
+  }
+  air(t,185,900+670*p,.267,.137,.29*k,.78,0,'bandpass',motion);
+  air(t+.088,790,2150+2150*p,.115,.064,.108*k,1.09,0,'bandpass',motion);
 }
-function hit(type,power) {
+function hit(type,power,lie='tee',error=0) {
   if(!ready())return;
-  const t=ac.currentTime+.002,k=.37+.63*Math.sqrt(clip(power)),j=rand(.982,1.018);
+  const t=ac.currentTime+.002,p=Math.sqrt(clip(power)),miss=clip(Math.abs(error));
+  const sand=lie==='sand',rough=lie==='rough',putt=type==='putter';
+  const j=rand(.982,1.018)*(1-.05*miss);
+  const k=(.22+.78*p)*(1-.28*miss)*(sand?.71:rough?.89:1);
+  // A glancing blow and a cushion of grass or sand take the edge off the click.
+  const top=(sand?3500:rough?6100:putt?5300:12600)*(.6+.4*p)*(1-.46*miss);
+  const bus=filtered(strikes,'lowpass',Math.min(ac.sampleRate*.45,top));
+  const ring=(start,freq,duration,volume,end=freq,rise=.00065)=>
+    mode(t+start,freq*j,duration,volume*k,end*j,0,rise,bus);
+  const snap=(start,from,to,duration,attack,volume,q=.75)=>
+    air(t+start,from*j,to,duration,attack,volume*k,q,0,'bandpass',bus);
   if(type==='putter') {
-    mode(t,537*j,.046,.09*k,375);
-    mode(t,1829*j,.062,.047*k,1770);
-    air(t,3870,1100,.036,.0008,.132*k);
+    ring(0,638,.094,.125,587);
+    ring(.0004,2080,.135,.052,2050);
+    snap(0,3540,1600,.056,.00035,.185);
     return;
   }
   const driver=type==='driver',wood=type==='wood',wedge=type==='wedge';
-  const f=(driver?2630:wood?2310:wedge?1645:1970)*j;
-  air(t,4540,1650,.054,.0008,.32*k,.78);
-  air(t+.003,930,220,.107,.002,.22*k,.55);
-  mode(t,449*j,.067,.135*k,182);
-  mode(t,f*.48,.066,.059*k,f*.427);
-  mode(t,f,driver?.244:wood?.16:.108,.063*k,f*.98);
-  mode(t+.001,f*1.57,.097,.04*k,f*1.51);
-  mode(t+.002,f*2.33,.056,.024*k,f*2.23);
-  if(!driver&&!wood)air(t+.012,1520,390,.196,.011,(wedge?.24:.169)*k,.73,-.13);
-  // Very short diffuse reflection from the tree line.
-  air(t+.11,1920,880,.164,.012,.026*k,1.2,-.63);
+  const f=driver?3170:wood?2410:wedge?1830:2230;
+  const sustain=(driver?.45:wood?.29:wedge?.115:.165)*(1-.56*miss)*(sand?.48:1);
+  // Separate ball compression from face resonance. Avoid pitch sweeps
+  // through the sustained partials, especially on the hollow heads.
+  snap(0,driver?5700:wood?4200:4930,2300,.079,.00026,wedge?.56:.78,.63);
+  snap(.0012,1220,390,.176,.0015,driver?.64:.52,.58);
+  const body=driver?356:wood?301:wedge?538:463;
+  ring(.0007,body,.117,driver?.245:wood?.272:.19,body*.72,.0016);
+  ring(.0002,f*.382,.089,.109,f*.37);
+  ring(.0006,f,sustain,driver?.101:wood?.076:.058,f*.998);
+  ring(.0014,f*1.414,sustain*.68,.059,f*1.41);
+  ring(.0004,f*2.18,.082,.049,f*2.16);
+  if(sand||rough||(!driver&&!wood&&lie!=='tee')){
+    snap(.007,sand?3350:1540,420,sand?.49:rough?.37:.25,sand?.018:.009,sand?.61:rough?.36:wedge?.29:.21,.61);
+  }
 }
 function bounce(lie) {
   if(!ready())return;

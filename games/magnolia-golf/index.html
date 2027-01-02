@@ -9,7 +9,7 @@
 <meta property="og:image" content="https://fritidsparken.se/games/magnolia-golf/assets/cover.webp">
 <link rel="preload" as="image" href="assets/cover.webp" fetchpriority="high">
 <meta name="theme-color" content="#0b291f"><link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=mg1">
+<link rel="stylesheet" href="style.css?v=fly1">
 <!-- Three.js
 MIT License
 
@@ -39,6 +39,9 @@ SOFTWARE.
 <defs>
 <symbol id="i-flower" viewBox="0 0 64 64"><g stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M32 48C12 35 25 15 32 7c7 8 20 28 0 41Zm0 0Q9 44 10 18q16 4 22 30Zm0 0q23-4 22-30-16 4-22 30ZM18 35 4 32q7 25 28 16 21 9 28-16l-14 3M32 48v10m-9-3q9-2 15 3"/></g></symbol>
 <symbol id="i-go" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+<symbol id="i-fly" viewBox="0 0 24 24"><path d="M2 19Q7 2 17 10" stroke-dasharray="2 3"/><path d="M16 20V4l6 2.5L16 9M12 20h8"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3.5"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
 <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.7"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5q6 3 0 6m2 3q4 1 4 6"/></symbol>
 <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 22V2l14 5-14 5M3 22h7"/></symbol>
 <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
@@ -80,6 +83,7 @@ SOFTWARE.
   <button id="card" class="glass" aria-label="Scorekort"></button>
  </div>
  <div id="turn"></div><button id="cam" class="round" aria-label="Byt kameravinkel" title="Kamera (C)"><svg><use href="#i-camera"/></svg></button>
+ <button id="fly" class="glass" hidden title="Flyg över hålet (F)"><svg aria-hidden="true"><use href="#i-fly"/></svg>Flyg över hålet</button>
  <div id="pin"></div><div id="greenInfo" hidden></div><div id="target"></div><div id="tracer"></div>
  <div id="map"><canvas id="radar" aria-label="Hålkarta"></canvas></div>
  <div id="swingbar" hidden>
@@ -100,10 +104,18 @@ SOFTWARE.
  <div id="nav" class="glass" hidden></div>
  <div id="toast" role="status" hidden></div>
 </section>
+<section id="overflight" aria-label="Överflygning" hidden>
+  <div class="flyTitle"><small id="flyDetails"></small><div id="flyName"></div></div>
+  <div class="flyTools">
+    <button id="pauseFly" class="round" aria-label="Pausa"></button>
+    <div class="flyTrack"><div id="flyProgress"></div></div>
+    <button id="skipFly" class="glass">Hoppa över<svg aria-hidden="true"><use href="#i-go"/></svg></button>
+  </div>
+</section>
 <div id="overlay" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
 <div id="loading" hidden><svg><use href="#i-flower"/></svg><h2 id="loadingName"></h2><div class="progress"></div></div>
 <script>window.art=name=>'assets/'+name+'.webp';</script>
 <script src="/js/vendor/three.min.js?v=r160"></script><script src="course.js?v=mg1"></script><script src="physics.js?v=mg1"></script>
 <script src="golfer.js?v=mg1"></script><script src="cart.js?v=mg1"></script><script src="bridge.js?v=mg1"></script><script src="landscape.js?v=mg1"></script>
-<script src="route.js?v=mg1"></script><script src="radar.js?v=mg1"></script><script src="sound.js?v=mg1"></script><script src="rooms.js?v=mg1"></script><script src="game.js?v=mg1"></script>
+<script src="route.js?v=mg1"></script><script src="radar.js?v=mg1"></script><script src="sound.js?v=fly1"></script><script src="rooms.js?v=mg1"></script><script src="flyover.js?v=fly1"></script><script src="game.js?v=fly1"></script>
 </body></html>
