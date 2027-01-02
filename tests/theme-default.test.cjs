@@ -25,15 +25,15 @@ function element() {
 }
 
 // Run both real entry points with the same storage and Stockholm clock.
-function load({local={}, session={}, date='2027-01-01T10:00:00Z', path='/',search=''}={}, lesson=false) {
+function load({local={}, session={}, date='2027-01-01T10:00:00Z', path='/',search='', referrer='https://fritidsparken.se/', navigation='navigate'}={}, lesson=false) {
   const nodes = new Map();
   function get(selector) {
     if (!nodes.has(selector)) nodes.set(selector,element());
     return nodes.get(selector);
   }
-  const document = {body:element(),documentElement:element(),querySelector:get,querySelectorAll:()=>[],addEventListener(){}};
+  const document = {referrer,body:element(),documentElement:element(),querySelector:get,querySelectorAll:()=>[],addEventListener(){}};
   const page = {
-    document, location:{pathname:path,search}, URLSearchParams, setTimeout(){},
+    document, performance:{getEntriesByType:()=>[{type:navigation}]}, location:{origin:'https://fritidsparken.se',pathname:path,search}, URLSearchParams, setTimeout(){},
     FPCategoryRoutes:{fromPath: p => ({key:p==='/spel/'?'Spel':'Alla'})},
     Audio:class {constructor(){this.paused=true;} pause(){} play(){return Promise.resolve();}},
     Date:class extends Date {constructor(){super(date);}},
@@ -61,7 +61,7 @@ function expectBoth(options,expected) {
   assert.equal(load(options,true).theme(),expected);
 }
 
-test('Lekfull is the unsaved default, even with a leftover dark setting',()=>{
+test('Standard is the unsaved default, even with a leftover dark setting',()=>{
   const local={fpDark:'1'};
   expectBoth({local},'standard-v2');
   assert.equal(local.fpSeasonTheme,undefined);
@@ -70,7 +70,7 @@ test('Lekfull is the unsaved default, even with a leftover dark setting',()=>{
   assert.equal(get('#theme').hidden,true);
 });
 
-test('Valid choices survive reloads, lesson navigation and a return from page cache',()=>{
+test('Valid choices survive category links, lesson navigation and a return from page cache',()=>{
   const session={};
   const park=load({session}), lesson=load({session},true);
   for(const name of ['standard','neon','standard-v2']){
@@ -98,7 +98,7 @@ test('An obsolete preference or expired unlock never exposes a locked theme',()=
   assert.equal(theme(),'standard-v2');
 });
 
-test('Lekfull always starts a fresh visit, even in October and after an older saved choice',()=>{
+test('Standard always starts a fresh visit, even in October and after an older saved choice',()=>{
   for(const date of ['2027-01-02T12:00:00Z','2027-09-30T22:30:00Z']){
     expectBoth({date},'standard-v2');
     for(const name of ['standard','neon','halloween','christmas']){
@@ -108,12 +108,32 @@ test('Lekfull always starts a fresh visit, even in October and after an older sa
   expectBoth({date:'2027-10-10T12:00:00Z',session:{fpSeasonTheme:'halloween'}},'halloween');
 });
 
-test('Svartvitt also covers images and dialogs, with a neutral browser bar',()=>{
-  for(const search of ['?season=svartvitt','?season=standard']){
+test('Direct visits, external links and reloads reset the theme even in an existing tab',()=>{
+  for(const entry of [{referrer:''},{referrer:'https://elsewhere.test/'},{navigation:'reload'}]){
+    for(const [path,lesson] of [['/',false],['/spel/',false],['/ritskolan/',true]]){
+      const session={fpSeasonTheme:'standard'};
+      const {get,theme}=load({...entry,path,local:{fpDark:'1',fpSeasonTheme:'neon'},session},lesson);
+      assert.equal(theme(),'standard-v2');
+      assert.equal(session.fpSeasonTheme,undefined);
+      if(!lesson){
+        assert.equal(get('#seasonPicker')['aria-label'],'Välj tema · Standard');
+        assert.match(get('#seasonMenu').innerHTML,/aria-pressed="true"[^]*?Standard<\/button>/);
+        assert.doesNotMatch(get('#seasonMenu').innerHTML,/Lekfull|Svartvitt/);
+      }
+    }
+  }
+  for(const search of ['?season=standard','?season=lekfull','?season=standard-v2']){
+    assert.equal(load({search,session:{fpSeasonTheme:'neon'}}).theme(),'standard-v2');
+  }
+  assert.equal(load({referrer:'',navigation:'back_forward',session:{fpSeasonTheme:'neon'}}).theme(),'neon');
+});
+
+test('Svartvit also covers images and dialogs, with a neutral browser bar',()=>{
+  for(const search of ['?season=svartvit','?season=svartvitt']){
     const {page,get,theme}=load({search});
     assert.equal(theme(),'standard');
-    assert.match(get('#seasonMenu').innerHTML,/Svartvitt/);
-    assert.doesNotMatch(get('#seasonMenu').innerHTML,/>Standard</);
+    assert.match(get('#seasonMenu').innerHTML,/Svartvit<\/button>/);
+    assert.equal(get('#seasonPicker').title,'Välj tema · Svartvit');
     assert.equal(page.document.documentElement.dataset.fpTheme,'standard');
     assert.equal(get('meta[name="theme-color"]').content,'#111111');
     get('#theme').click({preventDefault(){}});

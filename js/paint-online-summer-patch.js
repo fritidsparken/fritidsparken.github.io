@@ -323,5 +323,14 @@ window.FP_patchSummerPainter = function patchSummerPainter(source) {
 .fp-paint-back .fp-reference-card img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(94dvh - 24px); object-fit: contain; }
 `;
   source=source.replace(styleAnchor,'style.textContent += '+JSON.stringify(finalLayoutCSS+referenceLayoutCSS)+';'+styleAnchor);
+  const referenceControl='<button data-action="reference" hidden>🎨 Visa färgförslag</button>';
+  replaceOnce(referenceControl,
+    referenceControl+'<button type="button" data-action="print" title="Öppna utskriften i ett nytt fönster" disabled>Skriv ut</button>',
+    'print next to the color suggestion');
+  const saveAction=` back.querySelector('[data-action="save"]').onclick=`;
+  replaceOnce(saveAction,` const printButton=$('[data-action="print"]');
+ painterReady.then(()=>{printButton.disabled=false});
+ printButton.onclick=()=>window.FPColoringPrint.openPainting({paint,lines,title:TARGET});
+`+saveAction,'print the current painting');
   return source;
 };

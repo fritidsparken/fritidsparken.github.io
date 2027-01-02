@@ -220,8 +220,8 @@ function stopChristmasMusic(){christmasAudioTrack.pause();christmasAudioTrack.cu
 function stopSeasonalAudio(){stopSpookyAudio();stopChristmasMusic()}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopSeasonalAudio()});window.addEventListener("pagehide",stopSeasonalAudio);window.addEventListener("blur",stopSeasonalAudio);
 const seasonChoices = [
-  ["standard-v2","Lekfull","🎮"],
-  ["standard","Svartvitt","◐"],
+  ["standard-v2","Standard","🎮"],
+  ["standard","Svartvit","◐"],
   ["neon","Neon","🌌"],
   ["christmas","Jul","🎄"],
   ["halloween","Halloween","🎃"]

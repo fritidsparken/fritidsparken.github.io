@@ -153,7 +153,7 @@
     document.body.classList.add('std-design');
     const target=header.querySelector('.std-controls');
     for(const control of controls)if(control.parentNode!==target)target.append(control);
-    // Never queue the Standard picture behind Neon, Lekfull or a holiday.
+    // Never queue the monochrome theme picture behind Neon, Standard or a holiday.
     const picture=hero.querySelector('.std-hero-image');
     const art=document.body.classList.contains('fp-v2')||document.body.classList.contains('fp-neon')?'':season;
     if(picture.dataset.art!==art){
@@ -311,7 +311,7 @@
   }else if(entry.has('q')){searchInput.value=entry.get('q');search();}
   const requestedSeason=window.FPThemeStart?.requested??entry.get('season');
   if(['standard','christmas','halloween','neon','standard-v2'].includes(requestedSeason)){
-    // A theme link applies once. Later choices must survive reloading this page.
+    // Apply a theme link once. A reload starts with the default palette.
     const url=new URL(location.href);
     url.searchParams.delete('season');
     history.replaceState(history.state,'',url);

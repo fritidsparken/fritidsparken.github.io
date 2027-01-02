@@ -73,7 +73,8 @@ with sync_playwright() as pw:
         page.route('**/*',local)
         page.add_init_script('sessionStorage.fpSeasonTheme="'+theme+'";sessionStorage.fpHalloweenThemeUnlocked="1";sessionStorage["fpChristmasThemeUnlocked-20261228"]="1";')
         page.set_default_timeout(5000)
-        page.goto(BASE+'/')
+        page.goto(BASE+'/', referer=BASE+'/spel/')
+        assert page.evaluate('currentTheme()') == theme
         assert page.evaluate('scrollY') == 0
         paths = page.locator('.std-categories a').evaluate_all("aa => aa.map(a => a.pathname)")
         assert {'/topplistan/', '/dagens-utmaning/'} <= set(paths) and len(paths)==12
@@ -96,22 +97,22 @@ with sync_playwright() as pw:
             page.go_back()
             page.wait_for_url(BASE+'/')
         if not i:
-            page.goto(BASE+'/farglagga/djur/')
+            page.goto(BASE+'/farglagga/djur/', referer=page.url)
             verify(page,'/farglagga/djur/')
             page.evaluate("window.scrollTo({top:375,behavior:'instant'})")
-            page.goto(BASE+'/pyssel/')
+            page.goto(BASE+'/pyssel/', referer=page.url)
             verify(page,'/pyssel/')
             page.go_back()
             page.wait_for_function('Math.abs(scrollY-375)<3')
-            page.goto(BASE+'/how-to-draw/djur/?motiv=katt')
+            page.goto(BASE+'/how-to-draw/djur/?motiv=katt', referer=page.url)
             page.locator('#lesson').wait_for(state='visible')
             assert page.evaluate('scrollY') == 0
             page.set_viewport_size({'width':844,'height':390})
-            page.goto(BASE+'/topplistan/')
+            page.goto(BASE+'/topplistan/', referer=page.url)
             page.wait_for_function('document.querySelector("#catalog #fp-board li a")')
             assert page.evaluate('scrollY') == 0
             page.set_viewport_size({'width':768,'height':1024})
-            page.goto(BASE+'/spel/')
+            page.goto(BASE+'/spel/', referer=page.url)
             verify(page,'/spel/')
             assert not errors,errors
         page.close()

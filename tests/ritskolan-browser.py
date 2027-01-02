@@ -4,7 +4,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
-url='https://fritidsparken.se/ritskolan/'
+home='https://fritidsparken.se/'
+url=home+'ritskolan/'
 def mock(route):
     req=route.request
     parsed=urlparse(req.url)
@@ -129,7 +130,7 @@ def check_page(br,theme,w,h):
     errors=[]
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.add_init_script('sessionStorage.fpSeasonTheme="'+theme+'";sessionStorage.fpHalloweenThemeUnlocked="1";sessionStorage["fpChristmasThemeUnlocked-20261228"]="1";')
-    p.goto(url)
+    p.goto(url,referer=home)
     assert p.locator('#cards a').count()==100
     assert p.locator('#hero h1').inner_text()=='How to Draw.'
     assert p.locator('.new-mark').count()==25
@@ -179,7 +180,7 @@ def check_page(br,theme,w,h):
     p.click('#gallery')
     p.wait_for_selector('.rs-thumb')
     p.keyboard.press('Escape')
-    p.goto(url+'?motiv=katt')
+    p.goto(url+'?motiv=katt',referer=p.url)
     p.wait_for_selector('#next')
     for i in [1,2,0]:
         p.locator('#tracks button').nth(i).click()
@@ -187,7 +188,7 @@ def check_page(br,theme,w,h):
         p.click('#next')
         assert 'Steg 2' in p.inner_text('#counter')
     # All themes can search and open new motifs; the last step has its own colour instruction.
-    p.goto(url);p.fill('#query','Grävmaskin')
+    p.goto(url,referer=p.url);p.fill('#query','Grävmaskin')
     assert p.locator('#cards a').count()==1
     p.click('[data-id=gravmaskin]');p.wait_for_selector('#next')
     assert p.locator('#dots button').count()==16

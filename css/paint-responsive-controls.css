@@ -18,6 +18,7 @@
 }
 .fp-paint-back .fp-paint-tools [data-action="auto"],
 .fp-paint-back .fp-paint-tools [data-action="reference"],
+.fp-paint-back .fp-paint-tools [data-action="print"],
 .fp-paint-back .fp-paint-tools [data-action="save"] {
   white-space: normal !important;
   overflow-wrap: anywhere;
@@ -243,7 +244,7 @@
 
 /* LANDSCAPE V3: previous layout only targeted heights below 600px.
    iPads and high-resolution landscape tablets missed that media query.
-   Show all 13 painting actions and 20 palette colors without a scroller. */
+   Show all painting actions and 20 palette colors without a scroller. */
 @media (orientation: landscape) and (min-width: 701px) {
   .fp-paint-back { padding: 0 !important; }
   .fp-paint-back .fp-paint-dialog,
@@ -369,5 +370,54 @@
   .fp-paint-back .fp-paint-status,
   .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-status {
     display: none !important;
+  }
+}
+
+/* The last row is reserved for the reference and print actions. The
+   landscape sidebar has three columns and the tablet sidebar has two. */
+.fp-paint-back .fp-paint-tools [data-action="reference"][hidden] {
+  display: none !important;
+}
+.fp-paint-back .fp-paint-tools [data-action="print"] {
+  grid-column: 1 / -1;
+  background: #256447;
+  border-color: #20583e;
+  color: #fff;
+  font-weight: 700;
+}
+.fp-paint-back .fp-paint-tools [data-action="reference"]:has(+ [data-action="print"]) {
+  grid-column: 1 / var(--fp-print-start, -2);
+}
+.fp-paint-back .fp-paint-tools [data-action="reference"]:not([hidden]) + [data-action="print"] {
+  grid-column: var(--fp-print-start, -2) / -1;
+}
+
+/* In portrait the wrapping toolbar could split the pair between lines.
+   Keep the existing two-column tablet sidebar and its canvas untouched. */
+@media (orientation: portrait) {
+  .fp-paint-back .fp-paint-tools:has(> [data-action="print"]) {
+    display: grid;
+    align-items: stretch;
+  }
+  .fp-paint-back .fp-paint-dialog:not(.fp-paint-ghost):not(.fp-paint-unified) .fp-paint-tools:has(> [data-action="print"]) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --fp-print-start: -3;
+  }
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .fp-paint-back .fp-paint-dialog .fp-paint-tools:has(> [data-action="print"]) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --fp-print-start: -3;
+  }
+  .fp-paint-back .fp-paint-tools > :is(button, select) {
+    min-width: 0;
+    padding: 3px 4px;
+  }
+}
+@media (orientation: portrait) and (max-width: 385px) {
+  .fp-paint-back .fp-paint-dialog .fp-paint-tools:has(> [data-action="print"]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    --fp-print-start: -2 !important;
+    max-height: min(36dvh, 205px) !important;
   }
 }

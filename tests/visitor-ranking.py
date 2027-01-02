@@ -99,7 +99,7 @@ def check(browser, theme, width, height):
     page.add_init_script(f"""sessionStorage.fpSeasonTheme = '{theme}';
         sessionStorage.fpHalloweenThemeUnlocked = '1';
         sessionStorage['fpChristmasThemeUnlocked-20261228'] = '1';""")
-    page.goto(BASE + '/topplistan/')
+    page.goto(BASE + '/topplistan/', referer=BASE + '/')
     assert page.evaluate('currentTheme()') == theme
     check_header(page)
     board = page.locator('#catalog #fp-board')
@@ -118,7 +118,8 @@ def check(browser, theme, width, height):
         expect(timer).to_contain_text(duration)
     assert calls['fp_tick'] == 1 and calls['fp_read_time'] <= 1, calls
     assert calls['activity-stats'] == 1, calls
-    page.goto(BASE + '/')
+    page.goto(BASE + '/', referer=page.url)
+    assert page.evaluate('currentTheme()') == theme
     check_header(page)
     if theme in ('neon', 'standard-v2'):
         expect(page.locator('.park-tiles .link-cup')).to_have_attribute('href', '/topplistan/')

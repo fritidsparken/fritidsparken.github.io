@@ -18,6 +18,11 @@
 }
   </style>
   <script>
+    // Keep a theme while following links inside the park. Start fresh on entry and reload.
+    const navigation=window.performance?.getEntriesByType?.('navigation')?.[0]?.type;
+    if(navigation==='reload'||(navigation!=='back_forward'&&!document.referrer?.startsWith(location.origin+'/'))){
+      try {sessionStorage.removeItem('fpSeasonTheme')} catch {}
+    }
     function ritTema() {
       try {
         const name=sessionStorage.getItem("fpSeasonTheme"), month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',month:'2-digit'}).format(new Date());

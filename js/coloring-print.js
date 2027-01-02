@@ -300,5 +300,67 @@
   }, true);
 
   new MutationObserver(syncControls).observe(catalog, { childList: true, subtree: true });
-  window.FPColoringPrint = { checkboxMarkup, toolbarMarkup };
+  // Freeze both live layers on white paper. The suggestion is a separate image.
+  function openPainting({paint,lines,title}){
+   const preview=window.open('','_blank','popup,width=940,height=960');
+   if(!preview){
+     window.alert('Tillåt popupfönster för Fritidsparken och tryck på Skriv ut igen.');
+     return;
+   }
+   try{
+     preview.opener=null;
+     const page=preview.document;
+     page.documentElement.lang='sv';
+     page.title=title+' – Skriv ut';
+     const viewport=page.createElement('meta');
+     viewport.name='viewport';
+     viewport.content='width=device-width, initial-scale=1';
+     const style=page.createElement('style');
+     const wide=paint.width>paint.height;
+     style.textContent=`
+       *{box-sizing:border-box}
+       body{margin:0;color:#171c40;background:#eef2ff;font:700 16px system-ui,sans-serif}
+       header{position:sticky;top:0;padding:12px clamp(10px,3vw,26px);display:flex;align-items:center;gap:10px;background:white;box-shadow:0 2px 12px #242b5012}
+       h1{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;font-size:clamp(16px,2.4vw,22px)}
+       button{font:inherit;border:0;border-radius:22px;padding:11px 17px;color:inherit;background:#edf0fb;cursor:pointer}
+       button:last-child{background:#5627ba;color:white}
+       button:hover{filter:brightness(.93)}
+       canvas{display:block;margin:18px auto;object-fit:contain;max-width:94%;max-height:calc(100dvh - 106px);background:white;box-shadow:0 5px 25px #0e19541a}
+       @page{size:A4 ${wide?'landscape':'portrait'};margin:10mm}
+       @media print{
+         header{display:none}
+         body{background:white}
+         canvas{margin:0;max-width:none;max-height:none;box-shadow:none;width:${wide?276:189}mm;height:${wide?189:276}mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+       }`;
+     page.head.append(viewport,style);
+     const header=page.createElement('header');
+     const heading=page.createElement('h1');
+     heading.textContent=title;
+     const close=page.createElement('button');
+     close.textContent='Stäng';
+     close.onclick=()=>preview.close();
+     const print=page.createElement('button');
+     print.textContent='Skriv ut';
+     print.onclick=()=>preview.print();
+     header.append(heading,close,print);
+     const paper=page.createElement('canvas');
+     paper.width=paint.width;
+     paper.height=paint.height;
+     paper.setAttribute('role','img');
+     paper.setAttribute('aria-label',title);
+     const ctx=paper.getContext('2d');
+     ctx.fillStyle='#fff';
+     ctx.fillRect(0,0,paper.width,paper.height);
+     ctx.drawImage(paint,0,0);
+     ctx.drawImage(lines,0,0);
+     page.body.append(header,paper);
+     print.focus();
+   }catch(error){
+     preview.close();
+     console.error('Could not prepare painting for print',error);
+     window.alert('Det gick inte att förbereda utskriften. Försök igen.');
+   }
+  }
+
+  window.FPColoringPrint = { checkboxMarkup, toolbarMarkup, openPainting };
 })();

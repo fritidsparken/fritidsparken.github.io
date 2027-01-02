@@ -39,7 +39,6 @@ html[data-fp-loading]::before {
     let saved=null,dark=false,christmas=false,halloween=false,preview=false;
     try {dark=localStorage.fpDark==='1'} catch {}
     try {
-      // Only a choice made in this tab overrides Lekfull. Never inherit an old visit's theme.
       saved=sessionStorage.getItem('fpSeasonTheme') || '';
       christmas=sessionStorage.getItem(christmasKey)==='1';
       preview=christmas&&sessionStorage.getItem('fpChristmasPreview')==='1';
@@ -67,8 +66,14 @@ html[data-fp-loading]::before {
     classes.toggle('christmas',theme==='christmas');
     classes.toggle('dark',dark);
   }
+  // Keep a theme while following links inside the park. Start fresh on entry and reload.
+  const navigation=window.performance?.getEntriesByType?.('navigation')?.[0]?.type;
+  if(navigation==='reload'||(navigation!=='back_forward'&&!document.referrer?.startsWith(location.origin+'/'))){
+    try {sessionStorage.removeItem('fpSeasonTheme')} catch {}
+  }
   const link=new URLSearchParams(location.search).get('season');
-  const requested=link==='svartvitt'?'standard':link==='lekfull'?'standard-v2':link;
+  const requested=['svartvit','svartvitt'].includes(link)?'standard':
+    ['standard','lekfull'].includes(link)?'standard-v2':link;
   const initial=read(requested);
   paint(initial.theme,initial.dark);
   root.dataset.fpLoading=initial.theme;
@@ -98,7 +103,7 @@ html[data-fp-loading]::before {
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Fritidsparken","alternateName":"Fritidsparken.se","url":"https://fritidsparken.se/","inLanguage":"sv-SE","description":"Fritidsparken är en gratis aktivitetssida för barn 6–12 år. Upptäck spel, målarbilder, origami, ritguider och pyssel för fritidshem och hemma."}</script>
 <link rel="stylesheet" href="./site.css?v=pyssel-stegscroll-20261207">
 <link rel="stylesheet" href="./css/coloring-print.css?v=20261204">
-<link rel="stylesheet" href="./css/paint-responsive-controls.css?v=20261104-landscape-3">
+<link rel="stylesheet" href="./css/paint-responsive-controls.css?v=utskrift-20270102-1">
 <link rel="stylesheet" href="./css/four-in-row.css?v=duel2">
 <link rel="stylesheet" href="./css/game-hub.css?v=release-badges-20261228-1">
 <link rel="stylesheet" href="./css/plane-pilot.css?v=scen-20270101-4">
@@ -191,18 +196,18 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 
 <script src="./js/drawing-new-100.js?v=pluggparken-20261228-2"></script>
 <script src="./js/drawing-reference-30.js?v=authored-reference-20261107-1"></script>
-<script src="./js/coloring-print.js?v=20261204-close"></script>
+<script src="./js/coloring-print.js?v=utskrift-20270102-1"></script>
 <script src="/js/category-routes.js?v=dagens-20261231-2"></script>
 <script src="./ritskolan/motiv.js?v=20261230-1"></script>
 <script src="./ritskolan/linjer.js?v=steg-20261231-4"></script>
 <script src="./ritskolan/linjer-e.js?v=steg-20261231-4"></script>
 <script src="./ritskolan/kurs.js?v=steg-20261231-4"></script>
 <script src="./js/activity-icons.js?v=aktivitetsikoner-20270102-3"></script>
-<script src="./js/site.js?v=lekfull-20270102-2"></script>
+<script src="./js/site.js?v=standard-20270102-3"></script>
 <script src="./js/data/coloring-expansion.js?v=omritade-20261124-slut"></script>
 <script src="./js/four-in-row.js?v=namn1"></script><script src="./js/flight-software-renderer.js?v=flight-adventure-20261025-2"></script><script src="./js/plane-pilot-3d.js?v=scen-20270101-4"></script><script src="./js/plane-pilot.js?v=scen-20270101-4"></script><script src="./js/stunt-bike.js?v=flyt-20270102-1"></script><script src="./js/djurkliniken.js?v=scen-20270101-3"></script><script src="./js/grodhoppet.js?v=scen-20270101-1"></script><script src="./js/vattenparken.js?v=scen-20270101-1"></script><script src="./js/byggarbetsplatsen.js?v=scen-20270101-3"></script><script src="./js/crazy-bowling.js?v=scen-20270101-3"></script><script src="./js/strafflaggaren.js?v=scen-20270101-3"></script><script src="./js/minigolf.js?v=scen-20270101-3"></script><script src="./js/wash-cover.js?v=visible-20261117"></script><script src="./js/game-hub.js?v=nova-20270102-5"></script><script defer src="./js/vendor/three.min.js?v=r160" onload="window.dispatchEvent(new Event('fp-flight-engine-ready'))"></script><script src="./assets/coloring-originals-2026/cheerful-ghost-20261020/ghost-reference-v2.js?v=3"></script><script src="assets/coloring-originals-2026/halloween-horse-20261020/horses-reference-v1.js?v=2"></script>
 <script src="./assets/mandala-halloween-2026/castle-reference-v1.js?v=1"></script>
-<script src="./js/paint-online-summer-patch.js?v=julreferenser-20261204"></script><script src="js/paint-online-car-reference.js?v=stora-maskiner-fix-20261108-2"></script><script src="./js/paint-landscape-runtime-v5.js?v=compact-tools-20261104-9"></script><script src="./js/drawing-line-plans.js?v=detaljer-och-fargfalt-20261206"></script><script src="./js/drawing-reference-animation.js?v=20261230-1"></script><script src="./js/drawing-guides.js?v=20261230-1"></script><script src="./js/advent-calendar-core.js?v=20261023-1"></script>
+<script src="./js/paint-online-summer-patch.js?v=utskrift-20270102-1"></script><script src="js/paint-online-car-reference.js?v=stora-maskiner-fix-20261108-2"></script><script src="./js/paint-landscape-runtime-v5.js?v=compact-tools-20261104-9"></script><script src="./js/drawing-line-plans.js?v=detaljer-och-fargfalt-20261206"></script><script src="./js/drawing-reference-animation.js?v=20261230-1"></script><script src="./js/drawing-guides.js?v=20261230-1"></script><script src="./js/advent-calendar-core.js?v=20261023-1"></script>
 <script src="./js/advent-calendar-data.js?v=20261023-winter-1"></script>
 <script src="./js/advent-calendar.js?v=datumlas-20261128"></script>
 <script src="/js/daily-challenge.js?v=dagens-20261231-2"></script>

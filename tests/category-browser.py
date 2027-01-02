@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     paths=routes if theme=='standard' else [r for r in routes if r['path'] in ['/spel/','/pyssel/','/topplistan/','/how-to-draw/djur/','/farglagga/djur/']]
     for r in paths:
       print("CHECK",theme,r["path"],flush=True)
-      errors.clear();p.goto(base+r['path'],wait_until='load')
+      errors.clear();p.goto(base+r['path'],referer=base+'/',wait_until='load')
       assert p.url==base+r['path'],(r,p.url)
       assert p.locator('link[rel=canonical]').get_attribute('href')==p.url
       if r['key']=='Rita steg-för-steg':
@@ -43,9 +43,9 @@ with sync_playwright() as pw:
         if r.get('filter'):
             assert p.locator('.mandala-type[data-mstyle][aria-current=page]').inner_text()==r['filter'],r
       assert not errors,(r,errors)
-    p.goto(base+'/');p.locator('.std-categories a[href="/spel/"]').click();p.wait_for_url(base+'/spel/')
-    p.goto(base+'/farglagga/djur/');p.locator('.mandala-type[href="/farglagga/bilar/"]').click();p.wait_for_url(base+'/farglagga/bilar/')
-    p.goto(base+'/how-to-draw/');p.locator('#categories a[href="/how-to-draw/djur/"]').click();p.wait_for_url(base+'/how-to-draw/djur/')
+    p.goto(base+'/',referer=p.url);p.locator('.std-categories a[href="/spel/"]').click();p.wait_for_url(base+'/spel/')
+    p.goto(base+'/farglagga/djur/',referer=p.url);p.locator('.mandala-type[href="/farglagga/bilar/"]').click();p.wait_for_url(base+'/farglagga/bilar/')
+    p.goto(base+'/how-to-draw/',referer=p.url);p.locator('#categories a[href="/how-to-draw/djur/"]').click();p.wait_for_url(base+'/how-to-draw/djur/')
     n=p.locator('#cards a.tile').count();assert 0<n<100,n
     p.locator('#cards a.tile').first.click();p.wait_for_url(base+'/how-to-draw/djur/?motiv=*')
     p.wait_for_function('document.querySelector("#lesson").hidden===false && document.querySelector("#loading").hidden===true')
@@ -53,6 +53,6 @@ with sync_playwright() as pw:
     p.locator('#back').click();p.wait_for_url(base+'/how-to-draw/djur/')
     assert p.locator('#cards a.tile').count()==n
     p.reload();assert p.locator('#cards a.tile').count()==n
-    print('PASS',width,theme,len(paths),'direct URLs + navigation, share, reload',flush=True)
+    print('PASS',width,theme,len(paths),'category URLs + navigation, share, reload',flush=True)
     p.close()
  br.close()
