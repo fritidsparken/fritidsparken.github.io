@@ -1,3 +1,39 @@
+// The same activity always uses the same artwork on the home page, in lists
+// and in search. Instruction photos belong to createPreview() and open().
+const activityIcons = (() => {
+  const aliases = new Map([
+    ['how-to-draw','rita'],
+    ['hinderbanan','hinderbana'],
+    ['klippdockor-farglagg-och-klipp-ut','klippdockor']
+  ]);
+  const themed = new Map([
+    ['toarullefigurer','peach'], ['parlmonster','lilac'], ['rita','sun'],
+    ['hinderbana','sky'], ['minifigurscen','mint'], ['klippdockor','lilac']
+  ]);
+  const variant = () => document.body.classList.contains('fp-neon') ? 'neon' : 'light';
+  const src = key => themed.has(key)
+    ? './assets/category-icons/' + key + '-' + variant() + '.webp'
+    : './assets/activity-icons/' + key + '.webp';
+
+  function image(title, className = '') {
+    const slug = rastActivitySlug(title);
+    const key = aliases.get(slug) || slug;
+    const tone = themed.get(key) || activityIconTone(key);
+    return `<img class="${className ? className + ' ' : ''}fp-activity-icon" data-activity-icon="${key}" data-icon-tone="${tone}" src="${src(key)}" loading="lazy" decoding="async" alt="">`;
+  }
+
+  let previous = variant();
+  function syncTheme() {
+    if (previous === variant()) return;
+    previous = variant();
+    for (const img of document.querySelectorAll('img.fp-activity-icon')) {
+      const key = img.dataset.activityIcon;
+      if (themed.has(key)) img.src = src(key);
+    }
+  }
+  return {image, syncTheme};
+})();
+
 function christmasGallery(q) {
   const items = christmasCrafts.filter(craft =>
     (craft[2] + " " + craft[3]).toLocaleLowerCase("sv").includes(q)
@@ -7,14 +43,9 @@ function christmasGallery(q) {
   const cards = items.map(craft => {
     const index = christmasCrafts.indexOf(craft);
     const [icon, , title, , duration] = craft;
-    const image = seasonalCraftImages[title];
-    const fullSize = "./assets/seasonal/" + image;
-    const thumbnail = "./assets/seasonal/christmas-thumbnails/" + image;
     return `<article class="halloween-craft-card">
       <button type="button" class="halloween-craft-open" data-ccraft="${index}">
-        <img class="craft-photo" src="${fullSize}" srcset="${thumbnail} 480w, ${fullSize} 640w"
-          sizes="(max-width: 360px) 78vw, (max-width: 560px) 40vw, (max-width: 850px) 27vw, 225px"
-          width="640" height="640" alt="Färdigt julpyssel: ${title}" loading="eager" decoding="async">
+        ${activityIcons.image(title, "craft-photo")}
         <span class="halloween-craft-title"><span>${icon}</span><strong>${title}</strong><small>${duration}</small></span>
       </button>
     </article>`;
@@ -23,7 +54,7 @@ function christmasGallery(q) {
 }
 function halloweenGallery(q){
  const items=halloweenCrafts.filter(a=>(a[2]+" "+a[3]).toLocaleLowerCase("sv").includes(q));
- return '<div class="halloween-craft-grid halloween-craft-sheet">'+items.map(a=>{const index=halloweenCrafts.indexOf(a),file=seasonalCraftImages[a[2]];return '<article class="halloween-craft-card"><button type="button" class="halloween-craft-open" data-hcraft="'+index+'"><img class="craft-photo" src="./assets/seasonal/'+file+'" alt="Färdigt Halloweenpyssel: '+a[2]+'" loading="lazy" decoding="async"><span class="halloween-craft-title"><span>'+a[0]+'</span><strong>'+a[2]+'</strong><small>'+a[4]+'</small></span></button></article>'}).join("")+'</div>'+(items.length?'':'<p class="empty">Inga Halloweenpyssel matchar sökningen.</p>')
+ return '<div class="halloween-craft-grid halloween-craft-sheet">'+items.map(a=>{const index=halloweenCrafts.indexOf(a);return '<article class="halloween-craft-card"><button type="button" class="halloween-craft-open" data-hcraft="'+index+'">' + activityIcons.image(a[2], 'craft-photo') + '<span class="halloween-craft-title"><span>'+a[0]+'</span><strong>'+a[2]+'</strong><small>'+a[4]+'</small></span></button></article>'}).join("")+'</div>'+(items.length?'':'<p class="empty">Inga Halloweenpyssel matchar sökningen.</p>')
 }
 
 // Storage can be blocked in a private or embedded browser. The picker
@@ -97,7 +128,7 @@ function pearlSvg(p){let w=Math.max(...p.rows.map(r=>r.length)),h=p.rows.length,
 function pearlGallery(q){let visible=pearlPatterns.filter(p=>(pearlLevel==="Alla"||p.level===pearlLevel)&&(p.name+" "+p.palette).toLocaleLowerCase("sv").includes(q));if(selectedPearl){let p=pearlPatterns.find(x=>x.id===selectedPearl);if(!p){selectedPearl=null;return pearlGallery(q)}return '<div class="pearl-detail"><button class="secondary" data-pearl-back>← Alla mönster</button><div class="pearl-detail-grid">'+pearlSvg(p)+'<div><span class="pearl-level">'+p.level+'</span><h2>'+p.name+'</h2><p>Färger: '+p.palette+'</p><ol class="pearl-steps"><li>Placera pärlorna på en fyrkantig pärlplatta och följ bilden rad för rad.</li><li>Räkna från mitten så att mönstret hamnar rakt.</li><li>Be en vuxen stryka pärlorna enligt pärlornas instruktioner.</li><li>Låt mönstret svalna helt innan du lyfter det från plattan.</li></ol><button class="primary" data-pearl-print>Skriv ut mönstret</button></div></div></div>'}return '<div class="mandala-intro"><strong>Välj ett mönster och pärla bilden</strong><p>Varje bild visar exakt vilka färger du ska lägga på pärlplattan. Välj nivå för att hitta ett mönster som passar.</p></div><div class="drawing-filters">'+["Alla","Lätt","Medel","Svårt"].map(v=>'<button class="mandala-type '+(pearlLevel===v?'active':'')+'" data-pearl-level="'+v+'">'+v+'</button>').join("")+'</div><div class="mandala-grid pearl-grid">'+visible.map(p=>'<button class="mandala-card pearl-card" data-pearl="'+p.id+'">'+pearlSvg(p)+'<span class="pearl-card-title">'+p.name+'<small>'+p.level+' · '+p.palette+'</small></span></button>').join("")+'</div>'+(visible.length?'':'<div class="empty">Inga mönster hittades.</div>')}
 
 
-function gymGallery(q){let games=gymGames.filter(g=>g.min<=gymStudents&&g.max>=gymStudents&&g.minutes<=gymMinutes&&(g.name+" "+g.description).toLocaleLowerCase("sv").includes(q));return '<div class="gym-intro"><strong>Fritidsgympa – lekar som passar er grupp</strong><p>Ange hur många elever ni är och hur lång tid ni har. Listan visar lekar som ryms inom tiden och fungerar för gruppstorleken. Tiderna inkluderar kort instruktion och flera rundor.</p></div><form class="gym-planner" id="gymPlanner"><label class="gym-field" for="gymStudents">Antal elever<input id="gymStudents" name="students" type="number" min="2" max="60" step="1" required value="'+gymStudents+'"></label><label class="gym-field" for="gymMinutes">Tid i minuter<input id="gymMinutes" name="minutes" type="number" min="5" max="120" step="5" required value="'+gymMinutes+'"></label><button class="primary" type="submit">Visa passande lekar</button></form><div class="gym-results">'+games.length+' lekar passar '+gymStudents+' elever på '+gymMinutes+' minuter</div><div class="grid gym-grid">'+games.map(g=>'<button type="button" class="card gym-card" data-gymgame="'+gymGames.indexOf(g)+'"><img class="gym-icon" src="./assets/'+g.icon+'" width="320" height="320" loading="lazy" decoding="async" alt=""><span class="ctext"><strong>'+g.name+'</strong><small>'+g.description+'</small><small>⏱ '+g.minutes+' min · '+g.min+'–'+g.max+' elever · '+g.materials+'</small></span><span class="arrow">›</span></button>').join("")+'</div>'+(games.length?'':'<div class="empty">Inga lekar passar just nu. Öka tiden eller ändra antalet elever.</div>')}
+function gymGallery(q){let games=gymGames.filter(g=>g.min<=gymStudents&&g.max>=gymStudents&&g.minutes<=gymMinutes&&(g.name+" "+g.description).toLocaleLowerCase("sv").includes(q));return '<div class="gym-intro"><strong>Fritidsgympa – lekar som passar er grupp</strong><p>Ange hur många elever ni är och hur lång tid ni har. Listan visar lekar som ryms inom tiden och fungerar för gruppstorleken. Tiderna inkluderar kort instruktion och flera rundor.</p></div><form class="gym-planner" id="gymPlanner"><label class="gym-field" for="gymStudents">Antal elever<input id="gymStudents" name="students" type="number" min="2" max="60" step="1" required value="'+gymStudents+'"></label><label class="gym-field" for="gymMinutes">Tid i minuter<input id="gymMinutes" name="minutes" type="number" min="5" max="120" step="5" required value="'+gymMinutes+'"></label><button class="primary" type="submit">Visa passande lekar</button></form><div class="gym-results">'+games.length+' lekar passar '+gymStudents+' elever på '+gymMinutes+' minuter</div><div class="grid gym-grid">'+games.map(g=>'<button type="button" class="card gym-card" data-gymgame="'+gymGames.indexOf(g)+'">' + activityIcons.image(g.name, 'gym-icon') + '<span class="ctext"><strong>'+g.name+'</strong><small>'+g.description+'</small><small>⏱ '+g.minutes+' min · '+g.min+'–'+g.max+' elever · '+g.materials+'</small></span><span class="arrow">›</span></button>').join("")+'</div>'+(games.length?'':'<div class="empty">Inga lekar passar just nu. Öka tiden eller ändra antalet elever.</div>')}
 
 
 const funTools=[
@@ -110,7 +141,7 @@ let funTool=null, challengeSeen=[];
 const challengeList=["Gå som en krabba till nästa kon och tillbaka.","Gör en lagstaty som föreställer ett djur.","Hitta fem saker på gården som har olika färger.","Kasta en mjuk boll i en låda tre gånger.","Hitta på en hemlig hälsning med en kompis.","Gör tio gemensamma hopp utan att tappa takten.","Bygg det högsta tornet av naturmaterial.","Gå en mini-skattjakt och hitta något runt, mjukt och grönt.","Balansera en ärtpåse på huvudet till mållinjen.","Gör en rörelse som alla i gruppen härmar."];
 const musicGames=[["Dansstopp","Dans när musiken spelar. Frys som en staty när den stannar."],["Dans som…","Dra ett djur eller en figur och dansa som den tills musiken tystnar."],["Musikaliska öar","Lägg ut tidningar eller mattor. Dansa runt och hitta en ö när musiken stannar."],["Följ ledaren","En ledare visar dansrörelser som alla härmar. Byt ledare efter varje låt."],["Rytm-ekot","En person klappar en rytm och gruppen klappar tillbaka."],["Dans genom salen","Rör er på olika sätt genom salen: smyg, hoppa, gå stort eller snurra."]];
 const calmIdeas=[["Fyrkantsandning","Andas in medan ni räknar till fyra, håll mjukt till fyra, andas ut till fyra och vila till fyra."],["Fem saker","Sitt bekvämt. Lägg märke till fem saker ni ser, fyra ni känner och tre ni hör."],["Långsam ballong","Låtsas blåsa upp en ballong med ett lugnt andetag och släpp sedan ut luften långsamt."],["Spänn och slappna av","Krama händerna mjukt i tre sekunder och släpp. Upprepa med axlarna och fötterna."],["Tyst minut","Lyssna efter så många olika ljud ni kan under en minut."]];
-function funHub(){return '<div class="fun-intro"><strong>Små verktyg som gör fritidsdagen ännu roligare</strong><p>Hitta fem skillnader, leta efter snöleoparden, skapa en ansiktsloppa eller prova snurrhjulet.</p></div><div class="grid fun-grid">'+funTools.map(t=>'<button class="card fun-card" data-funtool="'+t.key+'"><span class="fun-photo"><img loading="lazy" src="./assets/'+t.image+'" alt="'+(["snoleopard","skillnader"].includes(t.key)?"Illustration av ":"Fotografi av ")+t.name+'"></span><span class="ctext"><strong>'+t.name+'</strong><small>'+t.desc+'</small></span><span class="arrow">›</span></button>').join("")+'</div>'}
+function funHub(){return '<div class="fun-intro"><strong>Små verktyg som gör fritidsdagen ännu roligare</strong><p>Hitta fem skillnader, leta efter snöleoparden, skapa en ansiktsloppa eller prova snurrhjulet.</p></div><div class="grid fun-grid">'+funTools.map(t=>'<button class="card fun-card" data-funtool="'+t.key+'"><span class="fun-photo">' + activityIcons.image(t.name) + '</span><span class="ctext"><strong>'+t.name+'</strong><small>'+t.desc+'</small></span><span class="arrow">›</span></button>').join("")+'</div>'}
 function funPage(){
  const back='<button class="secondary fun-back" data-funback>← Alla verktyg</button>';
  if(!funTool)return funHub();
@@ -158,13 +189,12 @@ const file=images[name];
 return file?'<img src="./assets/'+file+'" alt="Fotografi av resultatet för '+name+'">':'';
 }
 function renderActivityCard(activity) {
-  const [emoji, section, title, description] = activity;
+  const [, section, title, description] = activity;
   const isRast = section === "Rast";
-  const preview = isRast ? "" : createPreview(title);
   const artwork = isRast
-    ? '<img class="rast-icon" src="' + rastActivityIcon(title) + '" width="320" height="320" alt="" loading="lazy" decoding="async">'
-    : preview ? '<span class="create-preview">' + preview + '</span>' : '<span class="emoji">' + emoji + '</span>';
-  const cardClass = isRast ? ' rast-card' : preview ? ' create-card' : '';
+    ? activityIcons.image(title, "rast-icon")
+    : '<span class="create-preview">' + activityIcons.image(title) + '</span>';
+  const cardClass = isRast ? ' rast-card' : ' create-card';
   const href = rastActivityPath(activity) || "#";
   return '<a class="card' + cardClass + '" href="' + href + '" data-title="' + title + '">' +
     artwork + '<span class="ctext"><strong>' + title + '</strong><small>' + description +

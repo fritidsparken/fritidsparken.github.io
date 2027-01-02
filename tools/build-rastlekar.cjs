@@ -13,6 +13,7 @@ const games = runInNewContext(`${source}\nactivities.filter(activity => activity
   steps: activity[5],
   cover: activity[7] || rastActivitySlug(activity[2]) + '.svg',
   icon: rastActivityIcon(activity[2]),
+  tone: activityIconTone(rastActivitySlug(activity[2])),
   slug: rastActivitySlug(activity[2])
 }));`);
 
@@ -44,8 +45,8 @@ function writePage(url, title, description, content, image) {
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${canonical}">
 ${image ? `  <meta property="og:image" content="${origin}${escapeHtml(image)}">\n` : ''}  <link rel="icon" href="/assets/fritidsparken-logo.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="/rastlekar/rastlekar.css${url === categoryPath ? '?v=rastlekar-ikoner-20261205' : ''}">
-</head>
+  <link rel="stylesheet" href="/rastlekar/rastlekar.css${url === categoryPath ? '?v=aktivitetsikoner-20270102-2' : ''}">
+${url === categoryPath ? '  <link rel="stylesheet" href="/css/activity-icons.css?v=aktivitetsikoner-20270102-2">\n  <script defer src="/js/category-scroll.js?v=20261231-1"></script>\n' : ''}</head>
 <body>
   <header class="site-header">
     <a href="/"><img src="/assets/fritidsparken-logo.jpg" width="36" height="36" alt=""> Fritidsparken.se</a>
@@ -64,7 +65,7 @@ writePage(categoryPath, categoryTitle, categoryDescription, `    <h1>Rastlekar</
     <p class="intro">${categoryDescription}</p>
     <ul class="game-list" role="list">
 ${games.map((game, index) => `      <li><a href="${urls[index]}">
-        <img src="${escapeHtml(game.icon)}" width="320" height="320" alt="" loading="lazy" decoding="async">
+        <img class="fp-activity-icon" data-activity-icon="${game.slug}" data-icon-tone="${game.tone}" src="${escapeHtml(game.icon)}" width="288" height="288" alt="" loading="lazy" decoding="async">
         <span><strong>${escapeHtml(game.name)}</strong><small>${escapeHtml(game.duration)}</small></span>
       </a></li>`).join('\n')}
     </ul>`);

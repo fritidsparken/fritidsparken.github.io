@@ -1,0 +1,16 @@
+/* Share the drawing pad's frame across home, catalog and search. */
+.fp-activity-icon{--icon-stops:#fffdf3 8%,#fff1c8 68%,#ffdfa1}
+.fp-activity-icon[data-icon-tone="peach"]{--icon-stops:#fffaf3 8%,#ffe8d2 68%,#ffd1ac}
+.fp-activity-icon[data-icon-tone="lilac"]{--icon-stops:#fffbff 8%,#f0e5ff 68%,#dfcbff}
+.fp-activity-icon[data-icon-tone="sky"]{--icon-stops:#f5fdff 8%,#d9f2ff 68%,#b4e3ff}
+.fp-activity-icon[data-icon-tone="mint"]{--icon-stops:#fbfff7 8%,#dcf7e8 68%,#bcebd7}
+img.fp-activity-icon[data-activity-icon]{
+  --icon-fill:radial-gradient(ellipse at 50% 32%,var(--icon-stops));
+  padding:8px;
+  /* The seasonal galleries force photo cropping and clear backgrounds in site.css. */
+  object-fit:contain!important;
+  background:var(--icon-fill)!important;
+}
+body.fp-neon img.fp-activity-icon{
+  --icon-fill:radial-gradient(ellipse at 50% 48%,#332774,#101532 85%);
+}

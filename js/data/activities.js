@@ -4,7 +4,14 @@ function rastActivitySlug(name) {
 }
 
 function rastActivityIcon(name) {
-  return "/assets/rast-icons/" + rastActivitySlug(name) + ".webp";
+  return "/assets/activity-icons/" + rastActivitySlug(name) + ".webp";
+}
+
+// A stable tint for the same activity in search, lists and the static recess gallery.
+function activityIconTone(key) {
+  const tones = ['peach','sky','mint','lilac','sun'];
+  const sum = Array.from(key).reduce((n,c) => n + c.charCodeAt(0), 0);
+  return tones[sum % tones.length];
 }
 
 const activities=[
