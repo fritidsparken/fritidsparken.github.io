@@ -44,7 +44,11 @@ for(const g of Object.keys(games)){
  send(a,'finish',{value:40000,attempt:1});assert.equal(a.score,null);
  now+=3650;
  const stroke=[100,1,1,20,333,444];
- const v=g==='hogtryckstvatten'?stroke:g==='minigolf'?[2,16,2,2,2,0]:[.5,0];
+ if(g==='midnight-syndicate'){
+   assert.equal(games[g].tracks.length,26);
+   send(a,'pose',{v:[.2,300,200,0,0,1]});assert.equal(a.pose,null);
+ }
+ const v=g==='midnight-syndicate'?[.5,300,200,1.3,1,0]:g==='hogtryckstvatten'?stroke:g==='minigolf'?[2,16,2,2,2,0]:[.5,0];
  send(a,'pose',{v:[Infinity]});assert.ok(!a.pose);
  send(a,'pose',{v});if(g!=='empire-swing')assert.deepEqual(b.ws.log.at(-1).v,v);
  r.disconnect(b,b.ws);const back=socket();

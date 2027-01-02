@@ -2,6 +2,7 @@
 // once at room entry. Players communicate using only the phrases below.
 const indices=n=>Array.from({length:n},(_,i)=>String(i));
 export const games={
+  'midnight-syndicate':{title:'Midnight Motor Syndicate',max:8,tracks:indices(26),min:5000,goal:'Ett varv utan datorförare. Ni kan köra genom varandra. Snabbast i mål vinner.'},
   'kart-racing':{title:'Kart Racing',max:8,tracks:indices(12),min:5000,goal:'Två varv med föremål. Snabbast i mål vinner.'},
   fjallglod:{title:'Fjällglöd',max:8,tracks:indices(12),min:5000,goal:'Gemensam start. Snabbast i mål vinner.'},
   'monster-truck-legends':{title:'Monster Truck Legends',max:4,tracks:['krossa-24'],min:3000,goal:'Krossa alla 24 bilar i din arena. Snabbast vinner.'},

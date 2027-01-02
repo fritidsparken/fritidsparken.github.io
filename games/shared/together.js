@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const endpoint='wss://fritidsparken-github-io.th8kdfmyr7.workers.dev/together/';
-const settings=import('./together-settings.mjs?v=2').catch(()=>null);
+const settings=import('./together-settings.mjs?v=motor1').catch(()=>null);
 const namePicker=import('./player-name.js?v=namn1').then(()=>globalThis.FPPlayerName).catch(()=>null);
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const random=a=>Math.floor(Math.random()*a.length);
@@ -27,7 +27,7 @@ const duration=ms=>Math.floor(ms/60000)+':'+(Math.floor(ms%60000/10)/100).toFixe
 function register(adapter){
  const {game,tracks}=adapter;
  const swing=game==='empire-swing',golf=game==='minigolf',wash=game==='hogtryckstvatten';
- const race=['rift-atv','downhill','kart-racing','fjallglod','monster-truck-legends','vattenparken'].includes(game);
+ const race=['midnight-syndicate','rift-atv','downhill','kart-racing','fjallglod','monster-truck-legends','vattenparken'].includes(game);
  const free=()=>state?.track==='park'||state?.track==='free';
  const team=()=>wash||rules?.team||free();
  let disposed=false;
@@ -71,7 +71,7 @@ function register(adapter){
    screen=type;hud.hidden=true;
    panel.innerHTML=`<header><div class="logo">${personIcon}</div><div><small>${escape(rules?.title||'Fritidsparken')}</small><h2 id="fp-title">${title}</h2></div>
     ${button(close,'×','x',`aria-label="${close==='play'?'Tillbaka till spelet':state?'Lämna rummet':'Stäng'}"`)}</header>${html}`;
-   if(!dialog.open){$('#toast').hidden=$('#note').hidden=true;dialog.showModal()}
+   if(!dialog.open){if(session)adapter.onDialog?.();$('#toast').hidden=$('#note').hidden=true;dialog.showModal()}
    if(focus?.dataset.act){
      const next=[...root.querySelectorAll('button[data-act]')].find(el=>el.dataset.act===focus.dataset.act&&el.dataset.id===focus.dataset.id&&el.dataset.n===focus.dataset.n);
      next?.focus({preventScroll:true});

@@ -161,6 +161,10 @@ export class Match {
       }else if(this.game==='minigolf'){
         if(!integer(v[0],0,2997)||!integer(v[1],Number(this.track),Number(this.track)+2))return;
       }else if(this.game===swing||v[0]<0||v[0]>1)return;
+      if(this.game==='midnight-syndicate'){
+        // Lap progress, world coordinates, heading, brake and finish flags.
+        if(v.length!==6||!integer(v[4],0,1)||!integer(v[5],0,1)||(v[5]&&v[0]!==1))return;
+      }
       p.pose=v;
       const packet={t:'pose',id:p.id,v};
       if(this.game===wash){
