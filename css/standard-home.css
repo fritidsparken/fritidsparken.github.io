@@ -516,11 +516,23 @@ body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standar
 .fp-static-collection a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .fp-static-collection li{margin:.45rem 0}
 
-/* Keep the whole drawing pad visible in wide cards and narrow search tiles. */
-body.std-design .std-activity-card[data-standard-category="Rita steg-för-steg"]>img{
+/* One icon frame for the featured activities and the drawing school search result. */
+body.std-design .std-activity-card[data-activity-icon]>img{
   object-fit:contain;padding:8px;
   background:radial-gradient(ellipse at 50% 32%,#fffdf3 8%,#fff1c8 68%,#ffdfa1);
 }
-body.std-design.fp-neon .std-activity-card[data-standard-category="Rita steg-för-steg"]>img{
+body.std-design .std-activity-card[data-activity-icon="toarullefigurer"]>img{
+  background:radial-gradient(ellipse at 50% 32%,#fffaf3 8%,#ffe8d2 68%,#ffd1ac);
+}
+body.std-design .std-activity-card[data-activity-icon="parlmonster"]>img{
+  background:radial-gradient(ellipse at 50% 32%,#fffbff 8%,#f0e5ff 68%,#dfcbff);
+}
+body.std-design .std-activity-card[data-activity-icon="hinderbana"]>img{
+  background:radial-gradient(ellipse at 50% 32%,#f5fdff 8%,#d9f2ff 68%,#b4e3ff);
+}
+body.std-design .std-activity-card[data-activity-icon="minifigurscen"]>img{
+  background:radial-gradient(ellipse at 50% 32%,#fbfff7 8%,#dcf7e8 68%,#bcebd7);
+}
+body.std-design.fp-neon .std-activity-card[data-activity-icon]>img{
   background:radial-gradient(ellipse at 50% 48%,#332774,#101532 85%);
 }

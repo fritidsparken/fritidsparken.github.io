@@ -95,15 +95,18 @@
     const reference = fullSizeReference || expansionReference || (m.type === 'Bilar' ? m.img.replace('-preview.webp','-reference.webp') : m.type === 'Bakverk' ? m.img.replace('bakverk-uploads-20261020/','bakverk-coloring-20261024/').replace('.webp','-reference.webp') : '');
     return `<article class="mandala-card std-color-card"${fullSizeReference ? ` data-paint-image="${esc(m.img)}"` : ""} data-color-reference="${esc(reference)}"><button class="std-color-open" type="button" aria-label="Färglägg ${esc(m.title)} online"><img src="${esc(m.preview||m.img)}" alt="${esc(m.title)}" loading="lazy" decoding="async"></button><div class="mandala-info"><span class="mandala-label">${esc(m.type)}</span><h3>${esc(m.title)}</h3><div class="mandala-links"><a href="${esc(m.pdf||m.img)}" target="_blank" rel="noopener">Skriv ut</a></div></div></article>`;
   }
-  const schoolCard=()=>activityCard('How to Draw','Lär dig rita','./assets/category-icons/rita-'+(document.body.classList.contains('fp-neon')?'neon':'light')+'.webp','data-standard-category="Rita steg-för-steg"','color');
+  const iconVariant=()=>document.body.classList.contains('fp-neon')?'neon':'light';
+  const iconPath=name=>'./assets/category-icons/'+name+'-'+iconVariant()+'.webp';
+  const featuredCard=(title,label,name,action,kind)=>
+    activityCard(title,label,iconPath(name),`data-activity-icon="${name}" ${action}`,kind);
+  const schoolCard=()=>featuredCard('How to Draw','Lär dig rita','rita','data-standard-category="Rita steg-för-steg"','color');
   function homeMarkup() {
-    const obstacle=gymGames.find(g=>g.name==='Hinderbanan');
     const popular = [
-      activityCard('Toarullefigurer','Pyssel',photo('Toarullefigurer'),'data-standard-activity="Toarullefigurer"'),
-      activityCard('Pärlmönster','Pyssel',photo('Pärlmönster'),'data-standard-pearl'),
+      featuredCard('Toarullefigurer','Pyssel','toarullefigurer','data-standard-activity="Toarullefigurer"'),
+      featuredCard('Pärlmönster','Pyssel','parlmonster','data-standard-pearl'),
       schoolCard(),
-      activityCard('Hinderbana','Fritidsgympa','./assets/'+obstacle.image,'data-standard-gym="'+esc(obstacle.name)+'"','move'),
-      activityCard('Minifigurscen','Pyssel',photo('Minifigurscen'),'data-standard-activity="Minifigurscen"','build')
+      featuredCard('Hinderbana','Fritidsgympa','hinderbana','data-standard-gym="Hinderbanan"','move'),
+      featuredCard('Minifigurscen','Pyssel','minifigurscen','data-standard-activity="Minifigurscen"','build')
     ].join('');
     const season=currentSeason();
     const colorPool=season==='standard'?mandalas.filter(m=>!['Halloween','Jul'].includes(m.type)&&!m.types?.some(t=>['Halloween','Jul'].includes(t))):mandalas.filter(m=>m.type===(season==='halloween'?'Halloween':'Jul')||m.types?.includes(season==='halloween'?'Halloween':'Jul'));
@@ -258,7 +261,19 @@
   });
   // Theme changes run through the existing draw() call. Attribute observation
   // also covers theme changes from extensions without watching catalog churn.
-  new MutationObserver(()=>{if(!document.body.classList.contains('std-design')||presentedSeason!==currentSeason()){drawFilters();draw();}}).observe(document.body,{attributes:true,attributeFilter:['class']});
+  let lastIconVariant=iconVariant();
+  new MutationObserver(()=>{
+    if(!document.body.classList.contains('std-design')||presentedSeason!==currentSeason()){
+      drawFilters();draw();
+    }
+    // Neon and the light themes share a season, so the existing cards can stay mounted.
+    if(lastIconVariant!==iconVariant()){
+      lastIconVariant=iconVariant();
+      for(const img of document.querySelectorAll('.std-activity-card[data-activity-icon]>img')){
+        img.src=iconPath(img.parentElement.dataset.activityIcon);
+      }
+    }
+  }).observe(document.body,{attributes:true,attributeFilter:['class']});
   drawFilters();draw();
   // Standalone activity pages submit to the site's existing search and themes.
   const entry = new URLSearchParams(location.search);
