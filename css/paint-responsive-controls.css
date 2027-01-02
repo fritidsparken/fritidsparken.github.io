@@ -1,423 +1,291 @@
-/* Keep all painting controls reachable in portrait and landscape.
-   The drawing stage keeps its own touch/zoom handling; only controls scroll. */
-.fp-paint-back .fp-paint-dialog {
-  min-width: 0 !important;
-  min-height: 0 !important;
-  max-width: 100% !important;
+/* Måla online. Only the dialog is themed, never the canvas pixels or print window. */
+.fp-paint-back.fp-studio {
+  --ink-studio:#19295b; --sub-studio:#465b8a; --board:#e5efff; --dots:#c7dafa;
+  --surface:#fff; --tint:#f0f5ff; --edge:#dce7fc; --focus:#126af3; --chosen:#e5f2ff;
+  --banner:linear-gradient(112deg,#2268e2,#2897fa 55%,#52b9fe);
+  --lift:0 3px 0 #9ab6ef44,0 8px 26px #295aa51a;
+  --pad:clamp(12px,2.1vmin,26px);
+  display:block; padding:0; background:var(--board); color-scheme:light;
 }
-.fp-paint-back .fp-paint-head,
-.fp-paint-back .fp-paint-tools,
-.fp-paint-back .fp-paint-palette,
-.fp-paint-back .fp-paint-stage {
-  min-width: 0;
+body:is(.fp-neon,.dark,.halloween) .fp-paint-back.fp-studio {
+  --ink-studio:#f6f7ff; --sub-studio:#c2d1f6; --board:#0e1531; --dots:#233057;
+  --surface:#192443; --tint:#253457; --edge:#35476d; --focus:#7fe4ff; --chosen:#143a64;
+  --banner:linear-gradient(115deg,#161a41,#382675 70%,#1a3562); --lift:0 4px 16px #02061b60;
+  color-scheme:dark;
 }
-.fp-paint-back .fp-paint-tools {
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+body.halloween .fp-paint-back.fp-studio {
+  --banner:linear-gradient(110deg,#301646,#77347f); --focus:#ffbd69; --chosen:#5a2c41;
+  --board:#261732; --dots:#412954; --surface:#392349; --tint:#4b315a; --edge:#634076;
 }
-.fp-paint-back .fp-paint-tools [data-action="auto"],
-.fp-paint-back .fp-paint-tools [data-action="reference"],
-.fp-paint-back .fp-paint-tools [data-action="print"],
-.fp-paint-back .fp-paint-tools [data-action="save"] {
-  white-space: normal !important;
-  overflow-wrap: anywhere;
+body.christmas .fp-paint-back.fp-studio {
+  --banner:linear-gradient(105deg,#911337,#cb2543); --board:#edf8f7; --dots:#d0e7e4;
 }
-@media (max-width: 700px) {
-  .fp-paint-back .fp-paint-dialog {
-    height: 100dvh !important;
-    max-height: 100dvh !important;
-    padding: max(6px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom)) !important;
-    gap: 5px !important;
-    overflow: hidden !important;
-  }
-  .fp-paint-back .fp-paint-head > div { padding-top: 0 !important; min-width: 0; }
-  .fp-paint-back .fp-paint-head h2 { font-size: 17px !important; }
-  .fp-paint-back .fp-paint-head p { font-size: 11px !important; }
-  .fp-paint-back .fp-paint-navigation {
-    position: static !important;
-    transform: none !important;
-    flex: 0 0 auto;
-    gap: 3px !important;
-  }
-  .fp-paint-back .fp-paint-navigation button { width: 32px !important; height: 32px !important; }
-  .fp-paint-back .fp-paint-close { width: 34px !important; height: 34px !important; }
-  .fp-paint-back .fp-paint-tools {
-    flex: 0 1 auto !important;
-    min-height: 70px !important;
-    max-height: min(30dvh, 180px) !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    align-content: flex-start;
-    padding: 2px 2px 5px;
-  }
-  .fp-paint-back .fp-paint-tools button,
-  .fp-paint-back .fp-paint-tools select {
-    min-height: 34px !important;
-    white-space: normal !important;
-    line-height: 1.2 !important;
-  }
-  .fp-paint-back .fp-paint-palette {
-    flex: 0 1 auto !important;
-    max-height: 64px !important;
-    overflow-y: auto !important;
-    overscroll-behavior: contain;
-    padding: 3px 3px 4px;
-  }
-  .fp-paint-back .fp-paint-stage { flex: 1 1 0 !important; min-height: 85px !important; }
-  .fp-paint-back .fp-paint-status { font-size: 10px !important; }
-}
-@media (max-width: 700px) and (orientation: landscape) {
-  .fp-paint-back .fp-paint-head p { display: none !important; }
-  .fp-paint-back .fp-paint-tools {
-    max-height: min(29dvh, 112px) !important;
-    min-height: 44px !important;
-  }
-  .fp-paint-back .fp-paint-palette { max-height: 38px !important; }
-  .fp-paint-back .fp-paint-stage { min-height: 72px !important; }
-  .fp-paint-back .fp-paint-swatch { width: 25px !important; height: 25px !important; }
-}
-@media (min-width: 701px) {
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) {
-    width: min(1480px, 100%) !important;
-    max-height: calc(100dvh - 32px) !important;
-    min-height: 0 !important;
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto !important;
-  }
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-tools {
-    min-height: 0 !important;
-    max-height: 100% !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-  }
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-palette {
-    max-height: min(22dvh, 155px);
-    overflow-y: auto;
-  }
-}
-@media (min-width: 701px) and (max-height: 550px) {
-  .fp-paint-back .fp-paint-dialog {
-    height: calc(100dvh - 16px) !important;
-    max-height: calc(100dvh - 16px) !important;
-    padding: 6px !important;
-    gap: 4px !important;
-  }
-  .fp-paint-back .fp-paint-head > div { padding-top: 0 !important; }
-  .fp-paint-back .fp-paint-navigation { position: static !important; transform: none !important; }
-  .fp-paint-back .fp-paint-head p { display: none !important; }
-  .fp-paint-back .fp-paint-dialog:not(.fp-paint-ghost):not(.fp-paint-unified) .fp-paint-tools {
-    max-height: 100px !important;
-    min-height: 0 !important;
-    overflow-y: auto !important;
-  }
-  .fp-paint-back .fp-paint-dialog:not(.fp-paint-ghost):not(.fp-paint-unified) .fp-paint-palette {
-    max-height: 38px !important;
-    overflow-y: auto !important;
-  }
-  .fp-paint-back .fp-paint-stage { min-height: 65px !important; }
-}
+.fp-studio .fp-paint-dialog.studio-layout {
+  --panel:clamp(266px,23vw,344px);
+  --tap:clamp(40px,5.6dvh,52px);
+  --inset:clamp(12px,2dvh,24px);
+  --gap:clamp(9px,1.8dvh,22px);
+  box-sizing:border-box; width:100%; max-width:none; height:100vh; height:100dvh; max-height:none;
+  padding:0 max(env(safe-area-inset-right),var(--pad)) max(env(safe-area-inset-bottom),8px) max(env(safe-area-inset-left),var(--pad));
+  display:grid; grid-template-columns:var(--panel) minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  grid-template-areas:"head head" "panel bar" "panel stage" "panel info";
+  gap:0 var(--pad); border:0; border-radius:0; box-shadow:none; isolation:isolate;
+  background:radial-gradient(circle,var(--dots) 1.25px,transparent 1.4px) center / 20px 20px,var(--board);
+  font:800 16px/1.2 FPStandardNunito,ui-rounded,system-ui,sans-serif; color:var(--ink-studio);
 
-/* Landscape coloring: permanent sidebar, full toolset and palette, no scrolling. */
-@media (orientation: landscape) and (max-height: 600px) and (min-width: 560px) {
-  .fp-paint-back { padding: 0 !important; }
-  .fp-paint-back .fp-paint-dialog,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) {
-    box-sizing: border-box;
-    display: grid !important;
-    width: 100% !important;
-    height: 100dvh !important;
-    max-width: 100% !important;
-    max-height: 100dvh !important;
-    grid-template-columns: minmax(270px, 42%) minmax(0, 1fr) !important;
-    grid-template-rows: auto minmax(0, 1fr) auto auto !important;
-    gap: 4px 8px !important;
-    padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)) !important;
-    border-radius: 0 !important;
-    overflow: hidden !important;
+  & *, & *::before, & *::after {box-sizing:border-box; min-width:0}
+  & [hidden] {display:none!important}
+  & button, & select, & .fp-paint-custom {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    min-height:0; height:var(--tap); width:auto; padding:0 13px;
+    font:850 15px/1.14 FPStandardNunito,ui-rounded,system-ui,sans-serif;
+    background:var(--surface); color:var(--ink-studio); border:1px solid var(--edge);
+    border-radius:15px; cursor:pointer; box-shadow:0 2px 3px #1839780d;
+    touch-action:manipulation; white-space:nowrap; -webkit-tap-highlight-color:transparent;
+    transition:background-color .15s,transform .15s,box-shadow .15s;
   }
-  .fp-paint-back .fp-paint-head {
-    grid-column: 1 / -1 !important;
-    grid-row: 1 !important;
-    min-height: 30px;
-    max-height: 38px;
-    gap: 6px;
+  & svg {width:22px; height:22px; flex:none; display:block; pointer-events:none}
+  & button:disabled {opacity:.46; cursor:default; box-shadow:none}
+  & :is(button,select):focus-visible, & .fp-paint-custom:focus-within {outline:3px solid #ff9a17; outline-offset:2px}
+  @media (hover:hover) {
+    & :is(button:enabled,.fp-paint-custom,select):hover {transform:translateY(-2px);box-shadow:0 4px 10px #143f8d2b}
   }
-  .fp-paint-back .fp-paint-head > div { padding-top: 0 !important; }
-  .fp-paint-back .fp-paint-head h2 { font-size: 16px !important; line-height: 1.1; }
-  .fp-paint-back .fp-paint-head p { display: none !important; }
-  .fp-paint-back .fp-paint-navigation {
-    position: static !important;
-    transform: none !important;
-    gap: 5px !important;
+  & button:enabled:active {transform:scale(.94)}
+  & .fp-paint-head {
+    grid-area:head; display:grid; grid-template-columns:1fr minmax(0,1.45fr) 1fr;
+    position:relative; gap:12px; align-items:center; padding:calc(10px + env(safe-area-inset-top)) 0 10px;
+    color:white; margin-bottom:var(--pad); z-index:1;
   }
-  .fp-paint-back .fp-paint-navigation button,
-  .fp-paint-back .fp-paint-close {
-    width: 32px !important;
-    height: 32px !important;
-    min-height: 32px !important;
+  & .fp-paint-head::before {
+    content:""; position:absolute; inset:0 -100vw; background:var(--banner); z-index:-1;
+    box-shadow:0 3px 12px #163c9d35,inset 0 -2px #122c9824;
   }
-  .fp-paint-back .fp-paint-tools,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-tools {
-    box-sizing: border-box;
-    grid-column: 1 !important;
-    grid-row: 2 !important;
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    grid-auto-rows: minmax(0, 1fr) !important;
-    gap: 4px !important;
-    align-content: stretch !important;
-    align-items: stretch !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    padding: 0 !important;
-    overflow: visible !important;
+  & .studio-brand {
+    display:flex; align-items:center; gap:10px; margin:0; font:900 clamp(21px,2.2vw,34px)/1.1 FPStandardNunito,ui-rounded,system-ui,sans-serif;
+    letter-spacing:-.04em; color:white; white-space:nowrap; text-shadow:0 3px 1px #073f9b61;
   }
-  .fp-paint-back .fp-paint-tools button,
-  .fp-paint-back .fp-paint-tools select,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-tools button,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-tools select {
-    width: 100%;
-    min-width: 0;
-    min-height: 0 !important;
-    height: 100% !important;
-    padding: 2px 3px !important;
-    border-radius: 8px !important;
-    font-size: clamp(10px, 1.7dvh, 12px) !important;
-    line-height: 1.05 !important;
-    white-space: normal !important;
-    overflow-wrap: break-word !important;
-    text-align: center;
+  & .studio-brand svg {width:calc(var(--tap) + 6px); height:auto; filter:drop-shadow(0 3px 1px #0f479e55)}
+  & .fp-paint-navigation, & .studio-exit, & .studio-history, & .studio-output, & .studio-zoom, & .studio-bar {
+    display:flex; align-items:center; gap:8px;
   }
-  .fp-paint-back .fp-paint-palette,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-palette {
-    box-sizing: border-box;
-    grid-column: 1 !important;
-    grid-row: 3 !important;
-    display: flex !important;
-    flex-wrap: wrap !important;
-    align-content: center !important;
-    align-items: center !important;
-    gap: 3px !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    padding: 2px 0 !important;
-    overflow: visible !important;
+  & .fp-paint-navigation {
+    position:static; transform:none; justify-self:center; max-width:100%;
+    background:#08287447; border:1px solid #fff4; padding:4px; border-radius:32px;
   }
-  .fp-paint-back .fp-paint-swatch,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-swatch {
-    box-sizing: border-box;
-    width: clamp(17px, 3.5dvh, 23px) !important;
-    height: clamp(17px, 3.5dvh, 23px) !important;
-    flex: 0 0 auto;
+  & .studio-motif {padding:0 10px; font-size:clamp(15px,1.4vw,20px); text-align:center; text-overflow:ellipsis; overflow:hidden; white-space:nowrap}
+  & .studio-exit {justify-self:end; padding:0; gap:14px}
+  & .fp-paint-head button {flex:none; border-radius:32px; border:0; box-shadow:0 3px 0 #0e389646}
+  & .fp-paint-navigation button {width:calc(var(--tap) - 6px); height:calc(var(--tap) - 6px); padding:0}
+  & .fp-paint-close {width:var(--tap); align-self:center; padding:0; color:white; background:#0a24684d; border:1px solid #ffffff73}
+  & [data-action=save] {
+    background:linear-gradient(#ffeb83,#ffc633); color:#432b05; padding:0 21px;
+    box-shadow:inset 0 2px #fff8,0 3px 0 #d89213,0 6px 12px #03449c30; font-size:16px;
   }
-  .fp-paint-back .fp-paint-custom,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-custom {
-    grid-column: auto !important;
-    gap: 3px !important;
-    font-size: 10px !important;
+  & .studio-panel {
+    grid-area:panel; display:flex; flex-direction:column; gap:var(--gap); align-self:start;
+    padding:var(--inset); background:var(--surface); border-radius:26px; border:1px solid var(--edge);
+    box-shadow:var(--lift); max-height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
   }
-  .fp-paint-back .fp-paint-custom input {
-    width: 23px !important;
-    height: 23px !important;
+  & .studio-panel > * {flex:none}
+  & .studio-heading {margin:0; font:900 clamp(18px,2.4dvh,23px)/1.1 FPStandardNunito,system-ui,sans-serif; letter-spacing:-.025em; color:inherit}
+  & .fp-paint-tools {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; overflow:visible}
+  & .fp-paint-tools [data-tool] {
+    position:relative; flex-direction:column; gap:4px; height:clamp(66px,10dvh,98px); padding:0;
+    background:var(--tint); border:2px solid transparent; border-radius:17px; box-shadow:inset 0 -3px #1839780b;
   }
-  .fp-paint-back .fp-paint-stage,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-stage {
-    grid-column: 2 !important;
-    grid-row: 2 / 4 !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    height: 100%;
-    border-radius: 10px !important;
+  & [data-tool] svg {width:clamp(32px,5.2dvh,49px); height:auto; filter:drop-shadow(0 2px 1px #13245724)}
+  & .fp-paint-tools [aria-pressed=true] {
+    background:var(--chosen); border-color:var(--focus); color:var(--focus); box-shadow:0 3px 0 color-mix(in srgb,var(--focus) 25%,transparent)
   }
-  .fp-paint-back .fp-auto-progress,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-auto-progress {
-    grid-column: 1 / -1 !important;
-    grid-row: 4 !important;
-    height: 6px !important;
-    margin: 0 !important;
+  & .studio-size {position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--sub-studio)}
+  & .studio-size select {appearance:none; -webkit-appearance:none; background:var(--tint); padding:0 32px 0 14px; width:57%; font-size:14px}
+  & .studio-size svg {position:absolute; right:10px; pointer-events:none; width:17px}
+  & .fp-paint-palette {
+    display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); place-items:center;
+    padding:var(--gap) 0 5px; gap:clamp(8px,1.3dvh,15px) 7px; border-top:1px solid var(--edge);
   }
-  .fp-paint-back .fp-paint-status,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-status {
-    display: none !important;
+  & .studio-colors {grid-column:1/-1; display:flex; width:100%; align-items:center; justify-content:space-between; margin-bottom:3px}
+  & .fp-paint-custom {position:relative; border-radius:30px; background:var(--tint); height:36px; font-size:13px; gap:6px; padding:0 10px 0 6px}
+  & .studio-rainbow {width:23px; height:23px; border-radius:50%; background:conic-gradient(#ff3379,#ff9515,#ffeb33,#27ce80,#23c8fd,#4962ff,#b441ff,#ff3379)}
+  & .fp-paint-custom input {opacity:0; position:absolute; inset:0; width:100%; height:100%; cursor:pointer; margin:0}
+  & .fp-paint-palette:not(:has(button[aria-pressed=true])) .fp-paint-custom {outline:2px solid var(--focus)}
+  & .fp-paint-palette:not(:has(button[aria-pressed=true])) .studio-rainbow {background:var(--custom);border:1px solid var(--edge)}
+  & .fp-paint-swatch {
+    width:min(94%,5.5dvh,52px); height:auto; aspect-ratio:1; border-radius:50%; padding:0; position:relative;
+    border:1px solid #121d511c; box-shadow:inset 0 -4px 1px #28266320,inset 0 3px 1px #fff3,0 2px 3px #18397818;
   }
+  & .fp-paint-swatch[aria-pressed=true] {outline:3px solid var(--focus); outline-offset:2px}
+  & .fp-paint-swatch[aria-pressed=true]::after {
+    content:""; width:28%; height:48%; border:solid white; border-width:0 3px 3px 0;
+    transform:translateY(-6%) rotate(45deg); filter:drop-shadow(0 1px 2px #0008);
+  }
+  & .fp-paint-swatch:is([aria-label=Vit],[aria-label=Gul],[aria-label=Beige])::after {border-color:#182960}
+  & [data-action=auto] {
+    background:linear-gradient(110deg,#8735eb,#5e2be0); color:white; border:0; font-weight:900;
+    height:calc(var(--tap) + 5px); box-shadow:inset 0 2px #ffffff42,0 3px #4517ab,0 6px 12px #672bd427;
+  }
+  & [data-action=auto] svg {color:#ffeb82; width:25px; height:25px}
+  & .studio-bar {grid-area:bar; justify-content:space-between; gap:6px}
+  & .studio-zoom {gap:0; padding:0 3px; background:var(--surface); border:1px solid var(--edge); border-radius:26px; box-shadow:0 2px 3px #1839780d}
+  & .studio-zoom button {border:none; box-shadow:none; height:calc(var(--tap) - 2px); padding:0 9px; border-radius:22px}
+  & .studio-history button, & .studio-output button {border-radius:24px}
+  & [data-action=reset] svg {color:#ef5465}
+  & [data-action=reference] svg {color:#9a60fb}
+  & [data-action=print] svg {color:var(--focus)}
+  & .fp-paint-stage {
+    grid-area:stage; min-height:0; position:relative; overflow:hidden; border:0; border-radius:16px;
+    background:none; touch-action:none; isolation:isolate;
+  }
+  & .fp-paint-sheet {box-shadow:0 3px 4px #26468825,0 9px 24px #26468821; border-radius:6px}
+  & .fp-paint-stage::before, & .fp-paint-stage::after {
+    content:""; pointer-events:none; position:absolute; inset:9% auto auto 4%; width:12%; height:24%;
+    background:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 130 170' fill='none' stroke-linejoin='round' stroke-linecap='round' stroke-width='6'%3E%3Cpath d='m49 10 8 25 27 5-23 15 3 27-21-18-25 12 11-25L11 31l27 3Z' stroke='%23f8b830'/%3E%3Cpath d='M95 76v26m-13-13h26M20 110l-3 13m-5-8 13 3' stroke='%239575f0'/%3E%3C/svg%3E");
+    opacity:.64;
+  }
+  & .fp-paint-stage::after {inset:auto 2% 4% auto; transform:rotate(22deg); background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 130 150' fill='none' stroke-linecap='round' stroke-width='7'%3E%3Cpath d='M12 101Q21 61 39 85T64 71 91 55 113 40' stroke='%2320bad8'/%3E%3Cpath d='M24 37v20M14 47h20m55 55 9 15m-12-3 15-9' stroke='%23ff8ca8'/%3E%3C/svg%3E");z-index:-1}
+  & .studio-info {grid-area:info; position:relative; display:grid; align-items:center; min-height:24px; padding-top:4px}
+  & .fp-auto-progress {position:absolute; top:-3px; height:5px; accent-color:var(--focus); width:100%; margin:0; grid-area:auto}
+  & .fp-paint-status {grid-area:auto; min-height:0; color:var(--sub-studio); font-size:13px; text-align:center; line-height:1.28; font-weight:750}
 }
+.fp-studio.fp-paint-back .fp-reference-backdrop {background:#0b153cba; padding:8px; backdrop-filter:blur(7px)}
+.fp-studio.fp-paint-back .fp-reference-card {border-radius:24px; overflow:auto; background:white}
+.fp-studio.fp-paint-back .fp-reference-close {background:#1b3484; top:10px; right:10px}
 
-/* LANDSCAPE V3: previous layout only targeted heights below 600px.
-   iPads and high-resolution landscape tablets missed that media query.
-   Show all painting actions and 20 palette colors without a scroller. */
-@media (orientation: landscape) and (min-width: 701px) {
-  .fp-paint-back { padding: 0 !important; }
-  .fp-paint-back .fp-paint-dialog,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) {
-    box-sizing: border-box !important;
-    display: grid !important;
-    width: min(1480px, 100%) !important;
-    height: min(100dvh, 920px) !important;
-    max-width: 100% !important;
-    max-height: 100dvh !important;
-    grid-template-columns: minmax(310px, 38%) minmax(0, 1fr) !important;
-    grid-template-rows: auto minmax(0, 1fr) auto auto !important;
-    gap: clamp(4px, .8dvh, 10px) clamp(8px, 1vw, 16px) !important;
-    padding: clamp(6px, 1dvh, 12px) !important;
-    overflow: hidden !important;
+/* Compact labels before reducing the hit areas. */
+.fp-studio .fp-paint-dialog.studio-layout {
+  @media (max-width:1180px) {
+    & .studio-history .studio-label {display:none}
+    & .studio-history button {width:var(--tap); padding:0}
+    & .studio-output button {font-size:14px; padding:0 10px}
+    & .studio-zoom button {padding:0 6px}
   }
-  .fp-paint-back .fp-paint-head {
-    grid-column: 1 / -1 !important;
-    grid-row: 1 !important;
-    min-height: 34px !important;
-    max-height: 48px !important;
+  @media (max-width:950px) {
+    --panel:238px; --inset:12px;
+    & .studio-output .studio-label {display:none}
+    & .studio-output button {width:var(--tap); padding:0}
+    & .studio-size select {padding-left:9px; width:61%}
+    & .fp-paint-head {grid-template-columns:1fr minmax(0,1.3fr) 1fr}
+    & .studio-exit {gap:8px}
+    & .studio-motif {padding:0 3px}
+    & .studio-info {height:38px}
+    & .fp-paint-status {font-size:12px}
   }
-  .fp-paint-back .fp-paint-head > div { padding-top: 0 !important; }
-  .fp-paint-back .fp-paint-head h2 { font-size: clamp(16px, 2.2dvh, 21px) !important; }
-  .fp-paint-back .fp-paint-head p { display: none !important; }
-  .fp-paint-back .fp-paint-navigation {
-    position: static !important;
-    transform: none !important;
-    margin-inline: auto !important;
+  @media (max-height:700px) {
+    --gap:10px; --inset:12px; --pad:10px; --tap:38px;
+    & .fp-paint-head {padding-block:calc(6px + env(safe-area-inset-top)) 6px}
+    & .fp-paint-tools [data-tool] {height:62px; gap:2px}
+    & .fp-paint-palette {gap:8px 6px}
+    & .fp-paint-swatch {width:min(90%,5.7dvh)}
+    & .studio-size select {height:34px}
+    & .studio-colors {margin:0}
   }
-  .fp-paint-back .fp-paint-navigation button,
-  .fp-paint-back .fp-paint-close {
-    width: clamp(30px, 4dvh, 40px) !important;
-    height: clamp(30px, 4dvh, 40px) !important;
+  @media (max-width:760px), (max-height:540px) {
+    & .studio-brand .studio-name, & [data-action=save] .studio-label {display:none}
+    & .fp-paint-head {grid-template-columns:auto minmax(0,1fr) auto; gap:8px}
+    & .studio-brand svg {width:var(--tap)}
+    & .studio-exit {gap:7px}
+    & [data-action=save] {width:var(--tap); padding:0}
+    & .studio-motif {font-size:14px; padding:0; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.04}
+    & .fp-paint-navigation {gap:6px; padding:3px}
+    & .studio-history, & .studio-output {gap:4px}
+    & .studio-zoom button {padding:0 5px}
+    & .fp-paint-stage::before, & .fp-paint-stage::after {display:none}
+    & .fp-paint-status {font-size:11px}
   }
-  .fp-paint-back .fp-paint-tools,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-tools {
-    box-sizing: border-box !important;
-    display: grid !important;
-    grid-column: 1 !important;
-    grid-row: 2 !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    grid-template-rows: repeat(5, minmax(0, 1fr)) !important;
-    grid-auto-flow: row !important;
-    grid-auto-rows: minmax(0, 1fr) !important;
-    gap: clamp(3px, .6dvh, 7px) !important;
-    align-items: stretch !important;
-    align-content: stretch !important;
-    flex: none !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    width: 100% !important;
-    height: 100% !important;
-    overflow: visible !important;
-    padding: 1px !important;
-  }
-  .fp-paint-back .fp-paint-tools button,
-  .fp-paint-back .fp-paint-tools select,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-tools button,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-tools select {
-    box-sizing: border-box !important;
-    width: 100% !important;
-    height: 100% !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    padding: 3px 4px !important;
-    border-radius: 9px !important;
-    font-size: clamp(10px, 1.5dvh, 13px) !important;
-    line-height: 1.15 !important;
-    white-space: normal !important;
-    overflow-wrap: break-word !important;
-    text-align: center !important;
-  }
-  .fp-paint-back .fp-paint-palette,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-palette {
-    box-sizing: border-box !important;
-    display: flex !important;
-    grid-column: 1 !important;
-    grid-row: 3 !important;
-    flex-wrap: wrap !important;
-    flex: none !important;
-    align-content: center !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    gap: clamp(3px, .5dvh, 7px) !important;
-    width: 100% !important;
-    max-height: none !important;
-    margin: 0 !important;
-    padding: 3px 1px !important;
-    overflow: visible !important;
-  }
-  .fp-paint-back .fp-paint-swatch,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-swatch {
-    width: clamp(18px, 3.3dvh, 30px) !important;
-    height: clamp(18px, 3.3dvh, 30px) !important;
-    flex: 0 0 auto !important;
-  }
-  .fp-paint-back .fp-paint-custom,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-custom {
-    grid-column: auto !important;
-    font-size: 11px !important;
-  }
-  .fp-paint-back .fp-paint-custom input {
-    width: clamp(24px, 3.3dvh, 30px) !important;
-    height: clamp(24px, 3.3dvh, 30px) !important;
-  }
-  .fp-paint-back .fp-paint-stage,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-stage {
-    grid-column: 2 !important;
-    grid-row: 2 / 4 !important;
-    height: 100% !important;
-    min-height: 0 !important;
-    min-width: 0 !important;
-    border-radius: 14px !important;
-  }
-  .fp-paint-back .fp-auto-progress,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-auto-progress {
-    grid-column: 1 / -1 !important;
-    grid-row: 4 !important;
-    margin: 0 !important;
-    height: 6px !important;
-  }
-  .fp-paint-back .fp-paint-status,
-  .fp-paint-back .fp-paint-dialog:is(.fp-paint-ghost,.fp-paint-unified) .fp-paint-status {
-    display: none !important;
-  }
-}
 
-/* The last row is reserved for the reference and print actions. The
-   landscape sidebar has three columns and the tablet sidebar has two. */
-.fp-paint-back .fp-paint-tools [data-action="reference"][hidden] {
-  display: none !important;
-}
-.fp-paint-back .fp-paint-tools [data-action="print"] {
-  grid-column: 1 / -1;
-  background: #256447;
-  border-color: #20583e;
-  color: #fff;
-  font-weight: 700;
-}
-.fp-paint-back .fp-paint-tools [data-action="reference"]:has(+ [data-action="print"]) {
-  grid-column: 1 / var(--fp-print-start, -2);
-}
-.fp-paint-back .fp-paint-tools [data-action="reference"]:not([hidden]) + [data-action="print"] {
-  grid-column: var(--fp-print-start, -2) / -1;
-}
+  /* Phones and small tablets in portrait. The same groups flow below the sheet. */
+  @media (max-width:730px) and (min-height:601px), (max-width:539px) {
+    --pad:8px; --tap:clamp(34px,5.1dvh,46px);
+    grid-template-columns:1fr 1fr; gap:0 6px;
+    grid-template-areas:"head head" "history zoom" "stage stage" "tools size" "palette palette" "magic output" "info info";
+    grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto;
+    & .fp-paint-head {margin-bottom:7px; padding-block:calc(env(safe-area-inset-top) + 6px) 7px}
+    & .studio-bar, & .studio-panel {display:contents}
+    & .studio-history {grid-area:history; gap:6px}
+    & .studio-zoom {grid-area:zoom; justify-self:end}
+    & .studio-zoom button {padding-inline:8px}
+    & .studio-panel > .studio-heading, & .studio-colors .studio-heading, & .studio-size-title {display:none}
+    & .fp-paint-tools {
+      grid-area:tools; grid-column:1/-1; margin-right:32%; gap:5px;
+      padding:0; align-items:center;
+    }
+    & .fp-paint-tools [data-tool] {height:clamp(46px,7dvh,64px); border-radius:14px; background:var(--surface); gap:1px; font-size:13px}
+    & .fp-paint-tools [aria-pressed=true] {background:var(--chosen)}
+    & [data-tool] svg {width:clamp(23px,3.8dvh,34px)}
+    & .studio-size {grid-area:size; justify-self:end; width:62%; align-self:stretch}
+    & .studio-size select {height:100%; width:100%; padding:0 20px 0 7px; font-size:13px; background:var(--surface)}
+    & .studio-size svg {right:5px; width:15px}
+    & .fp-paint-palette {
+      grid-area:palette; grid-template-columns:repeat(10,minmax(0,1fr)) 1.15fr;
+      background:var(--surface); margin:8px 0; border-radius:18px; padding:8px 6px;
+      gap:7px 4px; box-shadow:var(--lift);
+    }
+    & .studio-colors {grid-column:11; grid-row:1/3; justify-content:center; margin:0}
+    & .fp-paint-custom {width:100%; height:calc(var(--tap) * 1.4); background:var(--tint); font-size:0; padding:0; gap:0}
+    & .studio-rainbow {width:75%; height:auto; aspect-ratio:1}
+    & .fp-paint-swatch {width:min(94%,44px); height:auto}
+    & .fp-paint-swatch[aria-pressed=true] {outline-width:2px; outline-offset:1px}
+    & [data-action=auto] {grid-area:magic; padding:0 4px; height:var(--tap); white-space:normal; font-size:13px; gap:4px}
+    & [data-action=auto] svg {width:20px}
+    & .studio-output {grid-area:output; justify-content:stretch; gap:6px}
+    & .studio-output button {flex:1; width:auto; padding:0 3px; border-radius:14px; font-size:13px}
+    & .studio-output .studio-label {display:inline; white-space:normal}
+    & .studio-output svg {display:none}
+    & .studio-info {height:38px; min-height:0; padding:7px 0 0}
+    & .fp-paint-status {font-size:11px; max-height:2.56em; overflow-y:auto}
+    & .fp-auto-progress {top:3px; height:4px}
+  }
+  @media (max-width:360px) {
+    --pad:5px; --tap:34px;
+    & .studio-brand {display:none}
+    & .fp-paint-head {grid-template-columns:minmax(0,1fr) auto}
+    & .studio-size select {font-size:12px; padding-left:3px}
+    & .studio-zoom button {padding-inline:4px}
+    & .studio-output button, & [data-action=auto] {font-size:12px}
+    & .fp-paint-palette {padding-inline:5px; column-gap:3px}
+  }
+  @media (max-width:319px) {
+    & .studio-output .studio-label {display:none}
+    & .studio-output svg {display:block}
+  }
 
-/* In portrait the wrapping toolbar could split the pair between lines.
-   Keep the existing two-column tablet sidebar and its canvas untouched. */
-@media (orientation: portrait) {
-  .fp-paint-back .fp-paint-tools:has(> [data-action="print"]) {
-    display: grid;
-    align-items: stretch;
+  /* Short landscape screens keep the entire palette next to the drawing. */
+  @media (min-width:540px) and (max-height:600px) {
+    --pad:6px; --panel:clamp(198px,31vw,272px); --gap:clamp(5px,1.8dvh,10px);
+    --inset:clamp(5px,1.8dvh,10px); --tap:clamp(30px,9dvh,40px);
+    padding-bottom:max(5px,env(safe-area-inset-bottom));
+    & .fp-paint-head {padding-block:calc(3px + env(safe-area-inset-top)) 3px; margin-bottom:5px}
+    & .fp-paint-navigation {padding:2px}
+    & .studio-exit button, & .studio-history button, & .studio-output button {padding:0; width:var(--tap)}
+    & .studio-exit .studio-label, & .studio-history .studio-label, & .studio-output .studio-label {display:none}
+    & .studio-panel {border-radius:16px; display:grid; grid-template-columns:minmax(0,1fr) 36%; align-items:center; gap:var(--gap) 4px}
+    & .studio-panel > .studio-heading, & .studio-colors .studio-heading, & .studio-size-title {display:none}
+    & .studio-size select {width:100%; padding:0 2px; text-align:center; font-size:12px; height:clamp(37px,11dvh,58px); border-radius:10px}
+    & .studio-size svg {display:none}
+    & .fp-paint-tools {grid-area:auto; gap:3px}
+    & .fp-paint-tools [data-tool] {height:clamp(37px,11dvh,58px); font-size:11px; border-radius:10px; gap:0}
+    & [data-tool] svg {width:clamp(20px,6.3dvh,32px)}
+    & .fp-paint-palette {grid-area:auto; grid-column:1/-1; gap:clamp(5px,1.5dvh,12px) 4px; padding:0; border:0}
+    & .fp-paint-swatch {width:min(88%,8.6dvh,43px)}
+    & .fp-paint-swatch[aria-pressed=true] {outline-width:2px; outline-offset:1px}
+    & .studio-colors {grid-row:5; justify-content:center}
+    & .fp-paint-custom {width:100%; height:clamp(24px,7.5dvh,36px); font-size:12px}
+    & .studio-rainbow {width:18px; height:18px}
+    & [data-action=auto] {grid-column:1/-1; height:var(--tap); padding:0; font-size:12px}
+    & .studio-info {height:28px; min-height:0; padding:2px 0 0}
+    & .fp-paint-status {font-size:10px; max-height:2.56em; overflow:auto}
+    & svg {width:19px; height:19px}
+    & .studio-brand svg {height:auto}
   }
-  .fp-paint-back .fp-paint-dialog:not(.fp-paint-ghost):not(.fp-paint-unified) .fp-paint-tools:has(> [data-action="print"]) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    --fp-print-start: -3;
+  @media (min-width:540px) and (max-height:355px) {
+    & .fp-paint-swatch {width:min(87%,7.6dvh)}
+    & .studio-panel {gap:4px; padding:5px}
+    & .studio-info {height:17px}
+    & .fp-paint-status {max-height:1.3em}
   }
-}
-@media (orientation: portrait) and (max-width: 700px) {
-  .fp-paint-back .fp-paint-dialog .fp-paint-tools:has(> [data-action="print"]) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    --fp-print-start: -3;
-  }
-  .fp-paint-back .fp-paint-tools > :is(button, select) {
-    min-width: 0;
-    padding: 3px 4px;
-  }
-}
-@media (orientation: portrait) and (max-width: 385px) {
-  .fp-paint-back .fp-paint-dialog .fp-paint-tools:has(> [data-action="print"]) {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    --fp-print-start: -2 !important;
-    max-height: min(36dvh, 205px) !important;
+  @media (prefers-reduced-motion:reduce) {
+    & button, & select, & .fp-paint-custom {transition:none}
+    & button:enabled:hover, & button:enabled:active {transform:none}
   }
 }
