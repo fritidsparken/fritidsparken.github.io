@@ -119,7 +119,7 @@ function inject(html,version){
 function attachTruckRecords(html){
   const records=/<script\b[^>]*\ssrc\s*=\s*["']\/(?:js|games\/monster-truck-legends)\/rekord\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script\s*>\r?\n?/gi;
   const scripts='<script defer src="/js/rekord.js?v=hall1"></script>\n'+
-    '<script defer src="/games/monster-truck-legends/rekord.js?v=together2"></script>\n';
+    '<script defer src="/games/monster-truck-legends/rekord.js?v=namn1"></script>\n';
   return html.replace(records,'').replace(/<\/head>/i,closing=>scripts+closing);
 }
 function build(root){
@@ -137,7 +137,11 @@ function build(root){
   for(const file of pages){
     const target=path.join(root,file);
     const original=fs.readFileSync(target,'utf8');
-    const tracked=inject(original,version);
+    // Publish the room client consistently, including large inline game pages.
+    const tracked=inject(original,version).replace(
+      /(<script\b[^>]*\bsrc=["'][^"']*\/shared\/together\.js)(?:\?[^"']*)?(?=["'])/gi,
+      '$1?v=namn1'
+    );
     const changed=file==='games/monster-truck-legends/index.html'?attachTruckRecords(tracked):tracked;
     for(const name of ['activity-game-registry','activity-ranking']){
       const tag='<script defer src="/js/'+name+'.js?v='+version+'"></script>';

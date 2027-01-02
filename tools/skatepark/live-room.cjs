@@ -5,6 +5,12 @@ const fs=require('node:fs'),path=require('node:path');
  const browser=await chromium.launch({channel:'chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
  try{
   const origin='https://fritidsparken.se';
+  for(let i=0;i<60;i++){
+   const health=await fetch('https://fritidsparken-github-io.th8kdfmyr7.workers.dev/health',{signal:AbortSignal.timeout(6000)}).then(r=>r.json()).catch(()=>null);
+   if(health?.playerNames===1)break;
+   if(i===59)throw Error('Room service has not updated its name support.');
+   await new Promise(resolve=>setTimeout(resolve,5000));
+  }
   async function player(){
    const page=await browser.newPage({viewport:{width:640,height:400}});
    const errors=[],received=[];page.on('pageerror',e=>errors.push(e.message));
@@ -19,10 +25,15 @@ const fs=require('node:fs'),path=require('node:path');
    await page.getByRole('link',{name:/Skateparker.*Spela tillsammans/i}).click();
    return {page,errors,received};
   }
-  const a=await player();await a.page.locator('[data-park="4"]').click();await a.page.getByText('Spela tillsammans',{exact:true}).click();await a.page.getByText('Skapa rum',{exact:true}).click();
+  const a=await player();await a.page.locator('[data-park="4"]').click();await a.page.getByText('Spela tillsammans',{exact:true}).click();await a.page.getByLabel('Ditt spelarnamn').fill('Blå Blixt');
+  await a.page.getByText('Skapa rum',{exact:true}).click();
   await a.page.locator('#room-code').waitFor({timeout:90000});
   const code=(await a.page.locator('#room-code').innerText()).split(' ')[1];
-  const b=await player();await b.page.locator('[data-park="3"]').click();await b.page.getByText('Spela tillsammans',{exact:true}).click();await b.page.getByLabel('Rumskod').fill(code);await b.page.getByText('Gå med',{exact:true}).click();
+  const b=await player();await b.page.locator('[data-park="3"]').click();await b.page.getByText('Spela tillsammans',{exact:true}).click();await b.page.getByRole('button',{name:'Visa fler namn'}).click();
+  const choice=b.page.getByRole('group',{name:'Välj ett namn'}).getByRole('button').nth(1);
+  const chosen=await choice.innerText();await choice.click();
+  assert.equal(await b.page.getByLabel('Ditt spelarnamn').inputValue(),chosen);
+  await b.page.getByLabel('Rumskod').fill(code);await b.page.getByText('Gå med',{exact:true}).click();
   await b.page.locator('#room-code').filter({hasText:'2/8'}).waitFor({timeout:90000});
   await a.page.bringToFront();if(await a.page.locator('#dialog').isVisible())await a.page.locator('#back').click();
   await a.page.keyboard.down('w');
@@ -32,6 +43,9 @@ const fs=require('node:fs'),path=require('node:path');
   console.log('Received poses',poses.length,'errors',a.errors,b.errors,'host modal',await a.page.locator('#dialog').isVisible());
   assert.ok(new Set(poses.map(p=>p[0]+','+p[2])).size>1,'remote rider moved');
   assert.equal(b.received.find(m=>m.kind==='room').park,4);
+  assert.ok(b.received.some(m=>m.kind==='ride'&&m.name==='Blå Blixt'),'guest sees the typed name');
+  assert.ok(a.received.some(m=>m.kind==='ride'&&m.name===chosen),'host sees the selected name');
+  console.log('Both skaters received each other’s chosen nicknames.');
   assert.deepEqual([...a.errors,...b.errors],[]);
   console.log('Both skaters joined the host park through the menu and shared movement.');
  }finally{await browser.close()}

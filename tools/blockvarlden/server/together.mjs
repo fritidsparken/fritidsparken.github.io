@@ -3,6 +3,7 @@
 // Close inactive clients, abandoned lobbies and long-running rooms explicitly.
 import {games,colors,avatars,names,titles,phrases,codePattern} from '../../../games/shared/together-settings.mjs';
 import '../../../games/empire-swing/physics.js';
+import '../../../games/shared/player-name.js';
 import {duel as four} from '../../../games/4-i-rad/duel.mjs';
 import {duel as pool} from '../../../games/billiards/duel.mjs';
 import {duel as pingis} from '../../../games/pingis/duel.mjs';
@@ -61,8 +62,11 @@ export class Match {
       if(!integer(m.avatar,0,avatars.length-1)||!integer(m.title,0,titles.length-1)||!integer(m.color,0,colors.length-1))return reject(ws,'settings');
       const available=c=>!this.players.some(x=>x.color===c);
       const color=available(colors[m.color])?colors[m.color]:colors.find(available);
-      let name=titles[m.title]+' '+names[m.avatar],base=name,num=2;
-      while(this.players.some(x=>x.name===name))name=base+' '+num++;
+      // Older clients send only the title and avatar indices. A reconnect
+      // uses the existing name and can never rename another player.
+      const base=globalThis.FPPlayerName.clean(m.name,16)||titles[m.title]+' '+names[m.avatar];
+      let name=base,num=2;
+      while(this.players.some(x=>x.name.toLowerCase()===name.toLowerCase()))name=base+' '+num++;
       p={id:uid(),token:uid(),name,color,avatar:avatars[m.avatar],ready:creator,loaded:false,tries:0,score:null};
       if(creator)this.host=p.id;
       this.players.push(p);this.changed=Date.now();

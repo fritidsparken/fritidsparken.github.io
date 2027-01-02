@@ -95,7 +95,7 @@
     const reference = fullSizeReference || expansionReference || (m.type === 'Bilar' ? m.img.replace('-preview.webp','-reference.webp') : m.type === 'Bakverk' ? m.img.replace('bakverk-uploads-20261020/','bakverk-coloring-20261024/').replace('.webp','-reference.webp') : '');
     return `<article class="mandala-card std-color-card"${fullSizeReference ? ` data-paint-image="${esc(m.img)}"` : ""} data-color-reference="${esc(reference)}"><button class="std-color-open" type="button" aria-label="Färglägg ${esc(m.title)} online"><img src="${esc(m.preview||m.img)}" alt="${esc(m.title)}" loading="lazy" decoding="async"></button><div class="mandala-info"><span class="mandala-label">${esc(m.type)}</span><h3>${esc(m.title)}</h3><div class="mandala-links"><a href="${esc(m.pdf||m.img)}" target="_blank" rel="noopener">Skriv ut</a></div></div></article>`;
   }
-  const schoolCard=()=>activityCard('How to Draw','Lär dig rita','./assets/standard/drawing-step-cover.jpg?v=rena-konturer-20261206-2','data-standard-category="Rita steg-för-steg"','color');
+  const schoolCard=()=>activityCard('How to Draw','Lär dig rita','./assets/category-icons/rita-'+(document.body.classList.contains('fp-neon')?'neon':'light')+'.webp','data-standard-category="Rita steg-för-steg"','color');
   function homeMarkup() {
     const obstacle=gymGames.find(g=>g.name==='Hinderbanan');
     const popular = [

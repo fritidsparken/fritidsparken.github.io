@@ -151,7 +151,7 @@
       const url = new URL(game.url || game.statsPage, location.origin + '/');
       link.href = url.pathname + url.search + url.hash;
     } else link.href = '/games/' + slug + '/';
-    const asset = game?.image || ({ansiktsloppan:'tool_ansiktsloppa.svg','rita-steg-for-steg':'standard/drawing-step-cover.jpg?v=rena-konturer-20261206-2'})[slug];
+    const asset = game?.image || ({ansiktsloppan:'tool_ansiktsloppa.svg','rita-steg-for-steg':'category-icons/rita-'+(document.body?.classList?.contains('fp-neon')?'neon':'light')+'.webp'})[slug];
     const icon = document.createElement('span');
     icon.className = 'ranking-icon';
     icon.setAttribute('aria-hidden', 'true');

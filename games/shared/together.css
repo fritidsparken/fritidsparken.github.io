@@ -81,6 +81,15 @@ aside svg{width:21px}
  .tabs{margin:9px 0}fieldset{margin-top:9px}footer{margin-top:12px}.primary{margin-top:9px}
 }
 .remove.confirm{width:auto;padding:3px 7px;font:700 12px system-ui;border-radius:9px;background:#a63350}
+#name-slot{margin-top:12px}
+.appearance{display:grid;grid-template-columns:125px minmax(0,1fr);align-items:center;gap:8px;margin-top:4px}
+.appearance select{margin:0;padding:7px;font-size:15px}
+.appearance #colors{margin:0}
+.appearance .color i{width:22px}
+@media(max-width:405px){
+  .appearance{grid-template-columns:1fr;gap:2px}
+  .appearance .color i{width:25px}
+}
 aside.race button{flex-direction:column;line-height:1;gap:0;min-height:44px;padding:3px}
 aside.race b{font-variant-numeric:tabular-nums}
 @media(max-width:425px){

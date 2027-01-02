@@ -26,6 +26,15 @@ let viewMode=0,cartCam=false,tour=null;
 let incoming=[],busy=false,localSave=null,changed=0,animating=false,netAt=0,revQueued=-1;
 const canAct=()=>!room||room.connected&&S.turn===my&&!waiting;
 const isHost=()=>!room||room.host;
+// Keep names out of saved rounds, room codes and score state. Each player
+// sends only their own nickname over the existing paired game channel.
+let names=[];
+function playerName(i){
+ const name=names[i];
+ if(!name)return 'Spelare '+(i+1);
+ return name.toLowerCase()===names[1-i]?.toLowerCase()?name+' '+(i+1):name;
+}
+const nameHTML=i=>playerName(i).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function soundIcon(){document.querySelectorAll('.mute').forEach(el=>{
  el.innerHTML=icon(muted?'muted':'volume');el.setAttribute('aria-label',muted?'Slå på ljudet':'Stäng av ljudet');
  el.onclick=()=>{muted=!muted;A.mute(muted);if(S&&!muted)A.start();soundIcon()}
@@ -80,8 +89,8 @@ function save(){
  if(!S||S.practice||room)return;
  try{if(S.i===17&&S.phase==='summary')localStorage.removeItem(storage);else localStorage.setItem(storage,JSON.stringify(S))}catch{}
 }
-function fresh(n){
- const start=()=>begin(newRound(n));
+function fresh(n,players=[]){
+ const start=()=>{names=players;begin(newRound(n))};
  if(!localSave)return start();
  panel('fresh',title('SPARAD RUNDA','Starta om?')+'<p>En ny runda ersätter ditt sparade spel på hål '+(localSave.i+1)+'.</p>'+action('freshYes','Starta ny runda')+action('keep','Fortsätt sparad runda','secondary'));
  click('freshYes',start);click('keep',()=>begin(localSave));
@@ -92,23 +101,37 @@ function disconnect(){
 }
 function home(){
  endFly(false);
+ names=[];
  ++changed;save();close();disconnect();S=null;phase='home';A.stop();held={};hideToast();show('home');show('hud',false);show('loading',false);readSave()
 }
-function together(){
+function together(initial=''){
  disconnect();panel('together',title('TVÅ SPELARE','Spela tillsammans')+
- '<p>Spela 18 hål och turas om efter varje slag. Båda har en egen boll och ett eget resultat.</p>'+
+ '<div id="golfName"></div>'+
  action('local',icon('people')+' Dela samma skärm')+action('host','Skapa rum','secondary')+
- '<p>Har du redan en rumskod?</p><input id="code" class="code" autocomplete="off" autocapitalize="characters" maxlength="6" placeholder="Rumskod" aria-label="Rumskod">'+action('join','Gå med i rum','secondary')+'<p id="reason"></p>');
- click('local',()=>fresh(2));click('host',()=>pair());
- click('join',()=>{let code=$('code').value.toUpperCase().trim();if(!/^[A-Z2-9]{6}$/.test(code))return html('reason','Ange koden med sex tecken.');pair(code)});
+ '<p>Har du redan en rumskod?</p><input id="code" class="code" autocomplete="off" autocapitalize="characters" maxlength="6" placeholder="Rumskod" aria-label="Rumskod">'+action('join','Gå med i rum','secondary')+'<p id="reason" role="status"></p>');
+ const picker=window.FPPlayerName?.mount($('golfName'),{maxLength:12,initial});
+ click('local',()=>{
+  if(!picker)return fresh(2);
+  const first=picker.value(),back=()=>together(first);
+  panel('localNames',title('DELA SAMMA SKÄRM','Spelare 2')+
+   '<p>Du och <b id="golfFirst"></b> turas om efter varje slag.</p><div id="golfSecond"></div>'+
+   action('startTwo','Börja spela')+action('backTwo','Tillbaka','ghost'),back);
+  $('golfFirst').textContent=first;
+  const second=window.FPPlayerName.mount($('golfSecond'),{maxLength:12,initial:first.toLowerCase()==='uttern'?'Räven':'Uttern'});
+  click('startTwo',()=>fresh(2,[first,second.value()]));
+  click('backTwo',back);
+ });
+ click('host',()=>pair('',picker?.value()));
+ click('join',()=>{let code=$('code').value.toUpperCase().trim();if(!/^[A-Z2-9]{6}$/.test(code))return html('reason','Ange koden med sex tecken.');pair(code,picker?.value())});
  $('code').onkeydown=e=>{if(e.key==='Enter')$('join').click()}
 }
-click('multi',together);
-function pair(code){
- disconnect();my=code?1:0;A.start();
+click('multi',()=>together());
+function pair(code,name=''){
+ disconnect();my=code?1:0;names=[];names[my]=name;A.start();
  const r=new GolfRoom({code,onState(status){
    if(r!==room)return;
    if(status==='connected'){
+    if(name)r.send({k:'name',name});
     if(!S&&r.host){const state=newRound(2);r.send({k:'sync',state});begin(state)}
     else if(S&&r.host){r.send({k:'sync',state:S});if(menu==='lost')close();paintHeader()}
     else if(!S)html('network','Ni är anslutna. Banan laddas …');
@@ -118,9 +141,10 @@ function pair(code){
    }
  },onNetwork(yes){if(!S&&$('network'))$('network').textContent=yes?'Ansluten till speltjänsten. Väntar på spelare …':'Internetanslutningen saknas. Försöker igen …'},
  onMessage(obj){if(r===room)receive(obj)}});
- room=r;panel('pair',title('SPELA TILLSAMMANS',code?'Ansluter till rum':'Din rumskod')+'<div class="roomcode">'+r.code+'</div>'+
- '<p>'+(code?'Vänta medan ni kopplas ihop.':'Låt din vän öppna spelet och skriva in koden under Spela tillsammans.')+'</p><p id="network">Väntar på anslutning …</p>'+action('cancel','Avbryt','secondary'),together);
- click('cancel',together);r.open();setTimeout(()=>{if(room===r&&r.state==='waiting'&&!r.online&&$('network'))$('network').textContent='Ingen kontakt med nätet än. Ni kan också dela samma skärm.'},6000)
+ const back=()=>{names=[];together(name)};
+ room=r;panel('pair',title(name?'DU SPELAR SOM '+nameHTML(my):'SPELA TILLSAMMANS',code?'Ansluter till rum':'Din rumskod')+'<div class="roomcode">'+r.code+'</div>'+
+ '<p>'+(code?'Vänta medan ni kopplas ihop.':'Låt din vän öppna spelet och skriva in koden under Spela tillsammans.')+'</p><p id="network">Väntar på anslutning …</p>'+action('cancel','Avbryt','secondary'),back);
+ click('cancel',back);r.open();setTimeout(()=>{if(room===r&&r.state==='waiting'&&!r.online&&$('network'))$('network').textContent='Ingen kontakt med nätet än. Ni kan också dela samma skärm.'},6000)
 }
 function lost(){
  if(!room)return;
@@ -135,6 +159,14 @@ const posOK=v=>Number.isFinite(v)&&abs(v)<800;readSave();
 function pos(b){return b&&posOK(b.x)&&posOK(b.d)}
 function receive(m){
  if(!m||typeof m!=='object')return;
+ if(m.k==='name'){
+  const name=typeof m.name==='string'&&window.FPPlayerName?.clean(m.name,12);
+  if(name&&name!==names[1-my]){
+   names[1-my]=name;
+   if(S&&!busy&&p&&h)paintHeader();
+  }
+  return;
+ }
  if(m.k==='sync'&&!room.host&&valid(m.state)&&m.state.players.length===2){
   if(S&&m.state.rev<S.rev)return;
   if(S&&['swing','flight','land'].includes(phase)&&m.state.rev===S.rev+1&&!waiting){revQueued=m.state.rev;incoming.push(m);return}
@@ -195,7 +227,13 @@ function paintHeader(){
  html('card',icon('card')+fmt(vs(p)));
  const wind=atan2(...h.wind)-(config?.angle||0);
  html('wind','<svg style="transform:rotate('+wind+'rad)"><use href="#i-up"/></svg>'+hypot(...h.wind).toFixed(1).replace('.',',')+' m/s '+icon('wind'));
- $('turn').textContent=(S.players.length>1?(room?S.turn===my?'Din tur':'Vännens tur':'Spelare '+(S.turn+1))+' · ':S.practice?'Träning · ':'')+'Slag '+min(12,p.n+(S.phase==='ready'?1:0));
+ let turn=S.practice?'Träning · ':'';
+ if(S.players.length>1){
+  if(room&&S.turn===my)turn=names[my]?'Din tur, '+playerName(my):'Din tur';
+  else turn=room&&!names[S.turn]?'Vännens tur':playerName(S.turn);
+  turn+=' · ';
+ }
+ $('turn').textContent=turn+'Slag '+min(12,p.n+(S.phase==='ready'?1:0));
 }
 function setConfig(){
  const {idx,angle,power}=config,club=clubs[idx],b=p.ball,r=F.range(h,b,idx,power);
@@ -375,8 +413,8 @@ function summary(){
  const final=S.i===17||S.practice;
  const tie=S.players.length>1&&sum(S.players[0])===sum(S.players[1]);
  let headline=S.players.length===1?(S.practice?nameScore(p.n):final?'Rundan klar':nameScore(p.n)):
-   final?tie?'Oavgjort':'Spelare '+(sum(S.players[0])<sum(S.players[1])?1:2)+' vann!':'Hål '+(S.i+1)+' klart';
- const txt=S.players.map((v,i)=>stat((S.players.length>1?'Spelare '+(i+1)+' · ':'')+(final&&!S.practice?'Totalt':h.name),final&&!S.practice?sum(v)+' slag ('+fmt(vs(v))+')':v.n+' slag ('+fmt(v.n-h.par)+')')).join('');
+   final?tie?'Oavgjort':nameHTML(sum(S.players[0])<sum(S.players[1])?0:1)+' vann!':'Hål '+(S.i+1)+' klart';
+ const txt=S.players.map((v,i)=>stat((S.players.length>1?nameHTML(i)+' · ':'')+(final&&!S.practice?'Totalt':h.name),final&&!S.practice?sum(v)+' slag ('+fmt(vs(v))+')':v.n+' slag ('+fmt(v.n-h.par)+')')).join('');
  panel('summary',photo(S.i)+title(h.name.toUpperCase()+' &nbsp; / &nbsp; PAR '+h.par,headline)+txt+
  (S.practice?action('again','Spela hålet igen')+action('selectHole','Välj annat hål','secondary'):final?'':isHost()?action('continue','Kör till hål '+(S.i+2)+' '+icon('go')):'<p>Väntar på spelaren som skapade rummet.</p>')+
  action('view','Visa scorekort','secondary')+action('return','Till startmenyn','ghost'),null);
@@ -387,7 +425,7 @@ function summary(){
 }
 function scores(back=close){
  const row=(vals,cls='')=>'<tr class="'+cls+'">'+vals.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
- let cols=S.players.map((v,i)=>S.players.length===1?'Slag':'Spelare '+(i+1));
+ let cols=S.players.map((v,i)=>S.players.length===1?'Slag':nameHTML(i));
  panel('scores',title('AUGUSTA NATIONAL','Scorekort')+'<table><thead><tr>'+['Hål','Meter','Par',...cols].map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+
  holes.map((a,i)=>S.practice&&i!==S.i?'':row([(i+1)+' · '+a.name,a.length,a.par,...S.players.map(pl=>pl.scores[i]??(S.i===i&&pl.n?pl.n+'*':'–'))],i===S.i?'active':'')).join('')+
  row(['Totalt',S.practice?h.length:6916,S.practice?h.par:72,...S.players.map(pl=>sum(pl)+' ('+fmt(vs(pl))+')')])+'</tbody></table><p>* Pågående hål. Totalen räknar färdigspelade hål.</p>'+action('back','Tillbaka'),back,true);click('back',back);

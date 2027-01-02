@@ -444,6 +444,7 @@ const codes = {
   KeyC: "c",
 };
 window.addEventListener("keydown", (e) => {
+  if (e.target?.matches?.('input,textarea,select')) return;
   if (codes[e.code] && !keyboardUsed) {
     keyboardUsed = true;
     updateControls();
@@ -510,22 +511,36 @@ requestAnimationFrame(frame);
 
 $('together').onclick=()=>{
  panel='lobby';$('back').textContent='Tillbaka';
- $('dialogBody').innerHTML='<h2>Spela tillsammans</h2><p>Skapa ett rum på vald bana eller gå med hos en kompis. Upp till åtta åkare.</p><button id="host">Skapa rum</button><p><label>Rumskod <input id="invite" maxlength="8" autocapitalize="characters" autocomplete="off"></label></p><button id="join">Gå med</button><p id="room-error" role="status"></p>';
- dialog.showModal();
+ $('dialogBody').innerHTML=`<h2 tabindex="-1" autofocus>Spela tillsammans</h2>
+  <p>Skapa ett rum eller gå med hos en kompis. Ni kan vara åtta åkare.</p>
+  <fieldset id="skate-room" style="border:0;padding:0;margin:0;min-width:0">
+    <div id="skate-name"></div>
+    <button id="host" class="primary" type="button">Skapa rum</button>
+    <p><label>Rumskod <input id="invite" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" style="min-width:0;padding:.6rem;font:inherit"></label></p>
+    <button id="join" type="button">Gå med</button>
+  </fieldset><p id="room-error" role="status"></p>`;
+ const form=$('skate-room'), notice=$('room-error');
+ const picker=window.FPPlayerName?.mount($('skate-name'),{maxLength:16});
+ dialog.showModal();dialog.scrollTop=0;
+ function retry(message){form.disabled=false;notice.textContent=message}
  async function enter(host){
+  if(form.disabled)return;
   const code=host?'':$('invite').value.trim().toUpperCase();
-  if(!host&&!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){$('room-error').textContent='Ange rumskodens åtta tecken.';return}
-  $('host').disabled=$('join').disabled=true;$('room-error').textContent='Ansluter …';
+  if(!host&&!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){notice.textContent='Ange rumskodens åtta tecken.';$('invite').focus();return}
+  const name=picker?.value()||'Åkare';
+  form.disabled=true;notice.textContent='Ansluter …';
   try{
-   const {openSession}=await import('./multiplayer.js?v=amber2');
-   if(!dialog.open||panel!=='lobby')return;
+   const {openSession}=await import('./multiplayer.js?v=namn1');
+   if(!dialog.open||panel!=='lobby'||!form.isConnected)return;
    session=openSession(code,s.park,{
+    name,
     async start(park){if(![3,4,5].includes(park))throw Error("Banan har tagits bort");dialog.close();s.park=park;cards();await start();if(mode!=='play')throw Error();return world.scene},
-    status(room,count){const label=$('room-code');label.hidden=false;label.textContent='Rum '+room+' · '+count+'/8'},
+    status(room,count){const label=$('room-code');label.hidden=false;label.textContent='Rum '+room+' · '+count+'/8 · '+name},
     lost(room){session=null;$('room-code').hidden=true;if(mode==='play'||mode==='paused'){flash('Anslutningen bröts. Du kan fortsätta åka själv.');return}
-     if(dialog.open){$('room-error').textContent='Kunde inte ansluta. Kontrollera koden eller prova ett nytt rum.';$('host').disabled=$('join').disabled=false}else if(room)$('error').textContent='Kunde inte öppna parken.'}
+     if(dialog.open)retry('Kunde inte ansluta. Kontrollera koden eller prova ett nytt rum.');else if(room)$('error').textContent='Kunde inte öppna parken.'}
    });
-  }catch{$('room-error').textContent='Kunde inte ansluta.';$('host').disabled=$('join').disabled=false}
+  }catch{retry('Kunde inte ansluta.')}
  }
  $('host').onclick=()=>enter(true);$('join').onclick=()=>enter(false);
+ $('invite').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();enter(false)}};
 };

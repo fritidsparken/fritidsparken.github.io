@@ -1,5 +1,5 @@
-// Both ends use the same allow-list. Only numbers, game IDs and track IDs
-// are accepted from the room setup form. There is no free-text channel.
+// Both ends use the same game and track lists. A short nickname is validated
+// once at room entry. Players communicate using only the phrases below.
 const indices=n=>Array.from({length:n},(_,i)=>String(i));
 export const games={
   'kart-racing':{title:'Kart Racing',max:8,tracks:indices(12),min:5000,goal:'Två varv med föremål. Snabbast i mål vinner.'},

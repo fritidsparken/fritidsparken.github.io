@@ -20,7 +20,7 @@ import {createAudio} from './audio/sound.js?v=ljud-20270101-1';
 import {consumables,durability} from './inventory/recipes.js?v=expedition1';
 import {extraFoods,extraFoodIcons,withExtraFood} from './inventory/food.js';
 import {flashlight,withFlashlight} from './inventory/flashlight.js';
-import {panels} from './ui/panels.js?v=combat1';
+import {panels} from './ui/panels.js?v=namn1';
 import * as db from './persistence/worlds.js?v=combat1';
 const $=id=>document.getElementById(id),base='../../assets/blockvarlden/',T=window.THREE;
 const settings={quality:1,sense:1,fov:72,outfit:'skog',music:.45,effects:.7,ambience:.45};

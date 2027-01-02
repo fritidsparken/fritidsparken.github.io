@@ -108,7 +108,7 @@
   if(window.FPTogether)mount();
   else{
     const script=document.createElement('script');
-    script.src='../shared/together.js?v=2';
+    script.src='../shared/together.js?v=namn1';
     script.onload=mount;
     document.head.append(script);
   }

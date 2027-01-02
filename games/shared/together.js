@@ -3,6 +3,7 @@
 'use strict';
 const endpoint='wss://fritidsparken-github-io.th8kdfmyr7.workers.dev/together/';
 const settings=import('./together-settings.mjs?v=2').catch(()=>null);
+const namePicker=import('./player-name.js?v=namn1').then(()=>globalThis.FPPlayerName).catch(()=>null);
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const random=a=>Math.floor(Math.random()*a.length);
 const button=(id,label,style='',attrs='')=>`<button type="button" class="${style}" data-act="${id}" ${attrs}>${label}</button>`;
@@ -33,13 +34,15 @@ function register(adapter){
  const host=document.createElement('div');
  host.id='fp-together';
  const root=host.attachShadow({mode:'open'}),$=selector=>root.querySelector(selector);
- root.innerHTML=`<link rel="stylesheet" href="/games/shared/together.css?v=2">
+ root.innerHTML=`<link rel="stylesheet" href="/games/shared/together.css?v=namn1">
  <dialog aria-labelledby="fp-title"><div id="panel"></div><div id="note" role="status" hidden></div></dialog>
  <aside hidden class="${wash||game==='4-i-rad'?'wash':race?'race':''}"><button type="button" data-act="board" aria-label="Visa spelare och lämna rum">${personIcon}<b></b></button></aside>
  <div id="toast" role="status" hidden></div>`;
  document.body.append(host);
  const dialog=$('dialog'),panel=$('#panel'),hud=$('aside');
  let data,rules,profile,track,limit,code='',link='',screen='',variant='create',qr=false;
+ const nameBox=document.createElement('div');
+ let picker=null;
  let socket,token,id,state,session,pending,ready=false,live=false,offset=0,rtt=Infinity,loaded=false;
  let disconnectedAt=0,heartbeat,retry,timeout,ticker,lastSeen=0,noted,sayTimer;
  const poses=new Map();
@@ -86,17 +89,22 @@ function register(adapter){
     <div class="tabs">${button('createTab','Skapa rum',join?'':'on')}${button('joinTab','Gå med',join?'on':'')}</div>
     ${join?`<label>Rumskod<input id="code" placeholder="ABCD 2345" inputmode="text" spellcheck="false" maxlength="12" value="${escape(code)}" autocapitalize="characters" autocomplete="off"></label>`:
     `<div class="row"><label>${rules.label||'Bana'}${selectTrack(track)}</label><label class="cap">Platser<select id="limit">${Array.from({length:rules.max-1},(_,i)=>option(i+2,i+2,limit)).join('')}</select></label></div>`}
-    <fieldset><legend>Ditt smeknamn</legend><div class="row"><select id="title" aria-label="Första ordet">${profileOptions(data.titles,profile.title)}</select>
-    <select id="avatar" aria-label="Ditt djur">${profileOptions(data.names.map((n,i)=>data.avatars[i]+' '+n),profile.avatar)}</select></div>
-    <div id="colors" aria-label="Välj färg">${data.colors.map((c,i)=>button('color','<i></i>','color',`data-n="${i}" style="--c:${c}" aria-label="${['Turkos','Korall','Gul','Lila','Grön','Rosa','Blå','Orange'][i]}" aria-pressed="${i===profile.color}"`)).join('')}</div></fieldset>
+    <div id="name-slot"></div>
+    <fieldset><legend>Figur och färg</legend><div class="appearance">
+    <select id="avatar" aria-label="Din figur">${profileOptions(data.names.map((n,i)=>data.avatars[i]+' '+n),profile.avatar)}</select>
+    <div id="colors" aria-label="Välj färg">${data.colors.map((c,i)=>button('color','<i></i>','color',`data-n="${i}" style="--c:${c}" aria-label="${['Turkos','Korall','Gul','Lila','Grön','Rosa','Blå','Orange'][i]}" aria-pressed="${i===profile.color}"`)).join('')}</div></div></fieldset>
     ${error?`<p class="error" role="alert">${error}</p>`:''}
     ${button('connect',join?'Gå med i rummet':'Skapa rum','primary')}
     <footer>Spela med kompisar du känner. Bara de som har koden kan gå med. <a href="/integritet/" target="_blank" rel="noopener">Om spelrum</a></footer>`);
+   $('#name-slot').append(nameBox);
  }
  async function open(incoming){
    if(disposed||socket||dialog.open)return;
-   data=await settings;if(disposed||dialog.open)return;rules=data?.games[game];
-   if(!rules)return show('error','Spela tillsammans','<p>Spelet behöver internet för att öppna ett rum. Ladda om sidan och försök igen.</p>');
+   const [config,names]=await Promise.all([settings,namePicker]);
+   if(disposed||dialog.open||socket)return;
+   data=config;rules=data?.games[game];
+   if(!rules||!names)return show('error','Spela tillsammans','<p>Spelet behöver internet för att öppna ett rum. Ladda om sidan och försök igen.</p>');
+   picker=names.mount(nameBox,{maxLength:16});
    profile??={avatar:random(data.avatars),title:random(data.titles),color:random(data.colors)};
    track=String(adapter.selected?.()??'');if(!rules.tracks.includes(track))track=tracks[0].id;
    limit=rules.max;variant=incoming?'join':'create';code=incoming||'';
@@ -294,7 +302,7 @@ function register(adapter){
    timeout=setTimeout(()=>{if(ws===socket)ws.close()},9000);
    ws.onopen=()=>{
      if(ws!==socket)return;
-     send(returning?{t:'hello',token}:{t:'hello',...profile,track,limit});
+     send(returning?{t:'hello',token}:{t:'hello',...profile,name:picker.value(),track,limit});
      heartbeat=setInterval(()=>{
        if(Date.now()-lastSeen>24000)ws.close();
        else send({t:'ping',echo:Date.now()});
@@ -333,7 +341,7 @@ function register(adapter){
      track=el.value;
      if(state)send({t:'track',track});
    }else if(el.id==='limit')limit=Number(el.value);
-   else if(['title','avatar'].includes(el.id))profile[el.id]=Number(el.value);
+   else if(el.id==='avatar')profile.avatar=Number(el.value);
  });
  root.addEventListener('input',e=>{if(e.target.id==='code')code=clean(e.target.value)});
  root.addEventListener('click',async e=>{
@@ -341,7 +349,7 @@ function register(adapter){
    const action=b.dataset.act,n=Number(b.dataset.n);
    switch(action){
     case 'joinTab':case 'createTab':
-      variant=action==='joinTab'?'join':'create';choose();$('#code')?.focus();break;
+      variant=action==='joinTab'?'join':'create';choose();break;
     case 'color':
       profile.color=n;
       root.querySelectorAll('.color').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));break;

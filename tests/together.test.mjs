@@ -22,6 +22,16 @@ const setup=(game,limit=2)=>{
  return {r,join,a,b,send:(p,t,m={})=>r.receive(p,p.ws,{t,round:r.round,...m})};
 };
 for(const g of Object.keys(games)){
+ {
+  const room=new Match(g,'ABCDEF23');
+  const start={t:'hello',title:0,avatar:0,color:0,limit:2,track:games[g].tracks[0]};
+  const host=room.join(socket(),{...start,name:'  Vilda   Åsa '},true);
+  const guest=room.join(socket(),{...start,name:'Räven'},false);
+  for(const p of [host,guest])assert.deepEqual(p.ws.log.at(-1).players.map(x=>x.name),['Vilda Åsa','Räven'],g);
+  room.disconnect(guest,guest.ws);
+  const back=room.join(socket(),{t:'hello',token:guest.token,name:'Ny'},false);
+  assert.equal(back.name,'Räven');
+ }
  const {r,join,a,b,send}=setup(g);
  const full=socket();r.join(full,join,false);assert.equal(full.log.at(-1).reason,'full');
  send(b,'lock',{value:true});assert.equal(r.lock,false);
@@ -105,4 +115,12 @@ for(const g of Object.keys(games)){
  now+=3600001;r.sweep();assert.ok(r.closed);
 }
 Date.now=real;
+{
+ const match=new Match('downhill','ABCDEF23');
+ const join={t:'hello',title:0,avatar:0,color:0,limit:4,track:'forest'};
+ assert.equal(match.join(socket(),{...join,name:'Isbjörn'},true).name,'Isbjörn');
+ assert.equal(match.join(socket(),{...join,name:'isbjörn'},false).name,'isbjörn 2');
+ assert.equal(match.join(socket(),{...join,name:'a@example.org'},false).name,'Snabba Räven');
+ assert.equal(match.join(socket(),join,false).name,'Snabba Räven 2');
+}
 console.log('Private rooms passed for '+Object.keys(games).length+' games.');

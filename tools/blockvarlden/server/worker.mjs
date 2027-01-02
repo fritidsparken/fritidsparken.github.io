@@ -1,3 +1,4 @@
+import '../../../games/shared/player-name.js';
 import {togetherRoute} from './together.mjs';
 export {TogetherRoom} from './together.mjs';
 import {skateRoute} from './skate-room.mjs';
@@ -10,12 +11,12 @@ const legacySettingsCell=r=>r.x===999999&&r.y===79&&r.z===999999&&(r.id===1||r.i
 export const normalizeRoomCode=value=>String(value||'').trim().toUpperCase();
 export const validRoomCode=value=>/^[A-Z0-9-]{3,24}$/.test(value);
 const settingsFrom=value=>({quiet:value?.quiet===true,mode:value?.mode==='survival'?'survival':'creative',difficulty:['Lätt','Normal','Utmanande'].includes(value?.difficulty)?value.difficulty:'Lätt'});
-const playerName=value=>{const s=String(value||'Spelare').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,20);return /@|https?:|www\.|\d{7,}/i.test(s)?'Spelare':s||'Spelare'};
+const playerName=value=>globalThis.FPPlayerName.clean(value,20)||'Spelare';
 function socketError(message){const pair=new WebSocketPair();pair[1].accept();pair[1].send(JSON.stringify({type:'error',message}));pair[1].close(1008,'Room unavailable');return new Response(null,{status:101,webSocket:pair[0]})}
 export default {
  async fetch(request,env){
   const url=new URL(request.url),path=url.pathname;
-  if(path==='/health')return Response.json({service:'blockvarlden-room',protocol:3,together:1});
+  if(path==='/health')return Response.json({service:'blockvarlden-room',protocol:3,together:1,playerNames:1});
   if(!origins.has(request.headers.get('Origin')))return new Response('Forbidden',{status:403});
   if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});
   if(path.startsWith('/skate/'))return skateRoute(url,env);

@@ -107,7 +107,7 @@
   }
   async function online(signal){
     try{
-      if(!window.FPTogether)await import('/games/shared/together.js?v=2');
+      if(!window.FPTogether)await import('/games/shared/together.js?v=namn1');
       if(signal.aborted||!window.FPTogether)return;
       const button=root.querySelector('#fourTogether');
       unregister=window.FPTogether.register({

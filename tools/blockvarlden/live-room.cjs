@@ -80,6 +80,27 @@ async function testConcurrentCreate(){
  for(const peer of [...peers,guest])peer.close();
  console.log('PASS simultaneous creation preserves one owner and one settings record');
 }
+async function testNames(){
+ // Wait for the worker build that runs concurrently with GitHub Actions.
+ for(let i=0;i<60;i++){
+  const health=await fetch('https://'+host+'/health',{signal:AbortSignal.timeout(8000)}).then(r=>r.json()).catch(()=>null);
+  if(health?.playerNames===1)break;
+  if(i===59)throw Error('The player name update has not reached the room service yet.');
+  await new Promise(resolve=>setTimeout(resolve,5000));
+ }
+ const enter=name=>({t:'hello',title:0,avatar:0,color:0,track:'forest',limit:2,name});
+ const a=socket('/together/downhill/create');
+ a.ws.once('open',()=>a.send(enter('Blå Blixt')));
+ const {code}=await a.wait(m=>m.t==='welcome','host');
+ const b=socket('/together/downhill/'+code);
+ b.ws.once('open',()=>b.send(enter('Räven')));
+ for(const p of [a,b]){
+  const state=await p.wait(m=>m.t==='state'&&m.players.length===2,'two players');
+  assert.deepEqual(state.players.map(x=>x.name),['Blå Blixt','Räven']);
+ }
+ for(const p of [b,a]){p.send({t:'leave'});p.close()}
+ console.log('PASS both players see the host and guest nicknames in the same temporary room');
+}
 async function run(){
  const response=await fetch('https://'+host+'/health');assert.equal(response.status,200);
  const health=await response.json();assert.equal(health.service,'blockvarlden-room');assert.equal(health.protocol,3,'the new multiplayer server must be deployed first');
@@ -87,6 +108,7 @@ async function run(){
  await testConcurrentCreate();
  await testRoom({quiet:true,mode:'survival',difficulty:'Normal'});
  await testRoom({quiet:false,mode:'creative',difficulty:'Lätt'});
+ await testNames();
  console.log('All live multiplayer protocol checks passed. Only unique QA rooms were used.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{for(const ws of opened){if(ws.readyState!==WebSocket.CLOSED)ws.terminate()}});

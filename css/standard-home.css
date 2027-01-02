@@ -515,3 +515,12 @@ body.std-design .std-categories > :is(button,a[data-origami-link],a[data-standar
 .fp-static-collection nav{margin:1rem 0;line-height:2}
 .fp-static-collection a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .fp-static-collection li{margin:.45rem 0}
+
+/* Keep the whole drawing pad visible in wide cards and narrow search tiles. */
+body.std-design .std-activity-card[data-standard-category="Rita steg-för-steg"]>img{
+  object-fit:contain;padding:8px;
+  background:radial-gradient(ellipse at 50% 32%,#fffdf3 8%,#fff1c8 68%,#ffdfa1);
+}
+body.std-design.fp-neon .std-activity-card[data-standard-category="Rita steg-för-steg"]>img{
+  background:radial-gradient(ellipse at 50% 48%,#332774,#101532 85%);
+}

@@ -174,20 +174,20 @@ export function panels(api){
   const create=btn('Skapa en värld',()=>roomForm('create'));
   const enter=btn('Gå med i en värld',()=>roomForm('join'));
   create.className='gold';choices.append(create,enter);
-  c.append(el('p','Spela med upp till åtta kompisar. Skapa en värld med en egen kod eller gå med med kompisens kod.'),choices);
+  c.append(el('p','Spela med upp till åtta kompisar. Skapa en värld med en egen kod eller använd en kompis kod.'),choices);
   function roomForm(action){
    const creating=action==='create';
    show('room',creating?'Skapa en gemensam värld':'Gå med i en värld');
    const form=el('form'),group=el('fieldset');group.className='room-form';
-   const name=el('input');name.type='text';name.required=true;name.maxLength=20;
-   name.value='Spelare-'+Array.from(crypto.getRandomValues(new Uint8Array(3)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();name.readOnly=true;name.placeholder='Tillfälligt spelarnamn';name.autocomplete='off';
+   const nameBox=el('div');
+   const playerName=window.FPPlayerName.mount(nameBox,{maxLength:20,light:true});
    const code=el('input');code.type='text';code.required=true;code.minLength=creating?8:3;code.maxLength=24;
    code.pattern='[A-Za-z0-9\\-]{3,24}';code.autocomplete='off';code.spellcheck=false;code.setAttribute('autocapitalize','characters');
    code.value=creating?Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join(''):localStorage.getItem('bv-last-room')||'';
    code.placeholder=creating?'Till exempel KOMPISAR123':'Skriv skaparens kod';
    code.setAttribute('aria-describedby','room-code-help');
    const hint=el('small',creating?'En slumpmässig säker kod är förvald. Välj minst 8 tecken om du ändrar den. Dela sedan koden med dina kompisar.':'Skriv samma kod som den som skapade världen.');hint.id='room-code-help';
-   group.append(field('Tillfälligt spelarnamn (sparas inte)',name),field(creating?'Välj en egen rumskod':'Rumskod',code),hint);
+   group.append(nameBox,field(creating?'Välj en egen rumskod':'Rumskod',code),hint);
    const privacy=el('p');privacy.append('När ni spelar tillsammans skickas smeknamn, positioner och byggändringar via spelservern. Världar som inte används raderas automatiskt efter 30 dagar. Läs ');const privacyLink=el('a','integritetspolicyn');privacyLink.href='/integritet/';privacyLink.target='_blank';privacyLink.rel='noopener';privacy.append(privacyLink,'. Fråga en vuxen innan du spelar med andra.');group.append(privacy);
    const notice=el('label');notice.style.cssText='display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.4';const check=el('input');check.type='checkbox';check.required=true;check.style.cssText='min-width:18px;width:18px;margin:4px 0';notice.append(check,el('span','Jag har läst hur Spela tillsammans fungerar och frågat en vuxen.'));group.append(notice);
    let fauna,mode,difficulty;
@@ -204,17 +204,17 @@ export function panels(api){
    const back=btn('Tillbaka',()=>lobby(join));back.type='button';row.append(submit,back);group.append(row);form.append(group);c.append(form);
    form.onsubmit=async e=>{
     e.preventDefault();if(group.disabled)return;
-    const value=code.value.trim().toUpperCase(),playerName=name.value.trim();
+    const value=code.value.trim().toUpperCase();
     if(!/^[A-Z0-9-]{3,24}$/.test(value)||(creating&&value.length<8)){api.toast('Koden ska ha '+(creating?'8–24':'3–24')+' bokstäver, siffror eller bindestreck.');code.focus();return}
-    if(!playerName){api.toast('Skriv ditt namn så kompisarna känner igen dig.');name.focus();return}
-    const options={action,code:value,name:playerName};
+    const options={action,code:value,name:playerName.value()};
     if(creating)options.settings={quiet:fauna.value==='off',mode:mode.value,difficulty:difficulty.value};
     group.disabled=true;$('close').disabled=true;submit.textContent=creating?'Skapar världen …':'Ansluter …';
     try{await join(options);localStorage.removeItem('bv-player-name');localStorage.setItem('bv-last-room',value)}
     catch(error){api.toast(error.message||String(error))}
     finally{group.disabled=false;$('close').disabled=false;submit.textContent=creating?'Skapa och spela':'Gå med och spela'}
    };
-   (name.value?code:name).focus();
+   // Keep the choices visible on small screens without opening the keyboard.
+   d.scrollTop=0;
   }
  }
  return {lobby,close,pause,pack,chest,bed,isOpen:()=>d.open}

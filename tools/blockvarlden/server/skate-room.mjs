@@ -1,3 +1,4 @@
+import '../../../games/shared/player-name.js';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function skateRoute(url,env){
  const creating=url.pathname==='/skate/create';
@@ -18,18 +19,27 @@ export class SkateRoom{
   if(![3,4,5].includes(park)||this.ctx.getWebSockets().length>=8)return new Response('Saknas eller fullt',{status:409});
   const [client,ws]=Object.values(new WebSocketPair()),id=crypto.randomUUID();
   this.ctx.acceptWebSocket(ws);ws.serializeAttachment({id});
-  ws.send(JSON.stringify({kind:'room',code,id,park}));
-  for(const peer of this.ctx.getWebSockets()){const s=peer.deserializeAttachment();if(s.pose)ws.send(JSON.stringify({kind:'ride',id:s.id,pose:s.pose}))}
+  ws.send(JSON.stringify({kind:'room',code,id,park,supportsName:true}));
+  for(const peer of this.ctx.getWebSockets()){const s=peer.deserializeAttachment();if(s.pose)ws.send(JSON.stringify({kind:'ride',id:s.id,name:s.name,pose:s.pose}))}
   return new Response(null,{status:101,webSocket:client});
  }
  broadcast(sender,m){const data=JSON.stringify(m);for(const ws of this.ctx.getWebSockets())if(ws!==sender)try{ws.send(data)}catch{}}
  webSocketMessage(ws,raw){
   if(typeof raw!=='string'||raw.length>1024)return ws.close(1008,'Format');
   let pose;try{pose=JSON.parse(raw)}catch{return ws.close(1008,'Format')}
+  if(pose?.kind==='name'){
+   const peer=ws.deserializeAttachment();
+   if(!peer.name){
+    peer.name=globalThis.FPPlayerName.clean(pose.name,16)||'Åkare';
+    ws.serializeAttachment(peer);
+    if(peer.pose)this.broadcast(ws,{kind:'ride',id:peer.id,name:peer.name,pose:peer.pose});
+   }
+   return;
+  }
   if(!Array.isArray(pose)||pose.length!==28||pose.some(n=>!Number.isFinite(n)||Math.abs(n)>1e8))return ws.close(1008,'Pose');
   const peer=ws.deserializeAttachment(),now=Date.now();
   if(now-peer.last<65)return;
-  Object.assign(peer,{pose,last:now});ws.serializeAttachment(peer);this.broadcast(ws,{kind:'ride',id:peer.id,pose});
+  Object.assign(peer,{pose,last:now});ws.serializeAttachment(peer);this.broadcast(ws,{kind:'ride',id:peer.id,name:peer.name,pose});
  }
  webSocketClose(ws){this.broadcast(ws,{kind:'leave',id:ws.deserializeAttachment().id})}
 }
