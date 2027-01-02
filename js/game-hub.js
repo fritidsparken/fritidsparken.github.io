@@ -1,7 +1,7 @@
 (() => {
   // First playable appearance, newest first. Prepend new games, keep updates in place.
   const games=[
-    {id:'magnolia-golf',graphicsUpdate:false,title:'Magnolia Golf',tag:'18 HÅL · 1–2 SPELARE',type:'3D · Golf',image:'../games/magnolia-golf/icon.webp',text:'Slå över bäcken, undvik bunkrarna och kör golfbilen till bollen. Spela själv eller utmana en kompis på samma skärm eller med rumskod!',url:'./games/magnolia-golf/'},
+    {id:'magnolia-golf',graphicsUpdate:false,title:'Magnolia Golf',tag:'18 HÅL · 1–2 SPELARE',type:'3D · Golf',image:'../games/magnolia-golf/icon-drive.webp',text:'Slå över bäcken, undvik bunkrarna och kör golfbilen till bollen. Spela själv eller utmana en kompis på samma skärm eller med rumskod!',url:'./games/magnolia-golf/'},
     {id:'empire-swing',graphicsUpdate:true,title:'Empire Swing',tag:'GRÖNA LUND',type:'3D · Gunga',image:'../games/empire-swing/icon-stockholm.webp',text:'Gunga framför Gröna Lund i Stockholm, Eiffeltornet i Paris eller New Yorks skyline. Ta fart, hoppa och se hur långt du flög!',url:'./games/empire-swing/'},
     {id:'pingis',graphicsUpdate:true,title:'Pingis Legends',tag:'MATCH · TRÄNING',type:'3D · Bordtennis',image:'../games/pingis/icon.png',text:'Följ bollen, placera returerna och smasha! Spela till 11 mot datorn eller slå ditt rekord i träning.',url:'./games/pingis/'},
     {id:'monster-truck-legends',graphicsUpdate:true,title:'Monster Truck Legends',tag:'TIDJAKT · DUELL · 1–2 SPELARE',type:'3D · Monstertruck',image:'../games/monster-truck-legends/icon.webp',text:'Krossa 24 bilar på tid, kör fritt eller möt datorn eller en kompis i en duell på samma skärm.',url:'./games/monster-truck-legends/' },
