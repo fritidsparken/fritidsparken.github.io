@@ -32,7 +32,9 @@ function load({local={}, session={}, date='2027-01-01T10:00:00Z', path='/',searc
     return nodes.get(selector);
   }
   const document = {referrer,body:element(),documentElement:element(),querySelector:get,querySelectorAll:()=>[],addEventListener(){}};
+  const nativeOpen=()=>{};
   const page = {
+    open:nativeOpen,
     document, performance:{getEntriesByType:()=>[{type:navigation}]}, location:{origin:'https://fritidsparken.se',pathname:path,search}, URLSearchParams, setTimeout(){},
     FPCategoryRoutes:{fromPath: p => ({key:p==='/spel/'?'Spel':p==='/julpyssel/'?'Julpyssel':'Alla'})},
     Audio:class {constructor(){this.paused=true;} pause(){} play(){return Promise.resolve();}},
@@ -51,6 +53,7 @@ function load({local={}, session={}, date='2027-01-01T10:00:00Z', path='/',searc
     page.FPThemeStart.apply(page.FPThemeStart.initial);
   }
   (lesson?lessonScript:parkScript).runInNewContext(page);
+  assert.equal(page.open,nativeOpen, 'Opening activity details must not replace window.open for print previews');
   return {page, get, theme:()=>lesson?document.documentElement.dataset.tema:
     document.body.classList.contains('dark')?'dark':page.currentTheme()};
 }
@@ -217,7 +220,7 @@ test('Julpyssel checks the current theme for both ranking links and direct craft
   }
   assert.match(get('#catalog').innerHTML,/Jultemat öppnar 1 december/);
   notice.open=false;
-  page.open(craft);
+  page.openParkActivity(craft);
   assert.equal(notice.open,true);
   assert.equal(get('#modalback').classList.contains('show'),false);
   notice.open=false;

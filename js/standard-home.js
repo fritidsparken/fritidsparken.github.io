@@ -268,8 +268,8 @@
       e.preventDefault();location.assign(href(nav.dataset.standardCategory));return;
     }
     const game=e.target.closest('[data-standard-game]');if(game){navigate('Spel',false);window.FPGameHub?.open(game.dataset.standardGame);return;}
-    const activity=e.target.closest('[data-standard-activity]');if(activity){const title=activity.dataset.standardActivity;if(title==='Pärlmönster'){location.assign('/parlmonster/');return;}if(title==='Klippdockor – färglägg och klipp ut'){navigate('Klippdockor');return;}const item=activities.find(a=>a[2]===title);if(item)open(item);return;}
-    const gym=e.target.closest('[data-standard-gym]');if(gym){const g=gymGames.find(g=>g.name===gym.dataset.standardGym);if(g)open([g.emoji,'Fritidsgympa',g.name,g.description,g.minutes+' min',g.steps]);return;}
+    const activity=e.target.closest('[data-standard-activity]');if(activity){const title=activity.dataset.standardActivity;if(title==='Pärlmönster'){location.assign('/parlmonster/');return;}if(title==='Klippdockor – färglägg och klipp ut'){navigate('Klippdockor');return;}const item=activities.find(a=>a[2]===title);if(item)openParkActivity(item);return;}
+    const gym=e.target.closest('[data-standard-gym]');if(gym){const g=gymGames.find(g=>g.name===gym.dataset.standardGym);if(g)openParkActivity([g.emoji,'Fritidsgympa',g.name,g.description,g.minutes+' min',g.steps]);return;}
     if(e.target.closest('[data-standard-pearl]')){location.assign('/parlmonster/');return;}
     const drawing=e.target.closest('[data-standard-drawing]');if(drawing){openRitSchool(drawing.dataset.standardDrawing);return;}
     const tool=e.target.closest('[data-standard-tool]');if(tool){navigate('Roliga verktyg',false);funTool=tool.dataset.standardTool;draw();return;}
@@ -304,8 +304,8 @@
       const wanted=entry.get('aktivitet');
       const list=category==='Julpyssel'?christmasCrafts:category==='Halloweenpyssel'?halloweenCrafts:activities.filter(a=>a[1]===category);
       const item=list.find(a=>a[2]===wanted);
-      if(item)open(item);
-      else if(category==='Fritidsgympa'){const g=gymGames.find(g=>g.name===wanted);if(g)open([g.emoji,'Fritidsgympa',g.name,g.description,g.minutes+' min',g.steps]);}
+      if(item)openParkActivity(item);
+      else if(category==='Fritidsgympa'){const g=gymGames.find(g=>g.name===wanted);if(g)openParkActivity([g.emoji,'Fritidsgympa',g.name,g.description,g.minutes+' min',g.steps]);}
     }
   }else if(routes.park.some(r=>r.key===requestedCategory)){
     const target=new URL(requestedCategory==='Mandala'?routes.colorPath(entry.get('tema')):href(requestedCategory),location.origin);
