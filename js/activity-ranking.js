@@ -121,6 +121,11 @@
   if(!board)return;
   const list = board.querySelector('ol');
   const symbols = {'mala-online':'🎨','rita-steg-for-steg':'✏️',klippdockor:'✂️',parlmonster:'🟣',julpyssel:'🎄',halloweenpyssel:'🎃'};
+  const activityArt = {
+    'mala-online':'Färglägga', 'rita-steg-for-steg':'How to Draw', klippdockor:'Klippdockor',
+    parlmonster:'Pärlmönster', ansiktsloppan:'Ansiktsloppan',
+    julpyssel:'Kottegran', halloweenpyssel:'Pumpa av papperstallrik'
+  };
   function formatDuration(seconds) {
     const total = Math.floor(Number(seconds));
     if (!Number.isFinite(total) || total < 0) return 'tid saknas';
@@ -151,13 +156,19 @@
       const url = new URL(game.url || game.statsPage, location.origin + '/');
       link.href = url.pathname + url.search + url.hash;
     } else link.href = '/games/' + slug + '/';
-    const asset = game?.image || ({ansiktsloppan:'tool_ansiktsloppa.svg','rita-steg-for-steg':'category-icons/rita-'+(document.body?.classList?.contains('fp-neon')?'neon':'light')+'.webp'})[slug];
+    const art = !game?.image && activityArt[slug] && typeof activityIcons !== 'undefined'
+      ? activityIcons.describe(activityArt[slug]) : null;
     const icon = document.createElement('span');
     icon.className = 'ranking-icon';
     icon.setAttribute('aria-hidden', 'true');
-    if (asset) {
+    if (game?.image || art) {
       const image = document.createElement('img');
-      image.src = '/assets/' + asset;
+      if (art) {
+        image.className = 'fp-activity-icon';
+        image.dataset.activityIcon = art.key;
+        image.dataset.iconTone = art.tone;
+        image.src = art.path;
+      } else image.src = '/assets/' + game.image;
       image.alt = '';
       icon.append(image);
     } else icon.textContent = symbols[slug] || '🎮';

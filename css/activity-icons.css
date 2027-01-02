@@ -14,3 +14,5 @@ img.fp-activity-icon[data-activity-icon]{
 body.fp-neon img.fp-activity-icon{
   --icon-fill:radial-gradient(ellipse at 50% 48%,#332774,#101532 85%);
 }
+
+.fp-board .ranking-icon img.fp-activity-icon{padding:1px}

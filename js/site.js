@@ -1,39 +1,3 @@
-// The same activity always uses the same artwork on the home page, in lists
-// and in search. Instruction photos belong to createPreview() and open().
-const activityIcons = (() => {
-  const aliases = new Map([
-    ['how-to-draw','rita'],
-    ['hinderbanan','hinderbana'],
-    ['klippdockor-farglagg-och-klipp-ut','klippdockor']
-  ]);
-  const themed = new Map([
-    ['toarullefigurer','peach'], ['parlmonster','lilac'], ['rita','sun'],
-    ['hinderbana','sky'], ['minifigurscen','mint'], ['klippdockor','lilac']
-  ]);
-  const variant = () => document.body.classList.contains('fp-neon') ? 'neon' : 'light';
-  const src = key => themed.has(key)
-    ? './assets/category-icons/' + key + '-' + variant() + '.webp'
-    : './assets/activity-icons/' + key + '.webp';
-
-  function image(title, className = '') {
-    const slug = rastActivitySlug(title);
-    const key = aliases.get(slug) || slug;
-    const tone = themed.get(key) || activityIconTone(key);
-    return `<img class="${className ? className + ' ' : ''}fp-activity-icon" data-activity-icon="${key}" data-icon-tone="${tone}" src="${src(key)}" loading="lazy" decoding="async" alt="">`;
-  }
-
-  let previous = variant();
-  function syncTheme() {
-    if (previous === variant()) return;
-    previous = variant();
-    for (const img of document.querySelectorAll('img.fp-activity-icon')) {
-      const key = img.dataset.activityIcon;
-      if (themed.has(key)) img.src = src(key);
-    }
-  }
-  return {image, syncTheme};
-})();
-
 function christmasGallery(q) {
   const items = christmasCrafts.filter(craft =>
     (craft[2] + " " + craft[3]).toLocaleLowerCase("sv").includes(q)

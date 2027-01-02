@@ -20,8 +20,8 @@ test('activity cards have matching, local WebP icons in both themes', () => {
   }
   const site = read('js/site.js');
   const section = (start, end) => site.slice(site.indexOf(start), site.indexOf(end, site.indexOf(start)));
-  vm.runInContext(section('const activityIcons =', 'function christmasGallery')
-    + section('const funTools=', 'let funTool='), ctx);
+  vm.runInContext(read('js/activity-icons.js'), ctx);
+  vm.runInContext(section('const funTools=', 'let funTool='), ctx);
   const {activityIcons, titles} = vm.runInContext(`({
     activityIcons,
     titles: [...activities, ...halloweenCrafts, ...christmasCrafts].map(a=>a[2])
@@ -38,7 +38,8 @@ test('activity cards have matching, local WebP icons in both themes', () => {
     return {dataset:{activityIcon}, src};
   }
   mounted.push(...titles.map(card));
-  for (neon of [true, false]) {
+  for (const useNeon of [true, false]) {
+    neon = useNeon;
     activityIcons.syncTheme();
     const paths = mounted.map(img => img.src);
     assert.deepEqual(paths, [...titles.map(title => card(title).src)]);

@@ -12,11 +12,11 @@ const registry = collect(root).games;
 const inline = registry.filter(g=>!g.url && !g.statsPage);
 const future = {id:'future-inline',title:'Future inline',module:'FPFutureInline'};
 const flush = () => new Promise(resolve=>setImmediate(resolve));
-const source = ['game-hub','standard-home','activity-ranking'].map(name=>{
+const source = ['data/activities','activity-icons','game-hub','standard-home','activity-ranking'].map(name=>{
   const file='js/'+name+'.js';
   return new vm.Script(read(file),{filename:file});
 });
-const [hubScript,homeScript,trackerScript]=source;
+const [dataScript,iconsScript,hubScript,homeScript,trackerScript]=source;
 
 // Only the stage and catalog are significant to the hub. The rest of the
 // home page needs a few inert DOM methods to render its initial presentation.
@@ -45,15 +45,16 @@ function page(id,{frame=null,standalone=false}={}){
   const location=new URL('/spel/'+(id?'?spel='+encodeURIComponent(id):''),'https://fritidsparken.se');
   const context=vm.createContext({
     window,document,location,URL,URLSearchParams,category:'Alla',pearlPage:false,
-    mandalas:[],gymGames:[{name:'Hinderbanan'}],createPreview:()=>'',drawFilters(){},
+    mandalas:[],drawFilters(){},
     draw(){if(context.category==='Spel')window.FPGameHub.render();},
     MutationObserver:class {observe(){}},
-    DOMParser:class {parseFromString(){return {querySelector:()=>null};}},
     Date:{now:()=>now},crypto:{randomUUID:()=>String(++session)},
     addEventListener:(name,fn)=>{events[name]=fn;},
     setInterval:(fn,delay)=>{if(delay===1000)tick=fn;},
     fetch:async(_url,options)=>{posts.push(JSON.parse(options.body));return {ok:true};}
   });
+  dataScript.runInContext(context);
+  iconsScript.runInContext(context);
   hubScript.runInContext(context);
   const hub=window.FPGameHub;
   hub.games.push({...future});
@@ -80,6 +81,8 @@ test('the Pages shell includes the current inline games and one deferred tracker
   assert.equal(tags.length,1);
   assert.match(tags[0],/\bdefer\b/);
   assert.match(shell,/\/js\/standard-home\.js/);
+  const iconScript = shell.indexOf('/js/activity-icons.js');
+  assert.ok(iconScript > shell.indexOf('/js/data/activities.js') && iconScript < shell.indexOf('/js/site.js'));
   assert.ok(inline.length>0);
 });
 
