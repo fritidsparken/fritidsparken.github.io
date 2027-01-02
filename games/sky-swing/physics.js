@@ -7,10 +7,10 @@ function reset(){
 }
 function clearKeys(){
  Object.assign(input,{lookX:0,lookY:0,keys:{},joyX:0,joyY:0,swing:false,jump:false,trick:false,pull:false,shift:false});
- if(h)h.rope=null
+ if(h&&!h.rope?.pull)h.rope=null
 }
 function centerView(){
- yaw=h.face;pitch=0;orbit=0;camRoll=0;
+ yaw=h.face;pitch=0;orbit=1.5;camRoll=0;
 }
 function steer(dx,dy){
  yaw-=dx*.0054;pitch=clamp(pitch+dy*.0044,-1.12,1.02);orbit=2.3
@@ -42,8 +42,19 @@ function anchor(p,dir,pull=false){
  }
  return null
 }
+// Position the hands at the hook while keeping the body outside the facade.
+function pullTarget(a){
+ const q=a.at.clone(),b=a.b;
+ q.y-=1.9;
+ if(!b||b.deck||b.tip||a.at.y<=b.y+.01)return q;
+ const x=q.x-b.x,z=q.z-b.z,dx=b.w-Math.abs(x),dz=b.d-Math.abs(z);
+ const normal=b.b&&dx+dz-b.b<Math.min(dx,dz)
+  ?V(Math.sign(x),0,Math.sign(z)).normalize()
+  :dx<dz?V(Math.sign(x),0,0):V(0,0,Math.sign(z));
+ return q.addScaledVector(normal,.43)
+}
 function launch(dir,pull){
- let a=anchor(h.p,dir,pull);
+ let a=pull&&h.rope?h.rope:anchor(h.p,dir,pull);
  if(!a&&settings.assist&&(session.goals?.length||h.v.y< -23)){
   for(let off of [.7,-.7,1.35,-1.35,Math.PI]){
    a=anchor(h.p,dir.clone().applyAxisAngle(V(0,1,0),off),pull);if(a)break
@@ -60,6 +71,10 @@ function launch(dir,pull){
  }
  if(h.ground||h.wall){
   h.v.y=12;h.v.addScaledVector(dir,Math.max(0,14-h.v.dot(dir)));h.ground=false;h.wall=null;h.sit=false
+ }
+ if(pull){
+  a.pull=true;a.stop=pullTarget(a);a.waitForRelease=input.swing||held('KeyF');
+  h.wall=null;h.ground=h.sit=false
  }
  h.rope=a;h.side=a.side;h.spin=0;sfx('web')
 }
@@ -83,7 +98,7 @@ function simulate(dt){
   move=forward(yaw).multiplyScalar(z).addScaledVector(right(yaw),x).clampLength(0,1),moving=move.length()>.05;
  let dir=moving?move.clone().normalize():forward(yaw);
  const target=!session.manual&&session.goals?.[session.index];
- const assist=settings.assist&&grabbing&&!moving&&target&&!(session.type==='mission'&&!session.i);
+ const assist=settings.assist&&!k.pull&&!h.rope?.pull&&grabbing&&!moving&&target&&!(session.type==='mission'&&!session.i);
  let guidance;
  if(assist){
   guidance=target.clone().sub(p);guidance.y=0;
@@ -97,10 +112,27 @@ function simulate(dt){
  }
  if(held('ArrowLeft')||held('ArrowRight'))steer((+held('ArrowRight')-held('ArrowLeft'))*dt*430,0);
  if(held('ArrowDown')||held('ArrowUp'))steer(0,(+held('ArrowDown')-held('ArrowUp'))*dt*420);
+ if(h.rope?.pull){
+  const a=h.rope;
+  if(!grabbing)a.waitForRelease=false;
+  if(k.pull||(grabbing&&!a.waitForRelease)){
+   if(grabbing&&a.locked){
+    const away=p.clone().sub(a.at);away.y=0;
+    v.copy(away.normalize()).multiplyScalar(8);v.y=6
+   }
+   release();k.pull=false
+  }else if(a.locked&&!k.jump){
+   a.age+=dt;k.trick=false;progress(dt,0);return
+  }
+  if(k.jump&&a.locked){
+   const away=p.clone().sub(a.at);away.y=0;
+   v.copy(away.normalize()).multiplyScalar(8)
+  }
+ }
  const descending=assist&&session.type==='race'&&session.i>=10&&p.y>target.y+3;
  if(descending&&h.rope&&!h.rope.pull)release();
  if(h.rope&&!grabbing&&!h.rope.pull)release();
- if(k.pull||(grabbing&&!descending&&!h.rope&&h.delay<=0))launch(dir,k.pull);
+ if((k.pull&&!k.jump)||(grabbing&&!descending&&!h.rope&&h.delay<=0))launch(dir,k.pull);
  h.coyote=h.ground?.11:h.coyote-dt;
  if(k.jump){
   if(h.ground)session.jumpHeight=p.y;
@@ -136,8 +168,11 @@ function simulate(dt){
   const chest=p.clone().add(V(0,1.37,0)),to=rope.at.clone().sub(chest),length=to.length();to.normalize();
   const along=v.dot(to),ahead=dir.dot(to);
   if(rope.pull){
-   v.lerp(to.clone().multiplyScalar(59),1-Math.exp(-dt*8));rope.force=38;
-   if(length<5||rope.age>2.4){release(true);v.y=Math.max(14,v.y)}
+   // Brake over the final metres. Never integrate past the stop, even at high speed.
+   const remaining=rope.stop.clone().sub(p),distance=remaining.length();
+   const speed=Math.min(59,Math.sqrt(220*distance),distance/dt);
+   v.copy(remaining.normalize()).multiplyScalar(speed);
+   rope.force=38;rope.length=length
   }else{
    // Reel slack, then apply only tension. Tangential momentum survives release.
    const span=bridgeAt(p.x,p.z,24);
@@ -225,7 +260,7 @@ function simulate(dt){
   if(b.b&&diag<depth){n.set(Math.sign(X)*.7071,0,Math.sign(Z)*.7071);depth=diag}
   p.addScaledVector(n,Math.max(0,depth)+.0001);
   if(v.dot(n)<0)v.addScaledVector(n,-v.dot(n));
-  if((moving&&move.dot(n)<-.08)||grabbing||k.pull){
+  if(!h.rope?.pull&&((moving&&move.dot(n)<-.08)||grabbing)){
    wall=n;
    const lip=b.h-p.y;h.lip=lip;
    const climbRate=run||grabbing?4.7:1.75;
@@ -256,6 +291,17 @@ function simulate(dt){
   p.y=floor;if(floor===-2){rescue();return}
   if(!was)onLand(v.y);v.y=0
  }
+ if(h.rope?.pull){
+  const a=h.rope,distance=p.distanceTo(a.stop);
+  if(distance<.015||p.distanceTo(old)<.00001){
+   // Collisions have final say, including the underside of a bridge.
+   v.set(0,0,0);
+   if(distance<.65){
+    a.locked=true;a.force=0;h.dive=false;
+    if(Math.hypot(p.x-a.at.x,p.z-a.at.z)>.05)h.face=Math.atan2(p.x-a.at.x,p.z-a.at.z)
+   }else release(true)
+  }
+ }
  h.idle=h.ground&&!moving&&!grabbing?h.idle+dt:0;
  h.sit=h.idle>4&&deck&&!deck.tip&&!contains(deck,p.clone().addScaledVector(forward(h.face),.48));
  if(!h.ground)h.hang+=dt;
@@ -277,9 +323,9 @@ function frameCamera(dt,menu){
   let k=1-Math.exp(-dt*7);
   const a=Math.atan2(Math.sin(yaw-cameraYaw),Math.cos(yaw-cameraYaw));
   cameraYaw+=a*(1-Math.exp(-dt*17));
-  camRoll=lerp(camRoll,clamp(-a*.065,-.038,.038),k);
+  camRoll=lerp(camRoll,orbit>0?0:clamp(-a*.065,-.038,.038),k);
   const autoTilt=h.wall?-.43:h.dive?.60:clamp(-h.v.y*.011,-.22,.47);
-  camTilt=lerp(camTilt,clamp(.238+pitch+autoTilt*(1-smooth(.05,.6,Math.abs(pitch))),-1.08,1.27),1-Math.exp(-dt*12));
+  camTilt=lerp(camTilt,clamp(.238+pitch+autoTilt*(1-smooth(0,.5,orbit))*(1-smooth(.05,.6,Math.abs(pitch))),-1.08,1.27),1-Math.exp(-dt*12));
   camera.fov=lerp(camera.fov,54+fast*17+smooth(210,630,h.p.y)*5,k);
   let d=forward(cameraYaw).multiplyScalar(-Math.cos(camTilt));d.y=Math.sin(camTilt);
   let base=h.p.clone().add(V(0,1.24,0)),focus=base.clone().addScaledVector(h.v,.012);
