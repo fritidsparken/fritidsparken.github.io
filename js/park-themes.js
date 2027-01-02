@@ -103,7 +103,7 @@
   const slides = [
     ['fjallglod','Skidspelet','Åk skidor i en öppen fjällvärld, klara utmaningar och ta dig an Fjällcupen!'],
     ['formula-legends','Racing','Välj ditt team och slå ditt varvrekord på tio banor.'],
-    ['nova','Plattformsäventyr','Svinga dig i lianer och utforska fyra världar.'],
+    ['nova','Plattformsäventyr','Utforska fem världar, från djungeln till rymden.'],
     ['skatepark','Skateboard','Gör trick på gatorna i Stockholm, San Francisco och New York.'],
     ['downhill','Mountainbike','Cykla utför berget och håll balansen över träbroarna.']
   ].filter(([id])=>get(id));
