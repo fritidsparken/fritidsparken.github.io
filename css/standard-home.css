@@ -528,3 +528,17 @@ html[data-fp-theme="standard"] body.std-design.dark{
   --line:#444;--mint:#343434;--header:#080808
 }
 body.std-design #seasonMenu [data-season-action="standard"] .theme-option-icon{font:700 1.4em/1 system-ui}
+
+#christmasNotice{
+  width:min(390px,90vw);box-sizing:border-box;padding:26px 24px;
+  color:#182342;background:#fff;border:0;border-radius:26px;
+  box-shadow:0 12px 54px #10162b40;text-align:center;font-family:inherit
+}
+#christmasNotice::backdrop{background:#12183391}
+#christmasNotice span{display:inline-grid;place-items:center;width:78px;height:78px;
+  background:#e4f8ef;font-size:46px;line-height:1;border-radius:50%}
+#christmasNotice h2{margin:14px auto 6px;max-width:15ch;font-size:clamp(23px,6vw,29px);line-height:1.14;text-wrap:balance;color:inherit}
+#christmasNotice p{color:#464e68;margin:0 0 20px;font-size:18px}
+#christmasNotice button{min-width:132px;padding:12px 24px;border:0;border-radius:100px;
+  color:white;background:#6025c4;font:inherit;font-weight:800;cursor:pointer}
+#christmasNotice button:focus-visible{outline:3px solid #6025c4;outline-offset:3px}

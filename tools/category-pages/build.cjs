@@ -48,8 +48,9 @@ function content(route,d){
   if(key==='ranking')return {heading:'Populära aktiviteter',html:nav(routes.park.filter(a=>['Spel','Mandala','Rita steg-för-steg','Pyssel','pearl'].includes(a.key)),'Utforska kategorier')};
   if(key==='Roliga verktyg')return {heading:'Välj ett verktyg',html:list([
     {name:'Ansiktsloppan',url:'/ansiktsloppan/'},{name:'Hitta fem skillnader',url:'/hitta-fem-skillnader/'},{name:'Hitta snöleoparden',url:'/hitta-snoleoparden/'},{name:'Snurrhjulet',url:p+'?verktyg=wheel'}])};
-  const data=key==='Julpyssel'?d.christmasCrafts:key==='Halloweenpyssel'?d.halloweenCrafts:key==='Fritidsgympa'?d.gymGames.map(a=>[a.emoji,key,a.name,a.description,a.minutes+' min']):d.activities.filter(a=>a[1]===key);
-  return {heading:route.title+' – välj aktivitet',html:list(data.map(a=>({name:a[2],detail:a[3],url:query(p,'aktivitet',a[2])})))+(key==='Pyssel'?nav([{title:'Pärlmönster',path:'/parlmonster/'},{title:'Julpyssel',path:'/julpyssel/'},{title:'Halloweenpyssel',path:'/halloweenpyssel/'}],'Mer pyssel'):'')};
+  if(key==='Julpyssel')return {heading:'Jultemat öppnar 1 december.',html:'<p>Välkommen tillbaka!</p>'};
+  const data=key==='Halloweenpyssel'?d.halloweenCrafts:key==='Fritidsgympa'?d.gymGames.map(a=>[a.emoji,key,a.name,a.description,a.minutes+' min']):d.activities.filter(a=>a[1]===key);
+  return {heading:route.title+' – välj aktivitet',html:list(data.map(a=>({name:a[2],detail:a[3],url:query(p,'aktivitet',a[2])})))+(key==='Pyssel'?nav([{title:'Pärlmönster',path:'/parlmonster/'},{title:'Halloweenpyssel',path:'/halloweenpyssel/'}],'Mer pyssel'):'')};
 }
 function metadata(html,route,basePath){
   const title=route.title+(route.kind==='drawing'?' – How to Draw':'')+' | Fritidsparken';

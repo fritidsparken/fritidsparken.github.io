@@ -36,7 +36,7 @@
   const searchIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>';
   const header = document.createElement('header');
   header.className = 'std-header standard-only';
-  header.innerHTML = `<div class="std-topbar"><div class="std-christmas-slot"><a class="std-christmas-crafts" aria-label="Julpyssel" href="/julpyssel/" data-standard-category="Julpyssel">Julpyssel</a></div><button class="std-menu-toggle" aria-expanded="false" aria-controls="stdNavigation" aria-label="Öppna huvudmenyn"><span></span><span></span><span></span></button><nav id="stdNavigation" aria-label="Huvudmeny">${[['Hem','Alla','⌂'],['Skapa','Skapa','✂'],['Pyssel','Pyssel','◉'],['Färglägga','Mandala','✎'],['Fritidsgympa','Fritidsgympa','↗'],['Spel','Spel','⊞'],['Roliga verktyg','Roliga verktyg','⚒']].map(([label,cat,symbol])=>`<a href="${href(cat)}" data-standard-category="${cat}"><span aria-hidden="true">${symbol}</span>${label}</a>`).join('')}</nav><div class="std-controls"></div><div class="fp-visitor-tools"><button type="button" class="std-header-search" aria-label="Sök aktiviteter">${searchIcon}</button></div></div>`;
+  header.innerHTML = `<div class="std-topbar"><div class="std-christmas-slot"></div><button class="std-menu-toggle" aria-expanded="false" aria-controls="stdNavigation" aria-label="Öppna huvudmenyn"><span></span><span></span><span></span></button><nav id="stdNavigation" aria-label="Huvudmeny">${[['Hem','Alla','⌂'],['Skapa','Skapa','✂'],['Pyssel','Pyssel','◉'],['Färglägga','Mandala','✎'],['Fritidsgympa','Fritidsgympa','↗'],['Spel','Spel','⊞'],['Roliga verktyg','Roliga verktyg','⚒']].map(([label,cat,symbol])=>`<a href="${href(cat)}" data-standard-category="${cat}"><span aria-hidden="true">${symbol}</span>${label}</a>`).join('')}</nav><div class="std-controls"></div><div class="fp-visitor-tools"><button type="button" class="std-header-search" aria-label="Sök aktiviteter">${searchIcon}</button></div></div>`;
   // Keep the original brand and Pluggparken control when enhancing the header.
   header.querySelector('.std-topbar').prepend(legacyTop.querySelector('.fp-sites'));
   document.body.prepend(header);
@@ -165,6 +165,7 @@
     }
     if(presentedSeason!==season){
       presentedSeason=season;
+      header.querySelector('.std-christmas-slot').innerHTML=season==='christmas'?'<a class="std-christmas-crafts" aria-label="Julpyssel" href="/julpyssel/" data-standard-category="Julpyssel">Julpyssel</a>':'';
       home.innerHTML=homeMarkup();
       const grid=home.querySelector('.std-color-grid');
       const fallback=shuffle(mandalas.filter(m=>(m.preview||m.img) && (season==='standard'?!['Halloween','Jul','Blommor & blad'].includes(m.type):m.type===(season==='halloween'?'Halloween':'Jul'))));
@@ -297,7 +298,9 @@
     if(entry.has('q')){document.getElementById('search').value=entry.get('q');draw();}
     if(category==='Spel'&&entry.has('spel'))window.FPGameHub?.open(entry.get('spel'));
     if(category==='Roliga verktyg'&&entry.has('verktyg')&&funTools.some(t=>t.key===entry.get('verktyg'))){funTool=entry.get('verktyg');draw();}
-    if(entry.has('aktivitet')){
+    if(category==='Julpyssel'&&!christmasCraftsActive()){
+      if(window.FPThemeStart.requested!=='christmas')showChristmasNotice();
+    }else if(entry.has('aktivitet')){
       const wanted=entry.get('aktivitet');
       const list=category==='Julpyssel'?christmasCrafts:category==='Halloweenpyssel'?halloweenCrafts:activities.filter(a=>a[1]===category);
       const item=list.find(a=>a[2]===wanted);

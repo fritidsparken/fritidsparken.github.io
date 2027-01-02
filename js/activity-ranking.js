@@ -41,7 +41,9 @@
     if (inlineGame) return canonical(inlineGame);
     if (typeof funTool!=='undefined' && funTool==='ansiktsloppa') return 'ansiktsloppan';
     if (typeof pearlPage!=='undefined' && pearlPage) return 'parlmonster';
-    return typeof category==='string' ? categories[category] : null;
+    if (typeof category!=='string') return null;
+    if (category==='Julpyssel' && !document.body?.classList.contains('christmas')) return null;
+    return categories[category];
   }
   window.fpStatsGame = id => {inlineGame=id; lastInput=Date.now(); sync();};
 

@@ -18,7 +18,7 @@ function element() {
       toggle(key, on = !classes.has(key)) { on ? classes.add(key) : classes.delete(key); },
       remove: key => classes.delete(key)
     },
-    value:'', dataset:{}, style:{setProperty(){}}, hidden:true,
+    showModal(){this.open=true},value:'', dataset:{}, style:{setProperty(){}}, hidden:true,
     addEventListener(name,fn){ this[name] = fn; },
     setAttribute(name,value){ this[name] = value; }, focus(){}, select(){}
   };
@@ -34,10 +34,10 @@ function load({local={}, session={}, date='2027-01-01T10:00:00Z', path='/',searc
   const document = {referrer,body:element(),documentElement:element(),querySelector:get,querySelectorAll:()=>[],addEventListener(){}};
   const page = {
     document, performance:{getEntriesByType:()=>[{type:navigation}]}, location:{origin:'https://fritidsparken.se',pathname:path,search}, URLSearchParams, setTimeout(){},
-    FPCategoryRoutes:{fromPath: p => ({key:p==='/spel/'?'Spel':'Alla'})},
+    FPCategoryRoutes:{fromPath: p => ({key:p==='/spel/'?'Spel':p==='/julpyssel/'?'Julpyssel':'Alla'})},
     Audio:class {constructor(){this.paused=true;} pause(){} play(){return Promise.resolve();}},
     Date:class extends Date {constructor(){super(date);}},
-    mandalas:[], activities:[], cats:[], christmasCrafts:[], halloweenCrafts:[],
+    mandalas:[], activities:[], cats:[], activityIcons:{image:()=>''}, christmasCrafts:[], halloweenCrafts:[],
     addEventListener(name,fn){ page[name]=fn; },
     get localStorage(){ if (!local) throw new Error('Storage disabled'); return local; },
     get sessionStorage(){
@@ -196,4 +196,44 @@ test('Versioned styles and scripts match the built files and survive repeated bu
     const digest=require('node:crypto').createHash('sha256').update(source(path)).digest('hex').slice(0,16);
     assert.ok(html.includes('./'+path+'?v='+digest+'"'),path);
   }
+});
+
+test('Julpyssel checks the current theme for both ranking links and direct craft visits',()=>{
+  const session={[christmasKey]:'1'};
+  const {page,get}=load({session,path:'/julpyssel/',search:'?aktivitet=Kottegran'});
+  const notice=get('#christmasNotice');
+  const activate=(type='click')=>{
+    let blocked=false;
+    page.guardChristmasLink({type,button:type==='click'?0:1,
+      target:{closest:q=>q==='a[href="/julpyssel/"]'},preventDefault(){blocked=true},stopImmediatePropagation(){}});
+    return blocked;
+  };
+  const craft=['🎄','Julpyssel','Kottegran','En julgran','15 min'];
+  page.christmasCrafts.push(craft);
+  for(const type of ['click','auxclick']){
+    notice.open=false;
+    assert.equal(activate(type),true);
+    assert.equal(notice.open,true);
+  }
+  assert.match(get('#catalog').innerHTML,/Jultemat öppnar 1 december/);
+  notice.open=false;
+  page.open(craft);
+  assert.equal(notice.open,true);
+  assert.equal(get('#modalback').classList.contains('show'),false);
+  notice.open=false;
+  page.applySeasonTheme('christmas');
+  assert.match(get('#catalog').innerHTML,/Kottegran/);
+  assert.equal(activate(),false);
+  assert.equal(notice.open,false);
+  page.applySeasonTheme('standard-v2');
+  assert.doesNotMatch(get('#catalog').innerHTML,/Kottegran/);
+  assert.equal(activate(),true);
+});
+
+test('Static category pages do not expose Christmas craft links before theme selection',()=>{
+  const {content}=require('../tools/category-pages/build.cjs');
+  const fallback=content({key:'Julpyssel',path:'/julpyssel/'},{});
+  assert.match(fallback.heading,/1 december/);
+  assert.doesNotMatch(fallback.html,/aktivitet=/);
+  assert.doesNotMatch(content({key:'Pyssel',path:'/pyssel/'},{activities:[]}).html,/julpyssel/);
 });

@@ -27,13 +27,13 @@ function element(tag) {
   return {tag,children:[],dataset:{},append(...nodes){this.children.push(...nodes)},
     replaceChildren(node){this.children=node.children},setAttribute(){},querySelector(){return this.list}};
 }
-function browser({pathname='/',embedded=false,optIn=true,external=false,rows=null,hub=loadHub(),gameRegistry=registry,holdOpen=false,failFirstOpen=false}={}) {
+function browser({pathname='/',category='Spel',christmas=false,embedded=false,optIn=true,external=false,rows=null,hub=loadHub(),gameRegistry=registry,holdOpen=false,failFirstOpen=false}={}) {
   let now=1000000, focused=true, uuid=0, release;
   const events={},docEvents={},posts=[],intervals=[];
   const location={pathname,origin:'https://fritidsparken.se'};
   const board=rows===null?null:element('section');
   if(board)board.list=element('ol');
-  const document={hidden:false,hasFocus:()=>focused,getElementById:()=>board,
+  const document={body:{classList:{contains:key=>key==='christmas'&&christmas}},hidden:false,hasFocus:()=>focused,getElementById:()=>board,
     createElement:element,createDocumentFragment:()=>element('fragment'),
     addEventListener:(event,fn)=>docEvents[event]=fn};
   const window={FPGameHub:hub,FPActivityRegistry:gameRegistry};
@@ -49,7 +49,7 @@ function browser({pathname='/',embedded=false,optIn=true,external=false,rows=nul
   };
   vm.runInNewContext(ranking,{window,location,document,URL,crypto:{randomUUID:()=>String(++uuid)},
     Date:{now:()=>now},fetch:fakeFetch,addEventListener:(e,fn)=>events[e]=fn,
-    setInterval:(fn,delay)=>intervals.push({fn,delay}),category:'Spel'});
+    setInterval:(fn,delay)=>intervals.push({fn,delay}),category});
   return {window,posts,board,
     get actions(){return posts.map(p=>p.action)},
     get release(){return release},
@@ -267,4 +267,13 @@ test('future game registry automatically supports an unseen URL, title, leaderbo
   assert.match(links[0].title,/Framtidspussel/);
   assert.equal(links[1].href,'/games/future-world/');
   assert.match(links[1].title,/Framtidsvärlden/);
+});
+
+test('Julpyssel only counts an opening if the Christmas theme is active', async()=>{
+  for(const christmas of [false,true]){
+    const b=browser({pathname:'/julpyssel/',category:'Julpyssel',christmas});
+    await b.step(1000);
+    assert.deepEqual(b.actions,christmas?['open']:[]);
+    if(christmas)assert.equal(b.posts[0].activity,'julpyssel');
+  }
 });

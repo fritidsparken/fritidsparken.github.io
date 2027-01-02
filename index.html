@@ -115,7 +115,7 @@ html[data-fp-loading]::before {
 <link rel="stylesheet" href="./css/advent-calendar.css?v=restore-opening-20261112">
 <link rel="stylesheet" href="./css/spin-wheel.css?v=20261023-4">
 <link rel="stylesheet" href="./css/activity-icons.css?v=aktivitetsikoner-20270102-3">
-<link rel="stylesheet" href="./css/standard-home.css?v=lekfull-20270102-2">
+<link rel="stylesheet" href="./css/standard-home.css?v=julpyssel-20270102-1">
 <link rel="stylesheet" href="./css/visitor-time.css?v=lika-20270102-1">
 <link rel="stylesheet" href="./css/site-header.css?v=lika-20270102-1"><link rel="stylesheet" href="./games/shared/control-gestures.css"><script defer src="./games/shared/control-gestures.js"></script><style>
 .fp-about{max-width:70ch;margin:32px auto 20px;color:var(--ink);line-height:1.65}.fp-about h2{font-size:clamp(20px,3vw,26px);line-height:1.25}.fp-about a{color:inherit;text-decoration:underline;text-underline-offset:3px}.fp-about nav{line-height:2}
@@ -178,11 +178,17 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <section class="fp-about" aria-labelledby="fp-about-title">
 <h2 id="fp-about-title">Fritidsparken – gratis aktiviteter för barn</h2>
 <p>Fritidsparken samlar spel, pyssel och skapande för barn 6–12 år. Här kan du måla online, rita steg för steg, vika papper och hitta lekar att göra tillsammans. Aktiviteterna passar både på fritidshemmet och hemma.</p>
-<nav aria-label="Aktiviteter på Fritidsparken"><a href="/spel/">Spel</a> · <a href="/skapa/">Skapa</a> · <a href="/pyssel/">Pyssel</a> · <a href="/farglagga/">Färglägga</a> · <a href="/klippdockor/">Klippdockor</a> · <a href="/how-to-draw/">How to Draw</a> · <a href="/rastlekar/">Rastlekar</a> · <a href="/fritidsgympa/">Fritidsgympa</a> · <a href="/roliga-verktyg/">Roliga verktyg</a> · <a href="/origami/">Origami och pappersflygplan</a> · <a href="/topplistan/">Topplistan</a> · <a href="/dagens-utmaning/">Dagens utmaning</a> · <a href="/parlmonster/">Pärlmönster</a> · <a href="/julpyssel/">Julpyssel</a> · <a href="/halloweenpyssel/">Halloweenpyssel</a> · <a href="/ansiktsloppan/">Ansiktsloppan</a> · <a href="/hitta-fem-skillnader/">Hitta 5 skillnader</a></nav>
+<nav aria-label="Aktiviteter på Fritidsparken"><a href="/spel/">Spel</a> · <a href="/skapa/">Skapa</a> · <a href="/pyssel/">Pyssel</a> · <a href="/farglagga/">Färglägga</a> · <a href="/klippdockor/">Klippdockor</a> · <a href="/how-to-draw/">How to Draw</a> · <a href="/rastlekar/">Rastlekar</a> · <a href="/fritidsgympa/">Fritidsgympa</a> · <a href="/roliga-verktyg/">Roliga verktyg</a> · <a href="/origami/">Origami och pappersflygplan</a> · <a href="/topplistan/">Topplistan</a> · <a href="/dagens-utmaning/">Dagens utmaning</a> · <a href="/parlmonster/">Pärlmönster</a> · <a href="/halloweenpyssel/">Halloweenpyssel</a> · <a href="/ansiktsloppan/">Ansiktsloppan</a> · <a href="/hitta-fem-skillnader/">Hitta 5 skillnader</a></nav>
 </section>
 <footer class="footer">Fritidsparken · Idéer för lek, rörelse och skapande<br>Dina sparade favoriter finns kvar i den här webbläsaren. · <a href="/integritet/">Integritet och säkerhet</a></footer>
 </main>
 <div class="modalback" id="modalback"><article class="modal" role="dialog" aria-modal="true"><button class="close" id="close" aria-label="Stäng">×</button><div class="big" id="memoji"></div><div class="eyebrow" id="mcat"></div><h2 id="mtitle"></h2><p id="mdesc"></p><div id="mPreview" class="modal-preview hide"></div><div class="steps"><strong>Så gör ni</strong><ol id="msteps"></ol></div><div class="pill" id="mtime"></div><p id="progress"></p><p id="rastActivityLink" hidden><a>Länk till leken</a></p><div class="actions"><button class="primary" id="complete">Vi har gjort den!</button><button class="secondary" id="fav">☆ Spara favorit</button></div></article></div><div class="toast" id="toast"></div>
+<dialog id="christmasNotice" aria-labelledby="christmasNoticeTitle" aria-describedby="christmasNoticeText">
+  <span aria-hidden="true">🎄</span>
+  <h2 id="christmasNoticeTitle">Jultemat öppnar 1 december.</h2>
+  <p id="christmasNoticeText">Välkommen tillbaka!</p>
+  <form method="dialog"><button type="submit" autofocus>Okej</button></form>
+</dialog>
 <div id="themeCodeGate" class="theme-code-back" hidden role="presentation"><form id="themeCodeForm" class="theme-code-card" role="dialog" aria-modal="true" aria-labelledby="themeCodeTitle"><h2 id="themeCodeTitle">Lås upp tema</h2><p>Skriv in koden för att aktivera temat.</p><input id="themeCodeInput" type="password" autocomplete="off" aria-label="Kod" required><p id="themeCodeError" class="theme-code-error" aria-live="polite"></p><div class="theme-code-actions"><button id="themeCodeCancel" type="button" class="secondary">Avbryt</button><button type="submit" class="primary">Lås upp</button></div></form></div><script src="./js/data/activities.js?v=aktivitetsikoner-20270102-2"></script>
 <script src="./js/data/catalogs.js?v=julpyssel-12-20261204"></script>
 <script src="./js/data/stora-maskiner.js?v=20261108-1"></script>
@@ -203,7 +209,7 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script src="./ritskolan/linjer-e.js?v=steg-20261231-4"></script>
 <script src="./ritskolan/kurs.js?v=steg-20261231-4"></script>
 <script src="./js/activity-icons.js?v=aktivitetsikoner-20270102-3"></script>
-<script src="./js/site.js?v=standard-20270102-3"></script>
+<script src="./js/site.js?v=julpyssel-20270102-1"></script>
 <script src="./js/data/coloring-expansion.js?v=omritade-20261124-slut"></script>
 <script src="./js/four-in-row.js?v=namn1"></script><script src="./js/flight-software-renderer.js?v=flight-adventure-20261025-2"></script><script src="./js/plane-pilot-3d.js?v=scen-20270101-4"></script><script src="./js/plane-pilot.js?v=scen-20270101-4"></script><script src="./js/stunt-bike.js?v=flyt-20270102-1"></script><script src="./js/djurkliniken.js?v=scen-20270101-3"></script><script src="./js/grodhoppet.js?v=scen-20270101-1"></script><script src="./js/vattenparken.js?v=scen-20270101-1"></script><script src="./js/byggarbetsplatsen.js?v=scen-20270101-3"></script><script src="./js/crazy-bowling.js?v=scen-20270101-3"></script><script src="./js/strafflaggaren.js?v=scen-20270101-3"></script><script src="./js/minigolf.js?v=scen-20270101-3"></script><script src="./js/wash-cover.js?v=visible-20261117"></script><script src="./js/game-hub.js?v=nova-20270102-5"></script><script defer src="./js/vendor/three.min.js?v=r160" onload="window.dispatchEvent(new Event('fp-flight-engine-ready'))"></script><script src="./assets/coloring-originals-2026/cheerful-ghost-20261020/ghost-reference-v2.js?v=3"></script><script src="assets/coloring-originals-2026/halloween-horse-20261020/horses-reference-v1.js?v=2"></script>
 <script src="./assets/mandala-halloween-2026/castle-reference-v1.js?v=1"></script>
@@ -211,12 +217,12 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script src="./js/advent-calendar-data.js?v=20261023-winter-1"></script>
 <script src="./js/advent-calendar.js?v=datumlas-20261128"></script>
 <script src="/js/daily-challenge.js?v=dagens-20261231-2"></script>
-<script src="./js/standard-home.js?v=lekfull-20270102-2"></script>
+<script src="./js/standard-home.js?v=julpyssel-20270102-1"></script>
 <script src="./js/game-navigation.js?v=home-left-20261113"></script><script src="./js/visitor-time.js?v=lekfull-20270101-1"></script>
 <script src="./js/park-themes.js?v=nova-20270102-5"></script>
 <script src="./js/theme-ranking.js?v=topplistan-20270101-1"></script>
 <script>window.FPThemeStart.ready()</script>
-<script defer src="/js/activity-ranking.js?v=category-links-20261231-1"></script><script id="coloring-image-no-click-20261122">
+<script defer src="/js/activity-ranking.js?v=julpyssel-20270102-1"></script><script id="coloring-image-no-click-20261122">
 /* Preview images are display-only; use Måla online or Skriv ut instead. */
 document.addEventListener('click',function(event){
   const preview=event.target.closest('.mandala-card > a:has(> img), .mandala-card .std-color-open');
