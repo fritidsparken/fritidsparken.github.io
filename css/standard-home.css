@@ -11,11 +11,6 @@ body.std-design .wrap{position:relative;width:100%;max-width:1440px;margin:0 aut
 body.std-design.std-home .wrap{margin-top:-36px}
 body.std-design .std-header{position:relative;z-index:12;margin:0;background:var(--header)}
 body.std-design .std-topbar{min-height:68px;display:flex;align-items:center;gap:16px;padding:14px 24px;border:0;border-radius:0;background:var(--header);flex-wrap:nowrap;max-width:1600px;margin:auto;box-shadow:0 7px 24px #12341d24;backdrop-filter:blur(18px);color:#fff}
-body.std-design .std-brand,body.std-design .std-plugg{display:flex;align-items:center;gap:10px;white-space:nowrap;flex-shrink:0;font-weight:850;letter-spacing:-.7px}
-body.std-design .std-brand{font-size:23px}
-body.std-design .std-brand img{border-radius:13px;object-fit:cover}
-body.std-design .std-plugg{font-size:23px;letter-spacing:-.7px}
-body.std-design .std-plugg>span{font-size:25px}
 body.std-design #stdNavigation{display:flex;align-items:center;justify-content:center;gap:3px;flex:1 1 auto;order:0;min-width:0}
 body.std-design #stdNavigation :is(button,a[data-standard-category]){border:0;background:transparent;color:#fff;display:flex;align-items:center;justify-content:center;gap:7px;padding:11px 10px;border-radius:16px;font-size:14px;font-weight:750;white-space:nowrap;min-height:44px;transition:background .18s}
 body.std-design #stdNavigation :is(button,a[data-standard-category])>span{font-size:23px;line-height:1;color:#c5e5be}
@@ -119,7 +114,6 @@ body.std-design .std-hero h1 span{color:#149939}
 body.std-design.halloween .std-hero h1{ text-shadow:0 3px 14px #130b1c }
 body.std-design.halloween .std-hero h1 span{color:#ffb34e}
 body.std-design.christmas .std-hero h1 span{color:#b32636}
-body.std-design .std-brand img,body.std-design .std-plugg img{width:38px;height:38px;object-fit:contain;border-radius:12px}
 body.std-design .std-header-search{margin-left:auto;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:14px;background:#ffffff1c;color:white}
 body.std-design .std-header-search svg{width:24px;height:24px}
 body.std-design .std-search-panel{position:absolute;z-index:30;top:100%;right:16px;width:min(420px,calc(100vw - 32px));padding:18px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:0 0 18px 18px;box-shadow:var(--shadow)}
@@ -217,8 +211,6 @@ body.std-design .advent-status-close{border:1px solid #ebcf91;border-radius:12px
 /* Compact desktop bar keeps both sites, navigation and controls in one row. */
 @media(min-width:1200px){
  body.std-design .std-topbar{gap:10px;padding:12px 18px}
- body.std-design .std-brand,body.std-design .std-plugg{font-size:clamp(16px,1.35vw,22px);gap:6px}
- body.std-design .std-brand img,body.std-design .std-plugg img{width:30px;height:30px}
  body.std-design #stdNavigation :is(button,a[data-standard-category]){font-size:12px;padding:10px 6px;gap:4px}
  body.std-design #stdNavigation :is(button,a[data-standard-category])>span{font-size:18px}
  body.std-design .std-header-search{margin-left:0;flex:none}
@@ -240,9 +232,6 @@ body.std-design.dark:not(.halloween):not(.christmas) :is(.primary,.std-inspirati
 @media(max-width:700px){
  body.std-design .std-topbar{flex-wrap:wrap}
  body.std-design .std-topbar{padding:12px;gap:10px}
- body.std-design .std-brand,body.std-design .std-plugg{font-size:clamp(13px,3.8vw,21px);gap:6px;letter-spacing:-.5px;flex:1 1 auto}
- body.std-design .std-plugg{justify-content:flex-end}
- body.std-design .std-brand img,body.std-design .std-plugg img{width:28px;height:28px}
  body.std-design .std-controls{order:2;margin-right:auto}
  body.std-design .std-topbar:before{content:"";order:1;flex-basis:100%}
  body.std-design .std-header-search{order:2;margin-left:0}

@@ -33,9 +33,9 @@
 
 <link rel="stylesheet" href="./css/advent-calendar.css?v=restore-opening-20261112">
 <link rel="stylesheet" href="./css/spin-wheel.css?v=20261023-4">
-<link rel="stylesheet" href="./css/standard-home.css?v=topplistan-20270101-1">
-<link rel="stylesheet" href="./css/visitor-time.css?v=topplistan-20270101-1">
-<link rel="stylesheet" href="./css/site-header.css?v=park-logo-20270102-1"><link rel="stylesheet" href="./games/shared/control-gestures.css"><script defer src="./games/shared/control-gestures.js"></script><style>
+<link rel="stylesheet" href="./css/standard-home.css?v=lika-20270102-1">
+<link rel="stylesheet" href="./css/visitor-time.css?v=lika-20270102-1">
+<link rel="stylesheet" href="./css/site-header.css?v=lika-20270102-1"><link rel="stylesheet" href="./games/shared/control-gestures.css"><script defer src="./games/shared/control-gestures.js"></script><style>
 .fp-about{max-width:70ch;margin:32px auto 20px;color:var(--ink);line-height:1.65}.fp-about h2{font-size:clamp(20px,3vw,26px);line-height:1.25}.fp-about a{color:inherit;text-decoration:underline;text-underline-offset:3px}.fp-about nav{line-height:2}
 #fp-ranking{background:var(--paper,#fff);color:var(--ink,inherit);border:1px solid var(--line,#ddd);border-radius:16px;padding:.85rem;margin:.5rem 0 1rem}
 #fp-ranking ol{list-style:none;display:flex;flex-flow:row nowrap;direction:ltr;justify-content:flex-start;gap:1rem;overflow-x:auto;scroll-snap-type:x proximity;padding:4px;margin:0}
@@ -72,7 +72,7 @@ body.std-design .std-origami-embed iframe{
 }
 body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f1!important}
 </style>
-<link rel="stylesheet" href="./css/park-themes.css?v=park-logo-20270102-2">
+<link rel="stylesheet" href="./css/park-themes.css?v=lika-20270102-1">
 <link rel="stylesheet" href="./css/theme-ranking.css?v=topplistan-20270101-1">
 <link rel="stylesheet" href="/css/rekord-lankar.css?v=hall1">
 <script defer src="/js/rekord.js?v=hall2"></script>
@@ -81,8 +81,10 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script defer src="/js/pluggparken.js?v=park-logo-20270102-1"></script>
 </head>
 <body>
-<header class="top"><div class="topin"><a class="fp-brand" href="/" aria-label="Fritidsparken – startsida" data-standard-category="Alla"><img src="/assets/fritidsparken-logo.jpg?v=park-logo-20270102-1" width="44" height="44" alt="" fetchpriority="high">Fritidsparken</a>
-<button class="std-plugg" type="button" aria-label="Pluggparken.se" aria-haspopup="dialog"><img src="/assets/pluggparken-icon.svg" alt="" width="38" height="38">Pluggparken.se</button><button type="button" class="iconbtn" id="theme" aria-label="Byt tema" aria-pressed="false">🌙</button><button type="button" class="iconbtn season-picker" id="seasonPicker" aria-label="Välj säsongstema" aria-expanded="false" title="Välj säsongstema">🎃</button><button type="button" class="iconbtn halloween-sound" id="halloweenSound" aria-label="Stäng av Halloween-ljud" aria-pressed="true" title="Stäng av Halloween-ljud" disabled>🔊</button></div></header><div id="seasonMenu" class="season-menu" hidden></div>
+<header class="top"><div class="topin"><div class="fp-sites">
+<a class="fp-brand" href="/" aria-label="Fritidsparken – startsida" data-standard-category="Alla"><img src="/assets/fritidsparken-logo.jpg?v=park-logo-20270102-1" width="44" height="44" alt="" fetchpriority="high">Fritidsparken</a>
+<button class="std-plugg" type="button" aria-label="Pluggparken.se" aria-haspopup="dialog"><img src="/assets/pluggparken-icon.svg" alt="" width="44" height="44">Pluggparken.se</button>
+</div><button type="button" class="iconbtn" id="theme" aria-label="Byt tema" aria-pressed="false">🌙</button><button type="button" class="iconbtn season-picker" id="seasonPicker" aria-label="Välj säsongstema" aria-expanded="false" title="Välj säsongstema">🎃</button><button type="button" class="iconbtn halloween-sound" id="halloweenSound" aria-label="Stäng av Halloween-ljud" aria-pressed="true" title="Stäng av Halloween-ljud" disabled>🔊</button></div></header><div id="seasonMenu" class="season-menu" hidden></div>
 <main class="wrap">
 <section class="hero"><div><div class="eyebrow">Välkommen till Fritidsparken</div><h1>Fritidsparken – vad vill du <span class="halloween-highlight">hitta på?</span></h1><p>Spela gratis spel, måla online och upptäck pyssel och aktiviteter för barn 6–12 år.</p><a class="halloween-cta seasonal-craft-cta" id="seasonalCraftCta" href="#catalog" data-open-seasonal>Halloweenpyssel</a></div><div class="heroart" aria-hidden="true">🦊</div></section>
 <div class="sectionhead" id="Aktiviteter"><div><h2>Utforska aktiviteter</h2><p>Små och stora idéer för en rolig stund på fritids.</p></div><div class="tools"><input class="search" id="search" placeholder="🔎 Sök aktivitet…" aria-label="Sök aktivitet"></div></div>
@@ -125,9 +127,9 @@ body.std-design .std-origami-embed.origami-modal-active iframe{background:#f5f7f
 <script src="./js/advent-calendar-data.js?v=20261023-winter-1"></script>
 <script src="./js/advent-calendar.js?v=datumlas-20261128"></script>
 <script src="/js/daily-challenge.js?v=dagens-20261231-2"></script>
-<script src="./js/standard-home.js?v=park-logo-20270102-1"></script>
+<script src="./js/standard-home.js?v=lika-20270102-1"></script>
 <script src="./js/game-navigation.js?v=home-left-20261113"></script><script src="./js/visitor-time.js?v=lekfull-20270101-1"></script>
-<script src="./js/park-themes.js?v=park-logo-20270102-1"></script>
+<script src="./js/park-themes.js?v=lika-20270102-1"></script>
 <script src="./js/theme-ranking.js?v=topplistan-20270101-1"></script>
 <script defer src="/js/activity-ranking.js?v=category-links-20261231-1"></script><script id="coloring-image-no-click-20261122">
 /* Preview images are display-only; use Måla online or Skriv ut instead. */

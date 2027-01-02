@@ -38,7 +38,7 @@
   header.className = 'std-header standard-only';
   header.innerHTML = `<div class="std-topbar"><div class="std-christmas-slot"><a class="std-christmas-crafts" aria-label="Julpyssel" href="/julpyssel/" data-standard-category="Julpyssel">Julpyssel</a></div><button class="std-menu-toggle" aria-expanded="false" aria-controls="stdNavigation" aria-label="Öppna huvudmenyn"><span></span><span></span><span></span></button><nav id="stdNavigation" aria-label="Huvudmeny">${[['Hem','Alla','⌂'],['Skapa','Skapa','✂'],['Pyssel','Pyssel','◉'],['Färglägga','Mandala','✎'],['Fritidsgympa','Fritidsgympa','↗'],['Spel','Spel','⊞'],['Roliga verktyg','Roliga verktyg','⚒']].map(([label,cat,symbol])=>`<a href="${href(cat)}" data-standard-category="${cat}"><span aria-hidden="true">${symbol}</span>${label}</a>`).join('')}</nav><div class="std-controls"></div><div class="fp-visitor-tools"><button type="button" class="std-header-search" aria-label="Sök aktiviteter">${searchIcon}</button></div></div>`;
   // Keep the original brand and Pluggparken control when enhancing the header.
-  header.querySelector('.std-topbar').prepend(...legacyTop.querySelectorAll('.fp-brand, .std-plugg'));
+  header.querySelector('.std-topbar').prepend(legacyTop.querySelector('.fp-sites'));
   document.body.prepend(header);
   const hero = document.createElement('section');
   hero.className = 'std-hero standard-only';

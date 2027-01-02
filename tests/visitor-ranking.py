@@ -47,6 +47,16 @@ def check_header(page):
     assert box and box['width'] >= 26 and abs(box['width'] - box['height']) < 1
     assert home.evaluate("el => getComputedStyle(el).flexDirection === 'row'")
     plugg = header.get_by_role('button', name='Pluggparken.se')
+    expect(header.get_by_role('button', name='Slumpa spel')).to_have_count(0)
+    expect(page.locator('.park-random, .park-die, .park-suggestion')).to_have_count(0)
+    expect(plugg).to_have_text('Pluggparken.se')
+    metrics = header.locator('.fp-sites > *').evaluate_all("""links => links.map(el => {
+        const s = getComputedStyle(el), image = el.querySelector('img').getBoundingClientRect();
+        return [s.fontSize, s.fontWeight, s.fontFamily, s.lineHeight, s.letterSpacing,
+                image.width, image.height];
+    })""")
+    assert len(metrics) == 2 and metrics[0] == metrics[1], metrics
+    assert float(metrics[0][0].removesuffix('px')) >= 12
     prompt = page.get_by_role('dialog', name='Vill du lämna Fritidsparken?')
     start = page.url
     plugg.locator('img').click()
@@ -72,18 +82,6 @@ def check_header(page):
         for a,b in zip(controls,controls[1:])), controls
     assert controls[-1]['x'] + controls[-1]['width'] <= page.viewport_size['width'] + 1
     assert header.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
-    if page.viewport_size['width'] == 390:
-        roll = header.get_by_role('button', name='Slumpa spel')
-        expect(roll).to_be_visible()
-        roll.click()
-        card = page.locator('.park-suggestion')
-        expect(card).to_be_visible()
-        initial = card.locator('h2').inner_text()
-        assert initial
-        card.get_by_role('button', name='Slå igen').click()
-        expect(card.locator('h2')).not_to_have_text(initial)
-        card.get_by_role('button', name='Stäng').click()
-        expect(card).to_be_hidden()
     if page.viewport_size['width'] >= 1024:
         expect(header.locator('.park-nav .link-game')).to_be_visible()
         expect(header.locator('.park-nav .link-cup')).to_be_visible()
@@ -91,10 +89,10 @@ def check_header(page):
     expect(header).not_to_contain_text('Tid tillsammans')
 
 
-def check(browser, theme, width):
+def check(browser, theme, width, height):
     calls = Counter()
-    mobile = width < 600
-    page = browser.new_page(viewport={'width': width, 'height': 844}, is_mobile=mobile,
+    mobile = min(width, height) < 600
+    page = browser.new_page(viewport={'width': width, 'height': height}, is_mobile=mobile,
                             has_touch=mobile, reduced_motion='reduce')
     page.clock.set_fixed_time(datetime(2027, 1, 15, tzinfo=timezone.utc))
     page.route('**/*', lambda route: local(route, calls))
@@ -137,12 +135,12 @@ def check(browser, theme, width):
         expect(page.locator('.park-layout #fp-board #fpVisitorTime')).to_be_visible()
         expect(page.locator('.park-layout #fpVisitorTime')).to_contain_text(duration)
     page.close()
-    print('PASS', theme, width, flush=True)
+    print('PASS', theme, width, height, flush=True)
 
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None)
     for theme in ['standard', 'neon', 'standard-v2', 'christmas', 'halloween']:
-        for width in [390, 1280]:
-            check(browser, theme, width)
+        for size in [(320, 568), (390, 844), (844, 390), (768, 1024), (1024, 768), (1280, 844)]:
+            check(browser, theme, *size)
     browser.close()

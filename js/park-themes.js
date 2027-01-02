@@ -39,28 +39,8 @@
   const drawing = ['drawing','How to Draw','data-standard-category="Rita steg-för-steg"'];
   const daily = ['daily','Dagens utmaning','data-standard-category="daily"'];
   const coloring = ['star','Färglägga','data-standard-category="Mandala"'];
-  const lastBrand = header.querySelector('.std-plugg') || header.querySelector('.fp-brand');
-  lastBrand.insertAdjacentHTML('afterend',`
+  header.querySelector('.fp-sites').insertAdjacentHTML('afterend',`
     <nav class="park-nav" aria-label="Huvudmeny">${[['home','Hem','data-standard-category="Alla"'],...links,daily,drawing].map(navButton).join('')}</nav>`);
-  // On phones, one action takes the space between the brands and controls.
-  const die=`<svg class="park-die" viewBox="0 0 64 58" aria-hidden="true">
-    <g transform="rotate(-10 32 29)">
-      <path d="M12 14 29 5q4-2 8 0l16 9q3 2 3 6v19q0 4-4 6l-16 9q-4 2-8 0l-16-9q-4-2-4-6V20q0-4 4-6" fill="#ffb02d" stroke="#432182" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M10 19 32 31v22L13 43q-3-2-3-5Z" fill="#ff9e1d"/>
-      <path d="M54 19 32 31v22l19-10q3-2 3-5Z" fill="#fa5b2b"/>
-      <path d="m11 17 20-11q2-1 5 0l17 11-21 12Z" fill="#fff494"/>
-      <path d="M11 18 32 30l21-12M32 30v21" stroke="#fff4b1" stroke-width="2.5" stroke-linejoin="round" fill="none"/>
-      <g fill="#4a2464">
-        <ellipse cx="32" cy="17" rx="5.6" ry="3.3"/>
-        <g transform="matrix(1 .56 0 1 11 20)"><circle cx="5" cy="5" r="2.8"/><circle cx="15" cy="5" r="2.8"/><circle cx="5" cy="15" r="2.8"/><circle cx="15" cy="15" r="2.8"/></g>
-        <g transform="matrix(1 -.56 0 1 34 31)"><circle cx="5" cy="15" r="2.8"/><circle cx="15" cy="5" r="2.8"/></g>
-      </g>
-    </g>
-    <path d="m6 2 1.8 5L13 9l-5.2 1.8L6 16l-1.6-5.2L0 9l4.4-2ZM59 33l1.5 4 3.5 1-3.5 1.5L59 44l-1.5-4.5L54 38l3.5-1Z" fill="#fff"/>
-  </svg>`;
-  lastBrand.insertAdjacentHTML('afterend',`<div class="park-random">
-    <button type="button" aria-label="Slumpa spel" aria-haspopup="dialog">${die}<span>Slumpa<span> spel</span></span></button>
-  </div>`);
   header.parentElement.classList.add('park-header');
   const portal = document.createElement('div');
   portal.className='park-landing';
@@ -111,65 +91,13 @@
   const searchPanel=document.querySelector('.std-search-panel');
   document.addEventListener('click',e=>{
     if(searchPanel.hidden||e.target.closest('.std-header-search,.std-search-panel'))return;
-    if(e.target.closest('#seasonPicker,.park-random,[data-park-target]')){
+    if(e.target.closest('#seasonPicker,[data-park-target]')){
       searchPanel.hidden=true;
       search.setAttribute('aria-expanded','false');
     }
   });
   const get=id=>hub.games.find(game=>game.id===id);
   const cover=game=>game.id==='pingis'?'./assets/park-themes/pingis.webp':'./assets/'+game.image;
-
-  // Draw without replacement. Only the explicit play button launches a game.
-  const roll=header.querySelector('.park-random button');
-  const suggestion=document.createElement('dialog');
-  suggestion.className='park-suggestion';
-  suggestion.setAttribute('aria-labelledby','park-pick-title');
-  suggestion.innerHTML=`
-    <form method="dialog"><button aria-label="Stäng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></form>
-    <figure></figure>
-    <div aria-live="polite" aria-atomic="true"><small></small><h2 id="park-pick-title"></h2><p></p></div>
-    <footer>
-      <button type="button" data-roll-again>${die}Slå igen</button>
-      <button type="button" data-standard-game autofocus>${icon('play')}Spela</button>
-    </footer>`;
-  body.append(suggestion);
-  const play=suggestion.querySelector('[data-standard-game]');
-  const frame=suggestion.querySelector('figure');
-  let remaining=[];
-  function suggest(){
-    if(!remaining.length)remaining=hub.games.slice();
-    if(!remaining.length)return;
-    const pool=remaining.length>1 ? remaining.filter(game=>game.id!==play.dataset.standardGame) : remaining;
-    const game=pool[Math.floor(Math.random()*pool.length)];
-    remaining.splice(remaining.indexOf(game),1);
-    // A previous download must never supply artwork for a newer title.
-    const art=new Image();
-    art.alt='';
-    art.decoding='async';
-    art.addEventListener('error',()=>{if(frame.firstChild===art)frame.hidden=true;},{once:true});
-    frame.hidden=false;
-    frame.replaceChildren(art);
-    art.src=cover(game);
-    frame.style.setProperty('--cover',`url("${art.src}")`);
-    suggestion.querySelector('small').textContent=game.type;
-    suggestion.querySelector('h2').textContent=game.title;
-    suggestion.querySelector('p').textContent=game.text;
-    play.dataset.standardGame=game.id;
-    play.setAttribute('aria-label','Spela '+game.title);
-    if(!suggestion.open)suggestion.showModal();
-    suggestion.scrollTop=0;
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-      suggestion.querySelector('.park-die').animate?.([{transform:'rotate(-300deg)'},{transform:'rotate(0)'}],{duration:380,easing:'ease-out'});
-    }
-  }
-  roll.addEventListener('click',suggest);
-  suggestion.querySelector('[data-roll-again]').addEventListener('click',suggest);
-  play.addEventListener('click',()=>suggestion.close());
-  suggestion.addEventListener('click',event=>{
-    if(event.target!==suggestion)return;
-    const box=suggestion.getBoundingClientRect();
-    if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)suggestion.close();
-  });
 
   // Slides change on request, never on a timer.
   const slides = [
