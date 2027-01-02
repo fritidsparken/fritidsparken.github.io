@@ -1,6 +1,6 @@
 import { world, shapes, surface, label } from "./world.js?v=apex1";
 import { model } from "./kart.js?v=apex1";
-import { paints, arsenal } from "./circuits.js?v=kast1";
+import { paints, arsenal } from "./circuits.js?v=komet1";
 const T = THREE,
   V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
   up = V(0, 1, 0);
@@ -590,9 +590,12 @@ export class Display {
         m = this.models[i],
         pos = f.pos.clone().addScaledVector(f.right, r.l);
       m.root.position.copy(pos);
-      this.halos[i].visible = r.shield > 0 || r.magnet > 0 || r.ice > 0;
+      const comet = r.comet > 0 && !finish;
+      this.halos[i].visible = comet || r.shield > 0 || r.magnet > 0 || r.ice > 0;
+      this.halos[i].position.y = r.hop + 1.04;
+      this.halos[i].material.opacity = comet ? 0.25 : 0.17;
       this.halos[i].material.color.set(
-        r.magnet ? "#f8c74f" : r.ice ? "#f4fcff" : "#6cdbff",
+        comet ? "#50ffdb" : r.magnet ? "#f8c74f" : r.ice ? "#f4fcff" : "#6cdbff",
       );
       if (this.podiumCars) {
         let podium = this.podiumCars.find((o) => o.id === i);
@@ -662,16 +665,17 @@ export class Display {
       m.shadow.visible = m.body.visible;
       if (
         !menu &&
-        (r.boost > 0 || r.drift || r.hit > 0.65) &&
+        (comet || r.boost > 0 || r.drift || r.hit > 0.65) &&
         Math.random() < Math.min(1, dt * 32)
       ) {
         let p = pos
           .clone()
+          .addScaledVector(f.up, r.hop + (comet ? 0.48 : 0))
           .addScaledVector(f.f, -1.3)
           .addScaledVector(f.right, (Math.random() > 0.5 ? 1 : -1) * 0.93);
         this.spawn(
           p,
-          r.boost ? "#5defff" : r.slide > 1 ? "#ffba43" : "#cbd2d3",
+          comet ? (Math.random() < 0.5 ? "#44ffcd" : "#efffff") : r.boost ? "#5defff" : r.slide > 1 ? "#ffba43" : "#cbd2d3",
           f.f.clone().multiplyScalar(-3).addScaledVector(f.up, 1.5),
           0.12 + Math.random() * 0.15,
           0.45,
@@ -761,7 +765,7 @@ export class Display {
         ? 43
         : this.cameraMode === 2
           ? 79
-          : state.boost > 0
+          : state.comet > 0 ? 71 : state.boost > 0
             ? 66
             : 54) -
         cam.fov) *

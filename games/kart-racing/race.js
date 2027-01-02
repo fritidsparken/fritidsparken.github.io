@@ -1,4 +1,4 @@
-import { karts, drivers, powers, arsenal } from "./circuits.js?v=kast1";
+import { karts, drivers, powers, arsenal } from "./circuits.js?v=komet1";
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)),
   mod = (x, n) => ((x % n) + n) % n;
 export class Race {
@@ -28,6 +28,9 @@ export class Race {
         vy: 0,
         air: 0,
         item: null,
+        roll: null,
+        comet: 0,
+        cometReady: 0,
         deck: [],
         awards: 0,
         spin: 0,
@@ -81,7 +84,7 @@ export class Race {
     return options.sort((a, b) => Math.abs(gap(a)) - Math.abs(gap(b)))[0];
   }
   fire(r, target) {
-    if (!r.item || r.done) return false;
+    if (!r.item || r.done || r.roll) return false;
     const item = r.item,
       foe = arsenal[item].throw ? (target ?? this.target(r)) : null;
     r.item = null;
@@ -114,6 +117,15 @@ export class Race {
       if (!r.id) this.tell(item + (gap < 0 ? " bakåt!" : " iväg!"), item, 0.94);
     } else {
       switch (item) {
+        case "Kometen":
+          r.comet = 5;
+          r.cometReady = this.t + 15;
+          r.spin = r.slime = r.ice = r.hit = r.slide = 0;
+          r.drift = false;
+          r.shield = Math.max(r.shield, 5);
+          r.boost = Math.max(r.boost, 2.4);
+          r.magnet = Math.max(r.magnet, 5);
+          break;
         case "Sköld":
           r.shield = 7;
           break;
@@ -139,6 +151,7 @@ export class Race {
       }
       if (!r.id)
         this.tell(
+          item === "Kometen" ? "Kometen styr åt dig i 5 sekunder!" :
           arsenal[item].throw ? "Ingen motståndare kvar · Turbo!" : item + "!",
           item,
         );
@@ -147,6 +160,7 @@ export class Race {
     return true;
   }
   strike(r, ice = false) {
+    if (r.comet > 0) return false;
     if (r.shield > 0) {
       r.shield = 0;
       return false;
@@ -160,9 +174,9 @@ export class Race {
   }
   impact(shot, r) {
     const item = shot.item;
-    const guarded = r.shield > 0,
+    const guarded = r.comet > 0 || r.shield > 0,
       blocked = guarded || (!r.id && r.grace > 0);
-    if (guarded) r.shield = 0;
+    if (guarded && !r.comet) r.shield = 0;
     this.impacts.push({
       item,
       blocked,
@@ -212,6 +226,43 @@ export class Race {
     else if (!r.id)
       this.tell(blocked ? "Skyddad!" : item + " träffade dig!", item, 1.15);
   }
+  // Evaluate the full race distance, not just the current lap. A tie,
+  // a solo run or a lobby with no remaining opponent cannot win Kometen.
+  trailing(r) {
+    if (r.done || r.left || r.remote || r.comet || this.t < r.cometReady ||
+        ["time", "free"].includes(this.settings.mode)) return false;
+    let opponent = false;
+    for (const other of this.racers) {
+      if (other === r || other.left) continue;
+      if (!other.done && other.d <= r.d + 0.001) return false;
+      opponent = true;
+    }
+    return opponent;
+  }
+  collect(r, d) {
+    if (r.roll || r.remote || r.done || r.left) return;
+    if (r.item) this.fire(r);
+    if (r.id) { this.award(r); return; }
+    const last = this.trailing(r);
+    const finalStretch = this.settings.mode !== "free" &&
+      r.lap + 1 === this.settings.laps && this.path.length - mod(r.d, this.path.length) < 100;
+    r.roll = { start: this.t, duration: finalStretch ? 0.61 : 1.24, last };
+    this.impacts.push({ pickup:true, item:"Turbo", d, l:r.l, h:r.hop, alt:false, at:this.t });
+    this.notice = null;
+    this.emit("box", r);
+  }
+  reveal(r) {
+    const last = r.roll.last && this.trailing(r);
+    r.roll = null;
+    if (last) {
+      r.item = "Kometen";
+      r.awards++;
+    } else this.award(r);
+    const prize = arsenal[r.item];
+    this.tell(r.item === "Kometen" ? "Kometen! Tryck för att köra ikapp" :
+      r.item + " · " + (prize.throw ? "Tryck på Kasta!" : prize.action), r.item, 1.85);
+    this.emit("reward", r);
+  }
   award(r) {
     const solo = this.racers.length === 1;
     if (!r.deck.length) {
@@ -224,7 +275,12 @@ export class Race {
           [r.deck[i], r.deck[j]] = [r.deck[j], r.deck[i]];
         }
         if (r.deck[0] === r.lastThrow) r.deck.push(r.deck.shift());
-        r.deck.push(r.awards % 10 === 0 ? "Turbo" : "Sköld");
+        const extras = ["Turbo", "Sköld", "Superhopp", "Magnet"];
+        // Oil drops are simulated locally. Do not offer them in a network race.
+        if (!this.racers.some(o => o.remote)) extras.push("Olja");
+        const pick = () => extras.splice(Math.floor(Math.random() * extras.length), 1)[0];
+        r.deck.splice(1 + Math.floor(Math.random() * 2), 0, pick());
+        r.deck.splice(4 + Math.floor(Math.random() * 2), 0, pick());
       } else {
         const canAttack =
           this.t >= r.attackAt &&
@@ -245,7 +301,6 @@ export class Race {
     r.awards++;
     if (arsenal[r.item].throw) r.lastThrow = r.item;
     r.action = this.t + 1.2 + Math.random() * 1.7;
-    this.emit("box", r);
   }
   updateShots(dt) {
     this.impacts = this.impacts.filter((ex) => this.t - ex.at < 0.76);
@@ -291,7 +346,7 @@ export class Race {
           ? Math.sin(this.t * 1.3 + h.u * 8) * 2.2
           : 0);
     for (const r of this.racers) {
-      if (r.done || r.remote) continue;
+      if (r.done || r.remote || r.left) continue;
       let prev = r.d,
         u = mod(r.d, length) / length,
         f = this.path.at(r.d),
@@ -329,6 +384,14 @@ export class Race {
         this.fire(r);
         input.fire = false;
       }
+      // Resolve after input, so a press made during the spin cannot fire the prize.
+      if (r.roll && this.t - r.roll.start >= r.roll.duration) this.reveal(r);
+      const auto = r.comet > 0;
+      if (auto) {
+        turn = clamp(bend * 0.66 - r.l * 0.29, -1, 1);
+        drift = brake = false;
+        gas = true;
+      }
       r.steer += (turn - r.steer) * Math.min(1, dt * (r.ice > 0 ? 2.1 : 7));
       r.drift = !!(
         drift &&
@@ -365,7 +428,15 @@ export class Race {
           bend * (r.drift ? 0.36 : 0.64)) *
         r.v *
         0.24;
-      r.l += sideways * dt;
+      if (auto) {
+        // Follow the current road (including shortcuts and loops). Ease
+        // down to normal speed before handing control back to the driver.
+        const fade = clamp(r.comet / 1.1, 0, 1);
+        const cruise = 72 - Math.abs(bend) * 5;
+        const goal = max + (cruise - max) * fade * fade * (3 - 2 * fade);
+        r.v = Math.min(74, r.v + clamp(goal - r.v, -dt * 62, dt * 68));
+        r.l += (clamp(-bend * 1.1, -1, 1) - r.l) * Math.min(1, dt * 4.7);
+      } else r.l += sideways * dt;
       if (r.ice > 0) r.l += Math.sin(this.t * 7) * dt * 1.8;
       const limit = r.alt ? 2.8 : 7.15;
       if (Math.abs(r.l) > limit) {
@@ -379,7 +450,7 @@ export class Race {
       if (
         Math.floor((prev - start) / length) !==
           Math.floor((r.d - start) / length) &&
-        r.l > 2.7
+        !auto && r.l > 2.7
       ) {
         r.alt = true;
         r.l = 0;
@@ -398,7 +469,7 @@ export class Race {
         Math.floor((r.d - this.track.jump * length) / length)
       ) {
         r.v = Math.max(r.v, 12);
-        r.vy = 6 + r.v * 0.085;
+        r.vy = 6 + Math.min(56, r.v) * 0.085;
         this.emit("jump", r);
       }
       let oldHop = r.hop;
@@ -410,6 +481,7 @@ export class Race {
       }
       for (let key of [
         "boost",
+        "comet",
         "shield",
         "ice",
         "magnet",
@@ -426,6 +498,8 @@ export class Race {
         r.lap = lap;
         if (lap >= this.settings.laps && this.settings.mode !== "free") {
           r.done = this.t;
+          r.roll = r.item = null;
+          r.comet = 0;
           this.results.push(r.id);
           if (!r.id) {
             this.finished = true;
@@ -445,29 +519,7 @@ export class Race {
           it.lanes.some((l) => Math.abs(r.l - l) < 2.57)
         ) {
           r.box = token;
-          const previous = r.item;
-          if (previous) this.fire(r);
-          this.award(r);
-          if (!r.id) {
-            this.impacts.push({
-              pickup: true,
-              item: r.item,
-              d,
-              l: r.l,
-              h: r.hop,
-              alt: false,
-              at: this.t,
-            });
-            this.tell(
-              previous
-                ? previous + " användes · " + r.item + " klar!"
-                : arsenal[r.item].throw
-                  ? r.item + " · Tryck på Kasta!"
-                  : r.item + " · " + arsenal[r.item].action,
-              r.item,
-              1.85,
-            );
-          }
+          this.collect(r, d);
         }
         if (
           r.coin !== token &&
@@ -493,7 +545,7 @@ export class Race {
         let a = this.racers[i],
           b = this.racers[j];
         if (
-          a.left || b.left || a.alt !== b.alt ||
+          a.left || b.left || a.comet > 0 || b.comet > 0 || a.alt !== b.alt ||
           Math.abs(a.d - b.d) > 2.25 ||
           Math.abs(a.l - b.l) > 1.65 ||
           Math.abs(a.hop - b.hop) > 1.1 ||

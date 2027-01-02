@@ -1,8 +1,8 @@
-import { tracks, karts, drivers, paints, arsenal } from "./circuits.js?v=kast1";
+import { tracks, karts, drivers, paints, arsenal } from "./circuits.js?v=komet1";
 import { makePath } from "./path.js";
-import { Display } from "./display.js?v=room2";
-import { Race, clamp } from "./race.js?v=room2";
-import { Sound } from "./sound.js?v=ljud-20270101-1";
+import { Display } from "./display.js?v=komet1";
+import { Race, clamp } from "./race.js?v=komet1";
+import { Sound } from "./sound.js?v=komet1";
 const $ = (id) => document.getElementById(id),
   keys = new Set(),
   touch = new Set(),
@@ -223,6 +223,12 @@ function resetRace(menu) {
   };
   pendingFire = false;
   slot = null;
+  reel = null;
+  $("power").classList.remove("spinning","reward","legend");
+  $("power").disabled = false;
+  $("throwKey").setAttribute("aria-label","Hämta ett frågetecken");
+  $("throwKey").classList.remove("rolling");
+  $("cometTime").hidden = true;
   lastMessage = null;
   $("power").hidden = $("prize").hidden = true;
   $("throwKey").textContent = "?";
@@ -281,34 +287,83 @@ const art = {
     '<path d="M5 24 24 5l19 19H31v15H17V24Z" fill="#d0a6ff"/><path d="M9 44h30" stroke="white" stroke-width="3"/>',
   Sköld:
     '<path d="M24 3 6 10v12q1 14 18 23 17-9 18-23V10Z" fill="#22a9e3" stroke="#e0feff" stroke-width="3"/><path d="M24 9v29q12-8 12-18v-6Z" fill="#b9f4ff"/>',
+  Olja:
+    '<path d="M24 3C21 12 8 21 8 31a16 15 0 0 0 32 0C40 21 27 12 24 3Z" fill="#352580" stroke="#cbb4ff" stroke-width="2.6"/><path d="M15 31q0-5 5-10" fill="none" stroke="#fff" stroke-width="4"/><path d="M25 40q8-1 9-9" stroke="#aa8cff" stroke-width="3" fill="none"/>',
+  Kometen:
+    '<path d="M4 23 25 6l-4 9L46 2 34 31 16 44Z" fill="#09bfaa"/><path d="M7 32 37 10 24 36Z" fill="#a5ffce"/><circle cx="18" cy="30" r="15" fill="#55ffe1" stroke="#efffff" stroke-width="2"/><path d="m18 17 3 8 9 2-7 5 2 9-7-5-8 5 3-9-7-5 9-2Z" fill="#073944"/><path d="m38 24 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#fff"/>' ,
   Magnet:
     '<path d="M10 8v17a14 14 0 0 0 28 0V8" fill="none" stroke="#ff583d" stroke-width="11"/><path d="M10 6v8M38 6v8" stroke="white" stroke-width="11"/>',
 };
-let slot = null,
-  lastMessage = null;
+const pictogram = id => '<svg viewBox="0 0 48 48" stroke-linecap="round" stroke-linejoin="round">' + art[id] + "</svg>";
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let slot = null, reel = null, lastMessage = null;
+
+function startReel(roll, power, fire) {
+  const available = race.racers.length === 1
+    ? ["Turbo", "Superhopp", "Magnet"]
+    : Object.keys(arsenal).filter(key => (!arsenal[key].lastOnly || roll.last) && !(online && key === "Olja"));
+  const count = roll.duration < 1 ? 7 : 12;
+  const offset = (race.racers[0].awards * 3 + race.track.id) % available.length;
+  const icons = Array.from({length:count+1}, (_,i) =>
+    pictogram(available[(offset+i)%available.length]));
+  $("powerArt").innerHTML = '<span class="reel">' + icons.join("") + "</span>";
+  reel = {strip:$("powerArt").firstElementChild, count, last:0};
+  power.classList.remove("reward", "legend");
+  power.classList.add("spinning");
+  power.hidden = false;
+  power.disabled = true;
+  power.style.setProperty("--tint", roll.last ? "#66ffdb" : "#ffd553");
+  power.setAttribute("aria-label", "Föremålen snurrar");
+  $("powerName").textContent = roll.last ? "Sista plats" : "Föremål";
+  $("powerVerb").textContent = "Snurrar";
+  fire.classList.remove("ready");
+  fire.classList.add("rolling");
+  fire.textContent = "•••";
+  fire.setAttribute("aria-label", "Föremålen snurrar");
+}
+
 function itemHud() {
-  const item = race.racers[0].item,
-    power = $("power"),
-    fire = $("throwKey");
-  if (slot !== item) {
+  const r = race.racers[0], item = r.item, roll = r.roll,
+    power = $("power"), fire = $("throwKey");
+  if (race.finished || r.done) {
+    power.hidden = $("prize").hidden = $("cometTime").hidden = true;
+    return;
+  }
+  if (roll) {
+    if (slot !== roll) {
+      slot = roll;
+      startReel(roll, power, fire);
+    }
+    // One transform per frame, driven by race time. Pausing freezes the reel.
+    const t = clamp((race.t - roll.start) / roll.duration, 0, 1);
+    const step = reel.count * (1 - (1 - t) ** 1.65);
+    const tick = Math.floor(step);
+    if (tick !== reel.last) {
+      reel.last = tick;
+      sound.fx("reel");
+    }
+    const position = reduceMotion.matches ? Math.floor(t * 3) : step;
+    reel.strip.style.transform = "translate3d(0," + (-100 * position) + "%,0)";
+    power.style.setProperty("--progress", (100 * t).toFixed(1) + "%");
+  } else if (slot !== item) {
     slot = item;
+    reel = null;
+    power.disabled = false;
     power.hidden = !item;
+    power.classList.remove("spinning");
+    power.classList.toggle("reward", !!item);
+    power.classList.toggle("legend", item === "Kometen");
+    fire.classList.remove("rolling");
     fire.classList.toggle("ready", !!item);
     const verb = item ? (arsenal[item].throw ? "Kasta" : "Använd") : "?";
     fire.textContent = verb;
-    fire.setAttribute(
-      "aria-label",
-      item ? verb + " " + item : "Hämta ett frågetecken",
-    );
+    fire.setAttribute("aria-label", item ? verb + " " + item : "Hämta ett frågetecken");
     if (item) {
       $("powerName").textContent = item;
       $("powerVerb").textContent = verb;
       power.setAttribute("aria-label", verb + " " + item);
       power.style.setProperty("--tint", arsenal[item].color);
-      $("powerArt").innerHTML =
-        '<svg viewBox="0 0 48 48" stroke-linecap="round" stroke-linejoin="round">' +
-        art[item] +
-        "</svg>";
+      $("powerArt").innerHTML = pictogram(item);
     }
   }
   const msg = race.notice;
@@ -326,6 +381,7 @@ function itemHud() {
 }
 function useItem() {
   if (phase !== "race" || race.finished || race.t < 0) return;
+  if (race.racers[0].roll) return;
   if (race.racers[0].item) pendingFire = true;
   else race.tell("Kör genom ett frågetecken!", null, 1.3);
 }
@@ -348,7 +404,10 @@ function hud() {
   $("speed").textContent = Math.round(r.v * 3.6);
   $("item").textContent = "◈ " + r.coins;
   itemHud();
-  $("turbo").value = r.boost ? 3 : r.slide;
+  const powered = r.comet > 0 && !r.done;
+  $("turbo").value = powered ? r.comet * 0.6 : r.boost ? 3 : r.slide;
+  $("cometTime").hidden = !powered;
+  if (powered) $("cometTime").textContent = "Autopilot · " + r.comet.toFixed(1).replace(".", ",") + " s";
   let g = $("map").getContext("2d");
   g.clearRect(0, 0, 160, 130);
   g.drawImage(mapBase, 0, 0);
@@ -423,7 +482,7 @@ function pause() {
   pendingFire = false;
   sound.pause();
   dialog(
-    "<small>DEPÅSTOPP</small><h2>Paus</h2><p>Pilar eller WASD kör. Håll mellanslag i en kurva och släpp för driftboost. Kör genom ett frågetecken. Tryck på Kasta, Shift eller F. Du kan också dra upp från Gas utan att släppa. Du siktar automatiskt, även bakåt när du leder. Vid nästa låda används ett sparat föremål automatiskt. Den gröna pilen visar vägen till genvägen.</p>",
+    "<small>DEPÅSTOPP</small><h2>Paus</h2><p>Pilar eller WASD kör. Håll mellanslag i en kurva och släpp för driftboost. Kör genom ett frågetecken och vänta tills snurran stannar. Tryck på föremålet, Shift eller F. Ligger du sist kan du få Kometen som styr, skyddar och ger superfart i fem sekunder. Du kan också dra upp från Gas utan att släppa. Du siktar automatiskt, även bakåt när du leder. Vid nästa låda används ett sparat föremål automatiskt. Den gröna pilen visar vägen till genvägen.</p>",
     [
       ["Fortsätt köra", resume],
       ["Starta om loppet", () => start(true)],
@@ -729,7 +788,9 @@ function broadcastKart() {
   const r=race.racers[0];
   online.next=performance.now()+66;
   online.session.send([clamp(r.d/(2*path.length),0,1),r.l,r.v,r.hop,+r.alt,r.steer,
-    +r.drift,r.spin,r.shield,r.boost,r.slime,...online.shot]);
+    // 3 is above the longest ordinary boost (2.4) but within the original
+    // packet range, so older receivers keep seeing a valid boost and shield.
+    +r.drift,r.spin,r.shield,r.comet > 0 ? 3 : r.boost,r.slime,...online.shot]);
 }
 function receiveKart(id,v) {
   if (!online || v.length!==14) return;
@@ -739,6 +800,7 @@ function receiveKart(id,v) {
   if(progress<0 || progress>1 || Math.abs(l)>9 || speed<0 || speed>75 || hop<0 || hop>20)return;
   car.sample={d:progress*2*path.length,l,hop,at:performance.now()};
   Object.assign(car,{alt:!!alt,v:speed,steer:clamp(steer,-1,1),drift:!!drift,
+    comet:boost===3 && shield>0 ? Math.min(5,shield) : 0,
     spin:clamp(spin,0,.79),shield:clamp(shield,0,7),boost:clamp(boost,0,3),slime:clamp(slime,0,3)});
   if(progress===1)car.done=race.t||.01;
   // Repeat the last throw in snapshots, but play each projectile only once.

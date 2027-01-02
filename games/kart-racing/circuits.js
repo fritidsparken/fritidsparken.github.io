@@ -354,6 +354,7 @@ export const arsenal = {
   Sköld: { color: "#55ccff", action: "Skydd mot en träff" },
   Superhopp: { color: "#c99cff", action: "Hoppa över hinder" },
   Magnet: { color: "#ff8564", action: "Samla mynt" },
+  Kometen: { color: "#66ffdb", action: "Autopilot, turbo och skydd", lastOnly: true },
   Olja: { color: "#8c87dc", action: "Oljefläck" },
 };
 export const powers = Object.keys(arsenal);

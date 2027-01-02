@@ -22,10 +22,13 @@ for (const t of tracks) {
   assert(race.finished, t.name);
   assert.equal(race.racers[0].laps.length, 3);
   assert(race.racers.every((o) => Number.isFinite(o.d)));
+  // The driver must still be racing to use an item.
+  const active = new Race(p, t, { kart: 0, mode: "quick", level: 1, laps: 3 });
+  active.t = 1;
   for (const item of powers) {
-    race.racers[0].item = item;
-    race.fire(race.racers[0]);
-    assert.equal(race.racers[0].item, null);
+    active.racers[0].item = item;
+    active.fire(active.racers[0]);
+    assert.equal(active.racers[0].item, null);
   }
   let upMin = 1;
   for (let d = 0; d < p.length; d += 0.5) {

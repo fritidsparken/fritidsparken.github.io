@@ -86,12 +86,14 @@ export class Sound {
   }
   fx(name) {
     if (!this.ctx) return;
+    if (name === "reel") return this.tone(470, 0.043, 0.045, 2, "triangle", this.ctx.currentTime, 180);
     let opts = {
       hit: [95, 0.24, 32],
       boost: [210, 0.42, 740],
       jump: [340, 0.24, 590],
       land: [130, 0.12, 55],
       box: [660, 0.18, 990],
+      reward: [800, 0.21, 1480],
       coin: [980, 0.13, 1320],
       start: [520, 0.16, 520],
     };
