@@ -95,6 +95,7 @@ test('A new print window freezes the painting at full resolution and prints only
     const style=doc.head.children.find(el=>el.tag==='style').textContent;
     assert.ok(style.includes('size:A4 '+(width>height?'landscape':'portrait')));
     assert.match(style,/@media print\s*\{\s*header\s*\{display:none/);
+    assert.match(style,/@media print[^]*canvas\{position:fixed;[^}]*width:100%;height:100%;[^}]*object-fit:contain/);
     const [,close,print]=bar.children;
     print.onclick();close.onclick();
     assert.deepEqual(events,['_blank','print','close']);

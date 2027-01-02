@@ -329,8 +329,9 @@
        @page{size:A4 ${wide?'landscape':'portrait'};margin:10mm}
        @media print{
          header{display:none}
-         body{background:white}
-         canvas{margin:0;max-width:none;max-height:none;box-shadow:none;width:${wide?276:189}mm;height:${wide?189:276}mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+         html,body{margin:0;padding:0;background:white;overflow:hidden}
+         /* Size against the actual printable rectangle, including Safari's printer margins. */
+         canvas{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;box-shadow:none;object-fit:contain;print-color-adjust:exact;-webkit-print-color-adjust:exact}
        }`;
      page.head.append(viewport,style);
      const header=page.createElement('header');
