@@ -84,11 +84,8 @@ body.std-design.fp-neon .park-nav .park-link:is(.active,:hover,:focus-visible) {
   border-color:#b492ff;box-shadow:0 0 10px #8552ff95,inset 0 0 9px #722dfa80
 }
 .park-header :focus-visible {outline:3px solid #ffbd38;outline-offset:2px}
-/* Reveal additional routes only when the actual nav width allows them. */
+/* Keep Dagens utmaning in the activity grid. Only How to Draw expands the menu. */
 body.std-design .park-nav :is(.link-daily,.link-drawing) {display:none}
-@container shortcuts (min-width:690px) {
-  body.std-design .park-nav .link-daily {display:flex}
-}
 @container shortcuts (min-width:925px) {
   body.std-design .park-nav .link-drawing {display:flex}
 }
@@ -122,6 +119,13 @@ body.std-design .park-header .std-topbar .fp-visitor-tools .std-header-search {
 body.std-design .park-header .std-header-search svg {width:21px;height:21px;flex:none}
 body.std-design .park-header .std-search-panel:not([hidden]) {display:block;z-index:40}
 body.std-design .park-header .std-controls #seasonPicker {display:grid!important}
+@media(min-width:761px) {
+  /* Match the picker and cancel the old desktop offset from site.css. */
+  body.std-design .park-header .std-controls #theme {
+    left:auto!important;z-index:auto;margin:0;align-self:center;
+    flex:0 0 40px;width:40px;min-width:40px;height:40px;padding:0;
+  }
+}
 .std-controls #seasonPicker svg {width:25px;height:25px}
 body.std-design .park-header .fp-site-like {order:1;padding-inline:11px;min-height:42px}
 body.std-design .park-header :is(.std-header-search,.fp-site-like,.iconbtn):hover {filter:brightness(1.15)}
